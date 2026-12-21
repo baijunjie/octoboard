@@ -49,6 +49,10 @@ pub struct QuestionSet {
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuestionImage {
+    /// Absent on snapshots taken before file origins were recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub source: Option<super::ImageOrigin>,
     /// The image as a `data:` address, embedded when the question was asked.
     pub url: String,
     /// What the image shows: its accessible name.

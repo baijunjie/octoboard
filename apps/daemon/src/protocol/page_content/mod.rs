@@ -177,6 +177,18 @@ pub enum SubmittedValue {
 #[serde(transparent)]
 pub struct PageNumber(pub Number);
 
+/// The original file of a snapshot, resolved on the daemon at attachment time.
+/// Only the daemon sets this metadata. It is not an instruction to load the file.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ImageOrigin {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub project: Option<String>,
+    pub launchable: bool,
+}
+
 /// A page: an optional title and the components that make up its body, top to bottom.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -476,7 +488,7 @@ component_struct! {
 component_struct! {
     /// GitHub-flavoured Markdown. Raw HTML is shown as plain text, an image shows only from a `data:`
     /// URL and an external link opens in the system browser.
-    Markdown { text: String; visible_when: VisibleWhen }
+    Markdown { text: String; image_sources: std::collections::BTreeMap<String, ImageOrigin>, visible_when: VisibleWhen }
 }
 
 input_struct! {
@@ -647,7 +659,7 @@ component_struct! {
 
 component_struct! {
     /// A highlighted note in a tone, its `text` Markdown as a Markdown block's.
-    CalloutBlock { text: String; title: String, tone: CalloutTone, visible_when: VisibleWhen }
+    CalloutBlock { text: String; image_sources: std::collections::BTreeMap<String, ImageOrigin>, title: String, tone: CalloutTone, visible_when: VisibleWhen }
 }
 
 component_struct! {

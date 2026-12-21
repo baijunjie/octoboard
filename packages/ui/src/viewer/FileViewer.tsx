@@ -24,6 +24,7 @@ import { FindBar, FindToggle } from "./find/FindBar";
 import {
   CopyPathButton,
   DetailItem,
+  ViewerDetails,
   HostPathButtons,
   renamedFromPath,
   useOpenInDefaultApplication,
@@ -224,7 +225,7 @@ export function FileViewer({
       resetKey={subject.key}
     >
       <NoticeSlotsProvider>
-        <div ref={headerRef} data-viewer-description="" className="flex min-w-0 shrink-0 flex-col groove-b px-6 max-tablet:px-3 text-xs leading-5">
+        <ViewerDetails ref={headerRef}>
           {/* Every details row but the last takes the whole width above. The last row shares a line with
               the controls, which end it bottom-aligned; its basis is its content width, so the controls
               wrap to a line of their own above the content only when that row does not fit beside them.
@@ -249,7 +250,7 @@ export function FileViewer({
               {(subject.host || subject.linkHost) && <HostPathButtons host={subject.host} linkHost={subject.linkHost} launchable={launchable} download={download} openDefault={openDefault} />}
             </RowIconGroup>
           </div>
-        </div>
+        </ViewerDetails>
         {/* The find bar floats over the content's top trailing corner; while it is open the scrolled text
             starts below it (`data-find-open` in style.css), so it covers no line until the reader scrolls.
             The content is in a box of its own so the bar's changes do not count as the drawn text changing. */}

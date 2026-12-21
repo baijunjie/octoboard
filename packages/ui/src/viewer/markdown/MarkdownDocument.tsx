@@ -12,6 +12,7 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
+import type { ImageOrigin } from "../../protocol";
 import { useExternalLinkAction } from "../../components/text/ExternalLink";
 import { textDirection } from "../../i18n/languages";
 import { useCurrentLanguage, useT } from "../../i18n/react";
@@ -63,6 +64,7 @@ export interface MarkdownDocumentProps {
    * relative link or one to a heading (a footnote's own links aside) is plain text. Absolute web and mail links still go
    * to `onOpenLink`. */
   untrusted?: boolean;
+  imageSources?: Record<string, ImageOrigin>;
 }
 
 /** What `untrusted` lets an address be: an image's `data:` address, which carries its own bytes; the rest is
@@ -314,6 +316,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
   embedded = false,
   headingLevel = 3,
   untrusted = false,
+  imageSources,
 }: MarkdownDocumentProps): React.ReactElement {
   const t = useT();
   const appDirection = textDirection(useCurrentLanguage());
@@ -336,7 +339,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
     [rehypeSanitize, { ...(untrusted ? untrustedMarkdownSchema : markdownHtmlSchema), clobberPrefix: idPrefix }],
     sanitizedFragments(idPrefix),
     limitRenderings(path),
-    collectDataImages,
+    [collectDataImages, untrusted ? imageSources : undefined],
     ...(!embedded ? [headingIds] : []),
     frameDocument(appDirection, style, idPrefix),
   ];

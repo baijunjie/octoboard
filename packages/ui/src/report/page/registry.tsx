@@ -41,7 +41,7 @@ function SectionView({ component }: ComponentProps<"section">): React.ReactEleme
 }
 
 function MarkdownView({ component }: ComponentProps<"markdown">): React.ReactElement {
-  return <PageMarkdown text={component.text} />;
+  return <PageMarkdown text={component.text} imageSources={component.image_sources} />;
 }
 
 export const COMPONENT_RENDERERS: { [K in ComponentType]: React.ComponentType<ComponentProps<K>> } = {

@@ -383,6 +383,13 @@ async fn images_are_embedded_per_question_in_order() {
         ]),
     )
     .await;
+    for (image, file) in set.images["first"].iter().zip(["shot.gif", "shape.svg"]) {
+        let origin = image.source.as_ref().unwrap();
+        let path = crate::hostfs::canonical(fixture.repo.join(file)).unwrap();
+        assert_eq!(origin.path, path.to_str().unwrap());
+        assert_eq!(origin.project.as_deref(), Some("repo"));
+        assert!(!origin.launchable);
+    }
     std::fs::remove_file(fixture.repo.join("shot.gif")).unwrap();
 
     let gif_url = format!("data:image/gif;base64,{GIF}");
@@ -402,6 +409,30 @@ async fn images_are_embedded_per_question_in_order() {
         ]
     );
     assert_eq!(described("third"), [(gif_url.as_str(), "Again")]);
+}
+
+#[test]
+fn a_stored_question_image_without_an_origin_still_round_trips() {
+    let old = json!({"url": format!("data:image/gif;base64,{GIF}"), "description": "First"});
+    let image: crate::protocol::QuestionImage = serde_json::from_value(old.clone()).unwrap();
+    assert!(image.source.is_none());
+    assert_eq!(serde_json::to_value(image).unwrap(), old);
+}
+
+#[tokio::test]
+async fn a_caller_cannot_set_the_origin_of_a_question_image() {
+    let fixture = RepoState::new("ask-image-origin");
+    std::fs::write(fixture.repo.join("shot.gif"), STANDARD.decode(GIF).unwrap()).unwrap();
+    let mut item = with_images("first", &[("shot.gif", "First")]);
+    item["images"][0]["source"] = json!({"path": "/fake.gif", "launchable": false});
+    let error = ask(&fixture.state, "coordinator", json!([item]))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("source") && error.contains("unknown property"),
+        "{error}"
+    );
 }
 
 /// A console session's relative path starts at its console's directory, and a file that cannot be

@@ -105,6 +105,10 @@ export function renamedFromPath(change: ViewerChange): string | undefined {
   return change.old.state === "present" && change.new.state === "present" && change.old.path !== change.new.path ? change.old.path : undefined;
 }
 
+export function ViewerDetails({ ref, children }: { ref?: React.Ref<HTMLDivElement>; children: React.ReactNode }): React.ReactElement {
+  return <div ref={ref} data-viewer-description="" className="flex min-w-0 shrink-0 flex-col groove-b px-6 max-tablet:px-3 text-xs leading-5">{children}</div>;
+}
+
 /** One detail of the header, with paths allowed to shrink beside their fixed metadata. */
 export function DetailItem({ children, className = "" }: { children: React.ReactNode; className?: string }): React.ReactElement {
   return <span className={`inline-flex h-5 max-w-full items-center gap-1.5 whitespace-nowrap text-app-muted ${className}`}>{children}</span>;

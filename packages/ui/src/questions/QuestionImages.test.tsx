@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import type { RequestHandler } from "../requests";
+import { fakeTimers, runOutTimers } from "../test/clock";
+import { BROWSER_HOST } from "../test/hosts";
+import { defaultDaemonReply, testDaemon } from "../test/testDaemon";
 import { mountHost } from "../test/mountHost";
 import { expectStepsThrough, imageDialog, pager, pressKey, setBreakpoints, shownImage } from "../viewer/markdown/imageSequenceTestSupport";
 import { QuestionImages } from "./QuestionImages";
@@ -79,4 +83,59 @@ it("keeps focus in the dialog when stepping with the focused button reaches an e
   expect(document.activeElement).toBe(pager("Previous image"));
   pressKey("ArrowLeft");
   expect(shownImage()).toBe("data:image/png;base64,AAAA");
+});
+
+it("targets the current question image's original file and drops its controls for a historical snapshot", async () => {
+  setBreakpoints();
+  const request = vi.fn<RequestHandler>(async (body) => defaultDaemonReply(body));
+  const writeText = vi.fn(async () => {});
+  const first = { path: "/home/me/first.png", project: "repo", launchable: true };
+  const second = { path: "/home/me/second.png", project: "repo", launchable: false };
+  const host = mountHost(
+    <QuestionImages images={[
+      { ...EMBEDDED, description: "First", source: first },
+      { ...EMBEDDED, description: "Second", source: second },
+      EMBEDDED,
+    ]} />,
+    {
+      daemon: testDaemon({ isLocal: true, request, state: { homeDir: "/home/me" } }),
+      platform: { kind: "tauri", host: BROWSER_HOST, clipboard: { writeText } },
+    },
+  );
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-label="First"]')!.click());
+  const details = () => imageDialog()!.querySelector<HTMLElement>("[data-viewer-description]")!;
+  const button = (name: string) => details().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  expect(details().textContent).toContain("~/first.png");
+  expect(button("Open in file manager")).not.toBeNull();
+  expect(button("Open in default application")).toBeNull();
+  pressKey("ArrowRight");
+  expect(details().textContent).toContain("~/second.png");
+  await act(async () => button("Copy path")!.click());
+  expect(writeText).toHaveBeenCalledWith("~/second.png");
+  act(() => button("Open in file manager")!.click());
+  act(() => button("Open in default application")!.click());
+  expect(request.mock.calls).toEqual([
+    [{ type: "reveal_path_link", project: "repo", path: second.path }],
+    [{ type: "open_path_link", project: "repo", path: second.path }],
+  ]);
+  pressKey("ArrowRight");
+  expect(details().textContent).toContain("PNG");
+  expect(details().textContent).not.toContain("~/second.png");
+  expect(details().querySelector("button")).toBeNull();
+});
+
+it("keeps keyboard focus in the dialog when an arrow key removes the focused Copy path button", () => {
+  fakeTimers();
+  setBreakpoints();
+  const first = { ...EMBEDDED, description: "First", source: { path: "/shots/first.png", launchable: false } };
+  const host = mountHost(<QuestionImages images={[first, EMBEDDED]} />);
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-label="First"]')!.click());
+  const copy = imageDialog()!.querySelector<HTMLButtonElement>('button[aria-label="Copy path"]')!;
+  act(() => copy.focus());
+  expect(document.activeElement).toBe(copy);
+  act(() => { copy.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
+  expect(imageDialog()!.querySelector("h2")?.textContent).toBe(EMBEDDED.description);
+  expect(imageDialog()!.contains(document.activeElement)).toBe(true);
+  runOutTimers();
+  expect(imageDialog()!.contains(document.activeElement)).toBe(true);
 });

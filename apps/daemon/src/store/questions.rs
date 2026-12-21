@@ -542,6 +542,7 @@ mod tests {
         set.images.insert(
             "q".to_string(),
             vec![QuestionImage {
+                source: None,
                 url: "data:image/png;base64,AAAA".to_string(),
                 description: "A shot".to_string(),
             }],

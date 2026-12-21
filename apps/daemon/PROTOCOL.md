@@ -1374,7 +1374,8 @@ choice's `note_label`, for the presets), which takes the choice's own `visible_w
 textarea shown only while Other is chosen (`visible_when`). A client localizes the Other option and renders the set by the
 page rules, one question to a page. `images` holds the files the agent attached to each question, embedded as `data:image/…`
 URLs with their descriptions, in order, keyed by the name of the question's first field (a short question's choice name);
-absent when none. The question set's fields, their kinds and how the Questions card draws them are in `docs/product/question-fields.md`
+absent when none. A question image may carry `source`, the same resolved file information as a report attachment
+(see `image_sources` below). The question set's fields, their kinds and how the Questions card draws them are in `docs/product/question-fields.md`
 and `docs/product/questions-card.md`.
 
 `visible_when` has the page's meaning and works on fields and on questions: a question's is on its `section` (for a short
@@ -7004,7 +7005,12 @@ directory.
   `docs/product/terminal-links.md`, "File paths"): symbolic links are followed, a network or device path is refused,
   and a file under a shared temporary directory must, with every folder below that directory leading to it, belong
   to the daemon's user and be closed to writes by others.
-  The daemon embeds the file bytes as typed data URLs in reference definitions before storage. At most 30 files can
+  The daemon embeds the file bytes as typed data URLs in reference definitions before storage. In the client record
+  a block's optional `image_sources` maps its attachment labels to `{ path, project?, launchable }`: the absolute resolved
+  daemon path, the calling session's project if any, and whether the system could launch the file. A client displays
+  the saved bytes. File actions on the original path use the ordinary path-link checks at the time of the action.
+  This metadata is absent from `list_pages` and is not accepted from the caller. Republishing just the Markdown
+  preserves the snapshot without a file association. At most 30 files can
   be attached, and the expanded page must fit in a 2 MiB MCP request. An unreadable file or invalid image binding refuses the
   whole push. The daemon validates the page against the schema of each component's kind and the rules those cannot state, and stores and announces it
   (`page_created`) only when it passes; the answer is `{ "page": id }`. A page that fails is refused, nothing stored

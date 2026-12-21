@@ -179,9 +179,11 @@ const gallery: PageContent = {
   title: "Dashboard before and after",
   body: [{
     type: "markdown",
-    text: "Three screenshots of the dashboard:\n\n"
+    image_sources: { shot: { path: `${project.path}/screenshots/staging.svg`, launchable: false } },
+    text: `[shot]: ${sketchOf("#2a9d8f", "#e9c46a")}\n\n`
+      + "Three screenshots of the dashboard:\n\n"
       + `![Dashboard before](${sketchOf("#4f7cff", "#ffd166")})\n\n`
-      + `![Dashboard in staging](${sketchOf("#2a9d8f", "#e9c46a")})\n\n`
+      + "![Dashboard in staging][shot]\n\n"
       + `![Dashboard after](${sketchOf("#8d5a97", "#f4a261")})`,
   }],
 };
@@ -337,7 +339,8 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Stepping through a report page's pictures",
-    description: "A page with three pictures in its Markdown, the second opened in the image dialog: Previous and Next buttons sit beside its name (both enabled, one picture on each side), and Left and Right step through the pictures in the page's order as the file viewer steps through files; the dialog's name follows the picture's description, and the first and the last picture disable their end.",
+    description: "A page with three pictures in its Markdown, the second opened in the image dialog: Previous and Next buttons sit beside its name (both enabled, one picture on each side), and Left and Right step through the pictures in the page's order as the file viewer steps through files; the dialog's name follows the picture's description, and the first and the last picture disable their end. The second picture shows its source path, format, dimensions and size above the canvas, with actions to copy the path, reveal the file and open it. The other two keep the image details without a path or file actions.",
+    hostActions: true,
     state: imagesPages,
     steps: [openForm(imagesHub.title), (ui) => ui.press("Dashboard in staging")],
   },

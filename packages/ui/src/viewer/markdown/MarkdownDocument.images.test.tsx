@@ -2,16 +2,17 @@
 import { act } from "react";
 import { expect, it } from "vitest";
 
+import type { ImageOrigin } from "../../protocol";
 import { mountHost } from "../../test/mountHost";
-import { expectStepsThrough, imageDialog, pager, setBreakpoints } from "./imageSequenceTestSupport";
+import { expectStepsThrough, imageDialog, pager, pressKey, setBreakpoints } from "./imageSequenceTestSupport";
 import { MarkdownDocument } from "./MarkdownDocument";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** A page's text, drawn as a report does: untrusted, inside the host the image dialog needs. */
-async function renderPage(text: string): Promise<HTMLElement> {
+async function renderPage(text: string, imageSources?: Record<string, ImageOrigin>): Promise<HTMLElement> {
   setBreakpoints();
-  const host = mountHost(<MarkdownDocument text={text} path="" theme="light" renderCode={() => null} embedded untrusted />);
+  const host = mountHost(<MarkdownDocument text={text} imageSources={imageSources} path="" theme="light" renderCode={() => null} embedded untrusted />);
   await act(async () => {});
   return host;
 }
@@ -47,4 +48,24 @@ it("steps through the images of a page that are links too, whose preview button 
   expect(previews).toHaveLength(2);
   act(() => previews[0].click());
   expectStepsThrough([PIXEL("AAAA"), PIXEL("BBBB")], ["One", "Two"]);
+});
+
+it("binds equal report snapshots by reference label and gives an inline copy no original file", async () => {
+  const url = PIXEL("AAAA");
+  const container = await renderPage(
+    `[one]: ${url}\n[two]: ${url}\n\n![A][TWO] ![B][one] ![C](${url})`,
+    { one: { path: "/shots/one.png", launchable: false }, two: { path: "/shots/two.png", launchable: false } },
+  );
+  act(() => container.querySelector<HTMLButtonElement>('button[aria-label="A"]')!.click());
+  const details = () => imageDialog()!.querySelector<HTMLElement>("[data-viewer-description]")!;
+  expect(details().textContent).toContain("/shots/two.png");
+  expect(details().querySelector('button[aria-label="Copy path"]')).not.toBeNull();
+  expect(details().querySelector('button[aria-label="Open in file manager"]')).toBeNull();
+  expect(details().querySelector('button[aria-label="Open in default application"]')).toBeNull();
+  pressKey("ArrowRight");
+  expect(details().textContent).toContain("/shots/one.png");
+  pressKey("ArrowRight");
+  expect(details().textContent).toContain("PNG");
+  expect(details().textContent).not.toContain("/shots/");
+  expect(details().querySelector("button")).toBeNull();
 });

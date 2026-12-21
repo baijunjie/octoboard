@@ -122,11 +122,12 @@ pub(in crate::mcp) fn list_pages(
 ) -> Result<Value> {
     if let Some(wanted) = optional_string(arguments, "page") {
         // A page of another session reads as no page at all, not as one that is not the caller's.
-        let page = state
+        let mut page = state
             .store
             .get_page(&wanted)?
             .filter(|page| page.session_id == session.id)
             .ok_or_else(|| anyhow!("you have pushed no page `{wanted}`"))?;
+        images::for_agent(&mut page.content)?;
         return Ok(json!({
             "page": page.id,
             "created_at": page.created_at,
@@ -138,16 +139,17 @@ pub(in crate::mcp) fn list_pages(
     let listed: Vec<Value> = state
         .store
         .list_pages(&session.id)?
-        .iter()
-        .map(|page| {
-            json!({
+        .into_iter()
+        .map(|mut page| {
+            images::for_agent(&mut page.content)?;
+            Ok(json!({
                 "page": page.id,
                 "created_at": page.created_at,
                 "content_bytes": serde_json::to_string(&page.content).map_or(0, |text| text.len()),
                 "title": page.content.title,
-            })
+            }))
         })
-        .collect();
+        .collect::<Result<_>>()?;
     Ok(json!({ "pages": listed }))
 }
 

@@ -1,10 +1,21 @@
-import { Expand } from "lucide-react";
+import { Expand, FileImage } from "lucide-react";
 import React, { useMemo, useRef, useState } from "react";
 
+import { RowIconGroup } from "../../components/controls/RowControls";
+import { useHostPathsOrEmpty } from "../../components/hooks/useHostPaths";
+import { PlainMarkedPath } from "../../components/text/MarkedPath";
+import { basename, display } from "../../format/hostPath";
+import type { ImageOrigin } from "../../protocol";
+import { isLaunchableName } from "../../launchable";
 import { Dialog } from "../../components/dialog/Dialog";
 import { useIsNarrow } from "../../components/hooks/breakpoint";
-import { useT } from "../../i18n/react";
+import { StatusBadge } from "../../components/status/StatusBadge";
+import { FadeOverflow } from "../../components/text/FadeOverflow";
+import { formatFileSize } from "../../format/fileSize";
+import { useCurrentLanguage, useT } from "../../i18n/react";
 import { Button, useFocusVisibleProps } from "../../primitives";
+import { CopyPathButton, DetailItem, HostPathButtons, useOpenInDefaultApplication, ViewerDetails } from "../headerParts";
+import type { Size } from "../image/zoom";
 import { ImageSurface } from "../image/ImageSurface";
 import { NavigationPager } from "../NavigationPager";
 import { useNavigationFocus } from "../useNavigationFocus";
@@ -14,6 +25,7 @@ import { useMarkBesideLink } from "./linkMarks";
 export interface EmbeddedImage {
   url: string;
   alt?: string;
+  source?: ImageOrigin;
 }
 
 /** What an image is called: its description, or the generic name when it has none. */
@@ -100,6 +112,7 @@ function ImageDialog({ url, name, images, index: start = 0, onClose }: {
     <Dialog
       title={<span ref={headerRef}>{shownName}</span>}
       size="viewer"
+      resetKey={String(index)}
       fullScreen={narrow}
       headerLeading={navigation && (
         <NavigationPager navigation={navigation} previousLabel={t("viewer.image.previous")} nextLabel={t("viewer.image.next")} previousRef={previousRef} nextRef={nextRef} focusNavigation={focusNavigation} blurNavigation={blurNavigation} />
@@ -108,7 +121,66 @@ function ImageDialog({ url, name, images, index: start = 0, onClose }: {
       onClose={onClose}
     >
       {/* Keyed by the image, so zoom, pan and a decode failure start over as they do for each file in the file viewer. */}
-      <ImageSurface key={index} url={shownUrl} name={shownName} />
+      <Snapshot key={index} url={shownUrl} name={shownName} source={current?.source} />
     </Dialog>
   );
+}
+
+function SourceActions({ source, shownPath }: { source: ImageOrigin; shownPath: string }): React.ReactElement {
+  const openDefault = useOpenInDefaultApplication({ linkHost: source });
+  const { style } = useHostPathsOrEmpty();
+  const launchable = source.launchable || isLaunchableName(basename(source.path, style), style === "windows");
+  return (
+    <RowIconGroup className="ms-auto -mt-0.5 h-8">
+      <CopyPathButton text={shownPath} />
+      <HostPathButtons linkHost={source} launchable={launchable} openDefault={openDefault} />
+    </RowIconGroup>
+  );
+}
+
+function Snapshot({ url, name, source }: { url: string; name: string; source?: ImageOrigin }): React.ReactElement {
+  const paths = useHostPathsOrEmpty();
+  const shownPath = source && display(source.path, paths);
+  const language = useCurrentLanguage();
+  const [size, setSize] = useState<Size>();
+  const { format, bytes } = useMemo(() => snapshotDetails(url), [url]);
+  return (
+    <>
+      <ViewerDetails>
+        <div className="flex min-w-0 flex-wrap items-end gap-x-4">
+          {shownPath && (
+            <DetailItem className="my-1.5 min-w-0 max-tablet:basis-full">
+              <PlainMarkedPath path={shownPath} icon={FileImage} />
+            </DetailItem>
+          )}
+          <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-4 py-1.5">
+            <DetailItem>
+              {!source && <FileImage className="size-3.5 shrink-0" />}
+              <FadeOverflow as="span" dir="ltr" className="min-w-0" titleWhenClipped={format}>{format}</FadeOverflow>
+            </DetailItem>
+            {size && <DetailItem><bdi dir="ltr">{size.width} × {size.height}</bdi></DetailItem>}
+            {bytes !== undefined && <DetailItem><StatusBadge separated={false}>{formatFileSize(language, bytes)}</StatusBadge></DetailItem>}
+          </div>
+          {source && shownPath && <SourceActions source={source} shownPath={shownPath} />}
+        </div>
+      </ViewerDetails>
+      <ImageSurface url={url} name={name} onNaturalSize={setSize} />
+    </>
+  );
+}
+
+function snapshotDetails(url: string) {
+  const comma = url.indexOf(",");
+  const format = /^data:image\/([a-z0-9.+-]+)/i.exec(url)?.[1].replace(/\+xml$/i, "").toUpperCase();
+  if (comma < 0) return { format };
+  const data = url.slice(comma + 1).split("#", 1)[0];
+  if (!/;base64$/i.test(url.slice(0, comma))) {
+    // Each percent escape represents one byte, including bytes that are not valid UTF-8.
+    return { format, bytes: new TextEncoder().encode(data.replace(/%[0-9a-f]{2}/gi, "_")).length };
+  }
+  // Count the payload without allocating another decoded copy of a large attachment.
+  const encoded = data.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).replace(/[\t\n\f\r ]/g, "");
+  const digits = encoded.replace(/={1,2}$/, "");
+  if (/[^a-z0-9+/]/i.test(digits) || digits.length % 4 === 1 || (digits.length !== encoded.length && encoded.length % 4 !== 0)) return { format };
+  return { format, bytes: Math.floor(digits.length * 3 / 4) };
 }

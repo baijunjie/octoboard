@@ -46,6 +46,22 @@ async fn embedded_images_survive_source_removal_and_a_second_push() {
     let answer = push(&fixture, "coordinator", json!({"body": body}))
         .await
         .unwrap();
+    let stored = fixture
+        .state
+        .store
+        .get_page(answer["page"].as_str().unwrap())
+        .unwrap()
+        .unwrap();
+    let snapshot = serde_json::to_value(stored.content).unwrap();
+    let blocks = "/body/0/children/0/tabs/0/children/0/children";
+    let attached = snapshot.pointer(blocks).unwrap();
+    for (block, file) in [(&attached[0], "shot.gif"), (&attached[1], "other.svg")] {
+        let path = crate::hostfs::canonical(fixture.repo.join(file)).unwrap();
+        assert_eq!(
+            block["image_sources"]["shot"],
+            json!({"path": path, "project": "repo", "launchable": false})
+        );
+    }
     std::fs::remove_file(fixture.repo.join("shot.gif")).unwrap();
     std::fs::remove_file(fixture.repo.join("other.svg")).unwrap();
     let saved = call(
@@ -57,9 +73,7 @@ async fn embedded_images_survive_source_removal_and_a_second_push() {
     .await
     .unwrap();
     let content = &saved["content"];
-    let pair = content
-        .pointer("/body/0/children/0/tabs/0/children/0/children")
-        .unwrap();
+    let pair = content.pointer(blocks).unwrap();
     for (block, text, url) in [
         (
             &pair[0],
@@ -74,10 +88,65 @@ async fn embedded_images_survive_source_removal_and_a_second_push() {
     ] {
         assert_eq!(block["text"], format!("[shot]: {url}\n\n{text}"));
         assert!(block.get("image_files").is_none());
+        assert!(block.get("image_sources").is_none());
     }
     push(&fixture, "coordinator", content.clone())
         .await
         .expect("snapshot is self-contained");
+}
+
+#[tokio::test]
+async fn callers_cannot_supply_the_image_origin_of_a_stored_snapshot() {
+    let fixture = fixture("report-images-private-origin");
+    for kind in ["markdown", "callout"] {
+        let block = json!({
+            "type": kind,
+            "text": format!("[shot]: data:image/gif;base64,{GIF}\n\n![Preview][shot]"),
+            "image_sources": {"shot": {"path": "/fake.gif", "launchable": false}}
+        });
+        let error = push(&fixture, "coordinator", json!({"body": [block]}))
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("image_sources") && error.contains("unknown property"),
+            "{error}"
+        );
+    }
+}
+
+// APFS cannot create the non-UTF-8 target this test needs.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_link_to_a_non_utf8_image_keeps_the_snapshot_without_a_lossy_origin() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let fixture = fixture("report-image-non-utf8");
+    let target = fixture
+        .repo
+        .join(std::ffi::OsStr::from_bytes(b"shot-\xff.gif"));
+    std::fs::write(&target, STANDARD.decode(GIF).unwrap()).unwrap();
+    crate::test_support::symlink(&target, fixture.repo.join("preview.gif")).unwrap();
+    let answer = push(
+        &fixture,
+        "coordinator",
+        json!({"body": [bound_to("preview.gif")]}),
+    )
+    .await
+    .unwrap();
+    let page = fixture
+        .state
+        .store
+        .get_page(answer["page"].as_str().unwrap())
+        .unwrap()
+        .unwrap();
+    let stored = serde_json::to_value(page.content).unwrap();
+    let block = &stored["body"][0];
+    assert_eq!(
+        block["text"],
+        format!("[shot]: data:image/gif;base64,{GIF}\n\n![Preview][shot]")
+    );
+    assert!(block.get("image_sources").is_none());
 }
 
 /// Identical names in a console and a project resolve at each caller's working directory.

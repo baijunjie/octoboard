@@ -11,7 +11,7 @@ use anyhow::Result;
 
 use crate::browse::budget::{self, READ_RESERVATION};
 use crate::browse::{live, report_images};
-use crate::protocol::Session;
+use crate::protocol::{ImageOrigin, Session};
 use crate::state::AppState;
 
 /// The most files one call attaches, over all it holds, including what a form hides.
@@ -45,12 +45,29 @@ impl ImageSource {
     }
 
     /// The file at `path` as a `data:` address, at most `max_bytes` long as bytes of the file.
-    pub(in crate::mcp) fn read(&self, path: &str, max_bytes: usize) -> Result<String> {
+    pub(in crate::mcp) fn read(
+        &self,
+        path: &str,
+        max_bytes: usize,
+    ) -> Result<(String, Option<ImageOrigin>)> {
         let spelled = crate::path_links::joined_to(&self.working_directory, path);
         let resolved = crate::path_links::locate(&self.state, self.project.as_deref(), &spelled)?;
         let limit = max_bytes.min(budget::MAX_FILE_BYTES);
         let file = live::read_resolved(&resolved.path, path, limit, &AtomicBool::new(false))?;
-        report_images::data_url(&file.bytes)
+        let url = report_images::data_url(&file.bytes)?;
+        // A symlink can resolve to a name the wire cannot represent. A lossy spelling
+        // could open a different file, so keep just the snapshot in that case.
+        let origin = resolved
+            .path
+            .into_os_string()
+            .into_string()
+            .ok()
+            .map(|path| ImageOrigin {
+                path,
+                project: self.project.clone(),
+                launchable: resolved.launchable,
+            });
+        Ok((url, origin))
     }
 
     /// Runs `work`, which reads files, on the blocking pool once the browse gate admits it.

@@ -1346,6 +1346,12 @@
             "text": {
               "type": "string"
             },
+            "image_sources": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ImageOrigin"
+              }
+            },
             "visible_when": {
               "$ref": "#/$defs/VisibleWhen"
             },
@@ -1951,6 +1957,12 @@
           "properties": {
             "text": {
               "type": "string"
+            },
+            "image_sources": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ImageOrigin"
+              }
             },
             "title": {
               "type": "string"
@@ -9366,6 +9378,25 @@
       ],
       "description": "How the daemon's host names the place a move to the Trash puts things."
     },
+    "ImageOrigin": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "launchable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "launchable"
+      ],
+      "description": "The original file of a snapshot, resolved on the daemon at attachment time.\nOnly the daemon sets this metadata. It is not an instruction to load the file."
+    },
     "ImportFailure": {
       "type": "object",
       "properties": {
@@ -12450,6 +12481,10 @@
     "QuestionImage": {
       "type": "object",
       "properties": {
+        "source": {
+          "description": "Absent on snapshots taken before file origins were recorded.",
+          "$ref": "#/$defs/ImageOrigin"
+        },
         "url": {
           "type": "string",
           "description": "The image as a `data:` address, embedded when the question was asked."

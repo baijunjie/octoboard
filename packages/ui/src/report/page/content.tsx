@@ -40,7 +40,7 @@ export function CalloutView({ component }: ComponentProps<"callout">): React.Rea
         <span className="sr-only">{t(`report.callout.${tone}`)}</span>
         {component.title !== undefined && <Tag className="text-sm font-semibold align-match-parent" dir="auto">{component.title}</Tag>}
         <HeadingLevelContext.Provider value={inner}>
-          <PageMarkdown text={component.text} />
+          <PageMarkdown text={component.text} imageSources={component.image_sources} />
         </HeadingLevelContext.Provider>
       </div>
     </div>

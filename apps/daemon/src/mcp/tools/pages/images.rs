@@ -2,13 +2,16 @@
 //! definition becomes part of the block's Markdown before storage, so paging back needs only
 //! the stored bytes and the ordinary untrusted Markdown renderer.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use anyhow::{anyhow, bail, ensure, Context, Result};
+use anyhow::{anyhow, ensure, Context, Result};
 use serde_json::{Map, Value};
 
 use crate::mcp::tools::local_images::{envelope_bytes, ImageSource, MAX_FILES};
-use crate::protocol::{first_item_of_kind, PageContent, PageContentError, Session, FORM_KINDS};
+use crate::protocol::{
+    first_item_of_kind, Component, ImageOrigin, PageContent, PageContentError, Session, FORM_KINDS,
+};
 use crate::request_body::REQUEST_BODY_LIMIT;
 use crate::session_tools::catalogue::qualified_tool_name;
 use crate::session_tools::page_guide::{forms_moved, questions_moved};
@@ -17,7 +20,6 @@ use crate::state::AppState;
 use super::refused_page;
 
 struct ImageBlock {
-    text_pointer: String,
     source_path: String,
     files: Vec<(String, String)>,
 }
@@ -75,7 +77,6 @@ fn take_blocks(list: &mut Value, pointer: &str, blocks: &mut Vec<ImageBlock>) ->
                     .and_then(|obj| obj.remove("image_files"))
                 {
                     blocks.push(ImageBlock {
-                        text_pointer: format!("{at}/text"),
                         files: bindings(files, &at, kind)?,
                         source_path: at,
                     });
@@ -140,10 +141,7 @@ pub(super) async fn content(
         "a report page can attach at most {MAX_FILES} local images"
     );
     ImageSource::of(state, session)?
-        .run(move |images| {
-            embed_files(&mut page, blocks, images, remaining)?;
-            PageContent::parse(&page).map_err(refused_page)
-        })
+        .run(move |images| embed_files(content, blocks, images, remaining))
         .await
 }
 
@@ -159,37 +157,87 @@ fn too_large() -> anyhow::Error {
     anyhow!("the report exceeds 2 MiB")
 }
 
-/// Insert CommonMark reference definitions ahead of each block, leaving its source intact.
-/// Account for JSON escaping so the snapshot stays within the size of an ordinary page request.
+type Sources = BTreeMap<String, ImageOrigin>;
+
+/// Only daemon-resolved attachments carry host actions. The agent-facing page schema has
+/// no source fields, including when a stored snapshot is listed and then republished.
+fn visit_blocks(
+    items: &mut [Component],
+    pointer: &str,
+    visit: &mut impl FnMut(&str, &mut String, &mut Option<Sources>) -> Result<()>,
+) -> Result<()> {
+    for (i, item) in items.iter_mut().enumerate() {
+        let at = format!("{pointer}/{i}");
+        match item {
+            Component::Markdown { component } => {
+                visit(&at, &mut component.text, &mut component.image_sources)?
+            }
+            Component::Callout { component } => {
+                visit(&at, &mut component.text, &mut component.image_sources)?
+            }
+            Component::Section { component } => {
+                visit_blocks(&mut component.children, &format!("{at}/children"), visit)?
+            }
+            Component::Columns { component } => {
+                visit_blocks(&mut component.children, &format!("{at}/children"), visit)?
+            }
+            Component::Tabs { component } => {
+                for (j, tab) in component.tabs.iter_mut().enumerate() {
+                    visit_blocks(&mut tab.children, &format!("{at}/tabs/{j}/children"), visit)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn for_agent(page: &mut PageContent) -> Result<()> {
+    visit_blocks(&mut page.body, "/body", &mut |_, _, sources| {
+        *sources = None;
+        Ok(())
+    })
+}
+
+/// Insert CommonMark definitions ahead of the original text. Only the Markdown, not the
+/// daemon's private source index, travels back in the agent's 2 MiB request.
 fn embed_files(
-    page: &mut Value,
+    mut page: PageContent,
     blocks: Vec<ImageBlock>,
     images: &ImageSource,
     mut remaining: usize,
-) -> Result<()> {
-    for block in blocks {
-        let Some(Value::String(source)) = page.pointer_mut(&block.text_pointer) else {
-            bail!("missing Markdown text at {}/text", block.source_path);
+) -> Result<PageContent> {
+    let mut bindings: BTreeMap<_, _> = blocks
+        .into_iter()
+        .map(|block| (block.source_path, block.files))
+        .collect();
+    visit_blocks(&mut page.body, "/body", &mut |at, source, sources| {
+        let Some(files) = bindings.remove(at) else {
+            return Ok(());
         };
         let mut definitions = String::new();
-        // A blank line separates the definitions from the original source.
+        let mut origins = Sources::new();
         remaining = remaining.checked_sub(2).ok_or_else(too_large)?;
-        for (label, path) in block.files {
-            let url = images
+        for (label, path) in files {
+            let (url, origin) = images
                 .read(&path, remaining / 4 * 3)
-                .with_context(|| format!("{}/image_files/{label} (`{path}`)", block.source_path))?;
+                .with_context(|| format!("{at}/image_files/{label} (`{path}`)"))?;
             let definition = format!("[{label}]: {url}\n");
-            // The trailing newline takes two bytes in JSON.
             remaining = remaining
                 .checked_sub(definition.len() + 1)
                 .ok_or_else(too_large)?;
             definitions.push_str(&definition);
+            if let Some(origin) = origin {
+                origins.insert(label, origin);
+            }
         }
         definitions.push('\n');
-        definitions.push_str(source);
-        *source = definitions;
-    }
-    Ok(())
+        source.insert_str(0, &definitions);
+        *sources = (!origins.is_empty()).then_some(origins);
+        Ok(())
+    })?;
+    ensure!(bindings.is_empty(), "missing Markdown image block");
+    Ok(page)
 }
 
 #[cfg(test)]

@@ -985,6 +985,9 @@ export type Component = {
 | {
   "type": "markdown",
   text: string,
+  image_sources?: {
+    [key in string]: ImageOrigin
+  },
   visible_when?: VisibleWhen,
 }
 | {
@@ -1142,6 +1145,9 @@ export type Component = {
 | {
   "type": "callout",
   text: string,
+  image_sources?: {
+    [key in string]: ImageOrigin
+  },
   title?: string,
   tone?: Received<CalloutTone>,
   visible_when?: VisibleWhen,
@@ -4161,6 +4167,16 @@ export type HostSettingsName = "system_settings" | "settings";
 export type HostTrashName = "trash" | "recycle_bin";
 
 /**
+ * The original file of a snapshot, resolved on the daemon at attachment time.
+ * Only the daemon sets this metadata. It is not an instruction to load the file.
+ */
+export type ImageOrigin = {
+  path: string,
+  project?: string,
+  launchable: boolean,
+};
+
+/**
  * Why something was not created or applied: an `error` reply's `code`, `params` and `message`.
  */
 export type ImportFailure = {
@@ -5718,6 +5734,10 @@ export type QuestionAnswer = {
  * An image a question shows.
  */
 export type QuestionImage = {
+  /**
+   * Absent on snapshots taken before file origins were recorded.
+   */
+  source?: ImageOrigin,
   /**
    * The image as a `data:` address, embedded when the question was asked.
    */

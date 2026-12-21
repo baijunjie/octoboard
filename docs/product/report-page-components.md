@@ -147,6 +147,19 @@ or images in the Questions card (see "Images" in `docs/product/questions-card.md
 titled with the image's description, or a generic name where it has none. The image starts fitted to the view; zoom and pan follow
 `docs/product/zooming-images-in-the-file-viewer.md`, and start over for each image shown.
 
+Below the title, the header shows the snapshot's format, original pixel dimensions and data size when available.
+These details follow the current image and stay the same as the user zooms. A full-width groove separates the
+header from the image.
+
+For a file attached to a report or question, the header also shows the path the daemon resolved when it read the
+file. **Copy path** copies the path as shown, including any `~` for the home directory. In the desktop application's
+local window, **File manager** reveals the file and **Default application** opens it unless the system could launch
+it. These actions use the file currently at that path, subject to the checks in "File paths" in
+`docs/product/terminal-links.md`. The dialog keeps showing the saved snapshot even if the file changes or disappears.
+
+An image with no recorded source has no path or file actions. This includes images embedded directly as data URLs,
+older snapshots without a recorded path and attachments whose resolved path cannot be represented as Unicode.
+
 Where the image is one of several, the dialog **steps through them** as the file viewer steps through files (see
 "Moving between files" in `docs/product/file-viewer.md`): **Previous image** and **Next image** at the leading side of
 its header, and the **Left** and **Right** arrow keys, mirrored under a right-to-left language and held back in the same

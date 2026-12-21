@@ -1,5 +1,6 @@
 import GithubSlugger, { slug as githubSlug } from "github-slugger";
 
+import type { ImageOrigin } from "../../protocol";
 import { classNamesOf, codeChild, fenceOf, textOf as hastText } from "./documentNodes";
 import { RENDER_BUDGETS } from "../code/budgets";
 import type { EmbeddedImage } from "./EmbeddedImagePreview";
@@ -8,6 +9,7 @@ import { isDataImage, resolveProjectAddress } from "./projectAddress";
 /** The Markdown syntax tree as far as these plugins read it. */
 interface MdNode {
   type: string;
+  identifier?: string;
   lang?: string | null;
   url?: string | null;
   value?: string;
@@ -76,6 +78,9 @@ export function prepareMarkdown(source: string) {
         if (node.type === "inlineMath" && (sliceOf(source, node)?.startsWith("$$") ?? false)) {
           mark(node, { dataDisplay: true });
         }
+        // Two files with identical bytes can have different origins. Keep the reference
+        // identifier, never the path, through the Markdown-to-HTML conversion.
+        if (node.type === "imageReference" && node.identifier) mark(node, { dataImageLabel: node.identifier });
         node.children?.forEach(visit);
       };
       visit(tree);
@@ -179,7 +184,7 @@ export function headingIds() {
  * shared by every image) and the image's place in it (`dataImageIndex`) on each of them, so the image dialog can step
  * through them. Runs after the sanitizer, whose output is what is drawn.
  */
-export function collectDataImages() {
+export function collectDataImages(sources?: Record<string, ImageOrigin>) {
   return (tree: HastNode) => {
     const found: EmbeddedImage[] = [];
     const visit = (node: HastNode) => {
@@ -188,7 +193,9 @@ export function collectDataImages() {
         const alt = node.properties?.alt;
         if (typeof src === "string" && isDataImage(src)) {
           node.properties = { ...node.properties, dataImageIndex: found.length, dataImageSequence: found };
-          found.push({ url: src, alt: typeof alt === "string" ? alt : undefined });
+          const label = node.properties.dataImageLabel;
+          const source = sources && typeof label === "string" && Object.hasOwn(sources, label) ? sources[label] : undefined;
+          found.push({ url: src, source, alt: typeof alt === "string" ? alt : undefined });
         }
       }
       node.children?.forEach(visit);

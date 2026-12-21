@@ -13,7 +13,7 @@ import { isDataImage } from "../viewer/markdown/projectAddress";
 export function QuestionImages({ images }: { images: readonly QuestionImage[] }): React.ReactElement | null {
   if (images.length === 0) return null;
   // Only an embedded image is drawn, so only those are in the dialog's sequence, in the question's order.
-  const embedded = images.filter((image) => isDataImage(image.url)).map((image) => ({ url: image.url, alt: image.description }));
+  const embedded = images.filter((image) => isDataImage(image.url)).map((image) => ({ url: image.url, alt: image.description, source: image.source }));
   return (
     <ul
       className="flex flex-wrap gap-3 py-1"

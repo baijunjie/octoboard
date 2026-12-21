@@ -13,10 +13,14 @@ export const markdownHtmlSchema: Options = {
   },
 };
 
-/** The schema for an `untrusted` document, which has no raw HTML: the one thing it adds is that an image's `src` may be
+/** The schema for an `untrusted` document, which has no raw HTML: an image may keep its reference label and its `src` may be
  * a `data:` address (the renderer then draws no other, `urlTransform` and `DocumentImage` see to that). */
 export const untrustedMarkdownSchema: Options = {
   ...markdownHtmlSchema,
+  attributes: {
+    ...markdownHtmlSchema.attributes,
+    img: [...(markdownHtmlSchema.attributes?.img ?? []), "dataImageLabel"],
+  },
   protocols: { ...markdownHtmlSchema.protocols, src: [...(markdownHtmlSchema.protocols?.src ?? []), "data"] },
 };
 

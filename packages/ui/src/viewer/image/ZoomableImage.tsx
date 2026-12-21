@@ -43,7 +43,7 @@ type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number 
  * `scrollLeft` as left-to-right layouts report it. Its own bar takes the trailing corner of the window's direction.
  * `onError` is the image's decode failure, which the caller shows in its place.
  */
-export function ZoomableImage({ url, name, onError }: { url: string; name: string; onError: () => void }): React.ReactElement {
+export function ZoomableImage({ url, name, onError, onNaturalSize }: { url: string; name: string; onError: () => void; onNaturalSize?: (size: Size) => void }): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
   const host = useHost();
@@ -320,7 +320,11 @@ export function ZoomableImage({ url, name, onError }: { url: string; name: strin
           onLoad={(event) => {
             const { naturalWidth, naturalHeight } = event.currentTarget;
             // An image with no size of its own (an SVG with only a `viewBox`) stays fitted by the browser, unzoomed.
-            if (naturalWidth > 0 && naturalHeight > 0) setNatural({ width: naturalWidth, height: naturalHeight });
+            if (naturalWidth > 0 && naturalHeight > 0) {
+              const size = { width: naturalWidth, height: naturalHeight };
+              setNatural(size);
+              onNaturalSize?.(size);
+            }
           }}
           style={natural ? { width: natural.width * scale, height: natural.height * scale } : undefined}
           className={

@@ -111,13 +111,15 @@ readable to it than they are in that session's panel.
   `show_page` returned it), `created_at` (milliseconds since the epoch), `content_bytes` (the size of its content as
   JSON, in bytes) and `title` (the page's `title`; `null` when it has none). The content itself is left out.
 - With `page`, a page's id, it answers with that one page in full: `page`, `created_at`, `title`, `content` (the page
-  as stored, including its title, component tree and embedded images) and `submission` (what a page
+  with its title, component tree and embedded images) and `submission` (what a page
   stored with a form was submitted with, `null` for every other page; see "Pages stored with a form" in
   `docs/product/report-page-components.md`). An id that is not one of the caller's pages — another
   session's included — is refused, the same way as an id that names no page, so the answer does not reveal that the
   page exists.
 
-It is how a session finds the id of an earlier page, and builds on what an earlier page showed.
+Both `content` and its byte count exclude the file origins the image dialog uses. Pushing the returned Markdown
+again keeps the snapshots but gives them no file actions. To associate a new page's images with their files, attach
+the files again (see "Local image files" in `docs/product/report-page-components.md`).
 
 ## Withdrawing pages
 

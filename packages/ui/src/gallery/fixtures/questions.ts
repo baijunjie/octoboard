@@ -94,7 +94,10 @@ const illustrationSet = questionSetOf(
     images: {
       illustration: [
         sketch("Outline illustration", "#4f7cff", "#ffd166", 480, 300),
-        sketch("Filled illustration", "#2a9d8f", "#e9c46a", 300, 300),
+        {
+          ...sketch("Filled illustration", "#2a9d8f", "#e9c46a", 300, 300),
+          source: { path: `${project.path}/art/filled.svg`, project: project.id, launchable: false },
+        },
         sketch("Photograph of an empty folder in warm light, wide crop", "#8d5a97", "#f4a261", 640, 240),
       ],
     },
@@ -305,7 +308,8 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A question with several pictures, one opened",
     description:
-      "The first question is a short question: its text is the page heading, followed by its muted description, then three pictures of different shapes, then its options. The pictures are in dark gray tiles of one size with a one-line caption under each (the third is too long and fades out at the end, its full text in a tooltip on hover or focus); a tile is a button named by its caption. The second is pressed: the image dialog lies over the card showing the picture with its zoom and pan as in the file viewer, titled by the caption, with Previous and Next buttons beside its name (both enabled, since the picture has one on each side), and Left and Right step through the three as the file viewer steps through files; the first and the last disable their end. Close it to see the tiles under it.",
+      "The first question is a short question: its text is the page heading, followed by its muted description, then three pictures of different shapes, then its options. The pictures are in dark gray tiles of one size with a one-line caption under each (the third is too long and fades out at the end, its full text in a tooltip on hover or focus); a tile is a button named by its caption. The second is pressed: the image dialog lies over the card showing the picture with its zoom and pan as in the file viewer, titled by the caption, with Previous and Next buttons beside its name (both enabled, since the picture has one on each side), and Left and Right step through the three as the file viewer steps through files; the first and the last disable their end. Only the second picture shows a source path and actions to copy the path, reveal the file and open it. The format, dimensions and size follow the picture on every step. Close the dialog to see the tiles under it.",
+    hostActions: true,
     state: stateOf([illustrationSession]),
     questionSets: [illustrationSet],
     preferences: NO_PANELS,

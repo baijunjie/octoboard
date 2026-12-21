@@ -551,12 +551,14 @@ fn embed(
     for (name, requests) in requests {
         let mut images = Vec::with_capacity(requests.len());
         for (at, request) in requests.into_iter().enumerate() {
-            let url = source
-                .read(&request.file, remaining / 4 * 3)
-                .with_context(|| {
-                    format!("question `{name}`, images[{at}].file (`{}`)", request.file)
-                })?;
+            let (url, origin) =
+                source
+                    .read(&request.file, remaining / 4 * 3)
+                    .with_context(|| {
+                        format!("question `{name}`, images[{at}].file (`{}`)", request.file)
+                    })?;
             let image = QuestionImage {
+                source: origin,
                 url,
                 description: request.description,
             };

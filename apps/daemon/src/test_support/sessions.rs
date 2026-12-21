@@ -223,6 +223,7 @@ pub(crate) fn test_page_content(text: &str) -> PageContent {
         title: None,
         body: vec![Component::Markdown {
             component: Markdown {
+                image_sources: None,
                 text: text.to_string(),
                 visible_when: None,
             },
