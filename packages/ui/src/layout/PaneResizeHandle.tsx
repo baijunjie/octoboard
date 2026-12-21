@@ -53,12 +53,13 @@ export function PaneResizeHandle({
   label: ownLabel,
   region,
   floating = false,
-  besideMaximizedPanel = false,
+  betweenCards = false,
 }: {
   side: PaneSide;
   /** Positioned inside a floating pane so its hit area moves with the resized edge. */
   floating?: boolean;
-  besideMaximizedPanel?: boolean;
+  /** Centres the docked grip in the shared gap when a card sits on each side. */
+  betweenCards?: boolean;
   paneWidth: PaneWidth;
   /** The handle's accessible name, when the caller has a better one than the side's. */
   label?: string;
@@ -72,7 +73,7 @@ export function PaneResizeHandle({
   let gripInlineOffset: React.CSSProperties["insetInlineStart"];
   if (side === "aside") {
     // The docked hit area ends at the card's edge. Align its painted grip with the gap's midpoint.
-    gripInlineOffset = besideMaximizedPanel && !floating
+    gripInlineOffset = betweenCards && !floating
       ? `calc(${HIT_WIDTH.aside / 2}px - var(--panel-stack-gap) / 2)`
       : floating ? -1 : 2;
   }

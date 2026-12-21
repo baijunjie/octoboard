@@ -184,21 +184,23 @@ has no toggle in the top bar, takes no place in the pane's stacks and is never m
 view or a page (Remote devices, Scheduled tasks) stands in the conversation view's place, neither the card nor its
 banner shows. The card returns expanded or collapsed as the user left it.
 
-**It floats at the top of the conversation view**, over the older output of its top rows, **8 px** in from its top and
-sides (**4 px** at 768 px and below), so that its top edge lines up with the panel cards' (see "The panel cards" in
-`docs/product/right-pane-panels.md`), whose look it has. The card leaves the conversation view at its usual size. By default
-the newest output, the conversation view's input and the message composer stay visible beneath it.
+**It floats at the top of the conversation view**, over the older output of its top rows, with an **8 px** inset at
+the top and outer sides (**4 px** at 768 px and below). The side next to a docked panel uses the panel stack's
+**10 px** gap between cards. The card shares the panel cards' look and lines up with their top edge (see "The panel
+cards" in `docs/product/right-pane-panels.md`). The card leaves the conversation view at its usual size.
 
 - **It comes first among the notices over the conversation view's top**: the banner of standing notices, the upload
   notice and the queue line stack below it, centred, and it does not make way for them (see
   `docs/product/standing-session-notices.md`, "The upload notice" in
   `docs/product/dropping-files-onto-a-terminal.md` and "The queue line" in `docs/product/composer-queue.md`).
-- **Automatic height** follows the page shown. The card and the notices below it share up to about **60%** of the
-  terminal's height. A longer page scrolls inside the card while the header and footer stay in place.
+- **Automatic height** fits the question shown, usually the first one when the card opens, and adjusts as the user
+  pages through the set. The card leaves room for the notices and terminal input below it and stays above the message
+  composer. When the question needs more space than is available, its content scrolls inside the card while the header
+  and footer stay in place.
 - **Drag the bottom edge** up or down to set a height that holds across pages. The grip can reach the bottom of the
-  window, over the message composer. At maximum height the card leaves the same inset below as above (**8 px**, or
-  **4 px** at 768 px and below), unless the notices below it need more room. With the grip focused, Up and Down move
-  it **16 px** at a time (**64 px** with Shift). Home and End take it to the minimum and maximum heights.
+  window, over the message composer. At maximum height the card leaves **10 px** below it above 768 px and **4 px**
+  at 768 px and below. The notices below it can require a larger gap. With the grip focused, Up and Down move it
+  **16 px** at a time (**64 px** with Shift). Home and End take it to the minimum and maximum heights.
   The minimum keeps the header, a few lines of the page and the footer visible even when that takes more than the
   automatic share in a short window.
 - **Double-click the grip** to restore automatic height. A reopened card and a new question set also start at automatic

@@ -19,10 +19,11 @@ export const QUESTIONS_CARD_ID = "questions-card";
 /**
  * The Questions card: the questions of the selected session's pending set, one to a page (`QuestionsPanel`, which has the
  * header), in the panels' card look, floating over the top of the conversation view's terminal, over its older output,
- * `--peek-gap` in from its edges. It is not a panel of the right pane's stack. The caller hands it to the terminal
+ * with the floating card inset and the stack gap beside a docked panel. The caller hands it to the terminal
  * (`TerminalPane`'s `questionsCard`), which draws it first in its top notice slot, `--peek-gap` below the terminal's
- * top like the panel cards. By default the page and the bars below it share 60% of the terminal. A manual height
- * can cover the composer too, keeping the same inset at both ends unless the bars need more space.
+ * top like the panel cards. The card fits the shown question while leaving space for the bars and the terminal input
+ * below it. A manual height can cover the composer too, leaving a bottom gap for the resize grip and space for any
+ * bars below the card.
  *
  * The header's Close collapses the card into the terminal's banner (`QuestionsBanner`), which expands it again; the set
  * is not dismissed, and the drafts are kept. The card is the F6 region `questions`, as the banner is while it stands in
@@ -33,6 +34,7 @@ export function QuestionsCard({
   area,
   session,
   setId,
+  besideDockedPanel = false,
   onCollapse,
   focusTerminal,
   onViewFile,
@@ -43,6 +45,8 @@ export function QuestionsCard({
   /** The selected session and the id of its pending set, which the card shows. */
   session: Session;
   setId: string;
+  /** The adjacent docked card shares the panel stack's gap with this one. */
+  besideDockedPanel?: boolean;
   onCollapse: () => void;
   focusTerminal: () => void;
   /** Shows a file in the window's file viewer (an attachment of a written answer opens there). */
@@ -65,11 +69,13 @@ export function QuestionsCard({
     const measure = () => {
       const rect = card.getBoundingClientRect();
       const value = Math.round(rect.height);
-      const min = Math.ceil(parseFloat(getComputedStyle(card).minHeight) || 0);
+      const style = getComputedStyle(card);
+      const min = Math.ceil(parseFloat(style.minHeight) || 0);
       const bars = slot.getBoundingClientRect().height - rect.height;
       const box = bounds.getBoundingClientRect();
       const available = box.bottom - rect.top;
-      const max = Math.max(min, Math.floor(available - Math.max(rect.top - box.top, bars)));
+      const bottomGap = parseFloat(style.getPropertyValue("--questions-bottom-gap")) || rect.top - box.top;
+      const max = Math.max(min, Math.floor(available - Math.max(bottomGap, bars)));
       setSize((old) => old.value === value && old.min === min && old.max === max && old.available === available ? old : { value, min, max, available });
     };
     measure();
@@ -100,7 +106,7 @@ export function QuestionsCard({
         data-region="questions"
         role="region"
         aria-label={t("panel.questions.name")}
-        className="control-fills pointer-events-auto relative flex min-h-[calc(var(--pane-header-height-floating)+8rem)] w-[calc(100%-2*var(--peek-gap))] min-w-0 flex-col rounded-xl after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-2 after:ring-inset after:ring-focus after:opacity-0 has-[[data-questions-root][data-focus-visible]]:after:opacity-100"
+        className={`control-fills pointer-events-auto relative ms-(--peek-gap) flex min-h-[calc(var(--pane-header-height-floating)+8rem)] min-w-0 flex-col self-stretch rounded-xl [--questions-bottom-gap:var(--panel-stack-gap)] max-tablet:[--questions-bottom-gap:var(--peek-gap)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-2 after:ring-inset after:ring-focus after:opacity-0 has-[[data-questions-root][data-focus-visible]]:after:opacity-100 ${besideDockedPanel ? "me-(--panel-stack-gap)" : "me-(--peek-gap)"}`}
       >
         <div className={`flex min-h-0 flex-auto flex-col ${PANEL_CARD_CLASS}`}>
           <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: noop, onClose: onCollapse, closeLabel: t("questions.collapse"), CloseIcon: ChevronUp }}>

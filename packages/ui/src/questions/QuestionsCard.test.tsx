@@ -94,11 +94,13 @@ it("draws no flash without a token, and plays it again for a new one", () => {
   expect(flash()).toBeNull();
 });
 
-function sizedCard(bars = 0, inset = 8) {
+function sizedCard(bars = 0, { narrow = false } = {}) {
   const { area, card, render } = mount();
   const element = card();
   const slot = element.parentElement!;
+  const inset = narrow ? 4 : 8;
   element.style.minHeight = "168px";
+  element.style.setProperty("--questions-bottom-gap", narrow ? "4px" : "10px");
   const height = () => parseFloat(element.style.height) || 300;
   element.getBoundingClientRect = () => new DOMRect(0, 40 + inset, 500, height());
   slot.getBoundingClientRect = () => new DOMRect(0, 40 + inset, 500, height() + bars);
@@ -109,18 +111,18 @@ function sizedCard(bars = 0, inset = 8) {
   return { element, grip, key, area, render };
 }
 
-it("sizes from the displayed page, reaches the bottom of the conversation and resets to automatic height", () => {
-  const { element, grip, key } = sizedCard();
+it("sizes from the displayed page, stops 10 px above the conversation bottom and resets to automatic height", () => {
+  const { area, element, grip, key } = sizedCard();
   expect(grip.getAttribute("aria-orientation")).toBe("horizontal");
   expect(grip.getAttribute("aria-valuenow")).toBe("300");
   expect(element.style.height).toBe("");
   key("ArrowDown");
   expect(element.style.height).toBe("316px");
   key("End");
-  expect(element.style.height).toBe("704px");
+  expect(area.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom).toBe(10);
   expect(grip.getAttribute("aria-valuenow")).toBe(grip.getAttribute("aria-valuemax"));
   key("ArrowDown");
-  expect(element.style.height).toBe("704px");
+  expect(element.style.height).toBe("702px");
   key("Home");
   expect(element.style.height).toBe("168px");
   key("ArrowUp");
@@ -146,7 +148,7 @@ function dragGrip(grip: HTMLElement, from: number, to: number) {
 
 it("snaps to the bottom on the last pointer pixel in a narrow window, but lets the user drag back up", () => {
   fakeTimers();
-  const { element, grip } = sizedCard(0, 4);
+  const { element, grip } = sizedCard(0, { narrow: true });
   const pointer = gripPointer(grip);
   act(() => void pointer("pointerdown", 349));
   for (const y of [758, 759]) {
@@ -159,24 +161,27 @@ it("snaps to the bottom on the last pointer pixel in a narrow window, but lets t
   expect(element.style.height).toBe("710px");
 });
 
-it("follows a vertical drag and leaves the notices below the card in view", () => {
-  const { element, grip } = sizedCard(64);
+it.each([
+  { bars: 0, bottomGap: 10 },
+  { bars: 64, bottomGap: 64 },
+])("follows a vertical drag and stops $bottomGap px from the bottom with $bars px of notices", ({ bars, bottomGap }) => {
+  const { area, element, grip } = sizedCard(bars);
   dragGrip(grip, 353, 453);
   expect(element.style.height).toBe("400px");
   dragGrip(grip, 453, 900);
-  expect(element.style.height).toBe("648px");
+  expect(area.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom).toBe(bottomGap);
 });
 
 it("keeps the grip reachable when the conversation area gets shorter", () => {
   const { element, grip, key, area, render } = sizedCard();
   key("End");
-  expect(element.style.height).toBe("704px");
+  expect(element.style.height).toBe("702px");
   area.getBoundingClientRect = () => new DOMRect(0, 40, 500, 510);
   render({});
-  expect(element.style.height).toBe("494px");
-  expect(grip.getAttribute("aria-valuenow")).toBe("494");
+  expect(element.style.height).toBe("492px");
+  expect(grip.getAttribute("aria-valuenow")).toBe("492");
   key("ArrowUp");
-  expect(element.style.height).toBe("478px");
+  expect(element.style.height).toBe("476px");
 });
 
 it("keeps a manual height while showing the same set and starts a replacement at automatic height", () => {
@@ -188,10 +193,10 @@ it("keeps a manual height while showing the same set and starts a replacement at
   expect(element.style.height).toBe("");
 });
 
-it("uses the narrower panel inset at both edges on a small screen", () => {
-  const { element, key } = sizedCard(0, 4);
+it("stops 4 px above the conversation bottom on a small screen", () => {
+  const { area, element, key } = sizedCard(0, { narrow: true });
   key("End");
-  expect(element.style.height).toBe("712px");
+  expect(area.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom).toBe(4);
 });
 
 it.each(["terminal", "composer"])("keeps the chosen height when focusing and typing in the covered %s", (name) => {
@@ -203,7 +208,7 @@ it.each(["terminal", "composer"])("keeps the chosen height when focusing and typ
   key("End");
   act(() => editor.focus());
   expect(document.activeElement).toBe(editor);
-  expect(element.style.height).toBe("704px");
+  expect(element.style.height).toBe("702px");
   act(() => void editor.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })));
-  expect(element.style.height).toBe("704px");
+  expect(element.style.height).toBe("702px");
 });

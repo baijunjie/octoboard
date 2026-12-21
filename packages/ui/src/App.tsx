@@ -1073,7 +1073,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                           behindArchive={archiveOpen}
                           composerOn={composerOn}
                           questionsCard={questionsCardShown && selectedSession && questionSet !== undefined ? (
-                            <QuestionsCard area={agentAreaRef} session={selectedSession} setId={questionSet} flash={panelFlashes.questions} onCollapse={collapseQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
+                            <QuestionsCard area={agentAreaRef} session={selectedSession} setId={questionSet} besideDockedPanel={asideDocked} flash={panelFlashes.questions} onCollapse={collapseQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
                           ) : undefined}
                           questionsBanner={questionsOnScreen && !questionsOpen && selectedSession && questionSet !== undefined ? (
                             <QuestionsBanner session={selectedSession} setId={questionSet} onShow={showQuestions} />
@@ -1135,7 +1135,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                     <>
                       {/* First among what goes away with the pane, so focus on its handle is still found. */}
                       <HandoffOnUnmount from="[role=separator][data-pane=aside]" to={focusTerminal} />
-                      <PaneResizeHandle side="aside" paneWidth={asideWidth} besideMaximizedPanel={covered} region={panelRegion(stackedPanels[0] as PanelKind)} />
+                      <PaneResizeHandle side="aside" paneWidth={asideWidth} betweenCards={covered || questionsCardShown} region={panelRegion(stackedPanels[0] as PanelKind)} />
                     </>
                   )}
                 </HiddenWhile>

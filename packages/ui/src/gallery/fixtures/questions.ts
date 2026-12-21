@@ -49,7 +49,7 @@ const retryQuestions: QuestionSpec[] = [
 const retrySession = sessionOf("s-q-retry", console_.id, project.id, "Choose the retry strategy", "idle");
 const retrySet = questionSetOf("qs-retry", retrySession.id, questionSetContent(retryQuestions));
 
-// One question with ten options, each with a description: a page taller than the card's cap at any usual window height.
+// One question with ten options, each with a description, to show scrolling when the terminal is shorter than the page.
 const longSession = sessionOf("s-q-long", console_.id, project.id, "Choose the rollout regions", "idle");
 const longSet = questionSetOf(
   "qs-long",
@@ -280,7 +280,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "The Questions card over the top of the terminal",
     description:
-      "The agent's questions came in while this session was open, so the Questions card floats over the top of the conversation view's terminal, over its older output, inset from the terminal's edges, while the newest output and the message composer stay in view and usable beneath it. The card is as tall as its page needs (a shorter window shows it capped, as the next scenario does). The header shows the name, the position (1 / 3) with no arrows, and Collapse questions; there is no Questions toggle in the top bar, and the card is not a panel, so the other panels open beside it as usual. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; the recommended retry strategy is selected from the start, with its badge and an optional note field below the options. Go to the next page to see 5 attempts selected even though it comes second. Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. The card is on the sidebar's colour, as every panel card is; the radios keep their outline on it in both themes.",
+      "The Questions card floats at the top of the conversation view, inset from the terminal's edges. It opens at the first page's content height when space allows, with the composer usable below the terminal. The header shows the name, the position (1 / 3) with no arrows, and Collapse questions; there is no Questions toggle in the top bar, and the card is not a panel, so the other panels open beside it as usual. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; the recommended retry strategy is selected from the start, with its badge and an optional note field below the options. Go to the next page to see 5 attempts selected even though it comes second. Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. The card is on the sidebar's colour, as every panel card is; the radios keep their outline on it in both themes.",
     state: stateOf([retrySession]),
     questionSets: [retrySet],
     preferences: WITH_COMPOSER,
@@ -292,7 +292,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A long page scrolling inside the card",
     description:
-      "By default the card grows to about 60% of the terminal's height, leaving the newest output and the composer visible. Scroll through all ten options and check the edge fades, scrollbar and fixed header and footer. Drag the grip on the bottom edge down over the composer to the bottom of the window. Check that the top and bottom gaps match and that moving focus into the card keeps its height. Drag the grip back up. With the grip focused, try Up and Down to resize, Home for the minimum height and End for the maximum. Double-click the grip to restore automatic sizing.",
+      "Choose a short preview height to see the card fit within the terminal while the composer stays visible. Scroll through all ten options and check the edge fades, scrollbar and fixed header and footer. Drag the bottom grip down over the composer. At maximum height the card leaves 10 px below it, or 4 px at 768 px and narrower. Check that moving focus into the card keeps its height. Drag the grip back up. With the grip focused, try Up and Down to resize, Home for the minimum height and End for the maximum. Double-click the grip to restore automatic sizing.",
     state: stateOf([longSession]),
     questionSets: [longSet],
     preferences: WITH_COMPOSER,
@@ -407,7 +407,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "The Questions card with the other top bars stacked below it",
     description:
-      "The card starts level with the panel cards. A standing notice with a dismiss button and the message queue line sit below it. By default the three share up to about 60% of the terminal's height. Only the card shrinks and scrolls. Drag its bottom grip as far down as it goes and check that both bars stay visible at their full height. Dismiss the notice to move the queue line up under the card.",
+      "The card starts level with the panel cards. A standing notice with a dismiss button and the message queue line sit below it. At a short preview height, the card's content scrolls to leave space for both bars. Drag its bottom grip as far down as it goes and check that both bars stay visible at their full height. Dismiss the notice to move the queue line up under the card.",
     state: stateOf([noticeSession], { messageQueues: { [noticeSession.id]: [queuedMessage({ id: "q-notice-1", text: "Then regenerate the lockfile." }), queuedMessage({ id: "q-notice-2", text: "Run the test suite afterwards.", mode: "manual" })] } }),
     questionSets: [noticeSet],
     preferences: { ...NO_PANELS, sessionComposer: false },
@@ -432,7 +432,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A console session's Questions card beside its Report panel",
     description:
-      "A console session asks: the Questions card floats over the top of its conversation view's terminal, and the Report panel, the only panel a console session has, is open beside it with its page readable (at 768px and narrower it floats as one card over the area, which the card then sits beneath).",
+      "In a wide window, the Questions card and the docked Report card start at the same height, with a 10 px gap between them. At 768 px and narrower, the Report card floats over the conversation area and covers the Questions card.",
     state: stateOf([hub], { pages: { [hub.id]: [pageOf("p-q-hub", hub.id, markdownContent("Two sessions finished since the last report.", "Release status"), 20)] } }),
     questionSets: [hubSet],
     steps: [(ui) => ui.press(ui.session(hub.title)), (ui) => ui.showPanel("report")],

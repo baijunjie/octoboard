@@ -75,6 +75,9 @@ export function TerminalNoticeBar({
 /** Where the notice bars float over a terminal: along its bottom edge, or its top where they must keep the last rows clear, centred. The slot stays
  * mounted while the bars come and go, and lets pointer events through to the terminal around them. */
 export function TerminalNoticeSlot({ edge = "bottom", cardFirst = false, children }: { edge?: "top" | "bottom"; cardFirst?: boolean; children?: React.ReactNode }): React.ReactElement {
-  // A column, so that bars sharing the slot (a standing notice above the uploads of dropped files) stack, centred.
-  return <div className={`pointer-events-none absolute inset-x-0 flex flex-col items-center ${cardFirst ? "gap-(--panel-stack-gap)" : "gap-2"} ${edge === "top" ? (cardFirst ? "top-(--peek-gap) max-h-[calc(60%-var(--peek-gap))] has-[[data-card-resized]]:max-h-none z-2" : "top-4 max-h-[calc(60%-1rem)]") : "bottom-4"}`}>{children}</div>;
+  // The expanded card fits its page within the slot, leaving room for the terminal's bottom padding and input row.
+  const top = cardFirst
+    ? "top-(--peek-gap) max-h-[calc(100%-var(--peek-gap)-4rem)] has-[[data-card-resized]]:max-h-none z-2"
+    : "top-4 max-h-[calc(60%-1rem)]";
+  return <div className={`pointer-events-none absolute inset-x-0 flex flex-col items-center ${cardFirst ? "gap-(--panel-stack-gap)" : "gap-2"} ${edge === "top" ? top : "bottom-4"}`}>{children}</div>;
 }
