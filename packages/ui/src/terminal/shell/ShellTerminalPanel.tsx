@@ -23,7 +23,7 @@ import { ConfirmDialog } from "../../components/dialog/ConfirmDialog";
 import { dialogAround } from "../../components/dialog/dialogElement";
 import { RenameDialog } from "../../components/dialog/RenameDialog";
 import { isolate } from "../../i18n/isolate";
-import { Message, useT } from "../../i18n/react";
+import { Message, useCurrentLanguage, useT } from "../../i18n/react";
 import type { ShellTerminal } from "../../protocol";
 import { useDaemon } from "../../store";
 import { useHostPaths } from "../../components/hooks/useHostPaths";
@@ -68,6 +68,7 @@ export function ShellTerminalPanel({
   onViewFile?: (file: ViewedFile, returnFocus?: () => boolean) => void;
 }): React.ReactElement {
   const t = useT();
+  const language = useCurrentLanguage();
   const daemon = useDaemon();
   const { style } = useHostPaths();
   const [fadesIn] = useState(switching);
@@ -260,7 +261,12 @@ export function ShellTerminalPanel({
           onSelectionChange={(key) => select(String(key))}
           className="flex flex-none flex-col gap-0"
         >
-          <PanelHeader title={t("panel.terminal.name")} />
+          <PanelHeader
+            title={t("panel.terminal.name")}
+            titleMark={terminals.length > 0 && (
+              <span className="shrink-0 text-base font-semibold text-app-muted tabular-nums">({terminals.length.toLocaleString(language)})</span>
+            )}
+          />
           {/* No start inset, by the user's decision: the list's 6px padding alone places the first tab, 6px from the
               card's edge as from the row's top. The end keeps the pane inset, less the controls' own 6px, so New
               terminal and the actions menu line up with the title bar's buttons. */}

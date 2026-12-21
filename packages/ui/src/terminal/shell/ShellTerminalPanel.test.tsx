@@ -114,6 +114,7 @@ function mount(terminals: ShellTerminal[], { holdCreate, eventFirst = true, fram
     request,
     store,
     tabs,
+    heading: () => container.querySelector("h2")!.parentElement!.textContent,
     lateEvent: broadcast,
     shown: () => container.querySelector("[data-shown=true]")?.getAttribute("data-view"),
   };
@@ -129,6 +130,15 @@ it("keeps the New terminal button and its focus when another client adds or remo
     expect(document.activeElement).toBe(button);
     expect(button.hasAttribute("data-region-landing")).toBe(terminals.length === 0);
   }
+});
+
+it("counts open project tabs including exited shells until each tab is removed, hiding zero", () => {
+  const panel = mount([shell("a", 1, { state: "exited" }), shell("b", 2), shell("other", 3, { project_id: "other" }), shell("home", 4, { project_id: null, console_id: "c" })]);
+  expect(panel.heading()).toBe("Terminal(2)");
+  remove(panel, "b");
+  expect(panel.heading()).toBe("Terminal(1)");
+  remove(panel, "a");
+  expect(panel.heading()).toBe("Terminal");
 });
 
 it("lists the project's terminals oldest first, shows the newest, and names the box of terminals as that tab's panel", () => {
@@ -151,6 +161,7 @@ it("holds a console's terminals alone, started with the console and no place, an
   const consoleShell = (id: string, created: number) => shell(id, created, { project_id: null, console_id: "c", cwd: "/home/user" });
   const panel = mount([consoleShell("c1", 1), shell("p1", 2), shell("other-console", 3, { project_id: null, console_id: "other" })], { scope: CONSOLE });
   expect(panel.tabs().map((tab) => tab.textContent)).toEqual(["shell c1"]);
+  expect(panel.heading()).toBe("Terminal(1)");
   expect(panel.shown()).toBe("c1");
   setGitModeWorktree("c", "w-side");
   await act(async () => {
@@ -159,6 +170,7 @@ it("holds a console's terminals alone, started with the console and no place, an
   expect(panel.request).toHaveBeenCalledWith({ type: "create_shell_terminal", console: "c" });
   expect(panel.shown()).toBe("new");
   expect(panel.tabs().map((tab) => tab.textContent)).toEqual(["shell c1", "newer"]);
+  expect(panel.heading()).toBe("Terminal(2)");
 });
 
 it("shows a console's empty state with the home folder line, and a project's with its own", () => {
