@@ -299,6 +299,14 @@ export function usePaneLayout({
     ownerOrder,
     reportSessionId,
     watchedReportSession,
+    revealReport: (owner: OwnerKind) => {
+      if (asideFloats) {
+        if (floating.kind !== "report") openFloating(owner, "report");
+      } else if (asideOverlay) {
+        setPeekKind("report");
+        panes.asidePeek.reveal(true);
+      }
+    },
     availableKinds,
     asideFloats,
     asideOverlay,

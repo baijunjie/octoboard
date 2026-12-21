@@ -11,8 +11,7 @@ import { useDaemonStore } from "../store";
  * - The agent pushing a page, or revising one's content, in the session the pane follows (`reportSession`) maximizes its
  *   Report panel, opening it first when the user closed it. Only live arrivals count (`State.pageArrivals`): the pages
  *   listed as the window opens or after a reconnect, and what a session got while it was not the one followed, maximize
- *   nothing, as a rise is only noticed while the same session stays followed. At tablet width and below, where nothing
- *   maximizes, this changes only the remembered stack: the panel is not floated by it.
+ *   nothing, as a rise is only noticed while the same session stays followed. Where panels float, reveal the report immediately.
  * - A new question set arriving for the selected session, while its card is on screen, restores a maximized panel once, as
  *   the card floats over the terminal the panel covers. Maximizing again afterwards simply covers the card; selecting the
  *   session again, or the card coming back from the archive view or a page, restores nothing.
@@ -22,6 +21,7 @@ export function useMaximizedPanelTakeover({
   ownerOrder,
   panelStacks,
   setPanelStack,
+  revealReport,
   reportSession,
   selectedSessionId,
   questionSet,
@@ -32,6 +32,7 @@ export function useMaximizedPanelTakeover({
   panelStacks: PanelStacks;
   setPanelStack: (owner: OwnerKind, stack: PanelStack, options?: { persist?: boolean }) => void;
   /** The session whose pages the pane follows, with or without pages yet (`useProjectReportSession`). */
+  revealReport: (owner: OwnerKind) => void;
   reportSession: string | undefined;
   selectedSessionId: string | undefined;
   /** The selected session's offered question set (`questions/offeredQuestionSet.ts`). */
@@ -43,6 +44,7 @@ export function useMaximizedPanelTakeover({
   const heard = useRef<{ session: string; arrivals: number } | undefined>(undefined);
   const maximizeReport = useStableHandler((kind: OwnerKind) => {
     setPanelStack(kind, { ...openPanel(panelStacks[kind], "report" satisfies PanelKind, ownerOrder), maximized: "report" });
+    revealReport(kind);
   });
   useEffect(() => {
     const before = heard.current;

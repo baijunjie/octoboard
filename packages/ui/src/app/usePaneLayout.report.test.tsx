@@ -54,7 +54,7 @@ function mount({ session = plain(), owner = "p", floats = false, project = ["fil
     });
     useMaximizedPanelTakeover({
       ownerKind: layout.ownerKind, ownerOrder: layout.ownerOrder, panelStacks: layout.panelStacks, setPanelStack: layout.setPanelStack,
-      reportSession: layout.watchedReportSession, selectedSessionId: selected?.id, questionSet: layout.questionSet,
+      revealReport: layout.revealReport, reportSession: layout.watchedReportSession, selectedSessionId: selected?.id, questionSet: layout.questionSet,
       questionsCardShown: screen.cardOnScreen && layout.questionsOpen,
     });
     return null;
@@ -192,13 +192,13 @@ it("restores nothing when a session that already asks is selected again, nor whi
   expect(test.layout().covered).toBe(true);
 });
 
-it("changes only the remembered stack at 768px and narrower, floating nothing", () => {
+it("floats a revised report at 768px and narrower and remembers maximization for docking", () => {
   closedReportsPreference.set(["s"]);
   const test = mount({ floats: true });
   test.list("s", page("s", "pg"));
-  const floating = test.layout().floating.kind;
+  act(() => test.layout().floating.close());
   test.revise(page("s", "pg", 2));
-  expect(test.layout().floating.kind).toBe(floating);
+  expect(test.layout().floating.kind).toBe("report");
   expect(test.layout().covered).toBe(false);
   expect(closedReportsPreference.get()).not.toContain("s");
   expect(stacksPreference.get().project.maximized).toBe("report");

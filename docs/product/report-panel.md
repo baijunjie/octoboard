@@ -72,9 +72,9 @@ session's panel closed for that session included. It happens while the user is t
 - **A question set and a page arriving together**: whichever came last wins. A page after a set covers the Questions
   card under the maximized panel; a set after a page restores the panel once (see "Where the card shows" in
   `docs/product/questions-card.md`).
-- **Where nothing is maximized** it changes only what is remembered: while the right pane's group floats above 768 px
-  the panel is opened in the stack and its maximization kept for when the pane docks again, and at 768 px and below the
-  remembered stack changes and nothing floats over the conversation view (see "Floating a panel in" and "At 768 px and
+- **Where panels float**, the report comes on screen immediately. Above 768 px the right group appears without
+  changing its pin setting. At 768 px and below the Report panel floats in place of any other floating panel.
+  In both cases the report is maximized when the pane docks again (see "Floating a panel in" and "At 768 px and
   below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`).
 
 ## Unseen pages on the Report toggle
