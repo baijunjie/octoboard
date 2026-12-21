@@ -373,12 +373,14 @@ it("opens again for a second set after the first was collapsed, from its first q
   expect(radio("Red").checked).toBe(false);
 });
 
-it("shows a set replaced while the card shows it from its first question, handing the focus held in the old one to the card's root", async () => {
+it.each(["radio", "scroller"])("shows a set replaced while the card shows it from its first question, handing focus from the old %s to the card's root", async (origin) => {
   const { daemon, content } = mountOverFixtureDaemon();
   await pressElement(row("Needs answers"));
   await act(async () => daemon.askQuestions(questionSetOf("q1", "s-ask", content("First?"))));
   await pressElement(radio("Red"));
-  await act(async () => radio("Red").focus());
+  const focused = origin === "radio" ? radio("Red") : root()!.querySelector<HTMLElement>('[role="region"][aria-label="Questions"]')!;
+  await act(async () => focused.focus());
+  expect(document.activeElement).toBe(focused);
   await act(async () => daemon.askQuestions(questionSetOf("q2", "s-ask", content("Second?"))));
   expect(card()!.textContent).toContain("Second?");
   expect(card()!.textContent).not.toContain("First?");

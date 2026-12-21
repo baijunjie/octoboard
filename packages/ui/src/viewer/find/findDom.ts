@@ -101,7 +101,8 @@ function regionBlocks(region: Element): TextBlock[] {
 /** A whole report selection cannot reach highlighted code inside shadow roots. Read those lines
  * in place alongside the surrounding text, preserving native selection formatting elsewhere. */
 export function selectedReportText(region: HTMLElement): string {
-  if (shadowRootsIn(region).length === 0) return region.ownerDocument.getSelection()?.toString() ?? "";
+  // A question's written answers and editor placeholders are not part of the prompt being copied or quoted.
+  if (!region.querySelector(FIND_SKIP_SELECTOR) && shadowRootsIn(region).length === 0) return region.ownerDocument.getSelection()?.toString() ?? "";
   // A find block ends at each cell and skips empty cells. Copy keeps their positions instead.
   const lines: string[] = [];
   let line = "";
@@ -114,7 +115,7 @@ export function selectedReportText(region: HTMLElement): string {
       line += node.data;
       return;
     }
-    if (!(node instanceof Element) || node.matches(NOT_TEXT)) return;
+    if (!(node instanceof Element) || node.matches(NOT_TEXT) || node.matches("select, input, textarea")) return;
     if (node.shadowRoot) {
       flush();
       for (const block of codeBlocks(node.shadowRoot)) lines.push(block.text.replace(/\r?\n$/u, ""));
@@ -130,7 +131,7 @@ export function selectedReportText(region: HTMLElement): string {
       line = "";
       return;
     }
-    const block = node.matches(BLOCKS);
+    const block = node.matches(BLOCKS) || node.matches("label");
     if (block) flush();
     node.childNodes.forEach(visit);
     if (block) flush();

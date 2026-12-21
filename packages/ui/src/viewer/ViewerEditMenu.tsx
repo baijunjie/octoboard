@@ -19,8 +19,8 @@ const NATIVE_MENU_TARGET = "a[href], img";
 
 /**
  * The right-click menu of one of the viewer's text surfaces: Copy and Quote, while text of it is selected, and
- * Select All. Quote writes the selection into the input of the session the window shows, where there is a terminal
- * to quote into (`useQuoteTarget`). `region` is the surface's own focusable element, which Select All and a copy are
+ * Select All. Quote writes to the surface's own editor when it supplies `localQuote`, otherwise to the session's
+ * input (`useQuoteTarget`). `region` is the surface's own focusable element, which Select All and a copy are
  * about; `selectAll` is what that surface's Select All key does there. `source` is the Markdown
  * of a rendered document or the text of a report, which a copy of the whole document puts on the clipboard, as the key's
  * does (`copyDocument`).
@@ -35,19 +35,23 @@ const NATIVE_MENU_TARGET = "a[href], img";
  * instead of the dialog's opener (`QuoteTarget.revealInput`). The dialog closes once the menu has closed, as Select All
  * acts: the dialog going while the menu still returns focus to it would fight that return.
  */
-export function ViewerEditMenu({ region, selectAll, source, revealOnQuote }: {
+export function ViewerEditMenu({ region, selectAll, source, revealOnQuote, localQuote }: {
   region: React.RefObject<HTMLElement | null>;
   selectAll: (region: HTMLElement) => boolean;
   source?: DocumentSource;
   /** A panel can cover the input even without a dialog to dismiss. */
   revealOnQuote?: boolean;
+  /** Resolve a local destination on open and again after closing. A missing local editor never falls back to the session. */
+  localQuote?: () => ((text: string) => void) | undefined;
 }): React.ReactElement {
   const t = useT();
   const { clipboard, kind } = usePlatform();
   // Read when the menu opens: opening it moves focus, and the selection of code lies in a shadow root
   // that only `readSelection` reads.
   const [selection, setSelection] = useState("");
-  const quoteTarget = useQuoteTarget();
+  const session = useQuoteTarget();
+  const quoteTarget = localQuote ? undefined : session;
+  const [hasLocalQuote, setHasLocalQuote] = useState(false);
   const closeSurface = useContext(SurfaceCloseContext);
   const [quoteBlock, setQuoteBlock] = useState<QuoteBlock | undefined>("input");
   // The selection as the menu found it, with the text it offers to copy, until the menu has gone.
@@ -74,7 +78,7 @@ export function ViewerEditMenu({ region, selectAll, source, revealOnQuote }: {
     label: t("common.quote"), icon: TextQuote, disabled: quoteBlock !== undefined,
     reason: quoteBlock && { state: t(quoteBlock === "program" ? "common.quoteProgramBlocked" : "viewer.quoteUnavailable") },
     onClick: () => {
-      if (closeSurface || revealOnQuote) {
+      if (localQuote || closeSurface || revealOnQuote) {
         quoting.current = selection;
         return;
       }
@@ -112,7 +116,8 @@ export function ViewerEditMenu({ region, selectAll, source, revealOnQuote }: {
           }
         }
         setSelection(kept.current?.text ?? "");
-        setQuoteBlock(quoteTarget ? quoteTarget.blocked() : "input");
+        setHasLocalQuote(localQuote?.() !== undefined);
+        setQuoteBlock(localQuote ? undefined : quoteTarget ? quoteTarget.blocked() : "input");
         // Focus on the surface, where the menu gives it back and the Select All key works from; a control inside
         // it that has focus (the Menu key on a link) keeps it, and gets it back.
         const active = element?.ownerDocument.activeElement ?? null;
@@ -139,7 +144,13 @@ export function ViewerEditMenu({ region, selectAll, source, revealOnQuote }: {
         control.current = null;
         const quoted = quoting.current;
         quoting.current = null;
-        if (quoted !== null) {
+        if (quoted !== null && localQuote) {
+          const write = localQuote();
+          if (write) {
+            write(quoted);
+            return;
+          }
+        } else if (quoted !== null) {
           const block = quoteTarget ? quoteTarget.blocked() : "input";
           if (block === undefined && quoteTarget && (closeSurface || revealOnQuote)) {
             quoteTarget.quote(quoted);
@@ -157,7 +168,7 @@ export function ViewerEditMenu({ region, selectAll, source, revealOnQuote }: {
         }
         if (found) restoreSelection(found.ends, region.current);
       }}
-      items={selection ? [copyItem, ...(quoteTarget ? [quoteItem] : []), selectAllItem] : [selectAllItem]}
+      items={selection ? [copyItem, ...(quoteTarget || hasLocalQuote ? [quoteItem] : []), selectAllItem] : [selectAllItem]}
     />
   );
 }

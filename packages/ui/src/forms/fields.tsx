@@ -156,19 +156,19 @@ export function TextareaFieldView({ component }: { component: Of<"textarea"> }):
 
 function OptionLabel({ option }: { option: FieldOption }): React.ReactElement {
   const t = useT();
-  if (option.other) return <span className="[overflow-wrap:anywhere]">{t("report.otherOption")}</span>;
-  const label = <span dir="auto" className="align-match-parent [overflow-wrap:anywhere]">{option.label ?? option.value}</span>;
+  if (option.other) return <span className="select-text [overflow-wrap:anywhere]">{t("report.otherOption")}</span>;
+  const label = <span dir="auto" className="select-text align-match-parent [overflow-wrap:anywhere]">{option.label ?? option.value}</span>;
   if (!option.recommended) return label;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {label}
+      {label}{" "}
       <StatusBadge color="accent" overflow="wrap">{t("report.recommended")}</StatusBadge>
     </span>
   );
 }
 
 function optionDescription(option: FieldOption): React.ReactNode {
-  return option.description ? <span dir="auto" className="block align-match-parent [overflow-wrap:anywhere]">{option.description}</span> : undefined;
+  return option.description ? <span dir="auto" className="block select-text align-match-parent [overflow-wrap:anywhere]">{option.description}</span> : undefined;
 }
 
 /** A choice that is a question of its own, drawn under a heading of the page's: the heading (`labelledBy`) names the

@@ -281,6 +281,19 @@ when two are as near. Fields hidden by a condition, within a shown question, are
 While the set is being read the card shows its header and a loading state; a set that cannot be read shows a failure
 card with Try again, and a set this version cannot read at all says so and asks the user to have the agent ask again.
 
+### Selecting and quoting question text
+
+Right-click the question or, with focus on its page, press the Menu key or `Shift+F10`. With no text selected, the
+menu offers only **Select all**. With a selection, it offers **Copy**, **Quote** and **Select all**. Text inputs
+keep their own editing menus and shortcuts.
+
+- **Select all** or Cmd+A / Ctrl+A selects the current question only. Copying or quoting the whole question includes
+  the visible options and descriptions and skips written answers, editor placeholders and hidden dropdown options.
+- **Copy** puts the text selected when the menu opened on the clipboard.
+- **Quote** appends that text as a Markdown block quote to the written field that last had focus on this page, or
+  the first written field if the last one is gone or none has had focus. The field takes focus when the menu closes.
+  Nothing is submitted or written to the session's input. The menu omits Quote when no written field is editable.
+
 ### Images
 
 A question's images form a row of tiles that wraps onto more lines, never scrolling sideways. Every tile is the same

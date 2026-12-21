@@ -6,10 +6,12 @@ import { expect, it, vi } from "vitest";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { type FieldsQuestionSpec, type QuestionSpec } from "../fixtures/builders";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
-import { editorField, typeInEditor } from "../test/composerEditor";
+import { editorField, editorValue, typeInEditor } from "../test/composerEditor";
+import { chooseItem, menuEntries, recordSelections, rightClick } from "../viewer/viewerTestSupport";
 import { click } from "../test/dom";
+import { IS_MAC } from "../test/hosts";
 import { partSelector } from "../primitives/parts";
-import { buttonNamed, mount, option, position, settle, shownQuestion, text } from "./questionsPanelTestSupport";
+import { buttonNamed, mount, option, position, settle, shownQuestion, slot, text } from "./questionsPanelTestSupport";
 import { tokenMarker } from "../composer/draftSegments";
 import { heldQuestionDraft, setQuestionPhase, updateQuestionDraft } from "./questionDrafts";
 
@@ -24,6 +26,87 @@ const COLOR: QuestionSpec = {
 const SIZE: QuestionSpec = { name: "size", label: "Which size?", options: [{ value: "s", label: "Small" }, { value: "l", label: "Large" }] };
 const TOPPINGS: QuestionSpec = { name: "toppings", label: "Which toppings?", multiple: true, options: [{ value: "ham", label: "Ham" }, { value: "egg", label: "Egg" }] };
 
+
+async function questionMenu(fields: FieldsQuestionSpec["fields"]) {
+  const quote = vi.fn();
+  const revealInput = vi.fn();
+  const panel = mount([{ title: "What changed?", fields }, SIZE], {
+    quoteTarget: { blocked: () => undefined, quote, revealInput, project: () => undefined, contextBlocked: () => false, addContext: () => {} },
+  });
+  await settle();
+  return { ...panel, title: panel.card.querySelector("h3")!, quote, revealInput };
+}
+
+it.each(["first", "last focused"])("appends a quote to the %s written answer and focuses it without sending or using the session input", async (target) => {
+  const panel = await questionMenu([
+    { type: "textarea", name: "notes", label: "Notes", default: "Draft" },
+    { type: "textarea", name: "details", label: "Details", default: "Draft" },
+  ]);
+  const first = editorField(slot("notes"));
+  const second = editorField(slot("details"));
+  const useSecond = target === "last focused";
+  if (useSecond) act(() => second.focus());
+  document.getSelection()!.selectAllChildren(panel.title);
+  await rightClick(panel.title);
+  expect(menuEntries()).toEqual(["Copy", "Quote", "Select all"]);
+  await chooseItem("Quote");
+  expect(editorValue(useSecond ? second : first)).toBe("Draft\n> What changed?\n");
+  expect(editorValue(useSecond ? first : second)).toBe("Draft");
+  expect(document.activeElement).toBe(useSecond ? second : first);
+  expect(panel.submits()).toHaveLength(0);
+  expect(panel.quote).not.toHaveBeenCalled();
+  expect(panel.revealInput).not.toHaveBeenCalled();
+});
+
+it("quotes the whole question with visible options and descriptions but without drafts, placeholders or hidden options", async () => {
+  const panel = await questionMenu([
+    { type: "textarea", name: "notes", label: "Notes", default: "My draft" },
+    { type: "textarea", name: "details", label: "Details", placeholder: "Give details here" },
+    { type: "choice", ...COLOR },
+    { type: "select", name: "finish", label: "Finish", options: [{ value: "matte", label: "Matte" }, { value: "gloss", label: "Glossy" }] },
+  ]);
+  const region = panel.title.closest<HTMLElement>('[role="region"]')!;
+  act(() => region.focus());
+  expect(region.textContent).toContain("Give details here");
+  expect(slot("finish").querySelector("select")?.textContent).toContain("Glossy");
+  const select = new KeyboardEvent("keydown", { key: "a", metaKey: IS_MAC, ctrlKey: !IS_MAC, bubbles: true, cancelable: true });
+  act(() => void region.dispatchEvent(select));
+  expect(select.defaultPrevented).toBe(true);
+  await rightClick(panel.title);
+  await chooseItem("Quote");
+  const answer = editorValue(editorField(slot("notes")));
+  expect(answer).toMatch(/^My draft\n> What changed\?/);
+  expect(answer).toContain("Pick the theme color.");
+  expect(answer).toContain("Red");
+  expect(answer).toContain("Warm.");
+  expect(answer).toContain("Blue");
+  expect(answer.match(/My draft/g)).toHaveLength(1);
+  expect(answer).not.toContain("Give details here");
+  expect(answer).toContain("Finish");
+  expect(answer).not.toContain("Glossy");
+});
+
+it.each(["absent", "disabled"])("keeps Copy and Select all without offering a session quote when the answer editor is %s", async (state) => {
+  const panel = await questionMenu([{ type: state === "absent" ? "text" : "textarea", name: "notes", label: "Notes" }]);
+  if (state === "disabled") act(() => setQuestionPhase(panel.daemon.store, "q1", "sending"));
+  document.getSelection()!.selectAllChildren(panel.title);
+  await rightClick(panel.title);
+  expect(menuEntries()).toEqual(["Copy", "Select all"]);
+});
+
+it("leaves editing to the answer input and confines keyboard menu selection to the current question", async () => {
+  const panel = await questionMenu([{ type: "textarea", name: "notes", label: "Notes" }]);
+  expect((await rightClick(editorField(panel.card))).defaultPrevented).toBe(false);
+  const region = panel.title.closest<HTMLElement>('[role="region"]')!;
+  act(() => region.focus());
+  document.getSelection()!.removeAllRanges();
+  const selections = recordSelections();
+  await act(async () => { region.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true })); });
+  expect(menuEntries()).toEqual(["Select all"]);
+  await chooseItem("Select all");
+  expect(selections).toEqual([expect.stringContaining("What changed?")]);
+  expect(selections[0]).not.toContain("Next");
+});
 
 it("loads the set and shows the first question: label, description and the options with the recommended badge, no pager for one question", async () => {
   const panel = mount([COLOR]);

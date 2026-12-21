@@ -212,7 +212,7 @@ export function registerComposerEditor(store: Daemon["store"], session: string, 
 
 /** `text` added to the end of `current`, on a line of its own where `current` has text that does not end a line. A
  * `current` of whitespace only counts as empty, since there is nothing to send in it: `text` replaces it. */
-function appended(current: string, text: string): string {
+export function appendDraftLine(current: string, text: string): string {
   if (current.trim() === "") return text;
   if (current.endsWith("\n")) return current + text;
   return `${current}\n${text}`;
@@ -223,7 +223,7 @@ function appended(current: string, text: string): string {
  * the text is there when it next shows. Whether the composer is on at all is the caller's question
  * (`sessionComposerEnabled`), since with it off such text goes into the terminal's input instead. */
 export function appendToComposer(store: Daemon["store"], session: string, text: string): void {
-  updateComposerDraft(store, session, (draft) => ({ ...draft, text: appended(draft.text, text) }));
+  updateComposerDraft(store, session, (draft) => ({ ...draft, text: appendDraftLine(draft.text, text) }));
 }
 
 /** Puts `text` at the end of `session`'s composer as a block quote (`quotedText`), on a line of its own, without sending

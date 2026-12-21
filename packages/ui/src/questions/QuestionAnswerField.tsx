@@ -10,6 +10,7 @@ import type { Component, Session } from "../protocol";
 import { usePageForm } from "../forms/PageFormContext";
 import { textValue, useIssueText } from "../forms/fields";
 import { useDaemon } from "../store";
+import { FIND_SKIP } from "../viewer/find/findDom";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { questionSlot, registerQuestionEditor, useQuestionDraft } from "./questionDrafts";
 
@@ -54,7 +55,7 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
   const describedBy = [component.description ? descriptionId : undefined, error === undefined ? undefined : errorId].filter(Boolean).join(" ");
   return (
     // A press on the visible label puts focus in the editor, which no `label` element can be pointed at.
-    <div data-page-field={name} onClick={(event) => { if (!form.disabled && (event.target as Element).closest("label")) inputRef.current?.focus(); }}>
+    <div data-question-editor="" data-page-field={name} onClick={(event) => { if (!form.disabled && (event.target as Element).closest("label")) inputRef.current?.focus(); }}>
       <TextField fullWidth value={text} onChange={(value) => form.setValue(name, value)} disabled={form.disabled} invalid={error !== undefined}>
         <Label id={labelId} dir="auto" className={ALIGN}>
           {form.answerNames.has(name)
@@ -64,7 +65,7 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
         {/* While the set is out the whole input is dimmed alike, frame, chips and Attach, by a veil in the panel's colour, not
             by `opacity` on an ancestor (WKWebView blanks the editor under one); Attach keeps its own disabled look off, so the veil
             is the only dimming. */}
-        <div className={`${INACTIVE_VEIL_CLASS} flex flex-col gap-1 [--disabled-opacity:1] data-disabled:after:bg-panel/55 data-disabled:after:rounded-xl`} data-disabled={form.disabled ? "" : undefined}>
+        <div {...FIND_SKIP} className={`${INACTIVE_VEIL_CLASS} flex flex-col gap-1 [--disabled-opacity:1] data-disabled:after:bg-panel/55 data-disabled:after:rounded-xl`} data-disabled={form.disabled ? "" : undefined}>
           <RichTextInput
             ref={inputRef}
             session={session}

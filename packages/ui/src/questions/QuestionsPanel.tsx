@@ -6,9 +6,9 @@ import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { PanelHeader } from "../components/panel/PanelHeader";
 import { LoadingState } from "../components/panel/LoadingState";
-import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
+import { appendDraftLine } from "../composer/composerDrafts";
 import { CodedError } from "../errors/codedError";
-import { CheckboxesFieldView, FieldView, RadioFieldView, type ChoiceHeading } from "../forms/fields";
+import { CheckboxesFieldView, FieldView, RadioFieldView, textValue, type ChoiceHeading } from "../forms/fields";
 import { pageVisibility, patternTargets, questionFields, submissionOf, type FieldValue, type FormValues, type PatternFinding } from "../forms/formModel";
 import { PageFormContext, usePageForm, type PageFormState } from "../forms/PageFormContext";
 import { checkPattern } from "../forms/patternCheck";
@@ -17,6 +17,8 @@ import { Button, useFocusVisibleProps } from "../primitives";
 import type { Component, PageContent, QuestionSet, Session } from "../protocol";
 import { PageMarkdown } from "../report/page/PageMarkdown";
 import { useDaemon } from "../store";
+import { quotedText } from "../terminal/quotedText";
+import { SelectablePage } from "../viewer/SelectablePage";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { noteAnswersSent } from "./answersSent";
 import { QuestionAnswerField } from "./QuestionAnswerField";
@@ -131,6 +133,7 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
     // Until a press on Submit has failed, only what leaving a field turned up is shown.
     return attempted ? found : new Map([...found].filter(([, issue]) => issue.kind === "pattern" || issue.kind === "patternUnchecked"));
   }, [attempted, content, values, draft.attachments, isShown, findings]);
+  const pageId = `${useId()}-${index}`;
   const formRef = useRef<HTMLFormElement>(null);
   // Where focus goes once the question `index` is on screen: the control named, else the question's first. Read after
   // every commit, since the move is written to the draft store and lands in a commit of its own.
@@ -211,7 +214,20 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
     answerNames: questions.answers,
     checkPattern: checkField,
   };
-  const region = useFadeRegion({ label: t("panel.questions.name") });
+  const lastEditor = useRef<HTMLElement | null>(null);
+  const localQuote = () => {
+    const root = formRef.current;
+    if (!root || disabled) return undefined;
+    const last = lastEditor.current;
+    const field = last && root.contains(last) ? last : root.querySelector<HTMLElement>("[data-question-editor]");
+    const name = field?.dataset.pageField;
+    if (!field || !name) return undefined;
+    return (selection: string) => {
+      const quote = quotedText(selection);
+      if (quote) form.setValue(name, appendDraftLine(textValue(values[name]), quote));
+      field.querySelector<HTMLElement>("[contenteditable]")?.focus();
+    };
+  };
 
   return (
     <PageFormContext.Provider value={form}>
@@ -226,14 +242,15 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
         )}
       </PanelHeader>
       <React.Fragment key={index}>
-        {/* First among what goes with the move, so focus inside the question left is still found; it names the question's
-            own index, since the question that replaces it carries the attribute too. */}
-        <HandoffOnUnmount from={`[data-question-page="${index}"]`} to={focusRoot} />
-        <FadedScroller region={region} className="min-h-18 flex-auto px-(--pane-inset) pt-2 pb-3">
-          <form ref={formRef} data-question-page={index} noValidate onSubmit={(event) => event.preventDefault()} className={`${COLUMN_CLASS} gap-6`}>
+        <HandoffOnUnmount from={`[id="${pageId}"]`} to={focusRoot} />
+        <SelectablePage id={pageId} label={t("panel.questions.name")} localQuote={localQuote} className="min-h-18 flex-auto">
+          <form ref={formRef} data-question-page={index} onFocusCapture={(event) => {
+            const editor = event.target.closest<HTMLElement>("[data-question-editor]");
+            if (editor) lastEditor.current = editor;
+          }} noValidate onSubmit={(event) => event.preventDefault()} className={`${COLUMN_CLASS} gap-6`}>
             <QuestionPageBody page={page} session={session} setId={set.id} {...(onViewFile && { onViewFile })} />
           </form>
-        </FadedScroller>
+        </SelectablePage>
       </React.Fragment>
       <div className="px-(--pane-inset) pt-2 pb-3">
         <div className={`${COLUMN_CLASS} flex-row! items-center justify-between gap-2 [&_button]:relative [&_button]:z-20`}>

@@ -6,6 +6,7 @@ import { onTestFinished, vi } from "vitest";
 
 import { stubWindow } from "../appTestSupport";
 import { errorAlerts } from "../components/alerts/errorAlerts";
+import { QuoteTargetContext, type QuoteTarget } from "../components/host/quoteTarget";
 import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { CodedError } from "../errors/codedError";
 import { questionSetContent, questionSetOf, sessionOf, snapshotState, type FieldsQuestionSpec, type QuestionSpec } from "../fixtures/builders";
@@ -30,7 +31,7 @@ function Card({ session }: { session: Session }) {
 
 /** The panel of a daemon holding a set of `questions` for session `s`, in the providers and strict mode the app renders it
  * in, with the requests it sends recorded. */
-export function mount(questions: Array<QuestionSpec | FieldsQuestionSpec>, { images, refuseLoad = false, ...scenario }: Partial<Fixture> & { images?: Record<string, QuestionImage[]>; refuseLoad?: boolean } = {}) {
+export function mount(questions: Array<QuestionSpec | FieldsQuestionSpec>, { images, refuseLoad = false, quoteTarget, ...scenario }: Partial<Fixture> & { images?: Record<string, QuestionImage[]>; refuseLoad?: boolean; quoteTarget?: QuoteTarget } = {}) {
   fakeTimers();
   stubWindow();
   const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")] }), ...scenario });
@@ -63,7 +64,9 @@ export function mount(questions: Array<QuestionSpec | FieldsQuestionSpec>, { ima
           <ThemeProvider>
             <DaemonProvider value={daemon}>
               <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-                <Card session={session} />
+                <QuoteTargetContext.Provider value={quoteTarget}>
+                  <Card session={session} />
+                </QuoteTargetContext.Provider>
               </PanelFrameProvider>
             </DaemonProvider>
           </ThemeProvider>
