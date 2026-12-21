@@ -11,14 +11,16 @@
 // `patches/@pierre__diffs@1.5.2.patch` gives an empty line of plain text its newline, without which a copy leaves the
 // line out.
 import {
+  DEFAULT_VIRTUAL_FILE_METRICS,
   getFiletypeFromFileName,
   preloadHighlighter,
   processFile,
+  Virtualizer,
   type FileContents,
   type FileDiffMetadata,
   type PostRenderPhase,
 } from "@pierre/diffs";
-import { File, FileDiff, WorkerPoolContext } from "@pierre/diffs/react";
+import { File, FileDiff, VirtualizerContext, WorkerPoolContext } from "@pierre/diffs/react";
 import { getOrCreateWorkerPoolSingleton, terminateWorkerPoolSingleton } from "@pierre/diffs/worker";
 import DiffsWorker from "@pierre/diffs/worker/worker.js?worker";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,11 +32,12 @@ import { FadeOverflow } from "../../components/text/FadeOverflow";
 import { RENDER_BUDGETS } from "./budgets";
 import { highlightCacheKey } from "./cacheKey";
 import { CHANGED_WORD_INK, CODE_THEMES, DIFF_TINTS } from "./codeTheme";
+import { readSelection, restoreSelection } from "../textSelection";
 import type { ChangeBodies } from "../content";
 import type { DiffLayout } from "./diffLayout";
 import { EXPANSION_STEP, Expansion, type ExpansionStatus, type HunkExpander, type SeparatorLabels } from "./expansion";
 import { findHighlightCss } from "../find/findHighlight";
-import { diffRowColumns, isSeparatorRow, separatorLabels } from "./rendererDom";
+import { diffRowColumns, isSeparatorRow, registerWindowedDiff, separatorLabels } from "./rendererDom";
 
 // GitHub's high-contrast palettes: of the bundled themes measured, the ones whose every token
 // reaches WCAG AA's 4.5:1 on the code background in both appearances.
@@ -361,6 +364,61 @@ export const HighlightedFile = memo(function HighlightedFile({
   );
 });
 
+/** One diff in the viewer's existing scroll frame. A second scrolling wrapper would
+ * separate keyboard scrolling, edge fades and the find bar from the rendered rows. */
+class DiffWindow extends Virtualizer {
+  private complete = false;
+  private unregister?: () => void;
+
+  override connect(host: HTMLElement, instance: Parameters<Virtualizer["connect"]>[1]): () => void {
+    const frame = host.closest<HTMLElement>("[data-viewer-diff-scroll]");
+    if (!frame) throw new Error("Missing diff scroll frame");
+    this.setup(frame, host);
+    const showAll = () => {
+      if (this.complete) return;
+      this.complete = true;
+      // Extend the existing range in place. Keep it whole for the rest of this view
+      // so scrolling cannot detach a selection, a find match or a focused control.
+      instance.onRender(true);
+    };
+    // A drag past the viewport or scrolling with selected text must not recycle its anchor.
+    const preserveSelection = () => {
+      if (this.complete) return;
+      const selection = readSelection(frame);
+      if (!selection) return;
+      const top = frame.scrollTop;
+      showAll();
+      // WebKit can drop the selection and clamp the scroll offset while the library
+      // replaces its spacer with rows, even though the selected nodes survive.
+      restoreSelection(selection.ends, frame);
+      frame.scrollTop = top;
+    };
+    frame.addEventListener("scroll", preserveSelection, { passive: true });
+    const unregister = registerWindowedDiff(host, showAll);
+    this.unregister = () => {
+      frame.removeEventListener("scroll", preserveSelection);
+      unregister();
+    };
+    return super.connect(host, instance);
+  }
+
+  override getWindowSpecs() {
+    if (!this.complete) return super.getWindowSpecs();
+    // The library centres its render range and trims at the start. Allow both sides
+    // of a fully expanded unified diff, even when every line changed.
+    const maxRows = 2 * RENDER_BUDGETS.diffLines;
+    return { top: 0, bottom: 2 * maxRows * DEFAULT_VIRTUAL_FILE_METRICS.lineHeight };
+  }
+
+  override disconnect(host: HTMLElement): void {
+    this.unregister?.();
+    this.unregister = undefined;
+    super.disconnect(host);
+    this.cleanUp();
+    this.complete = false;
+  }
+}
+
 export interface DiffRenderProps {
   /** The file's name, which picks the grammar. */
   name: string;
@@ -398,13 +456,19 @@ export const RenderedDiff = memo(function RenderedDiff({
 }: DiffRenderProps): React.ReactElement | null {
   const language = useLanguage(name);
   const lang = language?.lang;
+  const cacheKey = useMemo(() => lang ? highlightCacheKey("diff", name, lang, patch) : undefined, [name, lang, patch]);
   const fileDiff = useMemo<FileDiffMetadata | undefined>(() => {
     if (!lang) return undefined;
     // Throws on a patch it cannot read, which the caller's boundary turns into the raw patch.
-    const metadata = processFile(patch, { throwOnError: true, cacheKey: highlightCacheKey("diff", name, lang, patch) });
+    const metadata = processFile(patch, { throwOnError: true, cacheKey });
     if (!metadata) throw new Error("The patch holds no file change");
     return { ...metadata, lang };
-  }, [name, patch, lang]);
+  }, [cacheKey, patch, lang]);
+  // The React binding chooses its instance on mount. Remount for a different patch
+  // so a complete DOM requested for the last change never carries into the next.
+  // Short diffs fit in a few scroll windows and need no observers.
+  const windowed = fileDiff !== undefined && fileDiff.unifiedLineCount > 500;
+  const [viewport] = useState(() => new DiffWindow());
   // What the expansion has come to for this diff: the whole file shown, or no more offered.
   const [ended, setEnded] = useState<{ diff: FileDiffMetadata; how: "all" | "stopped" }>();
   const how = ended && ended.diff === fileDiff ? ended.how : undefined;
@@ -478,7 +542,19 @@ export const RenderedDiff = memo(function RenderedDiff({
   );
   return (
     <WorkerPoolContext.Provider value={rendererPool()}>
-      {fileDiff && <FileDiff fileDiff={fileDiff} options={options} disableWorkerPool={lang === "text"} />}
+      <VirtualizerContext.Provider value={windowed ? viewport : undefined}>
+        {/* While a worker starts, a zero-height host makes the virtualizer anchor the
+            bottom edge and scroll to the end as soon as the first rows arrive. */}
+        {fileDiff && (
+          <FileDiff
+            key={windowed ? cacheKey : undefined}
+            style={windowed ? { minHeight: 1 } : undefined}
+            fileDiff={fileDiff}
+            options={options}
+            disableWorkerPool={lang === "text"}
+          />
+        )}
+      </VirtualizerContext.Provider>
       {drawnLabels.map(({ target, text }, index) => createPortal(
         <span data-faded-label><FadeOverflow dir="auto">{text}</FadeOverflow></span>,
         target,

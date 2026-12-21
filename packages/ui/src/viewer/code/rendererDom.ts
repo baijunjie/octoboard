@@ -35,6 +35,19 @@ function kindOf(control: Element): ExpandKind | undefined {
   return KIND_ATTRIBUTES.find(([, attribute]) => control.hasAttribute(attribute))?.[0];
 }
 
+/** Find, Select All and keyboard traversal need even the rows outside the scroll window.
+ * Keep the renderer lazy: only a windowed host has anything to do before these DOM reads. */
+const completeDiffs = new WeakMap<Element, () => void>();
+
+export function registerWindowedDiff(host: HTMLElement, complete: () => void): () => void {
+  completeDiffs.set(host, complete);
+  return () => completeDiffs.delete(host);
+}
+
+function completeDiff(root: ShadowRoot): void {
+  completeDiffs.get(root.host)?.();
+}
+
 /** The library's shadow root under a rendered frame, when it has drawn there. */
 function shadowRootOf(frame: HTMLElement): ShadowRoot | undefined {
   return shadowRootsIn(frame)[0];
@@ -49,6 +62,7 @@ function shadowRootOf(frame: HTMLElement): ShadowRoot | undefined {
 export function renderedCodeRange(frame: HTMLElement): Range | null | undefined {
   const root = shadowRootOf(frame);
   if (!root) return undefined;
+  completeDiff(root);
   const columns = root.querySelectorAll("[data-content]");
   if (columns.length === 0) return null;
   const last = columns[columns.length - 1];
@@ -82,6 +96,7 @@ export function isSeparatorRow(row: Element): boolean {
  * and gutters beside them. A line is `[data-line]` in a column; a column that has none is returned
  * whole. The bars of collapsed lines (`[data-separator]`) lie in the columns too and are not code. */
 export function codeBlocksOf(root: ShadowRoot): Element[] {
+  completeDiff(root);
   return Array.from(root.querySelectorAll("[data-content]")).flatMap((column) => {
     const lines = Array.from(column.querySelectorAll("[data-line]")).filter((line) => !line.closest("[data-separator]"));
     return lines.length > 0 ? lines : [column];
@@ -282,6 +297,7 @@ export function dropFocusRing(control: Element): void {
  * there was one. */
 export function focusFirstSeparatorControl(frame: HTMLElement): boolean {
   const root = shadowRootOf(frame);
+  if (root) completeDiff(root);
   const control = root ? separatorTabStops(root)[0] : undefined;
   if (!control) return false;
   focusControl(control);
