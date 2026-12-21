@@ -110,11 +110,11 @@ An archive also inspects background processes and offers separate stop or keep c
 or worktree (see "Processes in an archive confirmation" in `docs/product/background-processes.md`). When an archive's
 scope changes, its confirmation inspects that scope again before it can be confirmed.
 
-Each branch or worktree choice the confirmation offers is a plain block of its own, never inside an alert: a checkbox,
-unchecked by default, whose label names what it removes and how many; a short hint; and under them a **Details**
-disclosure, collapsed by default and left as the user sets it while it is shown, over the items it covers grouped by
-what keeps them, each group led by one line saying so (that these worktrees have uncommitted changes, say) over the
-names; how the disclosure looks is in "Disclosures in a dialog's body" in `docs/product/dialogs.md`. A worktree
+Each branch or worktree choice has its own unchecked checkbox. The label names what it removes and how many.
+Below the hint, the triangle before **Details** aligns with the checkbox label. The expanded text aligns with
+the word **Details**. The disclosure starts collapsed and stays as the user sets it while shown.
+It groups items by the reason Git keeps them, with a line stating the reason above
+each group (see "Disclosures in a dialog's body" in `docs/product/dialogs.md`). A worktree
 is named by its path, with the home directory written as `~` (see "How paths are shown" in
 `docs/product/settings.md`), and the branch it has checked out (or that its `HEAD` is
 detached); a branch by its name. Paths and branch names are plain monospace text. Each worktree shows a folder glyph
@@ -153,16 +153,16 @@ line below the path, aligned with the path text.
 - Unchecked, the listed items are kept, and are not reported afterwards while they stand as they were listed; an
   unmerged branch kept is reported again once it points at another commit.
 
-**An archive that asks nothing of the sessions** — a session at its prompt or interrupted, with no unarchived session
-under it (see "Archiving, interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`) — first asks
-the daemon what is bound to it, from the menu's Archive and from the row's Archive button alike. It opens the archive
-confirmation only when that finds something git refuses or a locked worktree; otherwise the session is archived at once.
+**When the sessions and their queues need no confirmation** (see "Archiving, interruption and resuming" in
+`docs/product/archiving-and-resuming-sessions.md`), the menu's Archive and the row's Archive button first ask the
+daemon what is bound to the session. Anything git refuses, a locked worktree or a background process offering a
+keep choice opens the confirmation.
 Pressing Archive again while the answer is on its way does nothing. A session archived or gone by the time the answer
 arrives is left as it is, one that has come to need the confirmation for other reasons gets it, and when another dialog
 has opened in the meantime nothing is done.
 
-Deleting an unused session asks for no confirmation (see "Deleting an unused session" in
-`docs/product/deleting-sessions.md`), so it forces nothing.
+Deleting an unused session never forces removal, even when queued messages require confirmation (see "Deleting an
+unused session" in `docs/product/deleting-sessions.md`).
 
 ## When the removal runs
 

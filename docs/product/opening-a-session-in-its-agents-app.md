@@ -103,10 +103,12 @@ shortcut; an archived session, in its menu or in the archive view, is opened wit
 with the action's label (**Open in Claude app**, **Open in Codex app**), which its confirm button carries too. It says
 that the session, named, will be archived and then opened in the agent's app, and that its branches and worktrees are
 kept, the session being reopened from the archive to continue it in Octoboard once the app is done with the
-conversation. Under that it has up to two sections, each shown only while it has something to show, in this order:
+conversation. Up to three sections follow in this order, each shown only while it has something to show.
 
 - **Archived with it (n)**, the unarchived sessions under it that are archived along with it, as an archive lists them
   (see "Archiving, interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`), followed live;
+- **Queued messages**, the messages the archive will discard (see "Lifetime of the queue" in
+  `docs/product/composer-queue.md`);
 - **Background processes**, the process trees the archive stops, with the choice of keeping those that can be kept
   running, as an archive confirmation offers it (see "Processes in an archive confirmation" in
   `docs/product/background-processes.md`).

@@ -1970,6 +1970,7 @@ export const de: Translation<"one" | "other"> = {
   "dialog.typeToConfirm.label": "Gib zum Bestätigen {word} ein",
   "dialog.typeToConfirm.delete": "LÖSCHEN",
   "dialog.typeToConfirm.remove": "ENTFERNEN",
+  "dialog.session.discardQueued": { one: "{count} Nachricht in der Warteschlange wird verworfen, ohne gesendet zu werden.", other: "{count} Nachrichten in der Warteschlange werden verworfen, ohne gesendet zu werden." },
   "dialog.archiveSession.confirm": "Archivieren",
   "dialog.archiveSession.confirmDelete": "Archivieren und löschen",
   "dialog.deleteConsole.title": "Konsole löschen",

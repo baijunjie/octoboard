@@ -1940,6 +1940,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "dialog.typeToConfirm.label": "Escribe {word} para confirmar",
   "dialog.typeToConfirm.delete": "ELIMINAR",
   "dialog.typeToConfirm.remove": "QUITAR",
+  "dialog.session.discardQueued": { one: "Se descartará {count} mensaje en cola sin enviar.", many: "Se descartarán {count} de mensajes en cola sin enviar.", other: "Se descartarán {count} mensajes en cola sin enviar." },
   "dialog.archiveSession.confirm": "Archivar",
   "dialog.archiveSession.confirmDelete": "Archivar y eliminar",
   "dialog.deleteConsole.title": "Eliminar consola",

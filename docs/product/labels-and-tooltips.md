@@ -502,6 +502,10 @@ or not the branch name is cut (see "The branch badge" in `docs/product/project-g
   beginning. It pauses there for three seconds, returns to where it rests in about 200 ms, then waits three seconds
   before starting the next reading pass for as long as the pointer stays. The pacing is the same whichever way it
   runs.
+- Hovering anywhere on an attachment or mention chip, including its icon, starts its clipped label's marquee.
+  When both a label and the line containing it overflow and are hovered, the line pauses in place while the
+  inner label scrolls to its far edge. The label stays there until the pointer leaves it, and the line resumes
+  from where it paused. If the line fits, the clipped label repeats its usual cycle.
 - When the pointer leaves, the text immediately resets to where it rests: the beginning of a label cut at its end,
   the end of one cut at its start.
 - The fades follow the text: an edge fades while text is hidden behind it and stops fading once that text is in view,

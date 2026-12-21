@@ -17,7 +17,7 @@ import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "./components/an
 import { ANNOUNCEMENT_MS } from "./app/useAnnouncement";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
 import { windowAttention } from "./components/announce/windowTestSupport";
-import { accountOf, consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { accountOf, consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
 import { PlatformProvider } from "./platform/react";
 import type { PlatformAdapter } from "./platform";
@@ -655,6 +655,38 @@ it("ignores a repeated archive press while the first one's inspection is out", a
   await answer();
   expect(sentOf(daemon, "inspect_session_branches")).toHaveLength(1);
   expect(sentOf(daemon, "archive_session")).toHaveLength(1);
+});
+
+it("lets the user cancel an idle session's archive without losing its queued message", async () => {
+  const { daemon, answer } = mountWithPendingInspection();
+  const queue = [queuedMessage({ id: "m1", text: "Review", mode: "manual" })];
+  act(() => daemon.store.setState({ messageQueues: new Map([["s-archive", queue]]) }));
+  await archiveFromMenu();
+  expect(document.querySelector("[role=alertdialog]")?.textContent).toContain("1 queued message will be discarded without being sent.");
+  await press("Cancel");
+  await answer();
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  expect(sentOf(daemon, "archive_session")).toHaveLength(0);
+  expect(daemon.store.getState().messageQueues?.get("s-archive")).toEqual(queue);
+});
+
+it("ignores a repeated press and asks once when a message is queued during an idle session's archive inspection", async () => {
+  const { daemon, answer } = mountWithPendingInspection();
+  await archiveFromMenu();
+  expect(sentOf(daemon, "inspect_session_branches")).toHaveLength(1);
+  act(() => daemon.store.setState({ messageQueues: new Map([["s-archive", [queuedMessage({ id: "m1", text: "Review" })]]]) }));
+  await archiveFromMenu();
+  expect(sentOf(daemon, "inspect_session_branches")).toHaveLength(1);
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  await answer();
+  expect(sentOf(daemon, "inspect_session_branches")).toHaveLength(1);
+  expect(sentOf(daemon, "archive_session")).toHaveLength(0);
+  const dialogs = document.querySelectorAll("[role=alertdialog]");
+  expect(dialogs).toHaveLength(1);
+  const dialog = dialogs[0];
+  expect(dialog.textContent).toContain("1 queued message will be discarded without being sent.");
+  await act(async () => dialog.querySelector("form")!.requestSubmit());
+  expect(sentOf(daemon, "archive_session").map(([body]) => body)).toEqual([{ type: "archive_session", session: "s-archive" }]);
 });
 
 it("asks after all when the session turned busy while its inspection was out", async () => {

@@ -23,7 +23,7 @@ export function MentionChipView({ chip }: { chip: MentionChip }): React.ReactEle
   const path = chip.mention === "session" ? undefined : unquotedPath(chip.content);
   return (
     // In the accent, drawn from the shared tints as an accent `InlineReference` is, and set 2px off what stands beside it.
-    <Chip size="sm" color="accent" data-mention={chip.mention} className="mx-0.5 inline-flex max-w-48 items-center gap-1 align-middle [--chip-bg:var(--tint-accent-bg)] [--chip-fg:var(--tint-accent-fg)]">
+    <Chip size="sm" color="accent" data-marquee-scope data-mention={chip.mention} className="mx-0.5 inline-flex max-w-48 items-center gap-1 align-middle [--chip-bg:var(--tint-accent-bg)] [--chip-fg:var(--tint-accent-fg)]">
       {chip.mention === "session" ? (
         <MessageSquare className="size-3.5 shrink-0" />
       ) : chip.mention === "directory" ? (

@@ -1940,6 +1940,7 @@ export const id: Translation<"other"> = {
   "dialog.typeToConfirm.label": "Ketik {word} untuk mengonfirmasi",
   "dialog.typeToConfirm.delete": "HAPUS",
   "dialog.typeToConfirm.remove": "HAPUS",
+  "dialog.session.discardQueued": { other: "{count} pesan dalam antrean akan dihapus tanpa dikirim." },
   "dialog.archiveSession.confirm": "Arsipkan",
   "dialog.archiveSession.confirmDelete": "Arsipkan dan hapus",
   "dialog.deleteConsole.title": "Hapus konsol",

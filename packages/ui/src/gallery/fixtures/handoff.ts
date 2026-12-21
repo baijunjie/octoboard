@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import type { Ui } from "../../fixtures/interact";
 import type { Scenario } from "../scenario";
-import { accountOf, SAMPLE, branchItemOf, minutesAgo, processTreeOf, sessionOf, snapshotState, worktreeItemOf, WINDOWS_MACHINE } from "../../fixtures/builders";
+import { accountOf, SAMPLE, branchItemOf, minutesAgo, processTreeOf, queuedMessage, sessionOf, snapshotState, worktreeItemOf, WINDOWS_MACHINE } from "../../fixtures/builders";
 import { WINDOWS_HOST } from "../../test/hosts";
 
 const { console: console_, web, api, consoleSession: hub } = SAMPLE;
@@ -158,7 +158,13 @@ const resting = sessionOf("s-handoff-resting", console_.id, web.id, "Preview the
   started_at: minutesAgo(60),
 });
 const restingWorker = sessionOf("s-handoff-resting-worker", console_.id, web.id, "Check the ranking fixtures", "working", { bound_to: resting.id, role: "worker", started_at: minutesAgo(20) });
-const restingState = snapshotState({ consoles: [console_], projects: [web, api], sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, resting, restingWorker], settings });
+const restingState = snapshotState({
+  consoles: [console_],
+  projects: [web, api],
+  sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, resting, restingWorker],
+  settings,
+  messageQueues: { [restingWorker.id]: [queuedMessage({ id: "q-ranking", text: "Check the tie breakers too." })] },
+});
 const restingTrees = [
   processTreeOf("700:1", resting, "pnpm dev --port 5173", 45, { process_count: 3, memory_bytes: 142_000_000, ports: [5173] }),
   processTreeOf("701:1", resting, "vitest --watch --reporter=dot", 30, { process_count: 2, memory_bytes: 96_000_000 }),
@@ -448,7 +454,7 @@ export const handoffScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Open an idle session with a bound session and background processes in the agent's app",
-    description: "A warning confirmation titled Open in Claude app, with the session named in the first sentence, which says it will be archived and then opened in the agent's app, and the message that its branches and worktrees are kept and that it should be reopened from the archive once the app is done with the conversation. Under it a section headed \"Archived with it (1)\" lists the worker bound to the session, then a Background processes section under a divider, as the archive confirmation has them: the line \"Selected processes will be stopped. Uncheck any to keep them running.\" leads two ticked checkboxes labelled by their commands, and \"2 processes will be stopped.\" follows them. The confirming button reads Open in Claude app.",
+    description: "Open in Claude app names the session and explains that archiving keeps its branches and worktrees. Archived with it (1) lists the bound worker. Between that list and Background processes, Queued messages warns that the worker's message will be discarded and shows its excerpt as a single bullet. Both processes are checked for stopping, with their commands as labels and the total below them. The confirmation button reads Open in Claude app.",
     state: restingState,
     nativeApps: ["claude", "codex"],
     processes: { trees: restingTrees },

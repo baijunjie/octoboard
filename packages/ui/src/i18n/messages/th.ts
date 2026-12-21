@@ -1986,6 +1986,7 @@ export const th: Translation<"other"> = {
   "dialog.typeToConfirm.label": "พิมพ์ {word} เพื่อยืนยัน",
   "dialog.typeToConfirm.delete": "ลบ",
   "dialog.typeToConfirm.remove": "ลบ",
+  "dialog.session.discardQueued": { other: "ข้อความในคิว {count} รายการจะถูกลบโดยไม่ส่ง" },
   "dialog.archiveSession.confirm": "เก็บถาวร",
   "dialog.archiveSession.confirmDelete": "เก็บถาวรและลบ",
   "dialog.deleteConsole.title": "ลบคอนโซล",

@@ -9,6 +9,7 @@ import { sessionDisplayTitle } from "../../sessions/sessionLabel";
 import { useDaemon } from "../../store";
 import { useProcessStopping } from "../ProcessStopOptions";
 import { useArchiveScope } from "../useBranchInspections";
+import { QueueSection, useQueuedMessages } from "./QueueSection";
 import { ConfirmSection } from "./ConfirmSection";
 
 /** Confirms opening a session that is not archived in its agent's desktop application: the daemon archives it first,
@@ -26,6 +27,8 @@ export function OpenSessionInAppDialog({ requested, label, onClose }: {
   const t = useT();
   const { request } = useDaemon();
   const { session, withIt, inspected } = useArchiveScope(requested);
+  const message = t("dialog.openSessionInApp.message");
+  const messages = useQueuedMessages(session, withIt);
   const processes = useProcessStopping(inspected.processes);
   const showBound = withIt.length > 0;
   const showProcesses = inspected.processes.length > 0;
@@ -33,8 +36,7 @@ export function OpenSessionInAppDialog({ requested, label, onClose }: {
     <ConfirmDialog
       title={label}
       subject={<Message id="dialog.openSessionInApp.subject" params={{ title: <InlineReference dir="auto" wrap>{sessionDisplayTitle(t, session)}</InlineReference> }} />}
-      message={t("dialog.openSessionInApp.message")}
-      // Nothing in it: the sections are in `extraControl`. It stays defined for the warning icon.
+      message={message}
       consequences={null}
       confirmLabel={label}
       waiting={inspected.pending}
@@ -43,7 +45,8 @@ export function OpenSessionInAppDialog({ requested, label, onClose }: {
           <ConfirmSection heading={t("dialog.archiveSession.boundHeading", { count: withIt.length })} shown={showBound} divided={false}>
             <SessionList sessions={withIt} />
           </ConfirmSection>
-          <ConfirmSection heading={t("dialog.archiveSession.processesHeading")} shown={showProcesses} divided={showBound}>
+          <QueueSection messages={messages} divided={showBound} />
+          <ConfirmSection heading={t("dialog.archiveSession.processesHeading")} shown={showProcesses} divided={showBound || messages.length > 0}>
             {processes.extraControl}
             <ConsequenceLines lines={processes.consequences} />
           </ConfirmSection>

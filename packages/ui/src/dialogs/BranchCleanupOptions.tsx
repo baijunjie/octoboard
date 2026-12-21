@@ -39,9 +39,11 @@ function BranchDisclosure({ groups, describedBy, name }: {
   name: string;
 }): React.ReactElement {
   return (
-    <OptionDetails describedBy={describedBy} name={name}>
-      <BranchGroups groups={groups} animate />
-    </OptionDetails>
+    <div className="ps-7">
+      <OptionDetails describedBy={describedBy} name={name}>
+        <BranchGroups groups={groups} animate />
+      </OptionDetails>
+    </div>
   );
 }
 

@@ -31,6 +31,8 @@ describe("an attachment's chip", () => {
   it("replaces the upload name and spinner with the saved image path and glyph, keeping the filename visible", () => {
     const { container, chip, clipped } = show({ name: "shot.png", image: true, path: "/run/s/pasted/paste-1.png" });
     expect(chip().dataset.attachmentChip).toBe("image");
+    expect(chip().querySelector("svg")!.closest("[data-marquee-scope]")).toBe(chip());
+    expect(clipped().closest("[data-marquee-scope]")).toBe(chip());
     expect(container.querySelector(`[aria-label="${t("composer.attaching", { name: isolate("shot.png") })}"]`)).toBeNull();
     expect(container.querySelector("svg")).not.toBeNull();
     expect(clipped().textContent).toBe("/run/s/pasted/paste-1.png");

@@ -1939,6 +1939,7 @@ export const vi: Translation<"other"> = {
   "dialog.typeToConfirm.label": "Nhập {word} để xác nhận",
   "dialog.typeToConfirm.delete": "XÓA",
   "dialog.typeToConfirm.remove": "XÓA",
+  "dialog.session.discardQueued": { other: "{count} tin nhắn trong hàng đợi sẽ bị xóa mà không được gửi." },
   "dialog.archiveSession.confirm": "Lưu trữ",
   "dialog.archiveSession.confirmDelete": "Lưu trữ và xóa",
   "dialog.deleteConsole.title": "Xóa bảng điều khiển",

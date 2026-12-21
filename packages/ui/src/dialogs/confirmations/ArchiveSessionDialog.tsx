@@ -12,6 +12,7 @@ import { useBranchCleanup } from "../BranchCleanupOptions";
 import { useProcessStopping } from "../ProcessStopOptions";
 import type { SessionInspection } from "../branchInspection";
 import { useArchiveScope } from "../useBranchInspections";
+import { QueueSection, useQueuedMessages } from "./QueueSection";
 import { ConfirmSection } from "./ConfirmSection";
 
 /** Confirms archiving a session and every unarchived session under it, listing the bound branches
@@ -31,6 +32,8 @@ export function ArchiveSessionDialog({ requested, inspection, onClose }: {
   const { request } = useDaemon();
   const { session, withIt, inspected } = useArchiveScope(requested, inspection);
   const cleanup = useBranchCleanup(inspected);
+  const message = t(hasBackgroundTasks(session) ? "dialog.archiveSession.messageBackground" : "dialog.archiveSession.message");
+  const messages = useQueuedMessages(session, withIt);
   const processes = useProcessStopping(inspected.processes);
   const showBound = withIt.length > 0;
   const showCleanup = cleanup.offered;
@@ -39,8 +42,7 @@ export function ArchiveSessionDialog({ requested, inspection, onClose }: {
     <ConfirmDialog
       title={t("dialog.archiveSession.title")}
       subject={<Message id="dialog.archiveSession.subject" params={{ title: <InlineReference dir="auto" wrap>{sessionDisplayTitle(t, session)}</InlineReference> }} />}
-      message={t(hasBackgroundTasks(session) ? "dialog.archiveSession.messageBackground" : "dialog.archiveSession.message")}
-      // Nothing in it: the sections are in `extraControl`, bound sessions first. It stays defined for the warning icon.
+      message={message}
       consequences={null}
       confirmLabel={t(cleanup.forcing ? "dialog.archiveSession.confirmDelete" : "dialog.archiveSession.confirm")}
       destructive={cleanup.forcing}
@@ -50,11 +52,12 @@ export function ArchiveSessionDialog({ requested, inspection, onClose }: {
           <ConfirmSection heading={t("dialog.archiveSession.boundHeading", { count: withIt.length })} shown={showBound} divided={false}>
             <SessionList sessions={withIt} />
           </ConfirmSection>
-          <ConfirmSection heading={t("dialog.archiveSession.branchesHeading")} shown={showCleanup} divided={showBound}>
+          <QueueSection messages={messages} divided={showBound} />
+          <ConfirmSection heading={t("dialog.archiveSession.branchesHeading")} shown={showCleanup} divided={showBound || messages.length > 0}>
             {cleanup.extraControl}
             <ConsequenceLines lines={cleanup.consequences} />
           </ConfirmSection>
-          <ConfirmSection heading={t("dialog.archiveSession.processesHeading")} shown={showProcesses} divided={showBound || showCleanup}>
+          <ConfirmSection heading={t("dialog.archiveSession.processesHeading")} shown={showProcesses} divided={showBound || messages.length > 0 || showCleanup}>
             {processes.extraControl}
             <ConsequenceLines lines={processes.consequences} />
           </ConfirmSection>

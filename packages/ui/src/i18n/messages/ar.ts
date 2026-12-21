@@ -1940,6 +1940,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "dialog.typeToConfirm.label": "اكتب {word} للتأكيد",
   "dialog.typeToConfirm.delete": "حذف",
   "dialog.typeToConfirm.remove": "إزالة",
+  "dialog.session.discardQueued": { zero: "سيتم حذف {count} رسالة في قائمة الانتظار دون إرسالها.", one: "سيتم حذف {count} رسالة في قائمة الانتظار دون إرسالها.", two: "سيتم حذف {count} من الرسائل في قائمة الانتظار دون إرسالها.", few: "سيتم حذف {count} رسائل في قائمة الانتظار دون إرسالها.", many: "سيتم حذف {count} رسالة في قائمة الانتظار دون إرسالها.", other: "سيتم حذف {count} رسالة في قائمة الانتظار دون إرسالها." },
   "dialog.archiveSession.confirm": "أرشفة",
   "dialog.archiveSession.confirmDelete": "أرشفة وحذف",
   "dialog.deleteConsole.title": "حذف وحدة التحكم",

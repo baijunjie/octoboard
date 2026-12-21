@@ -176,6 +176,16 @@ target session; any other names the message's own session. The refusals are list
 
 ## Lifetime of the queue
 
+When the user archives a session, opens an unarchived session in its agent's app or deletes an unused session,
+the confirmation shows **Queued messages** if any messages will be discarded unsent. It gives the total and
+lists the session's queue first, then the queues of the sessions being archived with it, even with the composer
+closed. The list and total follow changes to the queues and the group. When the last message leaves, the section
+disappears and the action still needs confirmation.
+
+Each bullet shows the same single-line preview as the queue popover (see "The queue line" below). For a message
+with attachments, a paperclip and the combined count of images and files stay fixed beside the preview as it
+scrolls (see "Names too long for their space" in `docs/product/labels-and-tooltips.md`).
+
 - **The queue and the default send mode are stored with the session**: they survive a daemon restart and the session's
   interruption. A message being sent at a restart comes back waiting, and `when_idle` messages go again once the session
   is resumed and idle. At a planned stop, a queued message delivery has not written yet comes back to the queue rather

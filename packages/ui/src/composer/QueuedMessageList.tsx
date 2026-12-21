@@ -11,21 +11,18 @@ import { emptyMenuItem, type ActionMenuEntry } from "../components/menus/menuEnt
 import { releaseListMotion, useListMotion } from "../components/motion/useListMotion";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { StatusMark } from "../components/status/StatusMark";
-import { display } from "../format/hostPath";
 import { codeRecord } from "../errors/codes";
-import { useHostPaths } from "../components/hooks/useHostPaths";
-import { sessionAgentLabel, sessionChoiceTitle } from "../sessions/sessionLabel";
+import { sessionAgentLabel } from "../sessions/sessionLabel";
 import { transferTargets } from "../sessions/order";
-import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { Button } from "../primitives";
 import type { QueuedMessage, QueuedMessageFailure, QueuedMode } from "../protocol";
 import { useDaemonStore } from "../store";
 import type { ComposerContext } from "./composerActions";
-import { readsEverySegment, segmentsOfMessage } from "./draftSegments";
-import { SegmentsText } from "./SegmentsText";
+import { readsEverySegment } from "./draftSegments";
 import { moveQueued, sendQueuedNow, setQueuedMode, transferQueued, withdrawQueued } from "./composerActions";
-import { excerptAsShown, excerptSegments, messageAttachmentCount, queuedMode } from "./messageQueue";
+import { messageAttachmentCount, queuedMode } from "./messageQueue";
+import { QueuedMessageExcerpt } from "./QueuedMessageExcerpt";
 import { queueFailureLine } from "./queueRefusals";
 import { beginRowDrag } from "./rowDrag";
 
@@ -145,18 +142,6 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
   // daemon holds it as manual until the edit ends.
   const mode = editing && editedMode ? editedMode : queuedMode(message);
   const pickMode = (picked: QueuedMode) => (editing && onEditedMode ? onEditedMode(picked) : void setQueuedMode(context, session, message.id, picked));
-  // Its text as its chips show it, for the tooltip of a clipped excerpt: a session by its title, a path as the window
-  // shows the daemon's.
-  const hostPaths = useHostPaths();
-  const excerpt = useDaemonStore((state) =>
-    excerptAsShown(segmentsOfMessage(message), {
-      title: (chip) => {
-        const named = state.sessions.get(chip.content);
-        return named ? sessionChoiceTitle(t, named) : chip.label;
-      },
-      path: (path) => display(path, hostPaths),
-    }),
-  );
   const attachments = messageAttachmentCount(message);
   // The sessions it can be transferred to are read as the menu opens, so one started or archived since is not stale.
   const transferEntry = (): ActionMenuEntry => {
@@ -206,12 +191,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
         <span aria-hidden className="w-1 shrink-0" />
       )}
       <div className="min-w-0 flex-1">
-        {/* The first line is as tall as the row's icon buttons, so it, the handle and the buttons share one centre line. */}
-        {excerpt !== "" && (
-          <div className="flex min-h-(--row-control-size) items-center">
-            <FadeOverflow dir="auto" titleWhenClipped={excerpt} className={`min-w-0 flex-1 text-sm ${message.command ? "font-mono" : ""}`}><SegmentsText segments={excerptSegments(segmentsOfMessage(message))} /></FadeOverflow>
-          </div>
-        )}
+        <QueuedMessageExcerpt message={message} controls />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-muted">
           <StatusBadge variant="soft">{t(mode === "when_idle" ? "composer.mode.when_idle" : "composer.mode.manual")}</StatusBadge>
           {message.command && <StatusBadge>{t("queue.command")}</StatusBadge>}

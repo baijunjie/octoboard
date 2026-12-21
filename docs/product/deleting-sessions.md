@@ -103,14 +103,18 @@ A session is unused, whatever its status, while all of these hold:
 A session still *starting* (see `docs/product/session-statuses.md`) is offered **Archive**, not Delete, even while all
 of these hold: deleting it is refused until its launch has settled, while archiving it goes through.
 
-**Deleting an unused session needs no confirmation**, including when it is archived. Whether its agent has created
-records does not affect the shortcut or add a confirmation: the same rule applies to all agents.
+**Deleting an unused session asks for confirmation only if it has queued messages** (see "Lifetime of the queue"
+in `docs/product/composer-queue.md`). Queuing a message alone leaves the session unused. If the queue empties,
+the session stays until the user confirms deletion. If the session stops qualifying as unused while the question
+is open, the question closes without deleting it. This confirmation offers no cleanup options.
+
+Whether the agent has created records does not affect the shortcut or add a confirmation.
 Its agent record files automatically go to the system Trash under the rules below, unless they hold or may hold a
 prompt sent to the session. Conversations kept in an agent database stay there. The session must still be unused
 when deletion takes place; if it no longer qualifies, deletion is refused and an error is shown.
 
 Deleting removes the session's record as described in "Deleting archived sessions" above, its bound branches and
-worktrees included, with nothing forced since nothing is asked. Its process is stopped, and nothing is left in the
+worktrees included, with nothing forced. Its process is stopped, and nothing is left in the
 archive. A trust confirmation or session request of the session's that is still waiting is
 dropped with it (see "How a request ends" in `docs/product/session-requests.md`).
 
@@ -124,7 +128,7 @@ unknown session.
 - A session whose first prompt reached its agent's record with no report counts as unused until Octoboard next reads
   that record, up to about a second (see "Done, awaiting instructions and child sessions working" in
   `docs/product/session-statuses.md`), until a later prompt when the first is a line Octoboard cannot place, and for
-  good when Octoboard has no id of its conversation. Deleted meanwhile, it goes with no confirmation; its agent records
+  good when Octoboard has no id of its conversation. If deleted meanwhile, its agent records
   stay where they are (see "Moving the agent's own records to the Trash" below).
 - An unused session can stop existing while a session is being bound to it. Opening a session bound to an owner that
   was deleted meanwhile is refused, with nothing launched; binding or handing a session to an owner that was deleted
@@ -157,7 +161,7 @@ one, or one cannot be read through, or holds before any prompt a line Octoboard 
 Grok Build's list of attached images on a line of its own and the others that section lists), or Octoboard cannot tell
 a sent prompt in that agent's records, the session's records are all left where they are. The session is deleted all
 the same, and nothing tells the user that its records were kept. This covers every deletion that moves records without
-the user's tick: the user's own with the option left unticked, the unconfirmed deletion of an unused session, and the
+the user's tick: the user's own with the option left unticked, deletion of an unused session, and the
 automatic deletion. With the option ticked,
 the records move with no such reading. A session Octoboard has no agent id of the conversation for (see "Done, awaiting
 instructions and child sessions working" in `docs/product/session-statuses.md`) has no records found, so none are moved.
@@ -176,8 +180,8 @@ itself no longer has the conversation. So:
   deletion of the owner moves those leftovers either, with the option ticked or not; they are the agent's own from then
   on.
 
-For a deletion that asks for confirmation, Octoboard checks the agent's own files across the accounts described
-below for **every session the deletion removes**, including archived descendants. The result is **present** when any
+When confirming deletion of archived sessions, Octoboard checks the agent's files across the accounts
+described below for **every session the deletion removes**, including archived descendants. The result is **present** when any
 record is found, **absent** only when the whole scope is proved to have no records, and **unknown** when that cannot
 be established.
 A missing or invalid agent session ID, an account location that cannot be determined, an unreadable location or a

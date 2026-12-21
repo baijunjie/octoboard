@@ -27,25 +27,26 @@ in `docs/product/questions-card.md`); an interrupted session keeps them until it
 Archiving is available for a session that is not already archived, including an interrupted one, subject to "Locking a
 session" in `docs/product/sessions.md`. A console session is archived from its own row's menu, like any other (see
 "Console sessions and project sessions" in `docs/product/sessions.md`). The user archives a session from its row's menu.
-A session at its prompt or interrupted, with no unarchived session under it, is archived at once, since nothing is cut
-short, unless a branch or worktree bound to it needs the user's word or its process inspection finds a tree old enough
-to offer a keep choice; one starting, at work, waiting for the user, dormant, at its prompt with background tasks
-listed (*working in background*, or one whose tasks are all standing, such as a server it started; see "Standing
-background tasks" in `docs/product/background-tasks.md`), being resumed, or with an unarchived session under it asks
-for confirmation first. The confirmation says the session is being archived and can be restored from the archive if
-the user wants to continue the conversation, and, for a session at its prompt with background tasks listed, that its
-background work stops. Under that it has up to three sections, each under its own
-heading, in this order, each shown only while it has something to show and set apart from the one above it by a
-divider:
+Only a session at its prompt or interrupted can be archived without confirmation. The window asks first if the
+session has queued messages, background tasks (even standing ones, see "Standing background tasks" in
+`docs/product/background-tasks.md`) or an unarchived session under it, or if it is being resumed or switching
+accounts. It also asks if a bound branch or worktree needs the user's decision, a process can be kept running,
+or a message has joined the queue by the time the branch and process inspection finishes.
+
+The confirmation explains that the user can reopen the archived session to continue the conversation. For a
+session at its prompt with background tasks listed, it also says that the background work stops. Up to four
+sections follow in this order, each with its own heading and a divider between sections. Empty sections are hidden.
 
 - **Archived with it (n)**, the sessions under it that are archived along with it (see below);
+- **Queued messages**, the messages the archive will discard (see "Lifetime of the queue" in
+  `docs/product/composer-queue.md`);
 - **Worktrees and branches**, the choices of taking along what git refuses to remove and locked worktrees, with the
   lines saying what a ticked choice does right under them (see "The confirmation" in
   `docs/product/branch-and-worktree-cleanup.md`);
 - **Background processes**, the processes the archive stops, with the choice of keeping those that can be kept
   running (see "Processes in an archive confirmation" in `docs/product/background-processes.md`).
 
-A session that has never been used offers **Delete** in the confirmation instead, unless it is still starting (see
+A session that has never been used offers **Delete** in its menu instead, unless it is still starting (see
 "Deleting an unused session" in `docs/product/deleting-sessions.md`). An archive confirmed there that fails is reported
 in an error alert titled "Could not archive the session", and the confirmation stays open. Once the processes have
 ended, an archive removes the git branches the archived sessions were working on, and the linked worktrees that have

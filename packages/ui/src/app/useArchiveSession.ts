@@ -55,15 +55,18 @@ export function useArchiveSession({
   const openedDialog = useLatest(dialogRequest);
   const launchQuestionLatest = useLatest(launchQuestionOpen);
   const inspectingArchive = useRef(new Set<string>());
-  const asksBeforeArchiving = (session: Session) =>
-    resuming.current.has(session.id) || holdsAccountSwitch(session, store.getState().queuedAccountSwitches) || archiveNeedsConfirmation(Array.from(store.getState().sessions.values()), session);
+  const asksBeforeArchiving = (session: Session) => {
+    const { messageQueues, queuedAccountSwitches, sessions } = store.getState();
+    return resuming.current.has(session.id) || (messageQueues?.get(session.id)?.length ?? 0) > 0
+      || holdsAccountSwitch(session, queuedAccountSwitches) || archiveNeedsConfirmation(sessions.values(), session);
+  };
   const archiveSession = (session: Session) => {
     const live = store.getState().sessions.get(session.id) ?? session;
+    if (inspectingArchive.current.has(live.id)) return;
     if (asksBeforeArchiving(live)) {
       openDialog({ kind: "archive-session", session });
       return;
     }
-    if (inspectingArchive.current.has(live.id)) return;
     inspectingArchive.current.add(live.id);
     void inspectSessionBranches(request, [live.id], true).then((inspection) => {
       inspectingArchive.current.delete(live.id);

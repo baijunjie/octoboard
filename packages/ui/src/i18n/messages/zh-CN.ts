@@ -2035,6 +2035,7 @@ export const zhCN: Translation<"other"> = {
   "dialog.typeToConfirm.label": "输入 {word} 以确认",
   "dialog.typeToConfirm.delete": "删除",
   "dialog.typeToConfirm.remove": "移除",
+  "dialog.session.discardQueued": { other: "队列中的 {count} 条消息将被丢弃，不会发送。" },
   "dialog.archiveSession.confirm": "归档",
   "dialog.archiveSession.confirmDelete": "归档并删除",
   "dialog.deleteConsole.title": "删除控制台",

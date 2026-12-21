@@ -35,6 +35,8 @@ describe("a mention's chip", () => {
   it("shows a file by its name, with its full path in the tooltip", () => {
     const { chip, clipped } = show(chipOf("file", "app.ts", "src/deep/app.ts"));
     expect(chip().dataset.mention).toBe("file");
+    expect(chip().querySelector("svg")!.closest("[data-marquee-scope]")).toBe(chip());
+    expect(clipped().closest("[data-marquee-scope]")).toBe(chip());
     expect(clipped().textContent).toBe("app.ts");
     expect(clipped().dataset.title).toBe("src/deep/app.ts");
   });

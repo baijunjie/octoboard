@@ -2009,6 +2009,7 @@ export const tr: Translation<"one" | "other"> = {
   "dialog.typeToConfirm.label": "Onaylamak için {word} yazın",
   "dialog.typeToConfirm.delete": "SİL",
   "dialog.typeToConfirm.remove": "KALDIR",
+  "dialog.session.discardQueued": { one: "Kuyruktaki {count} mesaj gönderilmeden silinecek.", other: "Kuyruktaki {count} mesaj gönderilmeden silinecek." },
   "dialog.archiveSession.confirm": "Arşivle",
   "dialog.archiveSession.confirmDelete": "Arşivle ve sil",
   "dialog.deleteConsole.title": "Konsolu sil",

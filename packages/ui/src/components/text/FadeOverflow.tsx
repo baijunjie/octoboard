@@ -121,6 +121,24 @@ export const MARQUEE_INITIAL_DELAY = 600; // ms
 export const MARQUEE_PAUSE_REST = 3000; // ms
 export const MARQUEE_PAUSE_FAR = 3000;
 
+// Only hovered labels with overflow compete for motion. Containment, rather than a shared hover
+// scope, distinguishes a chip inside a line from two independent labels beside each other.
+const activeMarquees = new Set<HTMLElement>();
+
+function hasNestedMarquee(element: HTMLElement): boolean {
+  for (const other of activeMarquees) {
+    if (element !== other && element.contains(other)) return true;
+  }
+  return false;
+}
+
+function hasEnclosingMarquee(element: HTMLElement): boolean {
+  for (const other of activeMarquees) {
+    if (element !== other && other.contains(element)) return true;
+  }
+  return false;
+}
+
 /** The label itself, unless a single-label control explicitly owns its hover region. */
 function marqueeScope(element: HTMLElement): HTMLElement {
   return element.closest<HTMLElement>("[data-marquee-scope]") ?? element;
@@ -171,17 +189,31 @@ function useMarquee(
       scrollToOffset(element, offset);
     };
     // Moves toward `target` at `speed` px/s, then waits `pause` ms, then calls `next`.
-    const move = (target: number, speed: number, pause: number, next?: () => void) => {
+    const move = (target: number, speed: number, pause: number, next: () => void, phase: "rest" | "outward" | "return") => {
       let last: number | undefined;
       let waitedSince: number | undefined;
       const step = (now: number) => {
         const current = position;
         if (Math.abs(target - current) > 0.5) {
+          // Freeze in place while a nested label runs. Discard the elapsed time so resuming
+          // does not skip over the text that was waiting to come into view.
+          if (hasNestedMarquee(element)) {
+            last = undefined;
+            frame = requestAnimationFrame(step);
+            return;
+          }
           const elapsed = last === undefined ? 0 : (now - last) / 1000;
           last = now;
           const delta = Math.min(Math.abs(target - current), speed * elapsed);
           setOffset(current + Math.sign(target - current) * delta);
           frame = requestAnimationFrame(step);
+          return;
+        }
+        // Hold the revealed end under the pointer and let the enclosing line take over.
+        // The pin stays suspended until leave, just as it does during an ordinary far pause.
+        if (phase === "outward" && hasEnclosingMarquee(element)) {
+          activeMarquees.delete(element);
+          frame = undefined;
           return;
         }
         if (waitedSince === undefined) waitedSince = now;
@@ -190,7 +222,7 @@ function useMarquee(
           return;
         }
         frame = undefined;
-        next?.();
+        next();
       };
       frame = requestAnimationFrame(step);
     };
@@ -200,6 +232,7 @@ function useMarquee(
     const far = () => (clip === "start" ? 0 : overflowExtent(element));
 
     const giveBack = () => {
+      activeMarquees.delete(element);
       running = false;
       if (frame !== undefined) cancelAnimationFrame(frame);
       // Only a position the marquee took is put back: where it never started — the text fits, or
@@ -218,17 +251,18 @@ function useMarquee(
         return;
       }
       move(far(), MARQUEE_SPEED, MARQUEE_PAUSE_FAR, () => {
-        move(resting(), Math.abs(resting() - position) * 1000 / MARQUEE_RETURN_DURATION, MARQUEE_PAUSE_REST, cycle);
-      });
+        move(resting(), Math.abs(resting() - position) * 1000 / MARQUEE_RETURN_DURATION, MARQUEE_PAUSE_REST, cycle, "return");
+      }, "outward");
     };
     const start = () => {
       if (!over || running || prefersReducedMotion()) return;
       if (overflowExtent(element) <= OVERFLOW_EPSILON) return;
+      activeMarquees.add(element);
       running = true;
       holds.current = true;
       if (frame !== undefined) cancelAnimationFrame(frame);
       setOffset(resting());
-      move(resting(), MARQUEE_SPEED, MARQUEE_INITIAL_DELAY, cycle);
+      move(resting(), MARQUEE_SPEED, MARQUEE_INITIAL_DELAY, cycle, "rest");
     };
     const enter = () => {
       over = true;
@@ -255,6 +289,7 @@ function useMarquee(
     return () => {
       stopReduced();
       over = false;
+      activeMarquees.delete(element);
       running = false;
       holds.current = false;
       if (frame !== undefined) cancelAnimationFrame(frame);

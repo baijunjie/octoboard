@@ -19,6 +19,7 @@ export function AttachmentChipView({ name, image, path, onOpen }: { name: string
     <Chip
       size="sm"
       color="accent"
+      data-marquee-scope
       data-attachment-chip={image ? "image" : "file"}
       className={`mx-0.5 inline-flex max-w-48 items-center gap-1 align-middle [--chip-bg:var(--tint-accent-bg)] [--chip-fg:var(--tint-accent-fg)] ${opens ? "cursor-pointer" : ""}`}
       onClick={opens ? (event: React.MouseEvent) => {

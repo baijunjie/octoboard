@@ -1987,6 +1987,7 @@ export const ja: Translation<"other"> = {
   "dialog.typeToConfirm.label": "{word} と入力して確認",
   "dialog.typeToConfirm.delete": "削除",
   "dialog.typeToConfirm.remove": "削除",
+  "dialog.session.discardQueued": { other: "送信待ちのメッセージ {count} 件は送信されずに破棄されます。" },
   "dialog.archiveSession.confirm": "アーカイブ",
   "dialog.archiveSession.confirmDelete": "アーカイブして削除",
   "dialog.deleteConsole.title": "コンソールを削除",

@@ -7,12 +7,12 @@ import { partSelector } from "../primitives";
 import type { RequestHandler } from "../requests";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { enter, leave, mountForTooltip, openTooltip } from "../components/hint/tooltipTestSupport";
-import { accountOf, consoleOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
+import { accountOf, consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { isolate } from "../i18n/isolate";
 import type { Account, Project, Session, SessionBranchItem } from "../protocol";
 import { CodedError } from "../errors/codedError";
-import { DaemonProvider, type Daemon } from "../store";
+import { DaemonProvider, type Daemon, type State } from "../store";
 import { defaultDaemonReply, testDaemon, withEmptyReplies } from "../test/testDaemon";
 import type { DialogRequest } from "./dialogRequest";
 import { RequestedDialog } from "./RequestedDialog";
@@ -35,10 +35,11 @@ function mount(
   dialog: DialogRequest,
   sessions: Session[],
   accounts: Account[] = [],
-  callbacks: { projects?: Project[]; onClose?: () => void; request?: RequestHandler; onSwitchAccounts?: (sessionIds: string[], account: string | null, accountName: string) => void; strict?: boolean } = {},
+  callbacks: { messageQueues?: State["messageQueues"]; projects?: Project[]; onClose?: () => void; request?: RequestHandler; onSwitchAccounts?: (sessionIds: string[], account: string | null, accountName: string) => void; strict?: boolean } = {},
 ): { container: HTMLElement; daemon: Daemon } {
   const daemon = testDaemon({
     state: {
+      messageQueues: callbacks.messageQueues ?? null,
       sessions: new Map(sessions.map((s) => [s.id, s])),
       projects: new Map((callbacks.projects ?? []).map((p) => [p.id, p])),
       settings: { ...DEFAULT_SETTINGS, auto_pull_repositories: false, auto_delete_unresumable_archives: true, added_agents: [], default_clone_dir: "", git_workflow: DEFAULT_GIT_WORKFLOW, accounts },
@@ -428,6 +429,56 @@ it.each(["claude", "codex", "grok"] as const)("deletes an unused %s session and 
   expect(daemon.request).toHaveBeenCalledExactlyOnceWith({ type: "delete_session", session: unused.id, only_if_unused: true });
   expect(onClose).toHaveBeenCalledOnce();
   expect(document.querySelector("[role=alertdialog]")).toBeNull();
+});
+
+it.each(["cancel", "confirm", "drain then confirm"])("asks before deleting an unused session with queued messages: %s", async (action) => {
+  const unused = { ...owner, has_conversation: false };
+  const onClose = vi.fn();
+  const queue = [queuedMessage({ id: "m1", text: "Review" })];
+  const { daemon } = mount({ kind: "delete-session", session: unused }, [unused], [], {
+    onClose, strict: true, messageQueues: new Map([[unused.id, queue]]),
+  });
+  const dialog = document.querySelector("[role=alertdialog]")!;
+  expect(dialog.textContent).toContain("1 queued message will be discarded without being sent.");
+  expect(dialog.querySelector("h3")?.textContent).toBe("Queued messages");
+  expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["Review"]);
+  if (action === "drain then confirm") {
+    await act(async () => daemon.store.setState({ messageQueues: new Map() }));
+    expect(dialog.isConnected).toBe(true);
+    expect(dialog.querySelector("h3")).toBeNull();
+    expect(dialog.querySelector("li")).toBeNull();
+    expect(dialog.textContent).not.toContain("queued message");
+  }
+  expect(daemon.request).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  if (action === "cancel") {
+    await act(async () => dialog.querySelector<HTMLButtonElement>(`${partSelector.dialogFooter} button:first-child`)!.click());
+    expect(daemon.request).not.toHaveBeenCalled();
+    expect(daemon.store.getState().messageQueues?.get(unused.id)).toEqual(queue);
+  } else {
+    await submitDialog();
+    expect(daemon.request).toHaveBeenCalledExactlyOnceWith({ type: "delete_session", session: unused.id, only_if_unused: true });
+  }
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("closes the queued unused-session confirmation when the first prompt reaches the agent", async () => {
+  const unused = { ...owner, has_conversation: false };
+  const onClose = vi.fn();
+  const { daemon } = mount({ kind: "delete-session", session: unused }, [unused], [], {
+    onClose, messageQueues: new Map([[unused.id, [queuedMessage({ id: "m1", text: "Review" })]]]),
+  });
+  const dialog = document.querySelector("[role=alertdialog]")!;
+  expect(dialog.textContent).toContain("1 queued message will be discarded without being sent.");
+  expect(dialog.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => daemon.store.setState({
+    sessions: new Map([[unused.id, { ...unused, has_conversation: true }]]),
+    messageQueues: new Map(),
+  }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  expect(daemon.request).not.toHaveBeenCalled();
 });
 
 it("also deletes an archived unused session without confirmation", async () => {

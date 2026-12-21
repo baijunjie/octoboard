@@ -6,7 +6,7 @@ import { type RelocationCause } from "../../errors/causes";
 import { describing, type Ui, type Step } from "../../fixtures/interact";
 import type { FixtureError } from "../../fixtures/sampleFiles";
 import type { Scenario } from "../scenario";
-import { accountOf, SAMPLE, branchItemOf, consoleOf, consoleWith, keptOf, leftoverOf, minutesAgo, processTreeOf, projectOf, projectWith, sessionOf, snapshotState, switchingAccount, unknownFolderWorktreeOf, worktreeItemOf, sessionNoticeNotification, WINDOWS_MACHINE } from "../../fixtures/builders";
+import { accountOf, SAMPLE, branchItemOf, consoleOf, consoleWith, keptOf, leftoverOf, minutesAgo, processTreeOf, projectOf, projectWith, queuedMessage, sessionOf, snapshotState, switchingAccount, unknownFolderWorktreeOf, worktreeItemOf, sessionNoticeNotification, WINDOWS_MACHINE } from "../../fixtures/builders";
 import { WINDOWS_HOST } from "../../test/hosts";
 import { agentAvailability, settingsUpdated } from "./liveChanges";
 import { SAMPLE_CLAUDE_MODELS_PRO, SAMPLE_CODEX_MODELS } from "../../fixtures/agentModels";
@@ -568,7 +568,7 @@ const archiveConsoleSession: Scenario = {
   group: "Archive view",
   category: "normal",
   title: "Archive console session and its bound sessions",
-  description: "Under the message the dialog is in two sections with a hairline between them, each a headed group. \"Archived with it (3)\" lists the running manually bound session, the waiting coordinator and its interrupted child. \"Worktrees and branches\" offers two plain options, unchecked, each a checkbox with its count in the label, a short note and a closed Details disclosure: \"Also force-remove the worktrees and branches Git keeps (5)\" and \"Also delete the locked worktree\"; no consequence line yet, as nothing is ticked. No section for processes, since none were started. The header carries a warning icon and the plain title Archive session, and the body's first sentence names the session. Confirming stops and archives all of them together. The confirming button reads \"Archive\" in the normal colour until a deletion option is ticked.",
+  description: "The first sentence names the session. Thin dividers separate three sections. Archived with it (3) lists the running session, the waiting coordinator and its interrupted child. Queued messages warns that five messages will be discarded and lists the hub's two excerpts before the bound session's three. Attachment counts stay fixed outside the scrolling excerpts, even when the last image is out of view. Hover over the long file chip in the second row to scroll the chip first and then the whole line. Worktrees and branches offers two unchecked options for removing five items Git would keep and one locked worktree. Each disclosure triangle starts in line with the checkbox text. The Details label and the expanded list align with each other just past the triangle. Selecting either option adds a consequence and changes Archive to the destructive Archive and delete.",
   sessionBranches: [
     worktreeItemOf(web, hubSessions.web, "feat/changelog-tidy", "/Users/dev/worktrees/website-changelog-tidy"),
     worktreeItemOf(web, hubSessions.web, null, "/Users/dev/worktrees/website-changelog-scratch"),
@@ -1340,7 +1340,50 @@ export const dialogScenarios: Scenario[] = [
     description: "The move to the Trash failed; a separate error alert requires acknowledgement and the project is kept. It says only that the folder could not be moved and what to check; the system's own text (Operation not permitted, os error 1) is in its Error details disclosure, closed here, and in no sentence. A folder that did not answer in time or could not be read puts its own sentence in the same alert.",
     steps: [...removeDocsSite, (ui) => ui.confirm()],
   },
-  archiveConsoleSession,
+  {
+    ...archiveConsoleSession,
+    state: {
+      ...dialogState,
+      messageQueues: new Map([
+        [cascadeHub.id, [
+          queuedMessage({ id: "q-screenshot", mode: "manual", segments: [
+            { kind: "text", text: "Check the spacing in " },
+            { kind: "image", path: "/design/archive.png" },
+            { kind: "text", text: " against the mockup." },
+          ] }),
+          queuedMessage({ id: "q-document", mode: "manual", segments: [
+            { kind: "file", path: "/Users/dev/Documents/Octoboard/Design reviews/Session archiving and worktree cleanup interaction guidelines - revised edition.pdf" },
+            { kind: "text", text: " Review the rules for queued messages, worktree cleanup and bound sessions, and flag any discrepancies." },
+          ] }),
+        ]],
+        [hubSessions.web.id, [
+          queuedMessage({ id: "q-attachments", segments: [
+            { kind: "image", path: "/design/expanded.png" },
+            { kind: "file", path: "/docs/checklist.md" },
+          ] }),
+          queuedMessage({ id: "q-long", text: "Before archiving, check every bound session for unsent messages, uncommitted changes and unmerged branches. If the user cancels, preserve the message order and all attachments." }),
+          queuedMessage({ id: "q-trailing-image", segments: [
+            { kind: "text", text: "Compare the expanded list and its alignment with the checkbox labels in the final mockup " },
+            { kind: "image", path: "/design/final.png" },
+          ] }),
+        ]],
+      ]),
+    },
+  },
+  {
+    id: "dialog-delete-unused-session-queued",
+    group: "Archive view",
+    category: "normal",
+    title: "Delete an unused session with a queued message",
+    description: "Queued messages warns that one message will be discarded without being sent and shows its excerpt as a single bullet. Delete is destructive and there are no cleanup options.",
+    state: snapshotState({
+      consoles: [console_],
+      projects: [web],
+      sessions: [unusedSession],
+      messageQueues: { [unusedSession.id]: [queuedMessage({ id: "q-draft", mode: "manual", text: "Draft the migration notes." })] },
+    }),
+    steps: [openUnusedMenu, (ui) => ui.press(ui.t("sidebar.session.delete"))],
+  },
   {
     ...archiveConsoleSession,
     id: "dialog-archive-console-session-expanded",

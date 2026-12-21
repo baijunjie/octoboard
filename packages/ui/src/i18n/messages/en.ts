@@ -2176,6 +2176,7 @@ export const en = {
   "dialog.typeToConfirm.label": "Type {word} to confirm",
   "dialog.typeToConfirm.delete": "DELETE",
   "dialog.typeToConfirm.remove": "REMOVE",
+  "dialog.session.discardQueued": { one: "{count} queued message will be discarded without being sent.", other: "{count} queued messages will be discarded without being sent." },
   "dialog.archiveSession.confirm": "Archive",
   "dialog.archiveSession.confirmDelete": "Archive and delete",
   "dialog.deleteConsole.title": "Delete console",

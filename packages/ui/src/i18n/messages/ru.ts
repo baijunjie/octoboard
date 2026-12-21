@@ -1940,6 +1940,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "dialog.typeToConfirm.label": "Введите {word} для подтверждения",
   "dialog.typeToConfirm.delete": "УДАЛИТЬ",
   "dialog.typeToConfirm.remove": "УБРАТЬ",
+  "dialog.session.discardQueued": { one: "{count} сообщение в очереди будет удалено без отправки.", few: "{count} сообщения в очереди будут удалены без отправки.", many: "{count} сообщений в очереди будут удалены без отправки.", other: "{count} сообщения в очереди будут удалены без отправки." },
   "dialog.archiveSession.confirm": "Архивировать",
   "dialog.archiveSession.confirmDelete": "Архивировать и удалить",
   "dialog.deleteConsole.title": "Удалить консоль",

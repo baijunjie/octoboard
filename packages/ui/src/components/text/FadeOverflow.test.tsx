@@ -526,6 +526,89 @@ it("updates the fade when a re-measure finds the box narrower, and renders again
   finish();
 });
 
+function nestedLabels(innerOverflow = OVERFLOW) {
+  fakeTimers();
+  stubGeometry(
+    (element) => 100 + (element.tagName === "SPAN" ? innerOverflow : OVERFLOW),
+    () => 100,
+    () => {},
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  const render = (withChild: boolean) => act(() => root.render(
+    <FadeOverflow>
+      Message
+      {withChild && <FadeOverflow as="span" clip="start">/long/path</FadeOverflow>}
+    </FadeOverflow>,
+  ));
+  render(true);
+  const outer = container.firstElementChild!;
+  const inner = outer.querySelector("span")!;
+  const enter = (label: Element) => act(() => void label.dispatchEvent(new MouseEvent("pointerenter")));
+  const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  enter(outer);
+  return { outer, inner, enter, advance, removeChild: () => render(false) };
+}
+
+it("reveals the nested path first and holds its far edge while the enclosing line scrolls", () => {
+  const { outer, inner, enter, advance } = nestedLabels();
+  expect(inner.scrollLeft).toBe(OVERFLOW);
+  enter(inner);
+  advance(MOVING_AFTER_MS);
+  expect(inner.scrollLeft).toBeLessThan(OVERFLOW);
+  expect(inner.scrollLeft).toBeGreaterThan(0);
+  // Observe every frame through the handover, including the one on which the path arrives.
+  for (let elapsed = 0; elapsed < marqueeRunMs(OVERFLOW); elapsed += FAKE_FRAME_MS) {
+    const before = inner.scrollLeft;
+    advance(FAKE_FRAME_MS);
+    if (before > 0.5) expect(outer.scrollLeft).toBe(0);
+  }
+  expect(inner.scrollLeft).toBeLessThanOrEqual(0.5);
+  expect(outer.scrollLeft).toBeGreaterThan(0);
+  advance(MARQUEE_PAUSE_FAR + MARQUEE_RETURN_DURATION);
+  expect(inner.scrollLeft).toBeLessThanOrEqual(0.5);
+  expect(outer.scrollLeft).toBeGreaterThan(MOVED_PX);
+  act(() => void inner.dispatchEvent(new MouseEvent("pointerleave")));
+  expect(inner.scrollLeft).toBe(OVERFLOW);
+});
+
+it.each(["leave", "unmount", "fit"])("pauses a moving line and resumes without jumping when its nested run ends by %s", (reason) => {
+  const { outer, inner, enter, advance, removeChild } = nestedLabels();
+  advance(MOVING_AFTER_MS);
+  const paused = outer.scrollLeft;
+  expect(paused).toBeGreaterThan(0);
+  enter(inner);
+  advance(MOVING_AFTER_MS);
+  expect(inner.scrollLeft).toBeLessThan(OVERFLOW);
+  expect(outer.scrollLeft).toBe(paused);
+  if (reason === "leave") {
+    act(() => void inner.dispatchEvent(new MouseEvent("pointerleave")));
+    expect(inner.scrollLeft).toBe(OVERFLOW);
+  } else if (reason === "unmount") {
+    removeChild();
+    expect(inner.isConnected).toBe(false);
+  } else {
+    Object.defineProperty(inner, "scrollWidth", { value: inner.clientWidth });
+    act(() => fireResize(inner));
+    expect(inner.scrollLeft).toBe(0);
+  }
+  advance(FAKE_FRAME_MS * 2);
+  expect(outer.scrollLeft).toBeGreaterThan(paused);
+  expect(outer.scrollLeft - paused).toBeLessThan(MOVED_PX);
+});
+
+it("lets the line run immediately after the hover delay when its nested label fits", () => {
+  const { outer, inner, enter, advance } = nestedLabels(0);
+  enter(inner);
+  advance(MOVING_AFTER_MS);
+  expect(inner.scrollLeft).toBe(0);
+  expect(outer.scrollLeft).toBeGreaterThan(0);
+});
+
 it("runs both labels of a hovered row, including one that overflows only after the hover chrome grows", () => {
   fakeTimers();
   const overflow = new WeakMap<Element, number>();

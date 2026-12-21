@@ -1939,6 +1939,7 @@ export const hi: Translation<"one" | "other"> = {
   "dialog.typeToConfirm.label": "पुष्टि करने के लिए {word} टाइप करें",
   "dialog.typeToConfirm.delete": "डिलीट",
   "dialog.typeToConfirm.remove": "हटाना",
+  "dialog.session.discardQueued": { one: "कतार में मौजूद {count} संदेश बिना भेजे हटा दिया जाएगा।", other: "कतार में मौजूद {count} संदेश बिना भेजे हटा दिए जाएँगे।" },
   "dialog.archiveSession.confirm": "आर्काइव करें",
   "dialog.archiveSession.confirmDelete": "आर्काइव करके डिलीट करें",
   "dialog.deleteConsole.title": "कंसोल डिलीट करें",

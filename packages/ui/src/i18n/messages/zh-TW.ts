@@ -1988,6 +1988,7 @@ export const zhTW: Translation<"other"> = {
   "dialog.typeToConfirm.label": "輸入 {word} 以確認",
   "dialog.typeToConfirm.delete": "刪除",
   "dialog.typeToConfirm.remove": "移除",
+  "dialog.session.discardQueued": { other: "佇列中的 {count} 則訊息將被捨棄，不會傳送。" },
   "dialog.archiveSession.confirm": "封存",
   "dialog.archiveSession.confirmDelete": "封存並刪除",
   "dialog.deleteConsole.title": "刪除主控台",

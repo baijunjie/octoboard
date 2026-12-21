@@ -1988,6 +1988,7 @@ export const ko: Translation<"other"> = {
   "dialog.typeToConfirm.label": "확인하려면 {word} 입력",
   "dialog.typeToConfirm.delete": "삭제",
   "dialog.typeToConfirm.remove": "제거",
+  "dialog.session.discardQueued": { other: "대기 중인 메시지 {count}개가 전송되지 않고 삭제됩니다." },
   "dialog.archiveSession.confirm": "아카이브",
   "dialog.archiveSession.confirmDelete": "아카이브 및 삭제",
   "dialog.deleteConsole.title": "콘솔 삭제",
