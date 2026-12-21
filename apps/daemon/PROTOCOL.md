@@ -1336,7 +1336,8 @@ integer), it refuses a page unless:
   its `indicator`; a `heatmap` has a `visualMap` and two `category` axes; and every `gridIndex`, `xAxisIndex`,
   `yAxisIndex`, `radarIndex` and `seriesIndex` names one the option has.
 
-A client shows nothing for a component whose `type` it does not know.
+For a visible component whose `type` it does not know, a client shows a placeholder naming the type in the component's
+place and ignores its contents.
 
 `Page.submission` is `null` for every page the daemon stores now, since no page takes a submission (see `submit_page`).
 It is an object only on a page stored, and submitted, by an earlier daemon: the object the submission carried, one key

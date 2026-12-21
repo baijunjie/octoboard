@@ -91,7 +91,8 @@ removed.
   Version row" in `docs/product/agent-cli-updates.md`).
 - **MCP servers and connectors**: a state or a reason the window does not know, see
   `docs/product/account-mcp-servers-and-connectors.md`.
-- **Report pages**: a component of an unknown kind is not shown (see "Checking a page when it is pushed" in
+- **Report pages**: a visible component of an unknown kind gets a placeholder naming its type (see
+  "Checking a page when it is pushed" in
   `docs/product/report-page-components.md`), and a callout's tone and a stat's trend and sentiment fall back as
   "Content" in the same doc says.
 - **A file path in a terminal** the daemon answers about with an unknown kind is not a link.

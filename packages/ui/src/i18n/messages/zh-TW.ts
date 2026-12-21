@@ -1511,6 +1511,7 @@ export const zhTW: Translation<"other"> = {
   "report.yes": "是",
   "report.no": "否",
   "report.tabsLabel": "分頁標籤",
+  "report.unknownComponent": "無法顯示頁面的這個部分（{type}）。",
   "report.callout.info": "資訊",
   "report.callout.success": "成功",
   "report.callout.warning": "警告",

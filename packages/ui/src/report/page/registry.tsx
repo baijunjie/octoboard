@@ -1,8 +1,10 @@
 // The renderers are keyed by component type. A new protocol `Component` that is an input goes into `InputType` and
 // `INPUT_TYPES` (`forms/formModel.ts`) and `FIELD_VIEWS` (`forms/fields.tsx`), which `COMPONENT_RENDERERS` spreads;
 // every other kind goes into `COMPONENT_RENDERERS`.
+import { SquareDashed } from "lucide-react";
 import React from "react";
 
+import { Message } from "../../i18n/react";
 import type { Component } from "../../protocol";
 import { isInput } from "../../forms/formModel";
 import { ChartView } from "./ChartView";
@@ -63,12 +65,25 @@ export const COMPONENT_RENDERERS: { [K in ComponentType]: React.ComponentType<Co
   chart: ChartView,
 };
 
-/** One component through its kind's renderer, or nothing while its `visible_when` is not met or for a `type` of a newer
- * daemon, which a page leaves out (`apps/daemon/PROTOCOL.md`). */
+function UnknownComponent({ type }: { type: string }): React.ReactElement {
+  return (
+    <div role="note" className="flex min-w-0 items-center gap-2 rounded-lg bg-default p-2.5 text-xs text-app-muted">
+      <SquareDashed aria-hidden="true" className="size-4 shrink-0">
+        <path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2" />
+        <path d="M12 16.5h.01" />
+      </SquareDashed>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <Message id="report.unknownComponent" params={{ type: <bdi dir="auto">{type}</bdi> }} />
+      </span>
+    </div>
+  );
+}
+
+/** Check visibility before rendering either the component or its placeholder. */
 export function ComponentView({ component }: { component: Component }): React.ReactElement | null {
   const form = usePageForm();
   if (!form.isShown(component)) return null;
-  if (!Object.hasOwn(COMPONENT_RENDERERS, component.type)) return null;
+  if (!Object.hasOwn(COMPONENT_RENDERERS, component.type)) return <UnknownComponent type={component.type} />;
   const Renderer = COMPONENT_RENDERERS[component.type] as React.ComponentType<{ component: Component }>;
   return <Renderer component={component} />;
 }

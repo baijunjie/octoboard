@@ -63,15 +63,33 @@ describe("key_values", () => {
 });
 
 describe("a component of a type this build does not know", () => {
-  it("renders nothing, leaving the components around it", async () => {
+  it("names the missing type in place without rendering its contents", async () => {
     const { host } = await renderPage({ body: [
       { type: "stat", label: "Before", value: 1 },
-      { type: "from_a_newer_daemon", text: "Future" } as unknown as PageContent["body"][number],
+      { type: "timeline", children: [{ type: "stat", label: "Future", value: 3 }] } as unknown as PageContent["body"][number],
       { type: "stat", label: "After", value: 2 },
     ] });
-    expect(host.textContent).toContain("Before");
-    expect(host.textContent).toContain("After");
+    expect(host.textContent).toMatch(/Before.*This part of the page \(timeline\) cannot be shown\..*After/);
     expect(host.textContent).not.toContain("Future");
+  });
+
+  it("respects visibility inside a section even for a type inherited from Object", async () => {
+    const { host, rerender } = await renderPage({ body: [
+      { type: "toggle", name: "more", label: "More" },
+      { type: "section", children: [
+        { type: "constructor", visible_when: { field: "more", equals: true } } as unknown as PageContent["body"][number],
+      ] },
+    ] });
+    expect(host.querySelector('[role="note"]')).toBeNull();
+    await rerender({ submission: { more: true } });
+    expect(host.querySelector('section [role="note"]')?.textContent).toContain("constructor");
+  });
+
+  it("keeps a long type name as isolated text even when it contains markup", async () => {
+    const type = "<img src=x>" + "x".repeat(512);
+    const { host } = await block({ type } as PageContent["body"][number]);
+    expect(host.querySelector('[role="note"] bdi')?.textContent).toBe(type);
+    expect(host.querySelector("img")).toBeNull();
   });
 });
 

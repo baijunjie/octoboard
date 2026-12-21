@@ -80,7 +80,8 @@ it refuses a page unless:
   display" below).
 
 A page that fails is refused and nothing is stored or announced; the refusal is described in "Pushing a page" in
-`docs/product/report-panel.md`. A window shows nothing for a component whose kind it does not know.
+`docs/product/report-panel.md`. For a visible component of an unknown kind, the window shows a muted note in its place
+naming the type and ignores the component's contents.
 
 ## Conditional display
 

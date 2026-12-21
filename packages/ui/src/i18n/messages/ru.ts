@@ -1469,6 +1469,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "report.yes": "Да",
   "report.no": "Нет",
   "report.tabsLabel": "Вкладки",
+  "report.unknownComponent": "Эту часть страницы ({type}) нельзя показать.",
   "report.callout.info": "Информация",
   "report.callout.success": "Успех",
   "report.callout.warning": "Предупреждение",

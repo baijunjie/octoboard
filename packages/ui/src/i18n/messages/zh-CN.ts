@@ -1555,6 +1555,7 @@ export const zhCN: Translation<"other"> = {
   "report.yes": "是",
   "report.no": "否",
   "report.tabsLabel": "标签页",
+  "report.unknownComponent": "无法显示页面的这一部分（{type}）。",
   "report.callout.info": "信息",
   "report.callout.success": "成功",
   "report.callout.warning": "警告",

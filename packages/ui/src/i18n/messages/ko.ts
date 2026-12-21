@@ -1511,6 +1511,7 @@ export const ko: Translation<"other"> = {
   "report.yes": "예",
   "report.no": "아니요",
   "report.tabsLabel": "탭",
+  "report.unknownComponent": "페이지의 이 부분({type})은 표시할 수 없습니다.",
   "report.callout.info": "정보",
   "report.callout.success": "성공",
   "report.callout.warning": "경고",

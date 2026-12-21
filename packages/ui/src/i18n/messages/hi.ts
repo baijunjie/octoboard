@@ -1468,6 +1468,7 @@ export const hi: Translation<"one" | "other"> = {
   "report.yes": "हाँ",
   "report.no": "नहीं",
   "report.tabsLabel": "टैब",
+  "report.unknownComponent": "पेज का यह हिस्सा ({type}) दिखाया नहीं जा सकता।",
   "report.callout.info": "जानकारी",
   "report.callout.success": "सफलता",
   "report.callout.warning": "चेतावनी",

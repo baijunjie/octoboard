@@ -1683,6 +1683,7 @@ export const en = {
   "report.yes": "Yes",
   "report.no": "No",
   "report.tabsLabel": "Tabs",
+  "report.unknownComponent": "This part of the page ({type}) cannot be shown.",
   "report.callout.info": "Information",
   "report.callout.success": "Success",
   "report.callout.warning": "Warning",

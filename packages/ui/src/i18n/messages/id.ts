@@ -1469,6 +1469,7 @@ export const id: Translation<"other"> = {
   "report.yes": "Ya",
   "report.no": "Tidak",
   "report.tabsLabel": "Tab",
+  "report.unknownComponent": "Bagian halaman ini ({type}) tidak dapat ditampilkan.",
   "report.callout.info": "Informasi",
   "report.callout.success": "Berhasil",
   "report.callout.warning": "Peringatan",

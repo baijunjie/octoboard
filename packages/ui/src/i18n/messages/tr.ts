@@ -1529,6 +1529,7 @@ export const tr: Translation<"one" | "other"> = {
   "report.yes": "Evet",
   "report.no": "Hayır",
   "report.tabsLabel": "Sekmeler",
+  "report.unknownComponent": "Sayfanın bu bölümü ({type}) gösterilemiyor.",
   "report.callout.info": "Bilgi",
   "report.callout.success": "Başarılı",
   "report.callout.warning": "Uyarı",

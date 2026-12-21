@@ -1469,6 +1469,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "report.yes": "نعم",
   "report.no": "لا",
   "report.tabsLabel": "علامات التبويب",
+  "report.unknownComponent": "لا يمكن عرض هذا الجزء من الصفحة ({type}).",
   "report.callout.info": "معلومات",
   "report.callout.success": "نجاح",
   "report.callout.warning": "تحذير",

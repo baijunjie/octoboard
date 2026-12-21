@@ -1469,6 +1469,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "report.yes": "Oui",
   "report.no": "Non",
   "report.tabsLabel": "Onglets",
+  "report.unknownComponent": "Cette partie de la page ({type}) ne peut pas être affichée.",
   "report.callout.info": "Information",
   "report.callout.success": "Succès",
   "report.callout.warning": "Avertissement",

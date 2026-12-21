@@ -1468,6 +1468,7 @@ export const vi: Translation<"other"> = {
   "report.yes": "Có",
   "report.no": "Không",
   "report.tabsLabel": "Thẻ",
+  "report.unknownComponent": "Không thể hiển thị phần này của trang ({type}).",
   "report.callout.info": "Thông tin",
   "report.callout.success": "Thành công",
   "report.callout.warning": "Cảnh báo",

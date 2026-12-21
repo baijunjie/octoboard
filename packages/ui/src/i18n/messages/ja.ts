@@ -1510,6 +1510,7 @@ export const ja: Translation<"other"> = {
   "report.yes": "はい",
   "report.no": "いいえ",
   "report.tabsLabel": "タブ",
+  "report.unknownComponent": "ページのこの部分（{type}）は表示できません。",
   "report.callout.info": "情報",
   "report.callout.success": "成功",
   "report.callout.warning": "警告",

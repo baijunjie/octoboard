@@ -1509,6 +1509,7 @@ export const th: Translation<"other"> = {
   "report.yes": "ใช่",
   "report.no": "ไม่",
   "report.tabsLabel": "แท็บ",
+  "report.unknownComponent": "ไม่สามารถแสดงส่วนนี้ของหน้า ({type}) ได้",
   "report.callout.info": "ข้อมูล",
   "report.callout.success": "สำเร็จ",
   "report.callout.warning": "คำเตือน",

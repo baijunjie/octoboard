@@ -1468,6 +1468,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "report.yes": "Sim",
   "report.no": "Não",
   "report.tabsLabel": "Abas",
+  "report.unknownComponent": "Esta parte da página ({type}) não pode ser exibida.",
   "report.callout.info": "Informação",
   "report.callout.success": "Sucesso",
   "report.callout.warning": "Aviso",

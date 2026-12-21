@@ -1499,6 +1499,7 @@ export const de: Translation<"one" | "other"> = {
   "report.yes": "Ja",
   "report.no": "Nein",
   "report.tabsLabel": "Tabs",
+  "report.unknownComponent": "Dieser Teil der Seite ({type}) kann nicht angezeigt werden.",
   "report.callout.info": "Information",
   "report.callout.success": "Erfolg",
   "report.callout.warning": "Warnung",
