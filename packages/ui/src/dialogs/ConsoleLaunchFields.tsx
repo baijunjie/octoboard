@@ -4,20 +4,14 @@ import type { LaunchFieldEdit } from "../agents/agentFields";
 import { CompatibilityPicker } from "./AgentCompatibilityField";
 import { compatibilitySettings } from "../agents/launchCompatibility";
 import { storedAccount } from "../accounts/accountInheritance";
-import { agentChoiceBadge, listedPickerAgents } from "../agents/agents";
-import { providerLabel } from "../agents/providers";
-import { AgentIcon } from "../components/icons/AgentIcon";
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
-import { StatusBadge } from "../components/status/StatusBadge";
-import { Description, partSelector, Tab, TabList, TabListContainer, TabPanel, Tabs } from "../primitives";
-import { useFocusHandoff } from "../components/focus/useFocusHandoff";
-import { useListMotion } from "../components/motion/useListMotion";
+import { Description, partSelector } from "../primitives";
 import { useT } from "../i18n/react";
 import type { Agent, Launch, PerAgent, SettingDescriptor } from "../protocol";
 import { useDaemonStore, useProviders } from "../store";
 import { SettingHelp, useSettingCopy } from "../settings/accounts/providerSettingCopy";
-import { AdvancedSection } from "../components/form/AdvancedSection";
-import { EffortPicker, type LaunchModels, ModelPicker, ModelsFailureMark, useLaunchModels } from "./LaunchSettingsFields";
+import { AgentLaunchSection } from "./AgentLaunchSection";
+import { EffortPicker, type LaunchModels, ModelPicker, ModelsFailureMark } from "./LaunchSettingsFields";
 
 /** What the section holds for each agent, the way the console dialog does: its account, and what its console
  * sessions and its project sessions are launched with. */
@@ -54,13 +48,8 @@ export function ConsoleLaunchFields({
   onChange: (kind: "launch" | "project_session_launch", agent: Agent, ...edit: LaunchFieldEdit) => void;
   children?: React.ReactNode;
 }): React.ReactElement {
-  const t = useT();
-  const providers = useProviders();
-  const agentAvailability = useDaemonStore((s) => s.agentAvailability);
-  const addedAgents = useDaemonStore((s) => s.settings.added_agents);
   const accounts = useDaemonStore((s) => s.settings.accounts);
   const [expanded, setExpanded] = useState(false);
-  const [picked, setPicked] = useState<Agent>();
   const stores = (agent: Agent) =>
     !!(
       Object.keys(values.launch[agent].compatibility).length ||
@@ -70,52 +59,25 @@ export function ConsoleLaunchFields({
       values.project_session_launch[agent].model ||
       values.project_session_launch[agent].effort
     );
-  const listed = listedPickerAgents(agentAvailability, addedAgents, providers, stores);
-  // The agent picked, else the console session agent, else the first listed: a tab can go away
-  // under the user, when the last value stored for a missing or not added agent is cleared, and one that comes
-  // back does not take the view from the one shown meanwhile.
-  if (picked && !listed.includes(picked)) setPicked(undefined);
-  const agent = [picked, defaultAgent].find((candidate) => candidate && listed.includes(candidate)) ?? listed[0] ?? defaultAgent;
-  const rootRef = useRef<HTMLDivElement>(null);
-  // Tabs come and go while the section is open, as values for a missing agent are cleared or availability changes.
-  const tabsRef = useListMotion<HTMLDivElement>({ contentWidth: true });
-  const focusHandoff = useFocusHandoff(() => rootRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
-  const launch = useLaunchModels(agent, storedAccount(values.accounts[agent], agent, accounts), expanded);
-
   return (
-    <AdvancedSection expanded={expanded} onExpandedChange={setExpanded} status={launch.modelText}>
-      <div ref={rootRef} {...focusHandoff} className="rounded-xl border border-separator p-4">
-        <Tabs selectedKey={agent} onSelectionChange={(key) => setPicked(key as Agent)} className="gap-4">
-          <TabListContainer fit="content">
-            {/* Positioned, so a departing tab's visual stays in the strip's scroll. */}
-            <TabList ref={tabsRef} label={t("dialog.console.launchAgent")} fit="content" className="relative">
-              {listed.map((option) => {
-                const badge = agentChoiceBadge(t, agentAvailability, addedAgents, option);
-                return (
-                  <Tab key={option} id={option} data-list-motion={option} size="content" className="gap-2">
-                    <AgentIcon agent={option} />
-                    {providerLabel(t, providers, option)}
-                    {badge && <StatusBadge>{badge}</StatusBadge>}
-                  </Tab>
-                );
-              })}
-            </TabList>
-          </TabListContainer>
-          {listed.map((option) => (
-            <TabPanel key={option} id={option} className="mt-0 p-0">
-              <LaunchMatrix
-                launch={launch}
-                consoleSessions={values.launch[agent]}
-                projectSessions={values.project_session_launch[agent]}
-                onConsoleChange={(...edit) => onChange("launch", agent, ...edit)}
-                onProjectChange={(...edit) => onChange("project_session_launch", agent, ...edit)}
-              />
-            </TabPanel>
-          ))}
-        </Tabs>
-      </div>
+    <AgentLaunchSection
+      defaultAgent={defaultAgent}
+      expanded={expanded}
+      onExpandedChange={setExpanded}
+      stores={stores}
+      accountFor={(agent) => storedAccount(values.accounts[agent], agent, accounts)}
+      renderFields={(launch) => (
+        <LaunchMatrix
+          launch={launch}
+          consoleSessions={values.launch[launch.agent]}
+          projectSessions={values.project_session_launch[launch.agent]}
+          onConsoleChange={(...edit) => onChange("launch", launch.agent, ...edit)}
+          onProjectChange={(...edit) => onChange("project_session_launch", launch.agent, ...edit)}
+        />
+      )}
+    >
       {children}
-    </AdvancedSection>
+    </AgentLaunchSection>
   );
 }
 

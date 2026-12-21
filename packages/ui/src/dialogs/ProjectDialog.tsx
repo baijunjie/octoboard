@@ -27,13 +27,14 @@ import { useCheckedEdit } from "../components/hooks/useCheckedEdit";
 import { agentFieldPaths, agentPaths } from "../errors/writeConflict";
 import { sameValue } from "../values/sameValue";
 import { offeredAccountOptions } from "./accountOptions";
-import { AdvancedSection, AdvancedTabs } from "../components/form/AdvancedSection";
+import { AdvancedSection } from "../components/form/AdvancedSection";
 import { AgentAccountField } from "./AgentAccountField";
 import { Dialog } from "../components/dialog/Dialog";
 import { useDialogAction, useSubmitValidation } from "../components/dialog/dialogHooks";
 import { useDirectoryBrowse } from "../components/dialog/DirectoryPicker";
 import { GitWorkflowField } from "./GitWorkflowField";
-import { LaunchSettingsFields } from "./LaunchSettingsFields";
+import { AgentLaunchSection } from "./AgentLaunchSection";
+import { LaunchPickers } from "./LaunchSettingsFields";
 import { OptionSelect, type Option } from "../components/form/OptionSelect";
 import { TagsInput } from "../components/form/TagsInput";
 import { tagVocabulary } from "../components/form/tagVocabulary";
@@ -303,7 +304,7 @@ export function ProjectDialog({
     ? t("daemon.field_too_long.description", { limit: PROJECT_DESCRIPTION_LIMIT }) : undefined;
   const { shown, attempt } = useSubmitValidation();
 
-  // The agent the account and the launch settings belong to: the one picked, else the console's
+  // The agent the account picker belongs to: the one picked, else the console's
   // project session agent for "Same as console", and none for "Detect from files", which
   // stands for a different agent per repository.
   const agent = defaultAgent === "detect" ? undefined : defaultAgent === "" ? consoleAgent : defaultAgent;
@@ -313,8 +314,10 @@ export function ProjectDialog({
   const consoleAccountId = owner && agent ? consoleAccount(owner, agent, accounts) : null;
   const picked = agent ? settledProjectAccount(accountFields[agent], agent, accounts) : INHERIT;
   const saved = agent ? settledProjectAccount(initialAccounts[agent], agent, accounts) : INHERIT;
-  // The account the project's sessions of `agent` run under, whose models the launch settings offer.
-  const launchAccount = resolveProjectAccount(picked, consoleAccountId);
+  const accountFor = (tab: Agent) => resolveProjectAccount(
+    settledProjectAccount(accountFields[tab], tab, accounts),
+    owner ? consoleAccount(owner, tab, accounts) : null,
+  );
 
   const submit = () => {
     if (locked || !attempt(pathError, nameError, descriptionError)) return;
@@ -399,11 +402,7 @@ export function ProjectDialog({
     },
     ...agentIconPickerOptions(t, agentAvailability, addedAgents, providers, defaultAgent === "" || defaultAgent === "detect" ? undefined : defaultAgent),
   ];
-  const gitWorkflowTab = {
-    id: "gitWorkflow",
-    label: t("dialog.project.gitWorkflow.title"),
-    content: <GitWorkflowField value={gitWorkflow} onChange={setGitWorkflow} isDisabled={locked} />,
-  };
+  const workflow = <GitWorkflowField value={gitWorkflow} onChange={setGitWorkflow} isDisabled={locked} />;
 
   const detectionShown = source === "local" && !shown(pathError) && detectionAlert;
   const directoryDescribedBy = [directoryDescription && directoryDescriptionId, detectionShown && detectionAlertId].filter(Boolean).join(" ");
@@ -541,29 +540,39 @@ export function ProjectDialog({
           }
         />
         {agent ? (
-          <LaunchSettingsFields
-            agent={agent}
-            account={launchAccount}
-            model={launch[agent].model}
-            effort={launch[agent].effort}
-            onModelChange={(model) => setLaunch({ ...launch, [agent]: { ...launch[agent], model } })}
-            onEffortChange={(effort) => setLaunch({ ...launch, [agent]: { ...launch[agent], effort } })}
-            inherit={owner ? consoleProjectLaunch(owner, agent) : undefined}
-            isDisabled={locked}
+          <AgentLaunchSection
+            defaultAgent={agent}
             expanded={advancedExpanded}
             onExpandedChange={setAdvancedExpanded}
-            compatibility={{ value: launch[agent].compatibility,
-              onChange: (changes) => setLaunch({ ...launch, [agent]: { ...launch[agent], compatibility: applyCompatibility(launch[agent].compatibility, changes) } }),
-              inherit: owner ? consoleProjectLaunch(owner, agent).compatibility : undefined,
-              followLabel: "dialog.agentSettings.sameAsConsole",
+            stores={(tab) => !!(launch[tab].model || launch[tab].effort || Object.keys(launch[tab].compatibility).length)}
+            accountFor={accountFor}
+            renderFields={(models) => {
+              const tab = models.agent;
+              return (
+                <div className="flex flex-col gap-4">
+                  <LaunchPickers
+                    launch={models}
+                    model={launch[tab].model}
+                    effort={launch[tab].effort}
+                    onModelChange={(model) => setLaunch({ ...launch, [tab]: { ...launch[tab], model } })}
+                    onEffortChange={(effort) => setLaunch({ ...launch, [tab]: { ...launch[tab], effort } })}
+                    inherit={owner ? consoleProjectLaunch(owner, tab) : undefined}
+                    isDisabled={locked}
+                    compatibility={{ value: launch[tab].compatibility,
+                      onChange: (changes) => setLaunch({ ...launch, [tab]: { ...launch[tab], compatibility: applyCompatibility(launch[tab].compatibility, changes) } }),
+                      inherit: owner ? consoleProjectLaunch(owner, tab).compatibility : undefined,
+                      followLabel: "dialog.agentSettings.sameAsConsole",
+                    }}
+                  />
+                </div>
+              );
             }}
-            otherTab={gitWorkflowTab}
-          />
+          >
+            {workflow}
+          </AgentLaunchSection>
         ) : (
-          // "Detect from files" has no launch settings to offer, so the Advanced section holds the Git workflow
-          // tab alone.
           <AdvancedSection expanded={advancedExpanded} onExpandedChange={setAdvancedExpanded}>
-            <AdvancedTabs tabs={[gitWorkflowTab]} />
+            {workflow}
           </AdvancedSection>
         )}
       </Dialog>

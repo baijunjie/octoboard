@@ -14,7 +14,7 @@ import { useCurrentLanguage, useT } from "../i18n/react";
 import type { Agent, AgentModel, Launch } from "../protocol";
 import { modelDisplayName } from "../sessions/sessionModel";
 import { useDaemon, useDaemonStore, useProviders } from "../store";
-import { AdvancedSection, type AdvancedTab, AdvancedTabs } from "../components/form/AdvancedSection";
+import { AdvancedSection } from "../components/form/AdvancedSection";
 import { OptionSelect } from "../components/form/OptionSelect";
 import { useAgentModels } from "./useAgentModels";
 import { Description, partSelector } from "../primitives";
@@ -231,10 +231,7 @@ export function LaunchPickers({
  * the section is open, and again when `agent` or `account` changes, so nothing is asked of a
  * dialog whose Advanced section is never opened (see `useLaunchModels`). `isDisabled` locks the two
  * pickers; the trigger stays operable, as folding the section away changes nothing and disabling a
- * focused trigger would blur it. `otherTab` is a further group of rarely set fields of the same
- * dialog, a kind of setting of its own: with it the section holds an `AdvancedTabs` of two tabs, the
- * pickers under the first (with `note`) and the group under the second, so the group does not read
- * as one more field beside Model and Reasoning effort. */
+ * focused trigger would blur it. */
 export function LaunchSettingsFields({
   agent,
   account,
@@ -248,7 +245,6 @@ export function LaunchSettingsFields({
   isDisabled,
   expanded: controlledExpanded,
   onExpandedChange,
-  otherTab,
 }: {
   agent: Agent;
   account: string | null;
@@ -264,10 +260,7 @@ export function LaunchSettingsFields({
    * `AdvancedSection`; without it the section keeps its own state. */
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
-  /** The second tab, whose fields `isDisabled` leaves alone. */
-  otherTab?: AdvancedTab;
 }): React.ReactElement {
-  const t = useT();
   const [ownExpanded, setOwnExpanded] = useState(false);
   const expanded = controlledExpanded ?? ownExpanded;
   const setExpanded = onExpandedChange ?? setOwnExpanded;
@@ -275,15 +268,13 @@ export function LaunchSettingsFields({
   const pickers = useRef<HTMLDivElement>(null);
   // A reload (the account the form refers to going away elsewhere) takes the Model field's mark away and locks its
   // picker in the same render, so focus that was on the mark has no enabled picker to go to: it goes to the Model
-  // picker if that is operable, and else to the selected tab, where the section has tabs, or the section's trigger,
-  // both of which stay operable outside a busy dialog.
+  // picker if that is operable, and otherwise to the section's trigger.
   const focusHandoff = useFocusHandoff(() => {
     const modelTrigger = pickers.current?.querySelector<HTMLElement>(partSelector.selectTrigger);
     const section = pickers.current?.closest(partSelector.disclosure);
     const target = modelTrigger && !modelTrigger.matches(":disabled")
       ? modelTrigger
-      : (section?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
-        section?.querySelector<HTMLElement>(partSelector.disclosureTrigger));
+      : section?.querySelector<HTMLElement>(partSelector.disclosureTrigger);
     target?.focus();
   });
   const launchFields = (
@@ -305,14 +296,7 @@ export function LaunchSettingsFields({
   );
   return (
     <AdvancedSection expanded={expanded} onExpandedChange={setExpanded} status={launch.modelText}>
-      {otherTab ? (
-        <AdvancedTabs
-          tabs={[
-            { id: "launch", label: t("dialog.agentSettings.launchTab"), content: launchFields },
-            otherTab,
-          ]}
-        />
-      ) : launchFields}
+      {launchFields}
     </AdvancedSection>
   );
 }

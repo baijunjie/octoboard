@@ -303,7 +303,7 @@ it("offers no account and no launch settings while the source is a parent direct
   await choose("Personal");
   await chooseSource("A parent directory");
   expect(accountPicker()).toBeUndefined();
-  // Advanced holds the Git workflow tab alone.
+  // Advanced holds the Git workflow group alone.
   await click(buttonText("Advanced"));
   expect(pickerNamed("Model")).toBeUndefined();
   expect(pickerNamed("Where sessions develop")).toBeDefined();
@@ -477,4 +477,25 @@ it("lets the project's own value replace the inherited one and names the console
   await answerModels(pending);
   expect(pickerNamed("Reasoning effort").textContent).toContain("high");
   expect(pickerNamed("Model").textContent).toContain("Same as console, The agent's own setting");
+});
+
+it("saves model and effort for two agents without changing the default agent", async () => {
+  const pending = render(projectOf("p-2", "c-1", "Site"), [work, personal]);
+  await click(buttonText("Advanced"));
+  await answerModels(pending);
+  await click(pickerNamed("Model"));
+  await choose("Alpha");
+  await click(pickerNamed("Reasoning effort"));
+  await choose("high");
+  await click([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === "Codex"));
+  expect(modelRequests(pending).at(-1)?.body).toMatchObject({ agent: "codex" });
+  await answerModels(pending);
+  await click(pickerNamed("Model"));
+  await choose("Alpha");
+  await click(pickerNamed("Reasoning effort"));
+  await choose("low");
+  await click(buttonText("Save"));
+  const update = sentOf(pending, "update_project");
+  expect(update).not.toHaveProperty("default_agent");
+  expect(update).toMatchObject({ launch: { claude: { model: "alpha", effort: "high" }, codex: { model: "alpha", effort: "low" } } });
 });

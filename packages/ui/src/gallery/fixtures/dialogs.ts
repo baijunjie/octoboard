@@ -986,7 +986,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Add project",
-    description: "The new Directory path is accepted without a field error or detected agent, with Add enabled and a note below Directory saying an empty project will be created there. Description follows Name, empty, with the placeholder Describe the project and a note explaining that agent sessions read it. Advanced is open, framed, with the tabs Launch settings and Git workflow in a row at its top and Git workflow selected: its five pickers, in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all read Same as global setting, each followed by a grey badge with the current global value (In a worktree of its own, Off, On, Ask each time, Off), and the note on how the items follow the global setting ends the tab. The group has no heading of its own above the pickers, since the tab names it. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
+    description: "The new Directory path is accepted without a field error or detected agent, with Add enabled and a note below Directory saying an empty project will be created there. Description follows Name, empty, with the placeholder Describe the project and a note explaining that agent sessions read it. Advanced shows agent tabs in a frame above a separate Git workflow group: its five pickers, in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all read Same as global setting, each followed by a grey badge with the current global value (In a worktree of its own, Off, On, Ask each time, Off), and the note on how the items follow the global setting ends the group. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
     height: 1400,
     steps: [
       consoleActions,
@@ -995,7 +995,6 @@ export const dialogScenarios: Scenario[] = [
       (ui) => ui.type("~/code/new-project"),
       (ui) => ui.wait(700),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
-      (ui) => ui.press(ui.t("dialog.project.gitWorkflow.title")),
     ],
   },
   {
@@ -1584,7 +1583,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Stored project account and launch settings",
-    description: "Long selected account and retained model labels fade at the field edge and scroll on hover; the retained model, which the agent no longer lists, keeps a grey Not in the list badge after its name that stays clear of the fade. Advanced is open in a frame whose row of two tabs, Launch settings (selected) and Git workflow, sits above Model and Reasoning effort, with Codex compatibility, Claude Code's one compatibility switch, below them following the console. Open either picker to inspect the matching option labels.",
+    description: "Long selected account and retained model labels fade at the field edge and scroll on hover; the retained model, which the agent no longer lists, keeps a grey Not in the list badge after its name that stays clear of the fade. Advanced shows the Claude Code tab above Model and Reasoning effort, with Codex compatibility, Claude Code's one compatibility switch, below them following the console. Open either picker to inspect the matching option labels.",
     steps: [
       (ui) => projectActions(ui, configured.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1598,13 +1597,12 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project git workflow, some its own",
-    description: "Advanced is open on its Git workflow tab (the second of the two tabs, after Launch settings), which holds a picker for each setting in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery, Revert gate (last). Squash commits before delivery reads Off, Delivery reads Merge locally and Revert gate reads Off, the project's own values with no badge; Where sessions develop and Rebase before delivery read Same as global setting, followed by a grey badge with the global value (On a branch of its own and Off). The window is tall enough for the whole dialog, which scrolls in a shorter one.",
+    description: "Below the agent tabs in Advanced, Git workflow holds a picker for each setting in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery, Revert gate (last). Squash commits before delivery reads Off, Delivery reads Merge locally and Revert gate reads Off, the project's own values with no badge; Where sessions develop and Rebase before delivery read Same as global setting, followed by a grey badge with the global value (On a branch of its own and Off). The window is tall enough for the whole dialog, which scrolls in a shorter one.",
     height: 1200,
     steps: [
       (ui) => projectActions(ui, gitWorkflowProject.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
-      (ui) => ui.press(ui.t("dialog.project.gitWorkflow.title")),
     ],
   },
   {
@@ -1614,13 +1612,12 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project git workflow, developing on the current branch for the project",
-    description: "On the Git workflow tab of Advanced, Where sessions develop reads On the current branch, the project's own value, while the global value is In a worktree of its own. Squash commits before delivery, Rebase before delivery and Delivery are not shown, though the project's own values for them are kept and come back with another choice; Revert gate is still shown, reading Same as global setting with its grey badge. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
+    description: "In the Git workflow group below the agent tabs, Where sessions develop reads On the current branch, the project's own value, while the global value is In a worktree of its own. Squash commits before delivery, Rebase before delivery and Delivery are not shown, though the project's own values for them are kept and come back with another choice; Revert gate is still shown, reading Same as global setting with its grey badge. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
     height: 1200,
     steps: [
       (ui) => projectActions(ui, inPlaceProject.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
-      (ui) => ui.press(ui.t("dialog.project.gitWorkflow.title")),
     ],
   },
   {
@@ -1630,7 +1627,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project launch settings with compatibility switches, one its own",
-    description: "Grok Build is the default agent, so Advanced opens on its Launch settings tab with Model and Reasoning effort followed by one picker for each of the agent's two compatibility switches, Claude compatibility and Codex compatibility, each headed by its name and a \"?\" tip. Claude compatibility reads Same as console followed by a grey badge with the console's value, On; Codex compatibility reads Off, the project's own value, with no badge. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
+    description: "Grok Build is the default agent, so Advanced opens on the Grok Build tab with Model and Reasoning effort followed by one picker for each of the agent's two compatibility switches, Claude compatibility and Codex compatibility, each headed by its name and a \"?\" tip. Claude compatibility reads Same as console followed by a grey badge with the console's value, On; Codex compatibility reads Off, the project's own value, with no badge. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
     height: 1100,
     steps: [
       (ui) => projectActions(ui, compatibilityProject.name),
@@ -1644,7 +1641,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "exceptional",
     title: "Edit a project whose agent cannot list its models",
-    description: "In Advanced, on the Launch settings tab, the project's Model picker offers the stored model alone, which stays readable and is clipped at the field edge, and a warning mark named \"Could not load the models\" stands right after the \"Model\" label, with nothing drawn inside the field, so the clear button is uncovered; the stored model carries no Not in the list badge, since with no list nothing is known of whether it is listed. The effort picker below is unchanged. The popover is in the next scenario.",
+    description: "In Advanced, on the selected agent tab, the project's Model picker offers the stored model alone, which stays readable and is clipped at the field edge, and a warning mark named \"Could not load the models\" stands right after the \"Model\" label, with nothing drawn inside the field, so the clear button is uncovered; the stored model carries no Not in the list badge, since with no list nothing is known of whether it is listed. The effort picker below is unchanged. The popover is in the next scenario.",
     agentModels: CLAUDE_NOT_FOUND,
     steps: [
       (ui) => projectActions(ui, configured.name),
@@ -1706,7 +1703,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project launch settings with nothing set anywhere",
-    description: "Advanced is open on Launch settings of a project whose console sets no model either. The Model field reads Same as console followed by a grey badge naming Fable 5.1, the model a session launches with when nothing names one.",
+    description: "Advanced is open on the default agent tab of a project whose console sets no model either. The Model field reads Same as console followed by a grey badge naming Fable 5.1, the model a session launches with when nothing names one.",
     steps: [
       (ui) => projectActions(ui, plainProject.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1720,7 +1717,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project settings that follow the console throughout",
-    description: "Default agent and its account, side by side, both read Same as console with a grey badge after it naming what it stands for (Claude Code; the console's long account name). The field is too narrow for either whole: the badge fades out with the label at the clipped edge rather than standing apart. Advanced does the same on its Launch settings tab: Model and Reasoning effort read Same as console followed by a grey badge holding the console's long retained value, mixing scripts and keeping its own reading order.",
+    description: "Default agent and its account, side by side, both read Same as console with a grey badge after it naming what it stands for (Claude Code; the console's long account name). The field is too narrow for either whole: the badge fades out with the label at the clipped edge rather than standing apart. Advanced does the same on its Claude Code tab: Model and Reasoning effort read Same as console followed by a grey badge holding the console's long retained value, mixing scripts and keeping its own reading order.",
     steps: [
       (ui) => projectActions(ui, inheriting.name),
       (ui) => ui.press(ui.t("sidebar.project.edit")),
@@ -1986,7 +1983,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Parent directory source",
-    description: "Default agent is a single field with a \"?\" at the end of its label and the visible line that an agent chosen here applies to every repository; the way Detect from files decides is in the tip. There are no Name and Description fields: both apply to a single project only. Advanced is open with no frame or tab row, since Detect from files offers no model or effort and the Git workflow is all it holds: five pickers in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all reading Same as global setting with a grey badge showing the global value, and the note on how the items follow the global setting. There is no heading above the pickers.",
+    description: "Default agent is a single field with a \"?\" at the end of its label and the visible line that an agent chosen here applies to every repository; the way Detect from files decides is in the tip. There are no Name and Description fields: both apply to a single project only. Advanced is open with no frame or tab row, since Detect from files offers no model or effort and the Git workflow is all it holds: five pickers in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all reading Same as global setting with a grey badge showing the global value, and the note on how the items follow the global setting. The Git workflow heading appears above the pickers.",
     height: 1000,
     steps: [
       consoleActions,

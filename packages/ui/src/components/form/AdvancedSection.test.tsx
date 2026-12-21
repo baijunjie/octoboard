@@ -6,8 +6,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished } from "vitest";
 
-import { AdvancedSection, AdvancedTabs } from "./AdvancedSection";
-import { partSelector } from "../../primitives";
+import { AdvancedSection } from "./AdvancedSection";
+import { TextTabStrip } from "../tabs/TextTabStrip";
+import { partSelector, Tabs } from "../../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,7 +43,7 @@ it("keeps the tab indicator of a collapsed section from sliding, and gives it it
   style.textContent = `${partSelector.tabIndicator} { transition-property: translate; transition-duration: 250ms; }\n${styleRule('[hidden="until-found"] *')}`;
   const section = (expanded: boolean) => (
     <AdvancedSection expanded={expanded} onExpandedChange={() => {}}>
-      <AdvancedTabs tabs={[{ id: "a", label: "A", content: null }, { id: "b", label: "B", content: null }]} />
+      <Tabs><TextTabStrip label="Agents" tabs={[{ id: "a", label: "A" }, { id: "b", label: "B" }]} /></Tabs>
     </AdvancedSection>
   );
   const { container, render } = mount(section(false));

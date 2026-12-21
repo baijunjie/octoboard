@@ -45,16 +45,18 @@ async function mount(project = projectOf("p", "c", "Project", { default_agent: f
   return { daemon, pending, owner };
 }
 
-it("puts the selected agent's switches in Launch settings, keeps hidden-agent edits and saves only changed switches with their versions", async () => {
+it("puts each agent's switches on its tab, keeps hidden-agent edits and saves only changed switches with their versions", async () => {
   const project = projectOf("p", "c", "Project", { default_agent: first.id, versions: { [path()]: 7, [path(second)]: 9 } });
   const { pending } = await mount(project);
   await click(button("Advanced"));
+  const group = document.querySelector('[role="tablist"]')!.closest('[role="group"]')!;
+  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Agent launch settings");
   const tabs = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
-  expect(tabs).toContain("Launch settings"); expect(tabs).not.toContain("Agent compatibility");
+  expect(tabs).toContain(providerLabel(t, TEST_PROVIDERS, first.id));
   expect(field().textContent).toContain("Same as console, Off");
   await pick("On");
-  await click(pickerNamed("Default agent"));
-  await click(optionElements().find((entry) => entry.textContent === providerLabel(t, TEST_PROVIDERS, second.id)));
+  await click([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === providerLabel(t, TEST_PROVIDERS, second.id)));
+  expect(pickerNamed("Default agent").textContent).toContain(providerLabel(t, TEST_PROVIDERS, first.id));
   expect(field()).toBeUndefined(); expect(field(second)).toBeDefined();
   await pick("Off", second);
   await click(button("Save"));
@@ -107,5 +109,5 @@ it("shows only Git workflow under Detect from files, with no launch or compatibi
   expect(pickerNamed("Model")).toBeUndefined();
   for (const provider of providers) expect(field(provider)).toBeUndefined();
   expect(pickerNamed("Where sessions develop")).toBeDefined();
-  expect([...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(["Git workflow"]);
+  expect([...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual([]);
 });

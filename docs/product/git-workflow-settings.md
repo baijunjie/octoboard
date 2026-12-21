@@ -11,7 +11,7 @@ Four of the settings — where sessions develop, squashing, rebase before delive
 rule a project session is given in its role description (see "The development rule" below). The fifth, the revert gate,
 switches the revert gate on a project session's git (see `docs/product/revert-gate.md`), and is read every time the gate
 runs, so a change reaches running sessions at once. They are set in Settings' Git section and, per project, in the
-project dialog's Git workflow tab, and through the daemon's requests and the console session's settings tools (see
+project dialog's Git workflow group, and through the daemon's requests and the console session's settings tools (see
 "Reading and changing them" below).
 
 Where sessions develop decides whether there is a rule at all: while a project's effective value is on the current
@@ -165,11 +165,13 @@ before delivery and delivery in its Development group, which shows the squashing
 development is not on the current branch, and the revert gate in its Protection group, always shown (see
 `docs/product/git-settings.md`).
 
-**In the project dialog.** A project's own values are set under the **Git workflow** tab of the project dialog's
+**In the project dialog.** A project's own values are set under the **Git workflow** group of the project dialog's
 collapsed Advanced section, both when a project is associated and when it is edited (see "The Advanced section" in
 `docs/product/model-and-reasoning-effort.md` for the section's tabs, and "The project's account, model and reasoning
-effort" in `docs/product/projects.md` for where the section sits). The tab names the group; the group carries no heading
-of its own. It lists the five items in the order Settings does — **Where sessions develop**, **Squash commits before
+effort" in `docs/product/projects.md` for where the section sits). The group has its own heading below the agent tabs.
+A separate frame matching the agent panel holds the pickers, each with its name above it. The group heading
+sits above the frame and the explanation below it. The five items appear in the order Settings does —
+**Where sessions develop**, **Squash commits before
 delivery**, **Rebase before delivery**, **Delivery**, **Revert gate** — each as a picker whose first choice, **Same as
 global setting**, carries the current application-wide value in a badge and follows it; the other choices are the item's
 own values — the three development choices, On and Off, or the three delivery choices. The group's text says that each

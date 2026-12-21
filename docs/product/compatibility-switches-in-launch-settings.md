@@ -82,7 +82,7 @@ levels behind resolve it now.
 | Where | Follow option | Its badge shows |
 |---|---|---|
 | The console dialog's Advanced section, both kinds of session | **Same as agent setting** | the agent-level value |
-| The project dialog's **Launch settings** tab | **Same as console** | the console's project session value, else the agent-level value |
+| Each agent tab in the project dialog | **Same as console** | the console's project session value, else the agent-level value |
 | A project session: the session dialog, the Change model dialog, the handoff dialog, the approval of an owner's switch or handoff, the Resume conversation tab's fields for a record | **Same as project** | the project's value, else its console's project session value, else the agent-level value |
 | A console session: the same dialogs | **Same as console** | the console's console session value, else the agent-level value |
 

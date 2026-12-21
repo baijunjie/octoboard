@@ -47,6 +47,8 @@ async function mount(owner = consoleOf("c", "Console", { default_agent: first.id
 
 it("offers separate console and project columns with agent-level follow badges that update live", async () => {
   const { daemon } = await mount(); await click(button("Advanced"));
+  const group = document.querySelector('[role="tablist"]')!.closest('[role="group"]')!;
+  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Agent launch settings");
   const helpLabel = withoutIsolates((t as (key: MessageKey, params: Record<string, string>) => string)(settingMessageKey(first.id, setting().id, "helpLabel")!, { agent: isolate(providerLabel(t, TEST_PROVIDERS, first.id)) }));
   const help = buttons().find((entry) => withoutIsolates(entry.getAttribute("aria-label")) === helpLabel);
   expect(help).toBeDefined();

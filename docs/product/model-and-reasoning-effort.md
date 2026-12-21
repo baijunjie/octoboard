@@ -43,16 +43,16 @@ The console dialog, project dialog and dialog that opens a console or project se
 collapsed when the dialog opens. The handoff dialog holds one too, which works as the session dialog's does for the
 session that takes over (see "Handing off from the window" in `docs/product/handing-off-sessions.md`).
 
-In the project dialog and the session dialog it holds a **Model** picker and a **Reasoning effort** picker for the agent
-the dialog's agent field currently settles on, and below them a picker for each of that agent's compatibility switches
-(see "Where the switches are set in the window" in `docs/product/compatibility-switches-in-launch-settings.md`). In the project dialog the section holds a row of tabs, as wide as their
-content and starting at the row's start, which sits with the shown tab's content inside a bordered frame: **Launch
-settings**, holding the Model and Reasoning effort pickers and the switches' pickers, and **Git workflow**, holding the project's own git workflow
-settings (see "Reading and changing them" in `docs/product/git-workflow-settings.md`). Launch settings is the tab shown
-when the dialog opens. While no agent is settled the frame holds the Git workflow tab alone, shown (see "The project's
-account, model and reasoning effort" in `docs/product/projects.md`). The tab shown stays shown while the section is
-folded and opened again and while the agent field moves from one agent to another; each time the field moves between
-settling on an agent and settling on none, the first tab is shown again. In the session dialog, a note explains that
+In both the console and project dialogs, the **Agent launch settings** heading appears above the frame whenever agent tabs are available.
+
+The project dialog groups **Model**, **Reasoning effort** and compatibility switches by agent in a bordered frame.
+Its tabs follow the console dialog's listing rules below. The selected tab follows the project's effective default
+agent until the user picks a tab, which stays selected across folding and reopening. The **Git workflow** group
+sits below the frame and remains available when Detect from files hides the agent tabs
+(see "The project's account, model and reasoning effort" in `docs/product/projects.md`).
+
+The session dialog shows the same pickers for its selected agent (see "Where the switches are set in the window"
+in `docs/product/compatibility-switches-in-launch-settings.md`). A note explains that
 unchanged values follow the project settings, or the console settings for a console session; the handoff dialog carries
 the same inheritance note for its receiving session. The session dialog's **Resume conversation** tab never lets the
 agent be picked: it shows the section only once the conversation is found in an agent's own records, for the agent and

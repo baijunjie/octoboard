@@ -120,7 +120,7 @@ For a git association:
   minutes** is stopped and fails, and the directory it had begun is removed, so the same clone can be requested again.
 
 The form's collapsed **Advanced** section (see "The project's account, model and reasoning effort" below) also holds,
-under its **Git workflow** tab, the new project's own git workflow settings, each following the application-wide value
+under its **Git workflow** group, the new project's own git workflow settings, each following the application-wide value
 unless a value is picked for it (see "Reading and changing them" in `docs/product/git-workflow-settings.md`).
 
 A directory that is already associated with the same console is skipped rather than associated twice. Associating a
@@ -241,13 +241,13 @@ the set of its own agent.
 
 The project dialog, both when associating and when editing a project, joins the account picker to the **Default agent**
 field as a single field, the way the session dialog joins its Agent field to one, and holds the same collapsed
-**Advanced** section, its **Launch settings** tab holding the model, effort and compatibility switches and its **Git
-workflow** tab the
-project's own git workflow settings (see "The Advanced section" in `docs/product/model-and-reasoning-effort.md` and
-"Reading and changing them" in `docs/product/git-workflow-settings.md`). All of it but the Git workflow tab belongs to
-the agent the Default agent field currently settles on — the agent picked, or the agent "Same as console" names while
-the field is on it — so switching that field shows another agent's set, and what was set for an agent no longer shown is
-kept and still saved. The account picker lists, in this order, the inherited entry, "Same as console", with a badge
+**Advanced** section. Each agent has a tab for its model, effort and compatibility switches. The tab follows the
+default agent until the user picks a tab. Switching tabs leaves the default agent and account picker unchanged.
+Each tab lists models for the account that agent would use. Saving applies edits across all tabs.
+The **Git workflow** group below the frame applies to the whole project (see
+"Reading and changing them" in `docs/product/git-workflow-settings.md`).
+
+The account picker lists, in this order, the inherited entry, "Same as console", with a badge
 naming the account the console resolves to for that agent (the agent's default account when the console pins none); the
 agent's default account, named as it is everywhere else; and then that agent's own accounts. It is offered only when
 that agent has an account of its own. A project whose named account is no longer stored shows the inherited entry, and
@@ -260,7 +260,7 @@ carries no such mark, its badge naming the console's account as usual. A project
 it; the sessions that would run on it are refused until then.
 
 While a new project on a **parent directory** is set to "Detect from files" the account picker is not shown and the
-Advanced section holds the Git workflow tab alone, since no agent is settled — each repository found is detected on
+Advanced section holds the Git workflow group alone, since no agent is settled — each repository found is detected on
 its own — and any account, model, effort or switch set before the source changed is not stored. The Advanced section stays open
 or closed as it was when the Default agent field or the source changes.
 

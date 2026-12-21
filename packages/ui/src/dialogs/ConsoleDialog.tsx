@@ -283,7 +283,7 @@ export function ConsoleDialog({
         </div>
         <LabelledGroup label={t("dialog.console.defaultAgent")} description={t("dialog.console.defaultAgentNote")}>
           <GroupRows>
-            <GroupRow label={t("dialog.console.defaultAgentConsole")}>
+            <GroupRow sublabel label={t("dialog.console.defaultAgentConsole")}>
               <OptionSelect
                 hideLabel
                 label={t("dialog.console.defaultAgentConsole")}
@@ -292,7 +292,7 @@ export function ConsoleDialog({
                 onChange={setDefaultAgent}
               />
             </GroupRow>
-            <GroupRow label={t("dialog.console.defaultAgentProject")}>
+            <GroupRow sublabel label={t("dialog.console.defaultAgentProject")}>
               <OptionSelect<Agent | "">
                 hideLabel
                 label={t("dialog.console.defaultAgentProject")}

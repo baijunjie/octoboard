@@ -15,7 +15,8 @@ import { DaemonProvider, type Daemon } from "../store";
 import { testDaemon } from "../test/testDaemon";
 import { TEST_PROVIDERS } from "../test/testProviders";
 import { LaunchMatrix as ConsoleLaunchMatrix } from "./ConsoleLaunchFields";
-import { EffortPicker, LaunchSettingsFields, ModelPicker, type LaunchModels } from "./LaunchSettingsFields";
+import { AgentLaunchSection } from "./AgentLaunchSection";
+import { EffortPicker, LaunchPickers, LaunchSettingsFields, ModelPicker, type LaunchModels } from "./LaunchSettingsFields";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -292,7 +293,10 @@ it.each([
   const render = (account: string | null) => act(async () =>
     root.render(
       <DaemonProvider value={daemon}>
-        <LaunchSettingsFields
+        {withTabs ? (
+          <AgentLaunchSection defaultAgent="claude" expanded onExpandedChange={() => {}} stores={() => false} accountFor={() => account}
+            renderFields={(launch) => <LaunchPickers launch={launch} model={null} effort={null} onModelChange={() => {}} onEffortChange={() => {}} />} />
+        ) : <LaunchSettingsFields
           agent="claude"
           account={account}
           model={null}
@@ -301,8 +305,7 @@ it.each([
           onEffortChange={() => {}}
           expanded
           onExpandedChange={() => {}}
-          otherTab={withTabs ? { id: "other", label: "Other", content: null } : undefined}
-        />
+        />}
       </DaemonProvider>,
     ),
   );
@@ -333,7 +336,7 @@ it.each([
   expect(modelMark(container)).toBeNull();
   expect(trigger.disabled).toBe(true);
   const disclosure = [...container.querySelectorAll("button")].find((button) => button.textContent === "Advanced")!;
-  const launchTab = [...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Launch settings");
+  const launchTab = [...container.querySelectorAll('[role="tab"]')].find((tab) => tab.getAttribute("aria-selected") === "true");
   expect(document.activeElement).toBe(withTabs ? launchTab : disclosure);
 });
 
