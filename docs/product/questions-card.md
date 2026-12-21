@@ -126,16 +126,16 @@ A session has at most one unanswered **question set**. Asking again while one is
 set has a new id, the result carries `replaced`, the id of the set withdrawn, and the card shows the new set. A set is
 answered once.
 
-**A replacing set takes over what the user entered** in the set it replaced, in every window holding such entries (see
-"What is entered" below), and the collapsed state of its card (see "Expanded and collapsed" below):
+The replacement opens expanded even if the user collapsed the previous card (see "Expanded and collapsed" below).
+**Each window carries over compatible entries** from its own draft (see "What is entered" below).
 
-- a field of the new set with the same `name` and the same kind as one of the old set keeps its value; a choice keeps
-  only the selected options that still exist; a value the field no longer takes, a field of another kind and a field the
-  old set did not have get their defaults;
-- a choice's note and written answer are kept only while the choice itself is, and a written field's attachments with
-  their field;
-- the question shown is the one whose first field has the same name as the question shown before, else the one at the
-  same place, or the last.
+- A field keeps its value if its `name` and kind match. A choice keeps only the selected options still available.
+  New fields, fields of a different kind and fields that no longer accept the old value use their defaults.
+- A choice keeps its note and written answer only if the choice itself is kept. Attachments stay with their
+  written field.
+- The card shows the question whose first field has the same name as the previous question's first field. If
+  none matches, it shows the question at the previous position or the last question if the new set is shorter
+  than that position.
 
 Nothing is carried over when the replaced set's answers were being submitted as it was replaced.
 
@@ -237,10 +237,9 @@ which expands the card again. On a narrow conversation view the sentence fades w
 its full text as its tooltip, before the button gives way. To assistive technology the sentence is the button's
 description, not text of its own.
 
-**Whether the card is collapsed is kept per question set**, not per session: a set the user has not collapsed has its
-card expanded. So a new set arrives expanded, a set that replaces another takes the collapsed state of the one it
-replaced, a session selected later shows its set as the user left it, and a collapsed set stays collapsed across
-switching sessions and reloading. The window remembers the 200 sets collapsed most recently, per daemon, in the same
+**Each question set opens expanded by default**, including a set that replaces a collapsed one. If the user
+collapses the new card, it stays collapsed until reopened, even when the session updates, the user switches
+sessions or the window reloads. The window remembers the 200 sets collapsed most recently, per daemon, in the same
 browser storage as the right pane's stacks (see "What is remembered" in `docs/product/right-pane-panels.md`). The sets
 whose Questions panel the user had closed in an earlier version are taken over as collapsed, once, while no collapsed
 set is stored yet.

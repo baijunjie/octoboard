@@ -182,9 +182,13 @@ it("shows the card again when a replacing set arrives for a session whose set wa
   await pressElement(row("Needs answers"));
   await pressElement(byLabel("Collapse questions", card()!));
   expect(card()).toBeNull();
-  await setSession(daemon, "s-ask", (before) => ({ ...before, pending_question_set: { id: "q2", status_beneath: "idle" } }));
+  await setSession(daemon, "s-ask", (before) => ({ ...before, pending_question_set: { id: "q2", status_beneath: "idle", supersedes: "q1" } }));
   expect(card()).not.toBeNull();
   expect(banner()).toBeNull();
+  await pressElement(byLabel("Collapse questions", card()!));
+  await setSession(daemon, "s-ask", (before) => ({ ...before, title: "Renamed" }));
+  expect(card()).toBeNull();
+  expect(showButton()).toBeTruthy();
 });
 
 /** Opens the project's archive view from the sidebar's menu. */
