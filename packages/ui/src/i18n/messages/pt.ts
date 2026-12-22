@@ -1079,7 +1079,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, fixada, {status}",
   "titleBar.back": "Voltar",
-  "titleBar.remoteDaemon": "Daemon em {name}",
+  "titleBar.remoteDaemon": "Dispositivo remoto {name}",
   "titleBar.forward": "Avançar",
   "titleBar.aside.float": "Deixar painéis flutuantes",
   "titleBar.aside.dock": "Acoplar painéis",

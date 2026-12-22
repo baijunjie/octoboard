@@ -1079,7 +1079,7 @@ export const vi: Translation<"other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, đã ghim, {status}",
   "titleBar.back": "Quay lại",
-  "titleBar.remoteDaemon": "Daemon trên {name}",
+  "titleBar.remoteDaemon": "Thiết bị từ xa {name}",
   "titleBar.forward": "Tiến tới",
   "titleBar.aside.float": "Thả nổi các bảng",
   "titleBar.aside.dock": "Gắn các bảng",

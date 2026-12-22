@@ -1139,7 +1139,7 @@ export const zhCN: Translation<"other"> = {
   "session.status.namedPinned": "{name}，已置顶，{status}",
 
   "titleBar.back": "后退",
-  "titleBar.remoteDaemon": "{name} 上的守护进程",
+  "titleBar.remoteDaemon": "远程设备 {name}",
   "titleBar.forward": "前进",
   "titleBar.aside.float": "浮动面板区域",
   "titleBar.aside.dock": "固定面板区域",

@@ -1110,7 +1110,7 @@ export const de: Translation<"one" | "other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, angeheftet, {status}",
   "titleBar.back": "Zurück",
-  "titleBar.remoteDaemon": "Hintergrunddienst auf {name}",
+  "titleBar.remoteDaemon": "Remote-Gerät {name}",
   "titleBar.forward": "Vorwärts",
   "titleBar.aside.float": "Bereiche freischwebend anzeigen",
   "titleBar.aside.dock": "Bereiche andocken",

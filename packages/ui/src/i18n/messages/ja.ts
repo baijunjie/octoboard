@@ -1101,7 +1101,7 @@ export const ja: Translation<"other"> = {
   "session.status.named": "{name}、{status}",
   "session.status.namedPinned": "{name}、ピン固定済み、{status}",
   "titleBar.back": "戻る",
-  "titleBar.remoteDaemon": "{name} のデーモン",
+  "titleBar.remoteDaemon": "リモートデバイス {name}",
   "titleBar.forward": "進む",
   "titleBar.aside.float": "パネルをフローティング表示",
   "titleBar.aside.dock": "パネルを固定",

@@ -1080,7 +1080,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "session.status.named": "{name}، {status}",
   "session.status.namedPinned": "{name}، مثبّتة، {status}",
   "titleBar.back": "رجوع",
-  "titleBar.remoteDaemon": "الخدمة الخلفية على {name}",
+  "titleBar.remoteDaemon": "الجهاز البعيد {name}",
   "titleBar.forward": "تقدم",
   "titleBar.aside.float": "تعويم اللوحات",
   "titleBar.aside.dock": "إرساء اللوحات",

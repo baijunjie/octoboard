@@ -1079,7 +1079,7 @@ export const hi: Translation<"one" | "other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, पिन किया गया, {status}",
   "titleBar.back": "पीछे",
-  "titleBar.remoteDaemon": "{name} पर डेमन",
+  "titleBar.remoteDaemon": "रिमोट डिवाइस {name}",
   "titleBar.forward": "आगे",
   "titleBar.aside.float": "पैनल फ़्लोट करें",
   "titleBar.aside.dock": "पैनल डॉक करें",

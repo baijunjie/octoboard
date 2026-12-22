@@ -1246,7 +1246,7 @@ export const en = {
   "session.status.namedPinned": "{name}, pinned, {status}",
 
   "titleBar.back": "Back",
-  "titleBar.remoteDaemon": "Daemon on {name}",
+  "titleBar.remoteDaemon": "Remote device {name}",
   "titleBar.forward": "Forward",
   "titleBar.aside.float": "Float panels",
   "titleBar.aside.dock": "Dock panels",

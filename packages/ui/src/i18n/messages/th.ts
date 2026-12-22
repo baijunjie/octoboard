@@ -1100,7 +1100,7 @@ export const th: Translation<"other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, ปักหมุดแล้ว, {status}",
   "titleBar.back": "ย้อนกลับ",
-  "titleBar.remoteDaemon": "ดีมอนบน {name}",
+  "titleBar.remoteDaemon": "อุปกรณ์ระยะไกล {name}",
   "titleBar.forward": "ไปข้างหน้า",
   "titleBar.aside.float": "แยกแผงลอย",
   "titleBar.aside.dock": "ยึดแผง",

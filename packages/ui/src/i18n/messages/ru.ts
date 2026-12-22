@@ -1080,7 +1080,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, закреплён, {status}",
   "titleBar.back": "Назад",
-  "titleBar.remoteDaemon": "Фоновая служба на {name}",
+  "titleBar.remoteDaemon": "Удалённое устройство {name}",
   "titleBar.forward": "Вперёд",
   "titleBar.aside.float": "Открепить панели",
   "titleBar.aside.dock": "Прикрепить панели",

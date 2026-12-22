@@ -1102,7 +1102,7 @@ export const ko: Translation<"other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, 고정됨, {status}",
   "titleBar.back": "뒤로",
-  "titleBar.remoteDaemon": "{name}의 데몬",
+  "titleBar.remoteDaemon": "원격 기기 {name}",
   "titleBar.forward": "앞으로",
   "titleBar.aside.float": "패널 띄우기",
   "titleBar.aside.dock": "패널 고정",

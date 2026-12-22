@@ -1080,7 +1080,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, épinglée, {status}",
   "titleBar.back": "Retour",
-  "titleBar.remoteDaemon": "Service d’arrière-plan sur {name}",
+  "titleBar.remoteDaemon": "Appareil distant {name}",
   "titleBar.forward": "Suivant",
   "titleBar.aside.float": "Rendre les panneaux flottants",
   "titleBar.aside.dock": "Ancrer les panneaux",

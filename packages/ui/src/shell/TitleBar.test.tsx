@@ -297,16 +297,16 @@ const remoteDaemons: NonNullable<PlatformAdapter["remoteDaemons"]> = {
   showUpdates: async () => {},
 };
 
-it("names the daemon in a window opened on a daemon elsewhere, for the eye and for a screen reader, in the bar with a session and in the bare one", () => {
+it("names the remote device in its window, for the eye and for a screen reader, in the bar with a session and in the bare one", () => {
   inRemoteWindow();
   const { container } = mount({});
   expect(container.textContent).toContain("Build box");
-  expect(withoutIsolates(container.querySelector(".sr-only")!.textContent)).toBe("Daemon on Build box");
+  expect(withoutIsolates(container.querySelector(".sr-only")!.textContent)).toBe("Remote device Build box");
   expect(container.querySelector("[aria-hidden=true] [dir=auto]")!.textContent).toBe("Build box");
 
   const { container: bare } = mountBare();
   expect(bare.textContent).toContain("Build box");
-  expect(withoutIsolates(bare.querySelector(".sr-only")!.textContent)).toBe("Daemon on Build box");
+  expect(withoutIsolates(bare.querySelector(".sr-only")!.textContent)).toBe("Remote device Build box");
 });
 
 it.each([
@@ -358,7 +358,7 @@ it("puts no fixed cap on the width of the daemon name, in the bar or in the bare
 it("names no daemon in the local daemon's window", () => {
   const { container } = mount({});
   expect(container.querySelector(".sr-only")).toBeNull();
-  expect(container.textContent).not.toContain("Daemon on");
+  expect(container.textContent).not.toContain("Remote device");
 });
 
 it("has no Remote menu button on any platform: the Windows bar's Remote items live in the window's system menu", () => {

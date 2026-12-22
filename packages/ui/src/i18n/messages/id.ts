@@ -1080,7 +1080,7 @@ export const id: Translation<"other"> = {
   "session.status.named": "{name}, {status}",
   "session.status.namedPinned": "{name}, disematkan, {status}",
   "titleBar.back": "Kembali",
-  "titleBar.remoteDaemon": "Daemon di {name}",
+  "titleBar.remoteDaemon": "Perangkat jarak jauh {name}",
   "titleBar.forward": "Maju",
   "titleBar.aside.float": "Apungkan panel",
   "titleBar.aside.dock": "Tambatkan panel",

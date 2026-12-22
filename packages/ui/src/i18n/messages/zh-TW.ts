@@ -1102,7 +1102,7 @@ export const zhTW: Translation<"other"> = {
   "session.status.named": "{name}，{status}",
   "session.status.namedPinned": "{name}，已置頂，{status}",
   "titleBar.back": "返回",
-  "titleBar.remoteDaemon": "{name} 上的背景服務",
+  "titleBar.remoteDaemon": "遠端裝置 {name}",
   "titleBar.forward": "向前",
   "titleBar.aside.float": "浮動面板區域",
   "titleBar.aside.dock": "固定面板區域",
