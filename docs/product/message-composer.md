@@ -136,9 +136,9 @@ always, on the caret's line too, so the line's text stays where it is as the car
   as typed plain text, focused or not, until a space or text follows; on a later line of a quote it is a blank line of
   the quote. A line with no `>` of its own under a quote, which Markdown would take into the quote (a lazy continuation
   line), is drawn as a line of its own, outside the quote, with no rule and not indented, as the agent is sent it (see
-  "Lines as they are sent" in "Sending a message"); its text, links included, is in the quote's secondary colour, as the
-  editor's Markdown still reads it into the quote, though it is sent outside it. A quote's marks on the lines of a
-  fenced code block inside it are hidden as well.
+  "Lines as they are sent" in "Sending a message"). Its text and links keep their ordinary colours. A line with
+  only the outer mark keeps only the outer quote. Soft wraps keep the whole source line's quote styling. A quote's
+  marks on the lines of a fenced code block inside it are hidden as well.
 
 **A line of `-`s or `=`s right under a line of text** is that text's setext heading underline, as CommonMark reads it,
 and the text above is drawn as a heading (level 1 for `=`, level 2 for `-`); the underline is hidden as "Other marks are

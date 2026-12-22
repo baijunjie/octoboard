@@ -870,6 +870,7 @@ describe("the composer's editor", () => {
     const check = () => {
       expect(lines().map((line) => [line.classList.contains("md-blockquote"), shownText(line)])).toEqual(expected);
       expect(field.querySelector(".md-plain")).toBeNull();
+      expect(field.querySelector(".md-quote")).toBeNull();
     };
     check();
     view.focus();
@@ -883,7 +884,7 @@ describe("the composer's editor", () => {
 
   it("colors a plain `>` or `#` as the text and weights the plain text normal, through the stylesheet", () => {
     const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
-    expect(css).toMatch(/\.composer-editor \.md-plain \.md-quote:not\(\.md-link\),\s*\.composer-editor \.md-plain > \.md-heading\.md-mark \{[^}]*color: inherit;/u);
+    expect(css).toMatch(/\.composer-editor \.md-plain \.md-mark:not\(\.md-link\),\s*\.composer-editor \.md-plain > \.md-heading\.md-mark \{[^}]*color: inherit;/u);
     expect(css).toMatch(/\.composer-editor \.md-plain,[^{]*\{[^}]*font-weight: normal;/u);
   });
 

@@ -1,5 +1,6 @@
 import type { Text } from "@codemirror/state";
 
+import { quoteContentPattern } from "./quoteRules";
 import type { SyntaxNode } from "./syntaxNode";
 
 /* Where a line's leading Markdown marks end once they count as typed: the rendering hides or draws them from there
@@ -23,7 +24,7 @@ export function listMark(doc: Text, mark: SyntaxNode): { end: number; task: "tas
 export function quoteMarkEnd(doc: Text, mark: SyntaxNode): number | null {
   const rest = doc.sliceString(mark.to, doc.lineAt(mark.to).to);
   if (rest.startsWith(" ")) return mark.to + 1;
-  if (/[^>\s]|> /u.test(rest)) return mark.to;
+  if (quoteContentPattern.test(rest)) return mark.to;
   let quote = mark.parent;
   while (quote && quote.name !== "Blockquote") quote = quote.parent;
   return quote !== null && doc.lineAt(quote.from).number < doc.lineAt(mark.from).number ? mark.to : null;

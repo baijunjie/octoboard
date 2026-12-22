@@ -5,6 +5,7 @@ import { Decoration, type DecorationSet, Direction, EditorView, keymap, ViewPlug
 import { tagHighlighter, tags } from "@lezer/highlight";
 
 import { listMark, openingHeaderMarkEnd, quoteMarkEnd } from "./leadingMarks";
+import { quoteLevel } from "./quoteRules";
 import type { SyntaxNode } from "./syntaxNode";
 
 /** The class each piece of Markdown's text takes (`composerEditor.css`). A mark keeps `md-mark` where it shows. */
@@ -16,7 +17,6 @@ const highlighter = tagHighlighter([
   { tag: [tags.heading1, tags.heading2, tags.heading3, tags.heading4, tags.heading5, tags.heading6], class: "md-heading" },
   { tag: tags.monospace, class: "md-code" },
   { tag: [tags.link, tags.url], class: "md-link" },
-  { tag: tags.quote, class: "md-quote" },
 ]);
 
 /** What a task's box is named, done and not, in the window's language. */
@@ -282,8 +282,9 @@ function render(state: EditorState): DecorationSet {
             const line = doc.lineAt(position);
             const mark = marks.get(line.number);
             if (mark) pending = quoteMarkEnd(doc, mark) === null;
-            if ((quoteMarksOn.get(line.number) ?? 0) < depth) continue;
-            if (pending || plainLines.has(line.number)) {
+            const level = quoteLevel((quoteMarksOn.get(line.number) ?? 0) >= depth, pending || plainLines.has(line.number));
+            if (level === "outside") continue;
+            if (level === "plain") {
               plainLines.add(line.number);
               if (Math.min(line.to, to) > position) ranges.push(plain.range(position, Math.min(line.to, to)));
             } else {

@@ -5,6 +5,7 @@ import { type ChangeSpec, type EditorState, findClusterBreak, type Line } from "
 import type { Command } from "@codemirror/view";
 
 import { openingHeaderMarkEnd, quoteMarkEnd } from "./leadingMarks";
+import { quoteLevel, quotePrefixPattern } from "./quoteRules";
 import type { SyntaxNode } from "./syntaxNode";
 
 /** A new line that continues the Markdown list item or quote it breaks (the next bullet, number, task box or quote
@@ -31,7 +32,7 @@ const breakLazyQuoteLine: Command = (view) => {
     if (node.name === "Blockquote") depth++;
   }
   const marks = lineMarks(tree, line).filter((mark) => mark.name === "QuoteMark").length;
-  if (depth === 0 || marks >= depth) return false;
+  if (quoteLevel(marks >= depth, false) !== "outside") return false;
   const prefix = line.text.slice(0, quotePrefix(line));
   view.dispatch(state.update(state.replaceSelection(`\n${prefix}`), { scrollIntoView: true, userEvent: "input" }));
   return true;
@@ -140,7 +141,7 @@ function treeOf(state: EditorState) {
 
 /** A quote's marks at a line's start (`> `, nested), after which the line's own indentation starts. */
 function quotePrefix(line: Line): number {
-  return /^(?:[ \t]*>[ \t]?)*/u.exec(line.text)![0].length;
+  return quotePrefixPattern.exec(line.text)![0].length;
 }
 
 /** The list items the selection touches, outermost only: an item inside another that is touched moves with it. */

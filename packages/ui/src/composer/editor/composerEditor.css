@@ -129,7 +129,7 @@
   font-weight: normal;
 }
 
-.composer-editor .md-plain .md-quote:not(.md-link),
+.composer-editor .md-plain .md-mark:not(.md-link),
 .composer-editor .md-plain > .md-heading.md-mark {
   color: inherit;
 }
@@ -322,8 +322,9 @@
   color: var(--tint-accent-fg);
 }
 
-.composer-editor .md-quote {
-  @apply text-app-muted;
+/* The line alone owns quote colour. The parser also tags following paragraphs without a mark as quoted. */
+.composer-editor .md-blockquote .md-link {
+  color: inherit;
 }
 
 /* A chip sits in the line as one unit, whatever Markdown is around it. */
