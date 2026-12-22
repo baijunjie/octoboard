@@ -87,16 +87,6 @@ Building and running the test suite over ssh is fine; a behaviour that any of th
 setup above. What each of these does to the daemon is in `docs/architecture.md`, "Known pitfalls of the Tauri / Rust
 approach".
 
-## Reach a Windows VM from a Rust test on the Mac through a forwarded port
-
-Applies when a test binary built on the Mac connects to a Windows machine on the local network itself, such as the live
-Windows device-key test in `apps/desktop/src-tauri/src/remote/authorized_keys.rs` (its `OCTOBOARD_TEST_WINDOWS_SSH_*` variables
-are described there). macOS local-network privacy answers such a binary's connection with "No route to host", while
-`ssh` from the terminal reaches the same address, so the failure says nothing about the code. Forward a loopback port
-first, `ssh -f -N -L 127.0.0.1:22922:127.0.0.1:22 <user>@<vm>`, point the test at it
-(`OCTOBOARD_TEST_WINDOWS_SSH_HOST=127.0.0.1`, `OCTOBOARD_TEST_WINDOWS_SSH_PORT=22922`), and end the forward by its pid
-afterwards.
-
 ## Learn what Windows itself does by calling its own API on Windows, not from documentation or ReactOS
 
 Applies when daemon code reproduces something Windows does itself, such as building a logon's environment from the

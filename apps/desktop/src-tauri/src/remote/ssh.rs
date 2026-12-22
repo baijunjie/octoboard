@@ -135,13 +135,7 @@ pub fn home_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// Expands a leading `~` in a key file's path to the home directory.
-#[cfg(test)]
-pub fn expand_home(path: &str) -> PathBuf {
-    expand_home_in(home_dir().as_deref(), path)
-}
-
-/// [`expand_home`] with the home directory given; a path stays as it is where there is none.
+/// Expands a leading `~` in a key file's path to `home`; a path stays as it is where there is none.
 pub fn expand_home_in(home: Option<&Path>, path: &str) -> PathBuf {
     if let Some(home) = home {
         if path == "~" {
@@ -285,9 +279,6 @@ pub struct Session {
     pub fingerprint: String,
     /// Set once the connection has ended (`Ended`).
     ended: tokio::sync::watch::Receiver<bool>,
-    /// How long [`Session::run`] gives a command: `COMMAND_TIMEOUT`, unless a test against a real
-    /// host has made the session patient ([`Session::patient`]).
-    command_limit: Duration,
 }
 
 /// The addresses the system resolver gives `host`.
@@ -401,7 +392,6 @@ where
         handle,
         fingerprint,
         ended,
-        command_limit: COMMAND_TIMEOUT,
     })
 }
 
@@ -548,20 +538,10 @@ impl Session {
         let _ = ended.wait_for(|ended| *ended).await;
     }
 
-    /// Runs `command` on the host and collects what it printed and its exit status, within the
-    /// session's command limit: `COMMAND_TIMEOUT`, or `PATIENCE` for a session a test made
-    /// patient ([`Session::patient`]).
+    /// Runs `command` on the host and collects what it printed and its exit status, within
+    /// `COMMAND_TIMEOUT`.
     pub async fn run(&self, command: &str) -> Result<Output, RunError> {
-        self.run_within(command, self.command_limit).await
-    }
-
-    /// This session with every [`Session::run`] bounded by `PATIENCE` instead of the tests' short
-    /// `COMMAND_TIMEOUT`: for a test against a real host, which answers when it answers, the
-    /// machine running the test perhaps loaded, and which proves no limit running out.
-    #[cfg(test)]
-    pub fn patient(mut self) -> Self {
-        self.command_limit = crate::test_support::PATIENCE;
-        self
+        self.run_within(command, COMMAND_TIMEOUT).await
     }
 
     /// `run` within `limit`, for a command that may take longer than reading something does.
@@ -936,11 +916,12 @@ mod tests {
 
     #[test]
     fn a_leading_tilde_is_the_home_directory() {
-        let home = expand_home("~");
-        assert!(home.is_absolute(), "{home:?}");
-        assert_eq!(expand_home("~/.ssh/id"), home.join(".ssh/id"));
-        assert_eq!(expand_home("/etc/key"), PathBuf::from("/etc/key"));
-        assert_eq!(expand_home("~other/key"), PathBuf::from("~other/key"));
+        let home = Path::new("/home/ann");
+        let expanded = |path| expand_home_in(Some(home), path);
+        assert_eq!(expanded("~"), home);
+        assert_eq!(expanded("~/.ssh/id"), home.join(".ssh/id"));
+        assert_eq!(expanded("/etc/key"), PathBuf::from("/etc/key"));
+        assert_eq!(expanded("~other/key"), PathBuf::from("~other/key"));
     }
 
     #[tokio::test]
@@ -990,8 +971,11 @@ mod tests {
 
     #[test]
     fn a_tilde_with_a_windows_separator_is_the_home_directory_too() {
-        let home = expand_home("~");
-        assert_eq!(expand_home("~\\.ssh\\id"), home.join(".ssh\\id"));
+        let home = Path::new("/home/ann");
+        assert_eq!(
+            expand_home_in(Some(home), "~\\.ssh\\id"),
+            home.join(".ssh\\id")
+        );
     }
 
     #[tokio::test]

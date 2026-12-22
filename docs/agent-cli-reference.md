@@ -4911,14 +4911,13 @@ started inside a session of a pinned account takes that account's directory for 
 
 **To check again on an upgrade:** the guard rests on a hook's parent being the Qwen Code that fired it. A Qwen Code
 that ran its hooks through a process of its own in between (a supervisor, a worker) would make every hook exit
-unposted, and every session's status silent with no message. A test asks the installed Qwen Code
-(`adapter::qwen::settings::tests::the_installed_qwen_code_runs_a_hook_as_a_child_of_the_process_the_launch_started`,
-ignored unless asked for, since it needs `qwen` on `PATH`): a headless run (`qwen --mcp-config <file> -p hello`) in a
-scratch home whose model endpoint nothing listens on fires `UserPromptSubmit` before the request fails, and the hook
-writes down the command line of the process above its shell, which has to be that `qwen` with the file on it
-(2026-11-23, 0.28.3). It passed on macOS with 0.28.3 on 2026-11-23. Run it with `--ignored`
-after each upgrade. `QWEN_CODE` is no longer read by the guard, so a Qwen Code that set it for
-its hooks changes nothing.
+unposted, and every session's status silent with no message. No test covers this, since it needs Qwen Code
+installed: check it by hand after each upgrade. A headless run (`qwen --mcp-config <file> -p hello`) in a scratch home
+whose model endpoint nothing listens on fires `UserPromptSubmit` before the request fails. Run it as a launch does,
+with `QWEN_CODE_NO_RELAUNCH=1`, the hook in the file `QWEN_CODE_SYSTEM_SETTINGS_PATH` names, and `QWEN_HOME` and
+`QWEN_CODE` unset. Have that hook write down the command line of the process above its shell
+(`ps -ww -o command= -p "$PPID"`), which has to be that `qwen` with the file on it. It was on macOS with 0.28.3
+(2026-11-23). `QWEN_CODE` is no longer read by the guard, so a Qwen Code that set it for its hooks changes nothing.
 
 ### Hook events
 
@@ -6656,7 +6655,7 @@ are due at the first Linux release that includes them. The local Docker build of
 8 GiB memory limit. Confirm that the release ref passes the `linux-daemon` gate in `.github/workflows/release.yml`,
 which calls `.github/workflows/linux-daemon.yml` for clippy and the full glibc and musl daemon suites.
 
-The installed-Qwen hook ancestry test is ignored by those suites because it requires Qwen Code on `PATH`.
+Those suites do not cover the ancestry of Qwen Code's hooks, which is checked by hand ("To check again on an upgrade").
 The live Debian 0.28.0 probe covered the marked outer hook and the suppression of inherited hooks in nested shell
 and MCP callers. See "Settings layers, and how Octoboard is injected" under "Qwen Code".
 

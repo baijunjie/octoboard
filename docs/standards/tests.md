@@ -12,6 +12,10 @@ is in `packages/ui/src/gallery/README.md`.
 - **A test checks the required behaviour,** from outside the unit, never the implementation it happens to have.
 - **A test's outcome never depends on how fast the machine runs it.** A test that passes alone and fails under the
   suite's load is broken, not intermittent; rerunning it alone only lets a merge go ahead and does not clear it.
+- **A test's outcome never depends on which machine runs it.** No test fails for a limit or setting of the host, and
+  none is kept as `#[ignore]` to be run by hand where a certain program, account or remote host is: test the logic with
+  a stand-in, or leave it untested, with the manual check in the docs where it is to be repeated. `#[ignore]` is only
+  for the half of a test that another test starts as a process of its own.
 - **Tests never hard-code the provider list.** A test of a rule every provider follows iterates all of them, the
   test-only provider (`AgentId::TEST`; the UI's `TEST_PROVIDERS`) included, derives each expectation from the descriptor
   and takes each provider's fixture from the provider (`QuotaProbe::test_fixture`; `providers/<id>.fixture.ts`), never
@@ -49,9 +53,8 @@ is in `packages/ui/src/gallery/README.md`.
 
 ## What a test asserts
 
-- **No known-failure marker is in use** (no `it.fails`; `#[ignore]` only for helper processes the tests start and
-  environment-gated tests), **so a suspended reproduction case is commented out with a `TODO`** giving the reason, the
-  restore condition and the symptom.
+- **No known-failure marker is in use** (no `it.fails`; `#[ignore]` only as the general principles allow), **so a
+  suspended reproduction case is commented out with a `TODO`** giving the reason, the restore condition and the symptom.
 - **Tests are lean: one representative case per rule,** in an `it.each` table when rules share a shape, not a `describe`
   per behaviour with near-duplicate cases.
 - **Trimming tests as redundant keeps** a test that pins a past defect, every case and side assertion of a merge, and a

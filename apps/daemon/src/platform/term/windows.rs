@@ -1601,35 +1601,6 @@ mod tests {
         assert_holds_what_it_starts(&containment, &spawned);
     }
 
-    /// PowerShell 7 from the Store, through its app execution alias, while another of its
-    /// processes runs for the user: the shell and what it runs are in its jobs. Not every host
-    /// has it, so the test runs only when asked for.
-    #[test]
-    #[ignore = "needs PowerShell 7 from the Store; run with --ignored where it is installed"]
-    fn a_store_powershell_is_in_its_jobs_with_what_it_runs() {
-        let alias = PathBuf::from(std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA"))
-            .join(r"Microsoft\WindowsApps\pwsh.exe");
-        assert!(
-            fs::is_app_execution_alias(&alias),
-            "{} is no app execution alias",
-            alias.display()
-        );
-        let mut users = std::process::Command::new(&alias)
-            .args(["-NoProfile", "-Command", "Start-Sleep 60"])
-            .spawn()
-            .expect("the user's PowerShell starts");
-        std::thread::sleep(Duration::from_secs(2));
-        let launch = format!("store-{}", std::process::id());
-        let containment = Containment::create("term-test", &launch).expect("a containment");
-        let mut command = Command::new(alias.into_os_string());
-        command.args(["-NoLogo", "-NoProfile", "-Command", "ping -n 30 127.0.0.1"]);
-        let spawned = spawn(command, Size { rows: 24, cols: 80 }, Some(&containment));
-        let _ = users.kill();
-        let _ = users.wait();
-        let spawned = spawned.expect("the shell starts");
-        assert_holds_what_it_starts(&containment, &spawned);
-    }
-
     /// Waits for `containment` to hold `spawned` and a process it started, then ends them.
     fn assert_holds_what_it_starts(containment: &Containment, spawned: &Spawned) {
         let deadline = std::time::Instant::now() + crate::test_support::PATIENCE;

@@ -112,7 +112,6 @@ mod tests {
     use crate::platform::test_helper::{self, ROLE};
 
     const MARKER: &str = "descriptor_marker";
-    const BOUND_READER: &str = "descriptor_bound_reader";
 
     /// The process that marks descriptors close-on-exec from a descriptor up, run as `ROLE` says
     /// and a no-op in an ordinary test run. It is a process of its own so that the descriptors it
@@ -137,66 +136,6 @@ mod tests {
         // SAFETY: only flags change, and nothing here needs the descriptor across an exec.
         unsafe { mark_close_on_exec_from(copy.as_raw_fd(), bound) };
         assert_ne!(flag(copy.as_raw_fd()), 0);
-    }
-
-    /// The process that reads the bound under a limit above [`MOST`], run as `ROLE` says and a
-    /// no-op in an ordinary test run. It is a process of its own for the limit it raises and so
-    /// that no other test opens descriptors in it.
-    #[test]
-    fn a_bound_reader() {
-        if std::env::var(ROLE).as_deref() != Ok(BOUND_READER) {
-            return;
-        }
-        let high = MOST + 100;
-        let mut limit = libc::rlimit {
-            rlim_cur: 0,
-            rlim_max: 0,
-        };
-        // SAFETY: fills in the structure it is given.
-        assert_eq!(
-            unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) },
-            0
-        );
-        limit.rlim_cur = 2 * MOST as libc::rlim_t;
-        // SAFETY: changes this process's own limit.
-        if unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) } != 0 {
-            eprintln!("the host does not allow so high a limit: nothing to check");
-            return;
-        }
-        assert_eq!(open_bound(), MOST, "the limit is capped");
-        let (reader, _writer) = std::io::pipe().expect("a pipe");
-        // SAFETY: duplicates a descriptor this process owns; the copy is closed on exit.
-        let copy = unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_DUPFD, high) };
-        if copy == -1 {
-            // macOS accepts a limit above `kern.maxfilesperproc` and still refuses such a descriptor.
-            let error = std::io::Error::last_os_error();
-            assert!(
-                matches!(error.raw_os_error(), Some(libc::EINVAL | libc::EMFILE)),
-                "{error}"
-            );
-            eprintln!("the host does not allow so high a descriptor: only the cap was checked");
-            return;
-        }
-        assert_eq!(copy, high);
-        assert_eq!(
-            open_bound(),
-            high + 1,
-            "an open descriptor above the cap is covered"
-        );
-    }
-
-    /// Under a limit above [`MOST`] the bound is [`MOST`], or just above the highest descriptor
-    /// open where that is higher.
-    #[test]
-    fn the_bound_caps_a_high_limit_and_covers_every_open_descriptor() {
-        let status = std::process::Command::new(test_helper::program())
-            .args(test_helper::args(
-                "platform::descriptors::tests::a_bound_reader",
-            ))
-            .env(ROLE, BOUND_READER)
-            .status()
-            .expect("the helper runs");
-        assert!(status.success());
     }
 
     /// The bound is above the descriptors open by now, and marking from a descriptor up makes it
