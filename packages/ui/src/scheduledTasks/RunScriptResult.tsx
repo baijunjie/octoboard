@@ -39,7 +39,7 @@ export function RunScriptResult({ script, showCondition }: { script: ScriptOutco
               <div key={stream.id} className="flex min-w-0 flex-col gap-1">
                 <p id={stream.id} className="text-app-muted">{stream.label}</p>
                 {stream.cut && <p className="text-xs text-app-muted">{t("scheduledTasks.runs.script.cut")}</p>}
-                <DiagnosticBlock dir="auto" wrap labelledBy={stream.id} failedText={t("scheduledTasks.runs.script.copyFailed")}>{stream.tail}</DiagnosticBlock>
+                <DiagnosticBlock dir="auto" labelledBy={stream.id} failedText={t("scheduledTasks.runs.script.copyFailed")}>{stream.tail}</DiagnosticBlock>
               </div>
             ))}
           </div>
