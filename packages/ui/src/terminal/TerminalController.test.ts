@@ -19,7 +19,8 @@ const { fitting } = vi.hoisted(() => ({
 }));
 
 /** Enough of xterm for the controller: writes are parsed in a later task, in order, as xterm's are,
- * a resize parses what is queued first, at the size it was written for, as xterm's does,
+ * a resize parses what is queued first, at the size it was written for, as xterm's does, one asked for from a write's
+ * callback included,
  * a device-attributes query in the output is answered through `onData`, as xterm answers it, a
  * mouse tracking mode set in the output clears the selection, as xterm's does even for the mode
  * already on, as does a switch to or from the alternate screen (`?1049`), and data that is the
@@ -191,7 +192,9 @@ const { FakeTerminal } = vi.hoisted(() => {
     }
 
     private parse(): void {
-      for (const [text, callback] of this.queue.splice(0)) {
+      // One at a time, so a resize from a write's callback finds what is queued behind it still unparsed.
+      for (let next = this.queue.shift(); next; next = this.queue.shift()) {
+        const [text, callback] = next;
         if (text.includes("\x1b[c")) this.emit("\x1b[?1;2c");
         // eslint-disable-next-line no-control-regex -- An OSC sequence begins with ESC and ends with BEL.
         for (const [, ident, payload] of text.matchAll(/\x1b\](\d+);([^\x07]*)\x07/g)) this.oscHandlers.get(Number(ident))?.(payload);
@@ -626,6 +629,94 @@ describe("a paint at the daemon's size", () => {
     await settle();
     expect(term.resizes).toEqual([]);
     expect(term.parsedAt).toEqual([{ text: "saved", cols: 80, rows: 24 }]);
+  });
+
+  /** The frames of `type` among those `live` was sent, but for the acknowledgement it opens with. */
+  const framesOf = (live: FakeSocket, type: "ack" | "reply") =>
+    live.sent.filter((frame) => typeof frame === "string" && frame !== OPENING_ACK && frame.includes(`"${type}"`));
+
+  it.each([
+    ["the one fitted to the container", FITTED, false],
+    ["the one a size hold keeps", { cols: 90, rows: 28 }, true],
+  ])("parses live output that arrives meanwhile after it, in order and once, at the grid gone back to: %s", async (_, grid, held) => {
+    const live = attached();
+    controller.fit();
+    if (held) Object.assign(term, grid);
+    term.parsedAt = [];
+    paint(live);
+    live.receive("one");
+    live.receive("two");
+    await settle();
+    expect(term.parsedAt).toEqual([
+      { text: "PAINT", ...DAEMON },
+      { text: "one", ...grid },
+      { text: "two", ...grid },
+    ]);
+  });
+
+  it.each([
+    ["another size", { cols: 70, rows: 20 }],
+    ["the same size", DAEMON],
+  ])("keeps live output in its order around a fresh paint of %s taken meanwhile, what follows that one waiting for the grid", async (_, size) => {
+    const live = attached();
+    paint(live, "ONE");
+    live.receive("between");
+    paint(live, "TWO", size);
+    live.receive("after");
+    await settle();
+    expect(term.parsedAt.map(({ text }) => text)).toEqual(["ONE", "between", "TWO", "after"]);
+    expect(term.parsedAt[2]).toEqual({ text: "TWO", ...size });
+    expect(term.parsedAt[3]).toEqual({ text: "after", ...FITTED });
+  });
+
+  it("acknowledges live output held meanwhile only once it is parsed, and answers its queries at their point in the output", async () => {
+    const live = attached();
+    paint(live);
+    live.receive("x".repeat(70_000));
+    live.receive("q\x1b[c");
+    expect(framesOf(live, "ack")).toEqual([]);
+    await settle();
+    expect(framesOf(live, "ack")).toEqual([JSON.stringify({ type: "ack", bytes: "PAINT".length + 70_000 })]);
+    // The paint ends at the 50 its mark names.
+    expect(framesOf(live, "reply")).toEqual([JSON.stringify({ type: "reply", data: "\x1b[?1;2c", offset: 70_054 })]);
+  });
+
+  it("never draws live output held for one connection on the screen of a new attach, nor answers or acknowledges it", async () => {
+    const first = attached();
+    paint(first);
+    first.receive(`old\x1b[c${"x".repeat(70_000)}`);
+    controller.attach("b", url("b"), false);
+    const second = lastSocket();
+    second.open();
+    paint(second, "NEW");
+    await settle();
+    expect(term.screen).toBe("NEW");
+    for (const socket of [first, second]) {
+      expect(framesOf(socket, "reply")).toEqual([]);
+      expect(framesOf(socket, "ack")).toEqual([]);
+    }
+  });
+
+  it("never draws live output held meanwhile once a detach has cleared the screen", async () => {
+    const live = attached();
+    paint(live);
+    live.receive("old");
+    controller.detach({});
+    await settle();
+    expect(term.screen).toBe("");
+  });
+
+  it("still draws live output held meanwhile, at the window's grid, after a detach that keeps the screen", async () => {
+    const live = attached();
+    paint(live);
+    live.receive("held\x1b[c");
+    controller.detach({ keepScreenFor: "a" });
+    await settle();
+    expect(term.parsedAt).toEqual([
+      { text: "PAINT", ...DAEMON },
+      { text: "held\x1b[c", ...FITTED },
+    ]);
+    expect(framesOf(live, "reply")).toEqual([]);
   });
 });
 

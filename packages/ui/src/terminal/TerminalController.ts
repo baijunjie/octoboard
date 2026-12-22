@@ -264,6 +264,11 @@ export class TerminalController {
   private gridBeforePaint?: { cols: number; rows: number };
   /** Whether a fit was asked for while a paint was parsed at the daemon's size, which then fits instead of going back. */
   private fitAskedDuringPaint = false;
+  /** The writes of the live output that arrived while a paint was parsed at the daemon's size, made in order once the
+   * terminal is back at the grid it is shown at. The daemon applies the size this window asked for right after its
+   * paint, so this output may be the program's redraw for that size; parsed at the daemon's, its rows and columns would
+   * be cut to the wrong grid, and a program that then draws only what changed never repairs them. */
+  private outputHeldDuringPaint: (() => void)[] = [];
   /** The point in the output the last frame of this connection ended at, counted as the daemon
    * counts it; unknown before the replay mark. */
   private outputEnd?: number;
@@ -1010,19 +1015,33 @@ export class TerminalController {
       ? () => {
         this.releasePaintSize();
         onParsed?.();
+        // Last, since xterm may parse a write made here at once, which must not count as part of the paint.
+        if (!this.disposed && this.paintsAtDaemonSize === 0) this.writeHeldOutput();
       }
       : onParsed;
-    for (const [index, write] of plan.writes.entries()) {
-      const last = index === plan.writes.length - 1;
-      // `onParsed` fires once the whole frame is parsed, so only the last write carries it.
-      this.writeParsed(write.data, write.offset, last ? parsed : undefined);
-    }
+    const generation = this.generation;
+    const writeFrame = () => {
+      for (const [index, write] of plan.writes.entries()) {
+        const last = index === plan.writes.length - 1;
+        // `onParsed` fires once the whole frame is parsed, so only the last write carries it.
+        this.writeParsed(write.data, generation, write.offset, last ? parsed : undefined);
+      }
+    };
+    if (!paintSize && this.paintsAtDaemonSize > 0) this.outputHeldDuringPaint.push(writeFrame);
+    else writeFrame();
+  }
+
+  /** Writes the output held while a paint was parsed (`outputHeldDuringPaint`): once the grid is back, or ahead of a
+   * reset or a fresh paint, which must come after it and replaces what it drew. */
+  private writeHeldOutput(): void {
+    for (const writeFrame of this.outputHeldDuringPaint.splice(0)) writeFrame();
   }
 
   /** Resizes before the paint is written, never from xterm's write queue: xterm parses everything written and not yet
    * parsed before it resizes, so the output written before the paint is parsed at the size it was written for, while
    * a resize from a callback of the queue would parse the paint too at the old size. */
   private takePaintSize({ cols, rows }: { cols: number; rows: number }): void {
+    this.writeHeldOutput();
     if (this.paintsAtDaemonSize === 0) {
       this.gridBeforePaint = { cols: this.term.cols, rows: this.term.rows };
       this.fitAskedDuringPaint = false;
@@ -1045,8 +1064,9 @@ export class TerminalController {
     this.syncSize();
   }
 
-  private writeParsed(data: Uint8Array, offset: number | undefined, onParsed?: () => void): void {
-    this.parsing.push({ generation: this.generation, offset });
+  /** `generation` is that of the connection the output came from. */
+  private writeParsed(data: Uint8Array, generation: number, offset: number | undefined, onParsed?: () => void): void {
+    this.parsing.push({ generation, offset });
     this.write(data, () => {
       this.parsing.shift();
       onParsed?.();
@@ -1097,6 +1117,7 @@ export class TerminalController {
     this.savedLoad = undefined;
     this.setPainted(false);
     if (!this.touchable) return;
+    this.writeHeldOutput();
     // Queued live output may contain a query. Its answer must not reach the next session's
     // connection while this reset waits for that output to finish parsing.
     this.savedWritesInFlight++;
@@ -1118,6 +1139,7 @@ export class TerminalController {
   /** Forgets what the links, the hover and the program's copy said of the screen once what was
    * written before has been parsed, where a paint written next resets the screen. */
   private forgetScreenOnceParsed(): void {
+    this.writeHeldOutput();
     this.term.write("", () => {
       if (this.disposed) return;
       this.programCopy = undefined;
