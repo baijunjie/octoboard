@@ -4687,7 +4687,7 @@ export const ja: Translation<"other"> = {
   "composer.waitingUser.send": "エージェントは会話ビューで応答を待っています。メッセージは応答後に送信されます。",
   "composer.sendFailedTitle": "メッセージを送信できませんでした",
   "composer.modeFailedTitle": "送信のタイミングを変更できませんでした",
-  "composer.mention.label": "ファイルとセッション",
+  "composer.mention.label": "セッションとファイル",
   "composer.mention.files": "ファイル",
   "composer.mention.sessions": "セッション",
   "composer.mention.filesFailed": "プロジェクトのファイルを検索できませんでした",

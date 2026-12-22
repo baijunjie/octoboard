@@ -5004,7 +5004,7 @@ export const en = {
   "composer.waitingUser.send": "The agent is waiting for your answer in the conversation view. The message goes out after you answer.",
   "composer.sendFailedTitle": "Could not send the message",
   "composer.modeFailedTitle": "Could not change when messages are sent",
-  "composer.mention.label": "Files and sessions",
+  "composer.mention.label": "Sessions and files",
   "composer.mention.files": "Files",
   "composer.mention.sessions": "Sessions",
   "composer.mention.filesFailed": "Could not search project files",

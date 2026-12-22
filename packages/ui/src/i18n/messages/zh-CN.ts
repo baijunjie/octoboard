@@ -4771,7 +4771,7 @@ export const zhCN: Translation<"other"> = {
   "composer.waitingUser.send": "智能体正在对话视窗中等待你的回答。消息会在你回答后发送。",
   "composer.sendFailedTitle": "无法发送消息",
   "composer.modeFailedTitle": "无法更改发送时机",
-  "composer.mention.label": "文件和会话",
+  "composer.mention.label": "会话和文件",
   "composer.mention.files": "文件",
   "composer.mention.sessions": "会话",
   "composer.mention.filesFailed": "无法搜索项目文件",

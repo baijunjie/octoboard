@@ -4775,7 +4775,7 @@ export const tr: Translation<"one" | "other"> = {
   "composer.waitingUser.send": "Ajan konuşma görünümünde yanıtınızı bekliyor. Mesaj, siz yanıtladıktan sonra gönderilir.",
   "composer.sendFailedTitle": "Mesaj gönderilemedi",
   "composer.modeFailedTitle": "Mesajların ne zaman gönderileceği değiştirilemedi",
-  "composer.mention.label": "Dosyalar ve oturumlar",
+  "composer.mention.label": "Oturumlar ve dosyalar",
   "composer.mention.files": "Dosyalar",
   "composer.mention.sessions": "Oturumlar",
   "composer.mention.filesFailed": "Proje dosyaları aranamadı",

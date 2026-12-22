@@ -4508,7 +4508,7 @@ export const it: Translation<"one" | "many" | "other"> = {
   "composer.waitingUser.send": "L’agente attende la tua risposta nella vista della conversazione. Il messaggio verrà inviato dopo la tua risposta.",
   "composer.sendFailedTitle": "Impossibile inviare il messaggio",
   "composer.modeFailedTitle": "Impossibile cambiare quando vengono inviati i messaggi",
-  "composer.mention.label": "File e sessioni",
+  "composer.mention.label": "Sessioni e file",
   "composer.mention.files": "File",
   "composer.mention.sessions": "Sessioni",
   "composer.mention.filesFailed": "Impossibile cercare nei file del progetto",

@@ -4508,7 +4508,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "composer.waitingUser.send": "الوكيل ينتظر إجابتك في عرض المحادثة. سيتم إرسال الرسالة بعد أن تجيب.",
   "composer.sendFailedTitle": "تعذّر إرسال الرسالة",
   "composer.modeFailedTitle": "تعذّر تغيير وقت إرسال الرسائل",
-  "composer.mention.label": "الملفات والجلسات",
+  "composer.mention.label": "الجلسات والملفات",
   "composer.mention.files": "الملفات",
   "composer.mention.sessions": "الجلسات",
   "composer.mention.filesFailed": "تعذر البحث في ملفات المشروع",

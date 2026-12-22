@@ -4507,7 +4507,7 @@ export const vi: Translation<"other"> = {
   "composer.waitingUser.send": "Tác tử đang chờ câu trả lời của bạn trong chế độ xem hội thoại. Tin nhắn sẽ được gửi sau khi bạn trả lời.",
   "composer.sendFailedTitle": "Không thể gửi tin nhắn",
   "composer.modeFailedTitle": "Không thể thay đổi thời điểm gửi tin nhắn",
-  "composer.mention.label": "Tệp và phiên",
+  "composer.mention.label": "Phiên và tệp",
   "composer.mention.files": "Tệp",
   "composer.mention.sessions": "Phiên",
   "composer.mention.filesFailed": "Không tìm được trong tệp dự án",

@@ -4688,7 +4688,7 @@ export const ko: Translation<"other"> = {
   "composer.waitingUser.send": "에이전트가 대화 화면에서 답변을 기다리고 있습니다. 메시지는 답변한 뒤에 전송됩니다.",
   "composer.sendFailedTitle": "메시지를 보낼 수 없음",
   "composer.modeFailedTitle": "보낼 시점을 변경할 수 없음",
-  "composer.mention.label": "파일 및 세션",
+  "composer.mention.label": "세션 및 파일",
   "composer.mention.files": "파일",
   "composer.mention.sessions": "세션",
   "composer.mention.filesFailed": "프로젝트 파일을 검색하지 못했습니다",

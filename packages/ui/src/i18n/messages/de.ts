@@ -4544,7 +4544,7 @@ export const de: Translation<"one" | "other"> = {
   "composer.waitingUser.send": "Der Agent wartet in der Gesprächsansicht auf deine Antwort. Die Nachricht wird gesendet, sobald du geantwortet hast.",
   "composer.sendFailedTitle": "Nachricht konnte nicht gesendet werden",
   "composer.modeFailedTitle": "Sendezeitpunkt konnte nicht geändert werden",
-  "composer.mention.label": "Dateien und Sitzungen",
+  "composer.mention.label": "Sitzungen und Dateien",
   "composer.mention.files": "Dateien",
   "composer.mention.sessions": "Sitzungen",
   "composer.mention.filesFailed": "Projektdateien konnten nicht durchsucht werden",

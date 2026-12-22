@@ -4686,7 +4686,7 @@ export const th: Translation<"other"> = {
   "composer.waitingUser.send": "เอเจนต์กำลังรอคำตอบของคุณในมุมมองบทสนทนา ข้อความจะถูกส่งหลังจากที่คุณตอบ",
   "composer.sendFailedTitle": "ส่งข้อความไม่ได้",
   "composer.modeFailedTitle": "เปลี่ยนเวลาที่จะส่งข้อความไม่ได้",
-  "composer.mention.label": "ไฟล์และเซสชัน",
+  "composer.mention.label": "เซสชันและไฟล์",
   "composer.mention.files": "ไฟล์",
   "composer.mention.sessions": "เซสชัน",
   "composer.mention.filesFailed": "ค้นหาไฟล์โปรเจ็กต์ไม่ได้",

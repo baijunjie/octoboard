@@ -4507,7 +4507,7 @@ export const hi: Translation<"one" | "other"> = {
   "composer.waitingUser.send": "एजेंट बातचीत व्यू में आपके उत्तर की प्रतीक्षा कर रहा है। आपके उत्तर देने के बाद संदेश भेजा जाएगा।",
   "composer.sendFailedTitle": "संदेश नहीं भेजा जा सका",
   "composer.modeFailedTitle": "संदेश भेजने का समय नहीं बदला जा सका",
-  "composer.mention.label": "फ़ाइलें और सेशन",
+  "composer.mention.label": "सेशन और फ़ाइलें",
   "composer.mention.files": "फ़ाइलें",
   "composer.mention.sessions": "सेशन",
   "composer.mention.filesFailed": "प्रोजेक्ट की फ़ाइलों में खोज नहीं हो सकी",

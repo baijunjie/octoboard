@@ -4508,7 +4508,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "composer.waitingUser.send": "Агент ждёт вашего ответа в окне разговора. Сообщение будет отправлено после вашего ответа.",
   "composer.sendFailedTitle": "Не удалось отправить сообщение",
   "composer.modeFailedTitle": "Не удалось изменить время отправки",
-  "composer.mention.label": "Файлы и сеансы",
+  "composer.mention.label": "Сеансы и файлы",
   "composer.mention.files": "Файлы",
   "composer.mention.sessions": "Сеансы",
   "composer.mention.filesFailed": "Не удалось найти файлы проекта",
