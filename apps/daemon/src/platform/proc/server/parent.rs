@@ -21,7 +21,7 @@ impl Guard {
     pub(super) fn prepare(command: &mut Command) -> io::Result<Self> {
         let (read, write) = pipe()?;
         let write_fd = write.as_raw_fd();
-        let close_until = descriptors::bound()?;
+        let close_until = descriptors::open_bound();
         // SAFETY: the hooks run in order, so the child already leads its group. The child and
         // its watcher only call plain libc functions before exec or _exit; no Rust locks or
         // destructors are used on the watcher path.

@@ -35,7 +35,7 @@ pub(super) fn spawn_on_slave(
         .stdout(slave.try_clone().context("duplicating the PTY's slave")?)
         .stderr(slave);
     // Worked out before the fork, as the child may not look it up.
-    let descriptor_bound = descriptors::bound().context("finding the descriptors to close")?;
+    let descriptor_bound = descriptors::open_bound();
     // SAFETY: the hook makes system calls and nothing else (no allocation, no lock), which is all
     // that is safe between a fork and an exec; what it uses was made before the fork.
     unsafe {
