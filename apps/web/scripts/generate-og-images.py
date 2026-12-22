@@ -9,7 +9,7 @@ mascot and the wordmark are not mirrored.
 
 The wordmark is public/wordmark.png, the same on every card. The slogan, its
 meaning, and the title lines come from each locale catalog, and {appName} is filled from
-config/app.json. The hostname comes from the origin written in site.config.ts.
+config/app.json. The hostname comes from websiteUrl in the same file.
 The filename uses the locale's URL code in seo/site-seo.ts, which is its
 language tag (zh-CN, zh-TW). A line that does not fit, or a character the face cannot
 draw, fails the run.
@@ -35,6 +35,7 @@ import re
 import subprocess
 import unicodedata
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, features
@@ -126,19 +127,14 @@ def locales() -> list[tuple[str, str]]:
 
 
 def published_hostname() -> str:
-    """Hostname of the origin literal in site.config.ts.
-
-    An environment override is for one build. These files are the cards of
-    the published site, so they follow the origin written in the file.
-    """
-    text = (WEB / "site.config.ts").read_text("utf-8")
-    match = re.search(r'\|\|\s*"(https://[^"]+)"', text)
-    if not match:
-        raise SystemExit("site.config.ts has no fallback origin")
-    hostname = re.sub(r"^https://", "", match.group(1)).strip("/")
-    if not hostname or "/" in hostname:
-        raise SystemExit(f"fallback origin {match.group(1)!r} is not a bare https host")
-    return hostname
+    """Use the published site even when a preview overrides the build origin."""
+    url = json.loads((REPO / "config/app.json").read_text("utf-8")).get("websiteUrl")
+    if not isinstance(url, str):
+        raise SystemExit("config/app.json has no websiteUrl")
+    origin = urlsplit(url)
+    if origin.scheme != "https" or not origin.hostname:
+        raise SystemExit("websiteUrl must be an HTTPS URL with a hostname")
+    return origin.hostname
 
 
 def app_name() -> str:

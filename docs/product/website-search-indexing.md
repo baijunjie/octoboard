@@ -38,10 +38,10 @@ HTML page adds one tag that repeats an existing URL: `zh` is the Simplified Chin
 redirect pages in "Pages and languages" in `docs/product/website.md` are not among the alternates.
 The sitemap does not include `zh`. Portuguese uses `pt` in both the HTML alternates and the sitemap.
 
-Every language's homepage SEO title identifies Octoboard as a multi-agent workspace for Claude Code and Codex. Its SEO
-description names Claude Code, Codex and Grok Build, describes an open source workspace for macOS and Windows plus a
-Linux server, and covers account management, usage tracking, account switching and coordination across projects. Every
-language's download page has its own SEO title, naming the download of Octoboard for macOS, Windows and Linux, and SEO
+Each localized homepage SEO title names Claude Code and Codex and highlights lightweight coordination.
+The description covers cross-project work in an open-source workspace, the agents' native terminal interfaces,
+the macOS and Windows apps and the Linux server. It names Claude Code, Codex, Grok Build, Antigravity CLI,
+GitHub Copilot CLI, OpenCode, Qwen Code and Pi. Each language's download page has its own SEO title, naming the download of Octoboard for macOS, Windows and Linux, and SEO
 description, offering the macOS or Windows app or the Linux server installed with one command, free and open source
 under the MIT License. These localized titles and descriptions
 are used in the HTML metadata, social metadata, structured data and agent-readable page listings. The visible homepage
@@ -58,7 +58,8 @@ Each language has one share image, 1200 by 630, at the deployment root as `og-im
 the URL code in `docs/product/website.md`, "Pages and languages", so Simplified Chinese is `og-image-zh-CN.png`. The image shows the mascot published as `logo.png` at the deployment root, the pixel wordmark published as
 `wordmark.png` at the deployment root, that language's brand slogan drawn as text under the wordmark, followed by the
 localized sentence that states the slogan's two meanings (see `docs/product/website.md`, "Brand slogan"), the three
-lines of the homepage title, and the hostname `octoboard.dev`. The meaning sentence wraps into at most three lines. The
+lines of the homepage title about agents, the terminal and a shared workspace, and the published hostname
+`octoboard.dev`. The meaning sentence wraps into at most three lines. The
 wordmark, the slogan, the meaning sentence and the title lines share one start edge. Those lines are the title on the
 homepage, not the SEO title sentence. Arabic places the mascot on the right and aligns the text to that inner edge.
 Neither the mascot nor the wordmark is mirrored.

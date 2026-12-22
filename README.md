@@ -16,11 +16,18 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0284c7?style=plastic&amp;labelColor=0369a1" alt="License: MIT" /></a>
 </p>
 
-**Your agents. Your accounts. One workspace.**
+**Your agents. Your terminal. One workspace.**
 
-Octoboard is a local, open source development workspace for **Claude Code**, **Codex**, **Grok Build**, **Antigravity CLI**, **GitHub Copilot CLI**, **OpenCode**, **Qwen Code**, and **Pi**.
-Bring your existing agents and accounts together, switch accounts while keeping the conversation, and hand tasks
-between providers. Work on one project or choose an agent to coordinate work across several projects.
+Octoboard is a lightweight, open-source orchestration layer for terminal-based AI coding agents.
+Manage multiple projects in one window and work directly in each agent’s native terminal UI (TUI).
+It runs locally with **Claude Code**, **Codex**, **Grok Build**, **Antigravity CLI**, **GitHub Copilot CLI**,
+**OpenCode**, **Qwen Code**, and **Pi**.
+
+**Let agents do the work. Let Octoboard orchestrate.**
+
+- Choose an agent to split a goal across projects, delegate tasks, and collect results. Follow progress and review changes in one place.
+- Keep each project’s instructions, skills, and tools. Agents can use their own configured MCP tools to operate a browser or an iOS simulator.
+- Track usage, switch accounts within the same agent without losing the conversation, or hand work to another agent.
 
 [Website](https://octoboard.dev/) · [User guides](https://octoboard.dev/docs/) · [Interactive preview](https://octoboard.dev/#product-preview) ·
 [Releases](https://github.com/baijunjie/octoboard/releases) · [Develop from source](#develop)

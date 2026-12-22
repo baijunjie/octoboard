@@ -81,17 +81,19 @@ when the pointer leaves. The fade follows the name's own reading direction. Redu
 ## Homepage and navigation
 
 The homepage uses Octoboard's original silver mechanical octopus, red eyes, and pixel wordmark on a dark surface.
-The first screen introduces one workspace for existing coding agents and their accounts: retaining a conversation
-when switching accounts of the same agent, handing work to an agent from another provider, and choosing an agent to coordinate
-tasks across projects. The coordinator is a role taken by the chosen agent. The first screen offers links to the
-download page, its GitHub repository, and the preview section.
+The homepage and the introduction to the user guides present Octoboard as a lightweight, open-source workspace
+for coordinating coding agents across projects. Users choose an agent to divide the work and track progress.
+They can work directly in each agent's native terminal interface. The homepage's three-line heading brings together
+the user's agents, terminal and workspace. The first screen links to the download page, GitHub repository and
+preview section.
 
 The page continues through the grouped feature wall, the product preview, one cross-project coordination
 example, an overview of remote connections, the developer's motivation, local data and open-source information with
 platform availability, and questions. These seven sections share a numbered heading, a short label marked by a red square, and a title. Section and
 workflow-step numbers are prominent visual markers.
 
-The first numbered section presents 19 feature cards in three groups, in this order:
+The first numbered section explains the division of work between the agents that carry out tasks and Octoboard
+that coordinates them. It presents 19 feature cards in three groups, in this order:
 
 - Accounts and usage (six cards): adding and organizing accounts and checking their sign-in status; switching
   accounts of the same agent and continuing the conversation, manually or automatically at the usage limit; new
@@ -207,7 +209,8 @@ receive a hover background; an expanded question and its answer share a uniform 
 
 - Setup: existing project folders can be added in place. The default account uses the existing CLI configuration,
   and the agent continues loading project instructions, Skills, hooks and MCP servers. Additional accounts use
-  separate configurations and can optionally share supported parts of the default configuration.
+  separate configurations and can optionally share supported parts of the default configuration. An agent with
+  the appropriate MCP tools configured can use them to control a browser or an iOS simulator.
 - Data: application data stays local, and code and conversations are not uploaded to Octoboard's own servers.
   Visitors use their own accounts and subscriptions or configured services for Claude Code, Codex and Grok Build.
   Those tools manage credentials and native conversation records and send prompts, code and related context to the
