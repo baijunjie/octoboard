@@ -301,7 +301,8 @@ it("shows the empty state with none, whose action opens a new task's form, and a
   expect(rows(container)).toEqual([]);
   expect(sidebar(container).textContent).toContain("No scheduled tasks yet");
   expect(heading(container)).toBe("No scheduled tasks yet");
-  expect(page(container)!.textContent).toContain("A scheduled task starts a session at the times you choose");
+  expect(page(container)!.textContent).toContain("Create a task manually or ask an agent to create one for you.");
+  expect(page(container)!.textContent).toContain("The task starts a session at the scheduled time");
   await press(buttonNamed(page(container)!, "New scheduled task"));
   expect(heading(container)).toBe("New scheduled task");
   expect(page(container)!.querySelector("form")).not.toBeNull();

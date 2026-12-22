@@ -4190,7 +4190,7 @@ export const ja: Translation<"other"> = {
   "scheduledTasks.new": "新しいスケジュールタスク",
   "scheduledTasks.listFailedTitle": "スケジュールタスクを読み込めませんでした",
   "scheduledTasks.empty": "スケジュールタスクはまだありません",
-  "scheduledTasks.empty.description": "スケジュールタスクは、選んだ時刻にセッションを開始し、取り組むプロンプトを渡します。",
+  "scheduledTasks.empty.description": "タスクは手動で作成することも、エージェントに作成を依頼することもできます。指定した時刻にセッションが始まり、プロンプトが送信されます。",
   "scheduledTasks.noConsoles": "先にコンソールを追加してください。スケジュールタスクはコンソールでセッションを開始します。",
   "scheduledTasks.noConsoles.description": "スケジュールタスクはコンソールでセッションを開始します。",
   "scheduledTasks.actionsLabel": "スケジュールタスク {name} の操作",

@@ -4022,7 +4022,7 @@ export const hi: Translation<"one" | "other"> = {
   "scheduledTasks.new": "नया शेड्यूल किया गया कार्य",
   "scheduledTasks.listFailedTitle": "शेड्यूल किए गए कार्य पढ़े नहीं जा सके",
   "scheduledTasks.empty": "अभी कोई शेड्यूल किया गया कार्य नहीं है",
-  "scheduledTasks.empty.description": "शेड्यूल किया गया कार्य आपके चुने समय पर एक सेशन शुरू करता है और उसे काम करने के लिए एक प्रॉम्प्ट देता है।",
+  "scheduledTasks.empty.description": "आप खुद कार्य बना सकते हैं या किसी एजेंट से इसे बनाने के लिए कह सकते हैं। कार्य तय समय पर एक सेशन शुरू करता है और उसे आपका प्रॉम्प्ट भेजता है।",
   "scheduledTasks.noConsoles": "पहले एक कंसोल जोड़ें। शेड्यूल किया गया कार्य उसी में सेशन शुरू करता है।",
   "scheduledTasks.noConsoles.description": "शेड्यूल किया गया कार्य अपना सेशन किसी कंसोल में शुरू करता है।",
   "scheduledTasks.actionsLabel": "शेड्यूल किए गए कार्य {name} की कार्रवाइयाँ",

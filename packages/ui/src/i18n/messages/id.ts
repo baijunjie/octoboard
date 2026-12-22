@@ -4023,7 +4023,7 @@ export const id: Translation<"other"> = {
   "scheduledTasks.new": "Tugas terjadwal baru",
   "scheduledTasks.listFailedTitle": "Tugas terjadwal tidak dapat dibaca",
   "scheduledTasks.empty": "Belum ada tugas terjadwal",
-  "scheduledTasks.empty.description": "Tugas terjadwal memulai sesi pada waktu yang Anda pilih dan memberinya prompt untuk dikerjakan.",
+  "scheduledTasks.empty.description": "Buat tugas secara manual atau minta agen membuatnya untuk Anda. Tugas ini memulai sesi pada waktu yang dijadwalkan dan mengirimkan prompt Anda ke sesi tersebut.",
   "scheduledTasks.noConsoles": "Tambahkan konsol terlebih dahulu. Tugas terjadwal memulai sesi di dalamnya.",
   "scheduledTasks.noConsoles.description": "Tugas terjadwal memulai sesinya di dalam konsol.",
   "scheduledTasks.actionsLabel": "Tindakan untuk tugas terjadwal {name}",

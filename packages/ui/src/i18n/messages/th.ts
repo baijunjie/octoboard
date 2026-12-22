@@ -4189,7 +4189,7 @@ export const th: Translation<"other"> = {
   "scheduledTasks.new": "งานที่ตั้งเวลาใหม่",
   "scheduledTasks.listFailedTitle": "อ่านงานที่ตั้งเวลาไม่ได้",
   "scheduledTasks.empty": "ยังไม่มีงานที่ตั้งเวลา",
-  "scheduledTasks.empty.description": "งานที่ตั้งเวลาจะเริ่มเซสชันตามเวลาที่คุณเลือก และส่งพรอมต์ให้เซสชันนั้นทำ",
+  "scheduledTasks.empty.description": "สร้างงานเองหรือขอให้เอเจนต์สร้างให้ก็ได้ เมื่อถึงเวลาที่กำหนด งานจะเริ่มเซสชันและส่งพรอมต์ไปยังเซสชันนั้น",
   "scheduledTasks.noConsoles": "เพิ่มคอนโซลก่อน งานที่ตั้งเวลาจะเริ่มเซสชันในคอนโซล",
   "scheduledTasks.noConsoles.description": "งานที่ตั้งเวลาจะเริ่มเซสชันในคอนโซล",
   "scheduledTasks.actionsLabel": "การทำงานสำหรับงานที่ตั้งเวลา {name}",

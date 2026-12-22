@@ -4059,7 +4059,7 @@ export const de: Translation<"one" | "other"> = {
   "scheduledTasks.new": "Neue geplante Aufgabe",
   "scheduledTasks.listFailedTitle": "Geplante Aufgaben konnten nicht gelesen werden",
   "scheduledTasks.empty": "Noch keine geplanten Aufgaben",
-  "scheduledTasks.empty.description": "Eine geplante Aufgabe startet zu den gewählten Zeiten eine Sitzung und gibt ihr einen Prompt zur Bearbeitung.",
+  "scheduledTasks.empty.description": "Erstelle eine Aufgabe manuell oder bitte einen Agenten darum. Die Aufgabe startet zur festgelegten Zeit eine Sitzung und sendet ihr deinen Prompt.",
   "scheduledTasks.noConsoles": "Füge zuerst eine Konsole hinzu. Eine geplante Aufgabe startet eine Sitzung darin.",
   "scheduledTasks.noConsoles.description": "Eine geplante Aufgabe startet ihre Sitzung in einer Konsole.",
   "scheduledTasks.actionsLabel": "Aktionen für geplante Aufgabe {name}",

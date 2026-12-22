@@ -4023,7 +4023,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "scheduledTasks.new": "Новая запланированная задача",
   "scheduledTasks.listFailedTitle": "Не удалось прочитать запланированные задачи",
   "scheduledTasks.empty": "Запланированных задач пока нет",
-  "scheduledTasks.empty.description": "Запланированная задача запускает сеанс в выбранное время и передаёт ему промпт для работы.",
+  "scheduledTasks.empty.description": "Создайте задачу вручную или попросите об этом агента. В назначенное время задача запустит сеанс и отправит в него ваш промпт.",
   "scheduledTasks.noConsoles": "Сначала добавьте консоль. Запланированная задача запускает сеанс в ней.",
   "scheduledTasks.noConsoles.description": "Запланированная задача запускает свой сеанс в консоли.",
   "scheduledTasks.actionsLabel": "Действия для запланированной задачи {name}",

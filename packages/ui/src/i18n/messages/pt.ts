@@ -4022,7 +4022,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.new": "Nova tarefa agendada",
   "scheduledTasks.listFailedTitle": "Não foi possível ler as tarefas agendadas",
   "scheduledTasks.empty": "Nenhuma tarefa agendada ainda",
-  "scheduledTasks.empty.description": "Uma tarefa agendada inicia uma sessão nos horários que você escolher e entrega a ela um prompt para trabalhar.",
+  "scheduledTasks.empty.description": "Crie uma tarefa manualmente ou peça a um agente para criá-la. A tarefa inicia uma sessão no horário agendado e envia seu prompt para ela.",
   "scheduledTasks.noConsoles": "Adicione um console primeiro. Uma tarefa agendada inicia uma sessão nele.",
   "scheduledTasks.noConsoles.description": "Uma tarefa agendada inicia sua sessão em um console.",
   "scheduledTasks.actionsLabel": "Ações da tarefa agendada {name}",

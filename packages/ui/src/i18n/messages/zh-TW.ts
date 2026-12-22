@@ -4191,7 +4191,7 @@ export const zhTW: Translation<"other"> = {
   "scheduledTasks.new": "新增排程工作",
   "scheduledTasks.listFailedTitle": "無法讀取排程工作",
   "scheduledTasks.empty": "尚無排程工作",
-  "scheduledTasks.empty.description": "排程工作會在你選定的時間啟動工作階段，並交給它一段提示詞去處理。",
+  "scheduledTasks.empty.description": "你可以手動建立排程工作，也可以請代理程式幫你建立。工作會在指定時間啟動工作階段並傳送提示詞。",
   "scheduledTasks.noConsoles": "請先新增一個主控台。排程工作會在主控台中啟動工作階段。",
   "scheduledTasks.noConsoles.description": "排程工作會在主控台中啟動工作階段。",
   "scheduledTasks.actionsLabel": "排程工作 {name} 的動作",

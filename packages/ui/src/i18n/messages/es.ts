@@ -4023,7 +4023,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.new": "Nueva tarea programada",
   "scheduledTasks.listFailedTitle": "No se pudieron leer las tareas programadas",
   "scheduledTasks.empty": "Aún no hay tareas programadas",
-  "scheduledTasks.empty.description": "Una tarea programada inicia una sesión a las horas que elijas y le entrega un prompt para trabajar.",
+  "scheduledTasks.empty.description": "Crea una tarea manualmente o pídele a un agente que la cree por ti. La tarea inicia una sesión a la hora programada y le envía tu prompt.",
   "scheduledTasks.noConsoles": "Primero añade una consola. Una tarea programada inicia una sesión en ella.",
   "scheduledTasks.noConsoles.description": "Una tarea programada inicia su sesión en una consola.",
   "scheduledTasks.actionsLabel": "Acciones de la tarea programada {name}",

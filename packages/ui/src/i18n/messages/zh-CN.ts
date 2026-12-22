@@ -4274,7 +4274,7 @@ export const zhCN: Translation<"other"> = {
   "scheduledTasks.new": "新建定时任务",
   "scheduledTasks.listFailedTitle": "无法读取定时任务",
   "scheduledTasks.empty": "还没有定时任务",
-  "scheduledTasks.empty.description": "定时任务会在你选定的时间启动会话，并交给它一段提示词去处理。",
+  "scheduledTasks.empty.description": "你可以手动创建定时任务，也可以让智能体帮你创建。任务会按时启动会话并发送提示词。",
   "scheduledTasks.noConsoles": "请先添加一个控制台。定时任务会在控制台中启动会话。",
   "scheduledTasks.noConsoles.description": "定时任务会在控制台中启动会话。",
   "scheduledTasks.actionsLabel": "定时任务 {name} 的操作",

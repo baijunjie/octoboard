@@ -4272,7 +4272,7 @@ export const tr: Translation<"one" | "other"> = {
   "scheduledTasks.new": "Yeni zamanlanmış görev",
   "scheduledTasks.listFailedTitle": "Zamanlanmış görevler okunamadı",
   "scheduledTasks.empty": "Henüz zamanlanmış görev yok",
-  "scheduledTasks.empty.description": "Zamanlanmış görev, seçtiğiniz zamanlarda bir oturum başlatır ve ona üzerinde çalışacağı bir istem verir.",
+  "scheduledTasks.empty.description": "Görevi kendiniz oluşturabilir veya bir ajandan oluşturmasını isteyebilirsiniz. Görev, belirlenen saatte bir oturum başlatır ve isteminizi bu oturuma gönderir.",
   "scheduledTasks.noConsoles": "Önce bir konsol ekleyin. Zamanlanmış görev oturumu bir konsolda başlatır.",
   "scheduledTasks.noConsoles.description": "Zamanlanmış görev oturumu bir konsolda başlatır.",
   "scheduledTasks.actionsLabel": "{name} zamanlanmış görevinin eylemleri",

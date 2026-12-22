@@ -4022,7 +4022,7 @@ export const vi: Translation<"other"> = {
   "scheduledTasks.new": "Tác vụ đã lên lịch mới",
   "scheduledTasks.listFailedTitle": "Không đọc được các tác vụ đã lên lịch",
   "scheduledTasks.empty": "Chưa có tác vụ đã lên lịch",
-  "scheduledTasks.empty.description": "Tác vụ đã lên lịch khởi động một phiên vào thời điểm bạn chọn và giao cho phiên đó một prompt để xử lý.",
+  "scheduledTasks.empty.description": "Bạn có thể tự tạo tác vụ hoặc nhờ tác tử tạo giúp. Đến giờ đã đặt, tác vụ sẽ bắt đầu một phiên và gửi prompt của bạn vào phiên đó.",
   "scheduledTasks.noConsoles": "Hãy thêm một bảng điều khiển trước. Tác vụ đã lên lịch khởi động phiên trong đó.",
   "scheduledTasks.noConsoles.description": "Tác vụ đã lên lịch khởi động phiên trong một bảng điều khiển.",
   "scheduledTasks.actionsLabel": "Thao tác cho tác vụ đã lên lịch {name}",

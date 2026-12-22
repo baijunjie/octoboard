@@ -4499,7 +4499,7 @@ export const en = {
   "scheduledTasks.new": "New scheduled task",
   "scheduledTasks.listFailedTitle": "Could not read the scheduled tasks",
   "scheduledTasks.empty": "No scheduled tasks yet",
-  "scheduledTasks.empty.description": "A scheduled task starts a session at the times you choose and hands it a prompt to work on.",
+  "scheduledTasks.empty.description": "Create a task manually or ask an agent to create one for you. The task starts a session at the scheduled time and sends it your prompt.",
   "scheduledTasks.noConsoles": "Add a console first. A scheduled task starts a session in one.",
   "scheduledTasks.noConsoles.description": "A scheduled task starts its session in a console.",
   "scheduledTasks.actionsLabel": "Actions for scheduled task {name}",
