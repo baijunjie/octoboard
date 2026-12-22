@@ -3692,7 +3692,10 @@ an organization's and a managed configuration, and last `OPENCODE_PERMISSION`. O
     (`{"edit": "deny", "octoboard_report": "ask", "*": "allow", "bash": "deny"}` gave `edit deny`,
     `octoboard_report ask`, `* ask`, `octoboard_** allow`, `bash deny`). A `permission` that is one action
     (`"allow"`) is that `*`. OpenCode takes a `*` that holds rules by pattern (`"*": {"rm *": "deny"}`, followed as
-    `* rm * deny`); the default goes among those the same way (`* * ask`, `* rm * deny`). `OPENCODE_PERMISSION` is
+    `* rm * deny`); the default goes among those the same way (`* * ask`, `* rm * deny`), or, where rules stand
+    before a `*` whose patterns have no default, first, with that `*` kept in its place as `**`. A name of digits
+    alone comes first in an object wherever it is written, and would be overruled by the `ask`: `{"123": "deny"}`
+    is written as `12? deny` after it, and an allow under such a name is left out. `OPENCODE_PERMISSION` is
     merged in before the hook sees the rules, a `*` of its own included. **An agent's own `permission` is left as
     the user wrote it, its `*` included**: it is followed after all of these, so a rule the user gave one agent
     holds over the default, an allow or a deny alike, which is the user's rule staying in force. With the default

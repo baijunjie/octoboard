@@ -146,15 +146,53 @@ function rulesOf(permission) {
   return null;
 }
 
+const holdsRules = (rule) => Boolean(rule) && typeof rule === "object" && !Array.isArray(rule);
+
+// `rules`, for a place after another rule, with no name of digits alone: an object puts such a name
+// before its others wherever it is written, so the rule would be overruled there. An `allow` under
+// one is left out, which leaves the default asking; an `ask` or a `deny` goes under a pattern that
+// takes in a little more, any character for the last digit (`12?` for `123`, `5*` for `5`: a lone
+// `?` would be the `*` most tools ask for).
+function withoutNumbers(rules) {
+  const written = {};
+  for (const [name, rule] of Object.entries(rules)) {
+    if (String(name >>> 0) !== name) {
+      written[name] = rule;
+      continue;
+    }
+    const kept = holdsRules(rule) ? Object.fromEntries(Object.entries(rule).filter(([, action]) => action !== "allow")) : rule;
+    if (kept === "allow" || (holdsRules(kept) && !Object.keys(kept).length)) continue;
+    let wider = name.length > 1 ? `${name.slice(0, -1)}?` : `${name}*`;
+    // One more star makes it another name than one of the user's, for the same tools and more.
+    while (Object.hasOwn(rules, wider)) wider += "*";
+    if (!Object.hasOwn(written, wider)) {
+      written[wider] = kept;
+      continue;
+    }
+    // Two numbers come to one pattern: the stricter holds for both, so neither's denial is lifted.
+    const actions = [written[wider], kept].flatMap((one) => (holdsRules(one) ? Object.values(one) : [one]));
+    written[wider] = actions.includes("deny") ? "deny" : "ask";
+  }
+  return written;
+}
+
 // `rules` with `action` as their default: the rule for `*`, which holds for a tool only where no
 // rule written after it matches. Where the rules have a `*` of their own the action takes its
 // place there, so the rules written after it still hold and those before it stay overruled, as
 // they were by that default; where they have none it goes first, beneath every rule. A `*` that
-// holds rules by pattern gets the default among those the same way.
+// holds rules by pattern gets the default among those the same way; where those have no default, it
+// overruled nothing before it, so with rules before it the default goes first and it stays in its
+// place as `**`, which stands for the same.
 function withDefault(rules, action) {
-  if (!Object.hasOwn(rules, "*")) return { "*": action, ...rules };
+  if (!Object.hasOwn(rules, "*")) return { "*": action, ...withoutNumbers(rules) };
   const own = rules["*"];
-  rules["*"] = own && typeof own === "object" && !Array.isArray(own) ? withDefault({ ...own }, action) : action;
+  if (holdsRules(own) && !Object.hasOwn(own, "*") && Object.keys(rules)[0] !== "*") {
+    let same = "**";
+    while (Object.hasOwn(rules, same)) same += "*";
+    const placed = Object.entries(rules).map(([name, rule]) => [name === "*" ? same : name, rule]);
+    return { "*": action, ...withoutNumbers(Object.fromEntries(placed)) };
+  }
+  rules["*"] = holdsRules(own) ? withDefault({ ...own }, action) : action;
   return rules;
 }
 

@@ -187,6 +187,80 @@ test("a default that holds rules by pattern gets ask among them, and a deny ther
   ]);
 });
 
+// The action OpenCode 1.19.6 takes for `tool` on `resource`: the last rule that matches both, and
+// `undefined` where none does.
+const followed = (permission, tool, resource) => lastOf(pairsOf(permission), tool, resource);
+const pairsOf = (permission) => Object.entries(permission)
+  .flatMap(([name, rule]) => (typeof rule === "string" ? [[name, "*", rule]] : Object.entries(rule).map((pair) => [name, ...pair])));
+function lastOf(pairs, tool, resource) {
+  const matches = (text, pattern) => {
+    const expression = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+    return new RegExp(`^${expression.replace(/ \.\*$/, "( .*)?")}$`, "s").test(text);
+  };
+  return pairs.findLast(([name, pattern]) => matches(tool, name) && matches(resource, pattern))?.[2];
+}
+
+test("a rule under a name of digits alone holds over the default ask, which an object would put after it", async () => {
+  const asked = async (permission) => (await written(true, { permission })).permission;
+  const tool = await asked({ 123: "deny", bash: "allow" });
+  assert.deepEqual(inOrder(tool), [["*", "ask"], [TOOLS, "allow"], ["12?", "deny"], ["bash", "allow"]]);
+  assert.equal(followed(tool, "123", "*"), "deny");
+  const resource = await asked({ "*": { 123: "deny" } });
+  assert.deepEqual(inOrder(resource["*"]), [["*", "ask"], ["12?", "deny"]]);
+  assert.equal(followed(resource, "read", "123"), "deny");
+  assert.equal(followed(resource, "read", "*"), "ask");
+  // Below a tool nothing is put before the user's rules, so they stay as written.
+  assert.deepEqual((await asked({ read: { 123: "deny" } })).read, { 123: "deny" });
+  assert.equal(followed(await asked({ 123: { "rm *": "deny", x: "allow" } }), "123", "rm x"), "deny");
+  // A single digit denies no call that names no resource.
+  const single = await asked({ "*": { 5: "deny" } });
+  assert.deepEqual([followed(single, "read", "5"), followed(single, "read", "*")], ["deny", "ask"]);
+  // What is allowed is asked for; an `ask` lifts no denial, and a rule of the user's keeps its place.
+  assert.equal(followed(await asked({ 123: "allow" }), "123", "*"), "ask");
+  assert.equal(followed(await asked({ 122: "deny", 123: "ask" }), "122", "*"), "deny");
+  assert.equal(followed(await asked({ 123: { x: "deny" }, "12?": { y: "allow" } }), "123", "x"), "deny");
+});
+
+test("a rule before a default by pattern that says nothing of it is not overruled by ask", async () => {
+  const config = await written(true, { permission: { 123: "deny", edit: "deny", "*": { "a *": "allow" } } });
+  assert.deepEqual(inOrder(config.permission), [
+    ["*", "ask"],
+    [TOOLS, "allow"],
+    ["12?", "deny"],
+    ["edit", "deny"],
+    ["**", { "a *": "allow" }],
+  ]);
+});
+
+test("under the ask mode the user's own rules hold, and none gets looser for the digits it names", async () => {
+  const strictness = ["allow", "ask", "deny"];
+  const names = ["*", "**", "bash", "b*", "5", "12", "13", "123", "124", "12?", "1*", "5*", "1?*"];
+  const patterns = ["*", "x", "5", "12", "13", "123", "1?", "12?", "1*"];
+  let seed = 1;
+  const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length];
+  const rules = (from, rule) => Object.fromEntries(Array.from({ length: 1 + (seed % 4) }, () => [pick(from), rule()]));
+  const { hooks } = await load(launch(true));
+  for (let round = 0; round < 4000; round += 1) {
+    const own = rules(names, () => (pick([true, false]) ? pick(strictness) : rules(patterns, () => pick(strictness))));
+    const config = { permission: structuredClone(own) };
+    await hooks.config(config);
+    // The user's rules in their order, with `ask` as the default: in the place of theirs, or first.
+    const isDefault = ([name, pattern]) => name === "*" && pattern === "*";
+    const pairs = pairsOf(own).map((pair) => (isDefault(pair) ? ["*", "*", "ask"] : pair));
+    if (!pairs.some(isDefault)) pairs.unshift(["*", "*", "ask"]);
+    const numbered = pairs.some(([name, pattern]) => /^\d+$/.test(name) || /^\d+$/.test(pattern));
+    for (const tool of ["bash", "read", "5", "12", "13", "14", "123", "124", "125"]) {
+      for (const resource of ["*", "x", "5", "12", "13", "123", "124"]) {
+        const given = followed(config.permission, tool, resource);
+        const before = lastOf(pairs, tool, resource);
+        const says = `${tool} on ${resource} with ${JSON.stringify(own)}: ${JSON.stringify(config.permission)}`;
+        assert.ok(strictness.indexOf(given) >= strictness.indexOf(before), says);
+        if (!numbered) assert.equal(given, before, says);
+      }
+    }
+  }
+});
+
 test("a permission that is one action is the default, which ask takes the place of", async () => {
   for (const action of ["allow", "deny", "ask"]) {
     const config = await written(true, { permission: action });
