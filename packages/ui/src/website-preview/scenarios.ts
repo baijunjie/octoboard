@@ -10,6 +10,8 @@ import {
   consoleOf,
   gitStatusOf,
   pageOf,
+  questionSetContent,
+  questionSetOf,
   projectOf,
   sessionOf,
   shellTerminalOf,
@@ -24,7 +26,7 @@ import { terminalCopy } from "./terminalScripts";
 import type { TerminalScript } from "../fixtures/fakeTerminal";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 
-export type PreviewScene = "overview" | "focus" | "changes";
+export type PreviewScene = "collaboration" | "overview" | "focus" | "changes" | "questions" | "reports" | "parallel";
 
 /** The agents the preview shows: its own list, apart from the providers the app serves. */
 const PREVIEW_AGENTS = ["claude", "codex", "grok"] as const;
@@ -58,6 +60,30 @@ function previewQuotas() {
 export const copyFor = (language: Language) =>
   language === "zh-CN" ? chinese : english;
 
+function pricingQuestions(copy: typeof english): PageContent {
+  const content = questionSetContent([
+    {
+      name: "discount", label: copy.discountQuestion,
+      options: [
+        { value: "best", label: copy.bestPrice, description: copy.bestPriceDetail, recommended: true },
+        { value: "both", label: copy.combine, description: copy.combineDetail },
+      ],
+    },
+    {
+      name: "channels", label: copy.channels, multiple: true,
+      options: [
+        { value: "mobile", label: copy.projectMobile, recommended: true },
+        { value: "pos", label: copy.projectPos },
+        { value: "web", label: copy.projectCustomer },
+      ],
+    },
+  ]);
+  for (const field of content.body) {
+    if (field.type === "textarea" && field.name.endsWith("_note")) field.label = copy.noteLabel;
+  }
+  return content;
+}
+
 function report(copy: typeof english): PageContent {
   // This is sample agent-authored report content, rendered by the application's real report panel.
   const rows = [
@@ -70,24 +96,38 @@ function report(copy: typeof english): PageContent {
     [copy.projectPos, copy.posResult, copy.posProgress],
     [copy.projectKitchen, copy.kitchenResult, copy.kitchenProgress],
   ];
+  const checks = [5, 6, 8, 12, 4, 3, 7, 3];
   return {
     title: copy.promotionReportTitle,
     body: [
       {
         type: "markdown",
-        text: `*${copy.progressReportSubtitle}*\n\n**${copy.inProgress}**\n\n${copy.promotionProgressIntro}`,
+        text: `${copy.progressReportSubtitle}\n\n${copy.promotionProgressIntro}`,
       },
       {
-        type: "markdown",
-        text: `**${rows.length}** ${copy.projects} · **48** ${copy.checksPassedSoFar} · **1** ${copy.decision}`,
+        type: "columns",
+        children: [
+          { type: "stat", label: copy.projects, value: rows.length },
+          { type: "stat", label: copy.checksPassedSoFar, value: checks.reduce((sum, count) => sum + count, 0) },
+          { type: "stat", label: copy.decision, value: 1 },
+        ],
       },
       {
-        type: "section",
-        heading: copy.projects,
-        children: [{
-          type: "markdown",
-          text: rows.map(([title, result, progress]) => `**${title}**  \n${result}  \n${progress}`).join("\n\n"),
-        }],
+        type: "chart",
+        summary: [copy.checksPassedSoFar, ...rows.map(([name], i) => `${name} ${checks[i]}`)].join(" · "),
+        height: 270,
+        option: {
+          tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+          grid: { left: 8, right: 32, top: 10, bottom: 8, containLabel: true },
+          xAxis: { type: "value", show: false },
+          yAxis: { type: "category", inverse: true, data: rows.map(([name]) => name), axisLabel: { width: 108, overflow: "truncate" } },
+          series: [{ type: "bar", name: copy.checksPassedSoFar, data: checks, label: { show: true, position: "right" } }],
+        },
+      },
+      {
+        type: "table",
+        columns: [{ label: copy.projectColumn }, { label: copy.changesColumn }, { label: copy.checksColumn }],
+        rows,
       },
       { type: "section", heading: copy.decision, children: [{ type: "markdown", text: copy.stackingDecision }] },
       { type: "section", heading: copy.next, children: [{ type: "markdown", text: copy.promotionContinuation }] },
@@ -252,14 +292,15 @@ export function createPreviewScenario(
     },
     preferences: {
       sidebarConsole: workspace.id,
+      ...(scene === "collaboration" ? { sidebarFocus: `consoleSession:${coordinator.id}` as const } : {}),
       sidebarWidth: scene === "changes" ? 310 : 360,
-      asideWidth: 430,
+      asideWidth: scene === "reports" ? 630 : 430,
       panelStacks: {
         project: {
-          open: scene === "focus" ? ["files", "terminal"] : scene === "changes" ? ["files"] : [],
+          open: scene === "focus" ? ["files", "terminal"] : scene === "changes" || scene === "parallel" ? ["files"] : [],
           shares: {},
         },
-        report: { open: [], shares: {} },
+        report: { open: scene === "reports" ? ["report"] : [], shares: {} },
       },
       ...(scene === "focus"
         ? {
@@ -269,6 +310,9 @@ export function createPreviewScenario(
         : {}),
       projectBrowsers: Object.fromEntries(projects.map((project) => [project.id, { mode: "files", layouts: { changes: "tree" } } as const])),
     },
+    questionSets: scene === "questions" ? [
+      questionSetOf("preview-pricing", coordinator.id, pricingQuestions(copy)),
+    ] : [],
     configuration: { unavailable: true },
     scheduledTasks: previewScheduledTasks(copy, Date.now(), {
       console: workspace.id,
@@ -285,11 +329,15 @@ export function createPreviewScenario(
         if (narrow) await ui.press(ui.t("titleBar.sidebar.show"));
         await ui.press(
           ui.session(
-            scene === "focus" ? copy.serverTask : scene === "changes" ? copy.review : coordinator.title,
+            scene === "focus" || scene === "parallel" ? copy.serverTask : scene === "changes" ? copy.review : coordinator.title,
           ),
         );
         // Selecting a session normally closes the tablet drawer; close it here if it remains open.
         const hide = ui.t("titleBar.sidebar.hide");
+        if (narrow && scene === "collaboration") {
+          if (!document.querySelector(`[aria-label="${hide}"]`)) await ui.press(ui.t("titleBar.sidebar.show"));
+          return;
+        }
         if (narrow && document.querySelector(`[aria-label="${hide}"]`))
           await ui.press(hide);
         // On a phone the drawer takes a floating panel away with it, so the scene's panel is
@@ -297,14 +345,15 @@ export function createPreviewScenario(
         const show =
           scene === "focus"
             ? ui.t("titleBar.terminal.show")
-            : scene === "changes"
+            : scene === "changes" || scene === "parallel"
               ? ui.t("titleBar.files.show")
-              : undefined;
+              : scene === "reports" ? ui.t("titleBar.report.show") : undefined;
         if (show && document.querySelector(`[aria-label="${show}"]`))
           await ui.press(show);
       },
     ],
   };
+  if (scene === "parallel") scenario.steps.push((ui) => ui.press(ui.t("git.view.changes")));
   if (scene === "changes")
     scenario.steps.push(
       (ui) => ui.press(ui.t("git.view.changes")),
@@ -341,6 +390,17 @@ export function createPreviewScenario(
       // the gallery's and names its paths and addresses. A shell the visitor opens is no session the
       // daemon holds, so it gets no script and the fake terminal draws it a fresh prompt.
       if (!found) return opened && createIdleScript(opened.agent, cwdOf(opened));
+      const transcript = terminalCopy(found.id, copy.terminals[found.id]);
+      if (scene === "parallel" && session === "preview-server-session") {
+        // Show the active branches of the client projects integrating this API alongside its own changes.
+        transcript.done.push({ say: [
+          copy.parallelBranches,
+          ...projects.map((project) => {
+            const owner = projectSessions.find((candidate) => candidate.project_id === project.id)!;
+            return `${owner.agent} · ${project.name} → ${previewRepositories.get(project.id)!.branch}`;
+          }),
+        ] });
+      }
       return createTerminalScript(
         {
           id: found.id,
@@ -348,7 +408,7 @@ export function createPreviewScenario(
           status: found.status === "working" ? "working" : found.status === "waiting_user" ? "waiting_user" : "idle",
           cwd: cwdOf(found),
           background: found.background_tasks?.[0]?.description ?? undefined,
-          copy: terminalCopy(found.id, copy.terminals[found.id]),
+          copy: transcript,
         },
         { startedAt, animate },
       );

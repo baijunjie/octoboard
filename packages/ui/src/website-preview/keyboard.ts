@@ -3,6 +3,8 @@ export function installPreviewKeyboardGuard(): () => void {
   if (!window.matchMedia("(pointer: coarse)").matches) return () => {};
 
   const protect = (element: Element) => {
+    // Visitors can write an answer in the sample Questions card on touch screens.
+    if (element.closest("[data-question-editor]")) return;
     if (element instanceof HTMLTextAreaElement ||
       (element instanceof HTMLInputElement &&
         /^(text|search|email|url|tel|password|number)$/.test(element.type))) {

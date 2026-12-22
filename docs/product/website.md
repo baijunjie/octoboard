@@ -55,7 +55,7 @@ The site has a homepage, a download page and a privacy page. Paths below are rel
   documentation site's direct SSH guide in that language (`zh` and `zh-Hant` to `zh-CN` and `zh-TW`), so links to
   the remote connections guide the site used to have keep working; they do not carry the query or fragment.
 
-All 17 languages have complete website translations, including navigation, all 19 feature cards, preview
+All 17 languages have complete website translations, including navigation, all 22 feature cards, preview
 controls, the illustrative workflow, the remote connections overview, the developer's motivation, questions and answers, the download page, privacy
 text, client error messages, and page metadata: Arabic, German, English, Spanish, French, Hindi, Indonesian, Italian,
 Japanese, Korean, Portuguese, Russian, Thai, Turkish, Vietnamese, Simplified Chinese, and Traditional
@@ -87,69 +87,13 @@ They can work directly in each agent's native terminal interface. The homepage's
 the user's agents, terminal and workspace. The first screen links to the download page, GitHub repository and
 preview section.
 
-The page continues through the grouped feature wall, the product preview, one cross-project coordination
-example, an overview of remote connections, the developer's motivation, local data and open-source information with
+The hero's scroll cue leads to the cross-project coordination example. The product preview follows, then
+the grouped feature wall, an overview of remote connections, the developer's motivation, local data and open-source information with
 platform availability, and questions. These seven sections share a numbered heading, a short label marked by a red square, and a title. Section and
 workflow-step numbers are prominent visual markers.
 
-The first numbered section explains the division of work between the agents that carry out tasks and Octoboard
-that coordinates them. It presents 19 feature cards in three groups, in this order:
-
-- Accounts and usage (six cards): adding and organizing accounts and checking their sign-in status; switching
-  accounts of the same agent and continuing the conversation, manually or automatically at the usage limit; new
-  sessions picking an account that still has quota, and work that finds none waiting and resuming once quota
-  recovers; usage and reset countdowns together, refreshed automatically; starting a usage window's countdown when it
-  resets so the next reset does not slip later, at the cost of a little quota; and sharing skills, plugins and MCP
-  servers across accounts of the same agent, with the caveat that some agents may keep part of it separate and some
-  systems may need extra setup.
-- Context and continuity (four cards): seeing how full a session's context is, where the agent reports it, and
-  moving the next stage into a fresh session while earlier conversations stay available for review as long as their
-  record is kept; letting an agent from another provider take over from a handoff record of the task, progress and
-  remaining work; opening a stopped session in its agent's own desktop app, where that app is available; and one
-  memory shared by every agent, where sessions save what they learn for later sessions to read whichever agent or
-  account they use, every entry can be read, edited and deleted, and which stays off until turned on.
-- Agents and projects (nine cards) begins with a coordinator assigning one request across projects, following
-  progress and bringing the reports together. Native project sessions load each project's instructions, skills,
-  hooks and MCP configuration. The extensions card covers configuring connectors, skills and plugins in one place
-  so supported agents can share them while keeping their own user-level settings. Other cards cover seeing which
-  sessions are working or waiting and opening them to intervene, and composing multiline messages with attachments and send
-  controls. Scheduled tasks start sessions with a written prompt on a chosen schedule and show the next and
-  recent runs. They can run by hand, and agents can propose changes for approval. Process monitoring shows the
-  memory, ports and local web links of agent-started processes. Octoboard tries to stop processes that the user
-  has not chosen to keep when a session ends. The last two cards cover keeping the computer awake, including its
-  display where supported, and browsing project files and Git diffs beside a session.
-
-Every card has a title, description and a focused visual, identified as illustrative sample data.
-Eleven cards illustrate their features with wordless pixel art in the silver, black and red of the mechanical octopus
-logo. A dial marks the start of a usage window, a railway switch shows a conversation continuing on another account,
-and two mechanical claws pass a cartridge to illustrate an agent handoff. The other illustrations depict quota
-recovery, shared account configuration, continuing in a fresh session or in the agent's own app, cross-project
-coordination, project-specific configuration, extensions and keeping the computer awake.
-
-Eight cards show details from the application. The account and usage views show sign-in states, remaining quota and
-reset times. The memory view shows two entries with their summaries and who updated them and when. The sessions view
-lists a waiting session above a working one. The message composer view shows the empty editor, the attachment button
-and the send controls with **Send now** selected. The scheduled tasks view shows two tasks with their schedules, targets
-and next runs. The process view shows a development server with its listening port and the Keep and Stop actions.
-The code review view shows a Git diff.
-
-These visuals are static presentations: they accept no pointer or keyboard interaction and are hidden from
-assistive technology, which reads each card's title and description instead. Their accounts, tasks, files and
-readings are fictional; they do not connect to a daemon, run commands or agents, read real files, or change stored
-preferences. The application fragments load when approaching the viewport, with a loading placeholder until ready
-and a localized error if startup fails or takes more than 20 seconds. The error directs visitors to refresh the
-page to retry that illustration. They require JavaScript; the card titles, descriptions and other illustrations
-remain readable without it. The separately embedded product preview retains
-the interactions described in `docs/product/website-product-preview.md`, "Product preview".
-
-Cards have the same width within each layout, with three columns on wide screens, two at widths of 1050 pixels or
-less, and one at 600 pixels or less. Each card stacks its visual above its text.
-Each group has a numbered heading and decorative icon. The feature wall, homepage Markdown and homepage structured
-data present the same features in the same order.
-
-The coordination introduction identifies the restaurant promotion as a cross-project example. The HTML page also
-invites visitors to select a project in the illustration to inspect its assigned task and example report; the
-Markdown copy keeps the case introduction without instructions for interacting with the diagram.
+Section 01 introduces a restaurant promotion that spans several projects. Visitors can select a project to see
+its assigned task and example report.
 
 The workflow illustration places Octoboard's mascot and coordinating agent at the center of eight distinct
 project-agent nodes: Promotion console, Store management console, Customer ordering website, Restaurant order API,
@@ -176,6 +120,63 @@ within their own native project context, and following or intervening in their c
 uses its native support for instructions, Skills, hooks, tools and permissions. The illustration is fixed sample
 content: it does not show live activity, run agents, or submit work.
 
+Section 02 lets visitors try a pricing decision and explore the sample projects in the application. See
+`docs/product/website-product-preview.md`, "Product preview", for the scenes and how they reset.
+
+Section 03 follows the work from delegation to review. Its 22 feature cards appear in six groups, in this order:
+
+- Agents and projects (three cards). A coordinator delegates to project agents, which can divide the work further
+  and report back. Native sessions load each project's instructions, skills, hooks and MCP configuration. Visitors
+  can see which sessions are working or waiting and enter a conversation to answer or redirect the agent.
+- Decisions and feedback (three cards). Users can compare recommendations, choose or write answers and add notes.
+  Reports show findings, metrics, charts and tables alongside the conversation. The composer can queue instructions
+  and attachments for immediate delivery or the end of an agent's turn.
+- Projects and Git (three cards). Sessions can work in separate Git worktrees. Users can review changes by branch
+  before merging locally, pushing or opening a pull request, and inspect files and diffs beside a session.
+  Process monitoring shows memory use, listening ports and local web links. When a session ends, Octoboard tries
+  to stop processes the user has not chosen to keep.
+- Context and continuity (four cards). When shared memory is enabled, later sessions in a project can read notes
+  across agents and accounts. Console sessions have their own memory. The other cards cover context usage where
+  available, continuing in a fresh session while earlier records remain accessible, handing work to another
+  provider with a record of progress and remaining work, and resuming a stopped session in its agent's desktop
+  app where available.
+- Accounts and usage (six cards). Users can organize accounts, check sign-in status, switch accounts within an
+  agent while keeping the conversation, and switch automatically at a usage limit. New sessions can pick an
+  account with quota or wait for quota to recover. Usage and reset readings refresh where the agent and plan
+  support them. Starting a usage window at reset costs a little quota. Accounts of the same agent can share
+  skills, plugins and MCP servers, subject to agent and system limitations.
+- Extensions and automation (three cards). Supported agents can share connectors, skills and plugins while
+  retaining their user settings. Users can browse the plugin marketplace, schedule prompts, inspect upcoming
+  and recent runs, run tasks manually and approve agent-proposed changes. Keeping the computer and its display
+  awake depends on system support.
+
+Each card pairs a title and description with a sample visual. Fourteen use diagrams, including project branches,
+a coordinator connected to project agents, a discount choice and a report with a chart.
+
+Eight cards show details from the application. The account and usage views show sign-in states, remaining quota and
+reset times. The memory view shows two entries with their summaries and who updated them and when. The sessions view
+lists a waiting session above a working one. The message composer view shows the empty editor, the attachment button
+and the send controls with **Send now** selected. The scheduled tasks view shows two tasks with their schedules, targets
+and next runs. The process view shows a development server with its listening port and the Keep and Stop actions.
+The code review view shows a Git diff.
+
+These visuals are static presentations: they accept no pointer or keyboard interaction and are hidden from
+assistive technology, which reads each card's title and description instead. Their accounts, tasks, files and
+readings are fictional; they do not connect to a daemon, run commands or agents, read real files, or change stored
+preferences. The application fragments load when approaching the viewport, with a loading placeholder until ready
+and a localized error if startup fails or takes more than 20 seconds. The error directs visitors to refresh the
+page to retry that illustration. They require JavaScript; the card titles, descriptions and other illustrations
+remain readable without it. The separately embedded product preview retains
+the interactions described in `docs/product/website-product-preview.md`, "Product preview".
+
+Cards stack the visual above the text in three columns on wide screens, two at widths of 1050 pixels or less,
+and one at 600 pixels or less. Above 1050 pixels the context group uses two columns with visuals beside the text.
+Six cards have a separate button that scrolls to the product preview and focuses the selected scene button.
+Cross-project work opens the coordination view, native sessions open focus mode, and questions, reports, parallel
+work and code review each open the corresponding scene.
+Each group has a numbered heading and decorative icon. The feature wall, homepage Markdown and homepage structured
+data present the same features in the same order.
+
 Section 05 explains why the developer created Octoboard, as a signed personal statement. Its opening expresses the
 belief that people no longer need to write code themselves and can focus on the product they want to deliver.
 Three subsections develop that position:
@@ -189,6 +190,8 @@ Three subsections develop that position:
 - Quality through testing: the developer regards thorough testing against real needs, including workflows, edge
   cases and failures, as the deciding quality standard, and reading code alone as insufficient.
 
+The statement explains that Octoboard preserves each agent's terminal interface and adds coordination, questions
+and review controls. Agents can use their own MCP tools for browsers and simulators.
 The statement connects those beliefs to a workspace for coordinating agents, carrying context forward and following
 delivery, then invites readers who share the belief that people need not write code themselves. It is signed with
 the project's shared author name in every language; the author name is not translated. The same author identity is
@@ -212,7 +215,7 @@ receive a hover background; an expanded question and its answer share a uniform 
   separate configurations and can optionally share supported parts of the default configuration. An agent with
   the appropriate MCP tools configured can use them to control a browser or an iOS simulator.
 - Data: application data stays local, and code and conversations are not uploaded to Octoboard's own servers.
-  Visitors use their own accounts and subscriptions or configured services for Claude Code, Codex and Grok Build.
+  Visitors use their own accounts and subscriptions or configured services for their chosen agents.
   Those tools manage credentials and native conversation records and send prompts, code and related context to the
   configured providers under those providers' policies. Collaboration also passes task descriptions, progress and
   relevant context to the participating agents.
@@ -220,7 +223,7 @@ receive a hover background; an expanded question and its answer share a uniform 
   its agent's own mechanisms while the coordinator organizes the work. A single conversation can mix project context;
   changing directories or using subagents alone does not guarantee loading the target project's full configuration,
   and loading behavior depends on the tool.
-- Providers: the coordinator and each project can use Claude Code, Codex or Grok Build independently, retaining
+- Providers: the coordinator and each project can use independently chosen supported agents, retaining
   their own instructions and toolchains. Tasks, relevant context and reports pass between sessions. The answer
   explains choosing agents by the task and the project's tools, with the coordinator delegating work and bringing
   the results together.
@@ -231,9 +234,9 @@ receive a hover background; an expanded question and its answer share a uniform 
   terms. Self-hosted model configurations remain usable when the chosen agent supports them.
 - Remote hosts: agents run on a Linux server or another Mac or Windows PC, reached over SSH from a desktop app or
   browser.
-- Parallel work: sessions share the project directory by default, so simultaneous edits to the same files can
-  conflict. Users can ask agents to work in separate Git worktrees, giving changes separate working directories,
-  and review those changes before merging.
+- Parallel work: sessions are instructed to use separate Git worktrees by default. Per project, users can choose
+  a shared directory or separate branches. The answer recommends reviewing changes before merging, especially
+  when sessions edit the same file.
 - Portability: project files remain in their original folders. Available native conversation records can be resumed
   through the original CLI; an additional account requires using that account's configuration directory.
 
@@ -266,8 +269,8 @@ or less; the footer's Docs link stays. The header has a glass surface with edge 
 the pointer. Browsers without refraction support use blurred glass; those without backdrop blur use a more opaque
 surface.
 
-On the homepage, a separate page directory links to the overview (`#overview`), feature wall (`#benefits`), product
-preview (`#product-preview`), coordination explanation (`#how-it-works`), remote connections (`#remote-connections`),
+On the homepage, a separate page directory links to the overview (`#overview`), coordination explanation (`#how-it-works`),
+product preview (`#product-preview`), feature wall (`#benefits`), remote connections (`#remote-connections`),
 developer motivation (`#developer-intent`), local data and open source (`#local-workspace`), platform availability (`#platforms`), questions (`#questions`), and
 closing download section (`#download`), in that order. Platform availability remains within the sixth numbered
 section; its separate directory entry does not change the seven section numbers. Links leave space for the floating
@@ -276,11 +279,11 @@ identifies the closing section.
 
 At widths of 1440 pixels or more, the directory is a fixed side rail outside the main content, on the right for
 left-to-right languages and the left for Arabic. It remains visible while scrolling and highlights the current
-section. The feature entry expands to show the three feature-group links while the feature section is active or
+section. The feature entry expands to show the six feature-group links while the feature section is active or
 its links have keyboard focus; the active group is highlighted as well.
 
 At narrower widths, a page-directory button in the header opens a nonmodal second-level navigation menu. It shows
-all section links and all three feature-group links. The button also identifies the current section, except at
+all section links and all six feature-group links. The button also identifies the current section, except at
 700 pixels or less, where only the page-directory label remains. Long labels wrap. The directory does not block
 interaction with the rest of the page or lock its scrolling, and keyboard focus is not trapped.
 
@@ -314,8 +317,8 @@ remains localized text rather than part of the wordmark artwork.
 
 The fourth numbered homepage section gives a short overview — using the macOS or Windows app to work on a Linux server
 or another computer through SSH, straight to that machine with no relay or cloud service — an SSH diagram, and a "Read
-the setup guide" link to the documentation site's direct SSH guide in the page's language. The setup steps
-themselves are in the documentation site (see "Pages and sidebar" in `docs/product/documentation-site.md`); the
+the setup guide" link to the documentation site's direct SSH guide in the page's language. The overview also covers saving remote
+devices and authenticating with an SSH key or password. The setup steps themselves are in the documentation site (see "Pages and sidebar" in `docs/product/documentation-site.md`); the
 application behavior is described in `docs/product/remote-daemons.md`.
 
 ## Platform availability

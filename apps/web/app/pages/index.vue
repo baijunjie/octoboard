@@ -15,6 +15,7 @@ const platformsKey = heroPlatformsKey(offersWindowsArm(config.public.downloads a
 const localePath = useLocalePath();
 const page = ref<HTMLElement | null>(null);
 const paused = ref(false);
+const preview = useTemplateRef("preview");
 useSectionReveal(page);
 useSeoMeta({
   title: () => t("codingAgentsSeoTitle"),
@@ -90,21 +91,32 @@ useSeoMeta({
         </div>
         <div class="hero-end">
           <span class="hero-status">{{ t("heroStatus") }}</span
-          ><a href="#benefits" class="explore-link"
-          >{{ t("workspaceScroll") }}<span class="down-arrow" aria-hidden="true"
+          ><a href="#how-it-works" class="explore-link"
+          >{{ t("navHow") }}<span class="down-arrow" aria-hidden="true"
           /></a>
         </div>
       </div>
     </section>
 
-    <section id="benefits" class="continuity-section wrap section-space">
+    <section
+      id="how-it-works"
+      class="workflow-section wrap section-space"
+      data-reveal
+    >
       <SectionHeading
         number="01"
-        :label="t('featureWallEyebrow')"
-        :title="t('featureWallTitle')"
-        :description="t('featureWallDescription')"
+        :label="t('coordinationEyebrow')"
+        :title="t('coordinationGoalTitle')"
+        :description="t('coordinationWalkthroughDescription')"
       />
-      <FeatureWall />
+      <WorkflowDemo :paused="paused" />
+      <div class="workflow-steps">
+        <article v-for="(step, index) in homeSteps" :key="step">
+          <span class="step-number" aria-hidden="true">0{{ index + 1 }}</span>
+          <h3>{{ t(`step${step}Title`) }}</h3>
+          <p>{{ t(`step${step}Description`) }}</p>
+        </article>
+      </div>
     </section>
 
     <section
@@ -118,29 +130,18 @@ useSeoMeta({
           :label="t('previewEyebrow')"
           :title="t('previewTitle')"
           :description="t('previewDescription')"
-        /><ProductPreview />
+        /><ProductPreview ref="preview" />
       </div>
     </section>
 
-    <section
-      id="how-it-works"
-      class="workflow-section wrap section-space"
-      data-reveal
-    >
+    <section id="benefits" class="continuity-section wrap section-space">
       <SectionHeading
         number="03"
-        :label="t('coordinationEyebrow')"
-        :title="t('coordinationGoalTitle')"
-        :description="t('coordinationWalkthroughDescription')"
+        :label="t('featureWallEyebrow')"
+        :title="t('featureWallTitle')"
+        :description="t('featureWallDescription')"
       />
-      <WorkflowDemo :paused="paused" />
-      <div class="workflow-steps">
-        <article v-for="(step, index) in homeSteps" :key="step">
-          <span class="step-number" aria-hidden="true">0{{ index + 1 }}</span>
-          <h3>{{ t(`step${step}Title`) }}</h3>
-          <p>{{ t(`step${step}Description`) }}</p>
-        </article>
-      </div>
+      <FeatureWall @preview="preview?.showScene($event)" />
     </section>
 
     <RemoteConnections />
@@ -157,6 +158,7 @@ useSeoMeta({
           <h3>{{ t(`developer${section}Title`) }}</h3>
           <p>{{ t(`developer${section}Body`) }}</p>
         </div>
+        <p>{{ t("terminalPhilosophy") }}</p>
         <p>{{ t("developerPurpose") }}</p>
         <p class="developer-invitation">{{ t("developerInvitation") }}</p>
         <p class="developer-byline">{{ t("developerByline") }}</p>

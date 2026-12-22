@@ -83,7 +83,7 @@ that page's language, published by the person.
 
 A homepage also includes an FAQ page and a software application. The FAQ page is that page's canonical
 URL plus `#webpage`, about the software application. It contains the nine questions and, as part of that page, an item
-list of all 17 localized feature titles, in feature-wall order. The software application is the origin plus
+list of all 22 localized feature titles, in feature-wall order. The software application is the origin plus
 `#app` on every language. Its category is `DeveloperApplication`, its operating system is `macOS, Windows, Linux`, and
 its URL is the deployment root, the English homepage, not the localized homepage. Its download URLs are the four fixed
 download addresses, as absolute URLs, in the order macOS, Windows, Linux x86_64, Linux aarch64 (see
@@ -113,7 +113,7 @@ Agent-readable files are published at the deployment root and are crawlable:
   archive links, and links to the documentation site's English Linux server guide and direct SSH guide (as on the
   download page's Linux panel, without the panel's title), a link to the documentation site's English home, the link to
   all releases, local data handling,
-  account switching, agent handoff, usage and resets, the nine questions and answers, the support email, and the
+  all 22 feature descriptions, the nine questions and answers, the support email, and the
   repository. Platform availability is described in `docs/product/website.md`, "Platform availability".
   It then lists every language and links to each language's full-content bundle and to non-English homepage
   Markdown. The page list links to the three English pages with their SEO titles and descriptions, including the
@@ -137,12 +137,13 @@ have no Markdown copies. Links that leave the site — the downloads, the releas
 GitHub privacy statement, and email — stay on those targets.
 
 The Markdown carries the page's localized wording in the same section order. The homepage copy's remote connections
-overview ends with its link to the documentation site's direct SSH guide in that language. The homepage copy includes all
-three feature groups and their 17 titles and descriptions, the statement that Octoboard is free and open source under the MIT License, the
-preview scene names and sample-data explanation, and every workflow node's task and report. The developer's motivation
+overview ends with its link to the documentation site's direct SSH guide in that language. The homepage copy
+includes the coordination walkthrough and each project's task and report, then the seven preview scene names and
+sample-data explanation, followed by all six feature groups with their 22 titles and descriptions. It also states
+that Octoboard is free and open source under the MIT License. The developer's motivation
 follows the remote connections overview in the homepage Markdown, including its title, opening, three subsections,
-product purpose, invitation, and byline. It does not include the embedded application's sample screens. The homepage
-copy gives the systems and beta status where the hero does, links the download page's Markdown after the platform
+the role of native terminals and MCP tools, product purpose, invitation, and byline. The embedded application's
+sample screens are omitted. The homepage copy gives the systems and beta status where the hero does, links the download page's Markdown after the platform
 availability note, and ends with the closing section's Download heading, its sentence and a link to the download page's
 Markdown, then the closing note. The download page copy gives the page's heading and introduction, then for macOS and
 Windows a heading, a link to the newest download, the requirements and the link to that system's installation guide,

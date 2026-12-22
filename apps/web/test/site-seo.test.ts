@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { LANGUAGES } from "@octoboard/ui/languages";
 import { formatPrivacyDate } from "../seo/privacy-date.ts";
-import { featureGroups, homeFeatures, remoteGuidePage } from "../seo/page-outline.ts";
+import { featureGroups, homeFeatures, homeSections, previewScenarios, remoteGuidePage } from "../seo/page-outline.ts";
 import { renderRemoteRedirectPages, renderRetiredLocalePages } from "../seo/redirect-pages.ts";
 import { readLocaleMessages, renderAgentFiles } from "../seo/agent-documents.ts";
 import { downloadTabs, fallbackDownloads, type Downloads } from "../seo/downloads.ts";
@@ -57,10 +57,15 @@ test("page paths keep the English home unprefixed and the other pages as sibling
 });
 
 test("the feature wall groups keep distinct capabilities in reading order", () => {
+  assert.deepEqual(homeSections.slice(0, 4).map(({ id }) => id), ["overview", "how-it-works", "product-preview", "benefits"]);
+  assert.deepEqual(previewScenarios.map(({ id }) => id), ["questions", "reports", "collaboration", "overview", "parallel", "changes", "focus"]);
   assert.deepEqual(featureGroups.map(({ features }) => features), [
+    ["crossProjectWork", "nativeProjectSessions", "sessionIntervention"],
+    ["questions", "reports", "messageComposer"],
+    ["parallel", "reviewChanges", "processMonitoring"],
+    ["sharedMemory", "freshSession", "agentHandoff", "openAgentApp"],
     ["managedAccounts", "accountContinuity", "quotaScheduling", "usageMonitor", "startUsageWindows", "sharedConfiguration"],
-    ["freshSession", "agentHandoff", "openAgentApp", "sharedMemory"],
-    ["crossProjectWork", "nativeProjectSessions", "consoleExtensions", "sessionIntervention", "messageComposer", "scheduledTasks", "processMonitoring", "keepAwake", "reviewChanges"],
+    ["consoleExtensions", "scheduledTasks", "keepAwake"],
   ]);
 });
 
@@ -445,11 +450,13 @@ test("agent documents follow the pages and carry the download and install inform
     assert.ok(body.includes(`[${catalog.remoteGuideLink}](${guide})`), locale.code);
     assert.ok(download.includes(`[${catalog.downloadSshGuideLink}](${guide})`), locale.code);
     assert.equal(download.includes(`[${catalog.remoteGuideLink}](`), false, locale.code);
+    const scenes = previewScenarios.map(({ label }) => catalog[label]).join(" · ");
+    assert.ok(body.split("\n").includes(scenes), `${locale.code}: missing or reordered preview scenes`);
     const headings = [
+      "coordinationGoalTitle",
+      "previewTitle",
       "featureWallTitle",
       ...featureGroups.flatMap((group) => [group.key, ...group.features.map((key) => `${key}FeatureTitle`)]),
-      "previewTitle",
-      "coordinationGoalTitle",
       "remoteTitle",
       "developerTitle",
       "developerShiftTitle",
@@ -459,16 +466,18 @@ test("agent documents follow the pages and carry the download and install inform
       "platformsTitle",
       "faqTitle",
     ].map((key) => catalog[key].replaceAll("\n", " ").replace("{appName}", "Octoboard"));
+    // Scene labels can also be feature titles. Only a heading counts toward the reading order.
+    const published = Array.from(body.matchAll(/^#{2,4} (.+)$/gm), (match) => match[1]);
     let previous = -1;
     for (const title of headings) {
-      const position = body.indexOf(title);
+      const position = published.indexOf(title, previous + 1);
       assert.ok(position > previous, `${locale.code}: missing or reordered ${title}`);
       previous = position;
     }
     for (const key of [
       "featureWallDescription", ...homeFeatures.map(({ key }) => `${key}FeatureDescription`),
       "developerIntro", "developerShiftBody", "developerContextBody", "developerQualityBody",
-      "developerPurpose", "developerInvitation", "developerByline",
+      "terminalPhilosophy", "developerPurpose", "developerInvitation", "developerByline",
     ]) {
       const text = catalog[key]
         .replaceAll("{appName}", "Octoboard")

@@ -36,7 +36,7 @@ const language: Language = isLanguage(requestedLanguage)
   : "en";
 const requestedScene = params.get("scene");
 const scene: PreviewScene =
-  requestedScene === "focus" || requestedScene === "changes"
+  requestedScene === "collaboration" || requestedScene === "focus" || requestedScene === "changes" || requestedScene === "reports" || requestedScene === "questions" || requestedScene === "parallel"
     ? requestedScene
     : "overview";
 const theme = params.get("theme") === "light" ? "light" : "dark";

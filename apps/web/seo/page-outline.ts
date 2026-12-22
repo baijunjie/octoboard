@@ -4,24 +4,43 @@ import { docsPages } from "./site-seo.ts";
 // Adding a visible section means adding it here; the pages iterate these lists.
 
 export const featureGroups = [
+  { id: "feature-collaboration", key: "featureCollaborationTitle", icon: "tree-structure", features: [
+    "crossProjectWork", "nativeProjectSessions", "sessionIntervention",
+  ] },
+  { id: "feature-decisions", key: "featureDecisionsTitle", icon: "chat-circle-dots", features: [
+    "questions", "reports", "messageComposer",
+  ] },
+  { id: "feature-projects", key: "featureProjectsTitle", icon: "terminal-window", features: [
+    "parallel", "reviewChanges", "processMonitoring",
+  ] },
+  { id: "feature-context", key: "featureContextTitle", icon: "chat-circle-dots", features: [
+    "sharedMemory", "freshSession", "agentHandoff", "openAgentApp",
+  ] },
   { id: "feature-accounts", key: "featureAccountsTitle", icon: "terminal-window", features: [
     "managedAccounts", "accountContinuity", "quotaScheduling", "usageMonitor", "startUsageWindows", "sharedConfiguration",
   ] },
-  { id: "feature-context", key: "featureContextTitle", icon: "chat-circle-dots", features: [
-    "freshSession", "agentHandoff", "openAgentApp", "sharedMemory",
+  { id: "feature-automation", key: "featureAutomationTitle", icon: "plugs-connected", features: [
+    "consoleExtensions", "scheduledTasks", "keepAwake",
   ] },
-  { id: "feature-collaboration", key: "featureCollaborationTitle", icon: "tree-structure", features: [
-    "crossProjectWork", "nativeProjectSessions", "consoleExtensions", "sessionIntervention", "messageComposer", "scheduledTasks", "processMonitoring", "keepAwake", "reviewChanges",
-  ] },
+] as const;
+
+export const previewScenarios = [
+  { id: "questions", label: "questionsFeatureTitle" },
+  { id: "reports", label: "reportsFeatureTitle" },
+  { id: "collaboration", label: "navHow" },
+  { id: "overview", label: "previewScenarioOverview" },
+  { id: "parallel", label: "parallelFeatureTitle" },
+  { id: "changes", label: "previewScenarioChanges" },
+  { id: "focus", label: "previewScenarioFocus" },
 ] as const;
 
 export const homeFeatures = featureGroups.flatMap((group) => group.features.map((key) => ({ key })));
 
 export const homeSections = [
   { id: "overview", key: "navOverview" },
-  { id: "benefits", key: "navFeatures" },
-  { id: "product-preview", key: "previewEyebrow" },
   { id: "how-it-works", key: "navHow" },
+  { id: "product-preview", key: "previewEyebrow" },
+  { id: "benefits", key: "navFeatures" },
   { id: "remote-connections", key: "remoteEyebrow" },
   { id: "developer-intent", key: "developerEyebrow" },
   { id: "local-workspace", key: "localEyebrow" },

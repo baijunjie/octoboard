@@ -3,16 +3,12 @@ import {
   PREVIEW_MESSAGE,
   readPreviewMessage,
 } from "@octoboard/ui/preview-messages";
+import { previewScenarios as scenarios } from "../../seo/page-outline";
 import { localeByCode } from "../../seo/site-seo";
 const { t } = useSiteCopy();
 const { locale } = useI18n();
 const config = useRuntimeConfig();
-const scenarios = [
-  { id: "overview", label: "previewScenarioOverview" },
-  { id: "focus", label: "previewScenarioFocus" },
-  { id: "changes", label: "previewScenarioChanges" },
-] as const;
-const selected = ref("overview");
+const selected = ref<string>(scenarios[0].id);
 const host = ref<HTMLElement | null>(null);
 const frame = ref<HTMLIFrameElement | null>(null);
 const frameFocused = ref(false);
@@ -35,8 +31,18 @@ const compact = computed(() => width.value <= 800);
 const scale = computed(() =>
   compact.value ? 1 : Math.min(1, width.value / 1440),
 );
+const toolbar = ref<HTMLElement | null>(null);
+function showScene(scene: string) {
+  chooseScenario(scene);
+  nextTick(() => {
+    toolbar.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    toolbar.value?.scrollIntoView({ block: "start" });
+  });
+}
+defineExpose({ showScene });
+
 function chooseScenario(scene: string) {
-  if (selected.value === scene && failed.value) retry();
+  if (selected.value === scene) retry();
   selected.value = scene;
 }
 let focusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -135,7 +141,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="product-preview">
-    <div class="preview-toolbar">
+    <div ref="toolbar" class="preview-toolbar">
       <div
         class="preview-scenarios"
         role="group"
@@ -195,11 +201,13 @@ onBeforeUnmount(() => {
   container-type: inline-size;
 }
 .preview-toolbar {
+  scroll-margin-top: 104px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 32px;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
 }
 .preview-scenarios {
   display: flex;
@@ -211,7 +219,8 @@ onBeforeUnmount(() => {
   gap: 12px;
   align-items: center;
   border: 1px solid transparent;
-  padding: 14px 20px;
+  padding: 12px;
+  border-radius: 9px;
   color: #b6b6b6;
   background: transparent;
   transition:
@@ -243,7 +252,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border-radius: 12px;
   background: #131313;
-  mask-image: linear-gradient(#000 72%, transparent 100%);
+  mask-image: linear-gradient(#000 92%, #0008);
 }
 .preview-window::after {
   content: "";

@@ -2,6 +2,11 @@
 import { featureGroups } from "../../seo/page-outline";
 
 const { t } = useSiteCopy();
+defineEmits<{ preview: [scene: string] }>();
+const demos: Record<string, string> = {
+  questions: "questions", reports: "reports", parallel: "parallel",
+  crossProjectWork: "collaboration", reviewChanges: "changes", nativeProjectSessions: "focus",
+};
 </script>
 
 <template>
@@ -19,6 +24,9 @@ const { t } = useSiteCopy();
           <div class="feature-copy">
             <h4>{{ t(`${key}FeatureTitle`) }}</h4>
             <p>{{ t(`${key}FeatureDescription`) }}</p>
+            <button v-if="demos[key]" type="button" class="demo-link" :aria-label="t(`${key}FeatureTitle`) + ' · ' + t('previewEyebrow')" @click="$emit('preview', demos[key]!)">
+              {{ t("previewEyebrow") }} <SiteIcon name="arrow-right" />
+            </button>
           </div>
         </article>
       </div>
@@ -44,6 +52,15 @@ const { t } = useSiteCopy();
 .feature-copy { padding: clamp(20px, 2vw, 30px); }
 .feature-card h4 { font-size: clamp(19px, 1.45vw, 23px); font-weight: 550; line-height: 1.35; text-wrap: balance; }
 .feature-card p { color: var(--muted); font-size: 14px; line-height: 1.75; margin-top: 10px; }
+.demo-link { appearance: none; background: transparent; border: 0; padding-inline: 0; display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding-block: 8px; font-size: 14px; color: #ff9b8b; }
+.demo-link .site-icon { width: 16px; height: 16px; }
+.demo-link:hover { color: #fff; }
+.demo-link:dir(rtl) .site-icon { transform: scaleX(-1); }
+@media (min-width: 1051px) {
+  #feature-context .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #feature-context .feature-card { display: grid; align-items: center; grid-template-columns: 48% 1fr; }
+  #feature-context .feature-illustration { height: 100%; aspect-ratio: auto; }
+}
 @media (max-width: 1050px) {
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

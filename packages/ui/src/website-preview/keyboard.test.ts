@@ -36,6 +36,25 @@ it("protects a newly mounted terminal before synchronous focus and later dialog 
   expect(document.activeElement).toBe(dialog.querySelector("button"));
 });
 
+it("allows touch input in the Questions editor while protecting other editors", async () => {
+  pointer(true);
+  remove = installPreviewKeyboardGuard();
+  const card = document.createElement("div");
+  card.innerHTML = '<div data-question-editor><div contenteditable="true" tabindex="0"></div></div><div contenteditable="true"></div>';
+  const [answer, outside] = card.querySelectorAll<HTMLElement>("[contenteditable]");
+  // jsdom does not derive isContentEditable from the attribute.
+  for (const editor of [answer, outside]) {
+    editor.contentEditable = "true";
+    Object.defineProperty(editor, "isContentEditable", { value: true });
+  }
+  document.body.append(card);
+  answer.focus();
+  expect(answer.contentEditable).toBe("true");
+  await Promise.resolve();
+  expect(outside.contentEditable).toBe("false");
+  expect(answer.contentEditable).toBe("true");
+});
+
 it("keeps desktop preview inputs editable", async () => {
   pointer(false);
   remove = installPreviewKeyboardGuard();

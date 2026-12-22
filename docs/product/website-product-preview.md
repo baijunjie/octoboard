@@ -3,19 +3,29 @@
 ## Product preview
 
 The preview shows the actual application's interface populated with fictional data and identifies itself as a sample.
-Three buttons select the project overview, focus mode, or code review; the project overview is the initial scene. All
-three scenes show the same ongoing development and integration snapshot for the restaurant meal deal promotion across
-the eight independent example projects named in `docs/product/website.md`, "Homepage and navigation". They show the
-coordinating and project sessions, a project in focus mode with its files and shell terminal, and a selected
-order-validation diff. Choosing a scene resets the demonstration to that view of the shared snapshot. The coordinator's
-conversation view gives the same progress summary in every scene.
+The homepage offers seven scenes in order: Questions, Reports, cross-project coordination, project overview,
+parallel work, code review and focus mode. Questions opens first. Selecting any scene, even the current one,
+reloads its initial sample data and discards previous answers and changes. A standalone preview opened without a
+recognized scene defaults to the project overview. All scenes use the restaurant meal deal promotion across the
+eight independent example projects in `docs/product/website.md`, "Homepage and navigation".
+
+In Questions, the coordinator waits for answers on a two-page card. Visitors choose between applying only the
+better discount and combining both discounts. They can then select several places to test pricing from the mobile
+app, checkout register and ordering website. The better discount and the mobile app are recommended and selected
+initially. Visitors can write their own answers and add notes. Submitting clears the pending questions within the
+demo. Answers stay in the preview and do not change the other scenes.
+
+Reports opens the coordinator's report panel. Cross-project coordination focuses the sidebar on the coordinator
+and its delegated sessions, keeping the drawer visible on narrow screens. The overview selects the coordinator
+without opening a panel. Parallel work selects the Restaurant order API session and opens its changed files.
+The terminal lists the agents, projects and branches involved. Code review opens a specific order-validation diff.
 
 The focus-mode scene opens Restaurant order API's project focus mode, including its three sessions bound to the
 coordinator. Its working Codex session is selected. On desktop, the Files and Terminal panels open together beside
 the conversation view, with Files above Terminal. The Terminal panel contains a sample `zsh` shell whose `pwd` and
 `git branch --show-current` output match the project's directory and branch.
 
-Seven sessions, including the coordinator, are working. The sessions for Promotion console and Checkout register are
+Outside the Questions scene, seven sessions including the coordinator are working. The sessions for Promotion console and Checkout register are
 done, having completed their current checks, with integration feedback still pending. Restaurant order API's
 order-validation review session is at its prompt while a test watcher (`pnpm test --watch`) runs in the background, so
 it shows as working in background. Its order-checking session waits for the user to confirm the discount rule. These
@@ -57,8 +67,9 @@ Files can be found by name with the Files panel's filter (see "Filtering by file
 diff. All sample repositories exist only in memory; their displayed source is not executed. The examples do not provide
 working restaurant services, payment devices or printers.
 
-Selecting the coordinator and opening its report panel shows a progress report in every scene. The report separates
-each project's implemented results from its ongoing integration checks or pending feedback. It presents sample
+Selecting the coordinator and opening its report panel shows a progress report in every scene. A table separates
+each project's changes from its ongoing integration checks or pending feedback. A horizontal bar chart breaks
+down the passed checks by project. It presents sample
 figures of eight coordinated projects, 48 checks passed so far and one decision
 awaiting confirmation: whether the meal deal can be combined with a member discount. The sample keeps the discounts
 separate while other implementation and integration tasks continue. The code-review scene shows
@@ -105,8 +116,8 @@ its first or last control leaves the preview instead of wrapping around within t
 visitor opens inside the preview keeps the application's Tab behavior, and Escape closes it. Tab combined with Ctrl or
 Meta keeps its application meaning. The standalone preview keeps the application's own focus and Tab behavior.
 
-On devices whose primary pointer is touch, both previews keep text-entry fields read-only so tapping or automatically
-focusing the terminal or another text field does not open the software keyboard. Buttons, menus, selection and scrolling
+On devices whose primary pointer is touch, visitors can type answers and notes in the Questions card in both
+previews. Other text fields remain read-only so tapping or focusing them does not open the software keyboard. Buttons, menus, selection and scrolling
 remain interactive. Devices whose primary pointer is a mouse or trackpad retain keyboard text entry, including
 touchscreen desktops. This restriction applies only to the website previews, not to the application itself.
 
@@ -133,7 +144,7 @@ project's focus cards. The code-review scene opens the Files panel and the sampl
 change in the diff viewer automatically, including on phones. The preview does not connect to a daemon, run real
 agents, read or change real project files, or retain its preferences after a reload.
 It does not replace the website's stored language preference. The application controls follow the selected supported
-UI language; the fictional tasks, the agents' prose and task prompts in the terminals, and the report use Simplified
+UI language; the fictional tasks, the questions, the agents' prose and task prompts in the terminals, and the report use Simplified
 Chinese for that language and English for all others. What the agents' tools print in the terminals, such as line
 counts, test results and key hints, stays in English in every language.
 
