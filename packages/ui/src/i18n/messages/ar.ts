@@ -4238,6 +4238,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "remoteDaemons.secret.password.title": "أدخل كلمة المرور",
   "remoteDaemons.secret.passphrase.title": "أدخل عبارة المرور للمفتاح الخاص",
   "remoteDaemons.secret.keyText.title": "لصق المفتاح الخاص",
+  "remoteDaemons.secret.keyText.instructions": "الصق المفتاح الخاص بالكامل مع إبقاء السطرين الأول والأخير كما هما.",
   "remoteDaemons.secret.keyText.label": "المفتاح الخاص",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "تعذّر لصق المفتاح الخاص",
   "remoteDaemons.secret.subject": "سجّل الدخول إلى {name} باسم {user}.",

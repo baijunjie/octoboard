@@ -4406,6 +4406,7 @@ export const zhTW: Translation<"other"> = {
   "remoteDaemons.secret.password.title": "輸入密碼",
   "remoteDaemons.secret.passphrase.title": "輸入私密金鑰的密碼短語",
   "remoteDaemons.secret.keyText.title": "貼上私密金鑰",
+  "remoteDaemons.secret.keyText.instructions": "請貼上完整的私密金鑰，保留原本的第一行和最後一行，無須自行新增。",
   "remoteDaemons.secret.keyText.label": "私密金鑰",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "無法貼上私密金鑰",
   "remoteDaemons.secret.subject": "以 {user} 身分登入 {name}。",

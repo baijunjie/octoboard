@@ -4237,6 +4237,7 @@ export const hi: Translation<"one" | "other"> = {
   "remoteDaemons.secret.password.title": "पासवर्ड डालें",
   "remoteDaemons.secret.passphrase.title": "निजी कुंजी का पासफ़्रेज़ डालें",
   "remoteDaemons.secret.keyText.title": "निजी कुंजी चिपकाएँ",
+  "remoteDaemons.secret.keyText.instructions": "निजी कुंजी पूरी पेस्ट करें और पहली और आखिरी लाइन ज्यों की त्यों रखें।",
   "remoteDaemons.secret.keyText.label": "निजी कुंजी",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "निजी कुंजी नहीं चिपकाई जा सकी",
   "remoteDaemons.secret.subject": "{user} के रूप में {name} में साइन इन करें।",

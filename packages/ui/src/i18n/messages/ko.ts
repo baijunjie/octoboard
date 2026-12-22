@@ -4406,6 +4406,7 @@ export const ko: Translation<"other"> = {
   "remoteDaemons.secret.password.title": "암호 입력",
   "remoteDaemons.secret.passphrase.title": "개인 키의 암호 문구 입력",
   "remoteDaemons.secret.keyText.title": "개인 키 붙여넣기",
+  "remoteDaemons.secret.keyText.instructions": "첫 줄과 마지막 줄을 포함해 개인 키 전체를 그대로 붙여넣어 주세요.",
   "remoteDaemons.secret.keyText.label": "개인 키",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "개인 키를 붙여넣지 못했습니다",
   "remoteDaemons.secret.subject": "{user} 계정으로 {name}에 로그인합니다.",

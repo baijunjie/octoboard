@@ -4238,6 +4238,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "remoteDaemons.secret.password.title": "Saisir le mot de passe",
   "remoteDaemons.secret.passphrase.title": "Saisir la phrase secrète de la clé privée",
   "remoteDaemons.secret.keyText.title": "Coller la clé privée",
+  "remoteDaemons.secret.keyText.instructions": "Collez la clé privée en entier, en conservant la première et la dernière ligne d’origine.",
   "remoteDaemons.secret.keyText.label": "Clé privée",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "Impossible de coller la clé privée",
   "remoteDaemons.secret.subject": "Connectez-vous à {name} en tant que {user}.",

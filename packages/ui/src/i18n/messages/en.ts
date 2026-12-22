@@ -4714,6 +4714,7 @@ export const en = {
   "remoteDaemons.secret.password.title": "Enter password",
   "remoteDaemons.secret.passphrase.title": "Enter private key passphrase",
   "remoteDaemons.secret.keyText.title": "Paste private key",
+  "remoteDaemons.secret.keyText.instructions": "Paste the entire private key, including its original first and last lines.",
   "remoteDaemons.secret.keyText.label": "Private key",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "Could not paste the private key",
   "remoteDaemons.secret.subject": "Sign in to {name} as {user}.",

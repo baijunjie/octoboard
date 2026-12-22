@@ -4404,6 +4404,7 @@ export const th: Translation<"other"> = {
   "remoteDaemons.secret.password.title": "ใส่รหัสผ่าน",
   "remoteDaemons.secret.passphrase.title": "ใส่วลีรหัสผ่านของคีย์ส่วนตัว",
   "remoteDaemons.secret.keyText.title": "วางคีย์ส่วนตัว",
+  "remoteDaemons.secret.keyText.instructions": "วางคีย์ส่วนตัวทั้งหมดโดยคงบรรทัดแรกและบรรทัดสุดท้ายไว้ตามเดิม",
   "remoteDaemons.secret.keyText.label": "คีย์ส่วนตัว",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "วางคีย์ส่วนตัวไม่ได้",
   "remoteDaemons.secret.subject": "ลงชื่อเข้าใช้ {name} ในฐานะ {user}",

@@ -220,6 +220,8 @@ it("asks for the private key once the server refuses a key installed after a pas
   await pressTile(container, "Device");
   expect(sentRequest()).toEqual({ id: "device", secret: null, confirmFingerprint: null, action: null, browser: false });
   expect(modal()!.textContent).toContain("Paste private key");
+  expect(textarea(modal()!).placeholder).toBe("-----BEGIN OPENSSH PRIVATE KEY-----\n*****\n-----END OPENSSH PRIVATE KEY-----");
+  expect(textarea(modal()!).value).toBe("");
   expect(modal()!.textContent).toContain("The server no longer accepts this computer’s key. Paste the private key instead.");
   expect(modal()!.textContent).not.toContain("password");
   await type(textarea(modal()!), KEY_TEXT);
@@ -250,6 +252,8 @@ it("asks for a pasted key's text before connecting, then for its passphrase when
   await pressTile(container, "Pasted");
   expect(connect).not.toHaveBeenCalled();
   expect(modal()!.textContent).toContain("Paste private key");
+  expect(textarea(modal()!).placeholder).toBe("-----BEGIN OPENSSH PRIVATE KEY-----\n*****\n-----END OPENSSH PRIVATE KEY-----");
+  expect(textarea(modal()!).value).toBe("");
   await type(textarea(modal()!), KEY_TEXT);
   await press(modal()!, "Connect");
   expect(sentRequest()).toEqual({ id: "pasted", secret: KEY_TEXT, confirmFingerprint: null, action: null, browser: false });

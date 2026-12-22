@@ -4237,6 +4237,7 @@ export const vi: Translation<"other"> = {
   "remoteDaemons.secret.password.title": "Nhập mật khẩu",
   "remoteDaemons.secret.passphrase.title": "Nhập cụm mật khẩu của khóa riêng",
   "remoteDaemons.secret.keyText.title": "Dán khóa riêng",
+  "remoteDaemons.secret.keyText.instructions": "Dán toàn bộ khóa riêng, giữ nguyên dòng đầu và dòng cuối.",
   "remoteDaemons.secret.keyText.label": "Khóa riêng",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "Không thể dán khóa riêng",
   "remoteDaemons.secret.subject": "Đăng nhập vào {name} với tên {user}.",

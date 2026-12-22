@@ -4274,6 +4274,7 @@ export const de: Translation<"one" | "other"> = {
   "remoteDaemons.secret.password.title": "Passwort eingeben",
   "remoteDaemons.secret.passphrase.title": "Passphrase des privaten Schlüssels eingeben",
   "remoteDaemons.secret.keyText.title": "Privaten Schlüssel einfügen",
+  "remoteDaemons.secret.keyText.instructions": "Füge den gesamten privaten Schlüssel mit der ursprünglichen ersten und letzten Zeile ein.",
   "remoteDaemons.secret.keyText.label": "Privater Schlüssel",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "Der private Schlüssel konnte nicht eingefügt werden",
   "remoteDaemons.secret.subject": "Melde dich als {user} bei {name} an.",

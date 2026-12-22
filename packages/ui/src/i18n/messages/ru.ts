@@ -4238,6 +4238,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "remoteDaemons.secret.password.title": "Ввести пароль",
   "remoteDaemons.secret.passphrase.title": "Ввести парольную фразу закрытого ключа",
   "remoteDaemons.secret.keyText.title": "Вставьте закрытый ключ",
+  "remoteDaemons.secret.keyText.instructions": "Вставьте закрытый ключ целиком, сохранив первую и последнюю строки без изменений.",
   "remoteDaemons.secret.keyText.label": "Закрытый ключ",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "Не удалось вставить закрытый ключ",
   "remoteDaemons.secret.subject": "Войдите на {name} как {user}.",

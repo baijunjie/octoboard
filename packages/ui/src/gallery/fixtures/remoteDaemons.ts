@@ -352,7 +352,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Remote devices page asking for the private key",
-    description: "Connect on an entry that signs in with the private key text asks for the key first, in a dialog over the page: a sentence saying who is being signed in to (the entry's name and the user as chips), then the empty Private key text area, monospace and four lines tall, with an example of a key's first line as its placeholder (with the “Ex.” prefix, the label hidden because the title names the field), and beside it a column of two icon-only buttons: Paste on top, level with the top of the area, and the eye button that shows the key directly below it, in a dialog one size wider than the password's; the key is used for this connection only and is not stored.",
+    description: "Connect on an entry that signs in with the private key text asks for the key first, in a dialog over the page: a sentence saying who is being signed in to (the entry's name and the user as chips), then the empty Private key text area, monospace and four lines tall, with instructions to paste the entire key and a three-line OpenSSH placeholder showing the original header and footer (the title serves as the visible label), and beside it a column of two icon-only buttons: Paste on top, level with the top of the area, and the eye button that shows the key directly below it, in a dialog one size wider than the password's; the key is used for this connection only and is not stored.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [bastion, homeLab] },

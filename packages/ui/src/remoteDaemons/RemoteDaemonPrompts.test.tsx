@@ -57,8 +57,9 @@ it("asks for a private key's text in a monospace area that takes no spell check 
   expect(textarea().getAttribute("spellcheck")).toBe("false");
   expect(textarea().getAttribute("autocomplete")).toBe("off");
   expect(textarea().className).toContain("font-mono");
-  // The placeholder is a format example, with the example prefix.
-  expect(textarea().placeholder).toBe("Ex. -----BEGIN OPENSSH PRIVATE KEY-----");
+  expect(text()).toContain("Paste the entire private key, including its original first and last lines.");
+  expect(textarea().placeholder).toBe("-----BEGIN OPENSSH PRIVATE KEY-----\n*****\n-----END OPENSSH PRIVATE KEY-----");
+  expect(textarea().value).toBe("");
   await press("Connect");
   expect(text()).toContain("Paste the private key.");
   expect(onSubmit).not.toHaveBeenCalled();

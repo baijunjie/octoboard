@@ -4487,6 +4487,7 @@ export const tr: Translation<"one" | "other"> = {
   "remoteDaemons.secret.password.title": "Parolayı girin",
   "remoteDaemons.secret.passphrase.title": "Özel anahtarın parolasını girin",
   "remoteDaemons.secret.keyText.title": "Özel anahtarı yapıştır",
+  "remoteDaemons.secret.keyText.instructions": "Özel anahtarın tamamını ilk ve son satırları değiştirmeden yapıştırın.",
   "remoteDaemons.secret.keyText.label": "Özel anahtar",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "Özel anahtar yapıştırılamadı",
   "remoteDaemons.secret.subject": "{name} cihazında {user} olarak oturum açın.",

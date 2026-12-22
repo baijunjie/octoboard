@@ -4405,6 +4405,7 @@ export const ja: Translation<"other"> = {
   "remoteDaemons.secret.password.title": "パスワードを入力",
   "remoteDaemons.secret.passphrase.title": "秘密鍵のパスフレーズを入力",
   "remoteDaemons.secret.keyText.title": "秘密鍵を貼り付け",
+  "remoteDaemons.secret.keyText.instructions": "秘密鍵の先頭行と最終行を含め、全文をそのまま貼り付けてください。",
   "remoteDaemons.secret.keyText.label": "秘密鍵",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "秘密鍵を貼り付けられませんでした",
   "remoteDaemons.secret.subject": "{name} に {user} としてサインインします。",

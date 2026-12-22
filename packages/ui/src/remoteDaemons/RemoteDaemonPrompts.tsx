@@ -8,8 +8,7 @@ import { TextInput } from "../components/form/TextInput";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 
-/** The beginning of a private key, the same in every language: a format, which the field's placeholder gives as an example. */
-const KEY_TEXT_EXAMPLE = "-----BEGIN OPENSSH PRIVATE KEY-----";
+const KEY_TEXT_EXAMPLE = "-----BEGIN OPENSSH PRIVATE KEY-----\n*****\n-----END OPENSSH PRIVATE KEY-----";
 
 /** Asks for the password of a server, the passphrase of a key, or the text of a private key, for one connection to the
  * remote daemon `name` as `user` (none where the entry leaves the user to the SSH config): it is not stored, and the
@@ -51,13 +50,14 @@ export function RemoteDaemonSecretDialog({ kind, name, user, message, onSubmit, 
           : <Message id="remoteDaemons.secret.subject" params={{ name: <InlineReference dir="auto" wrap>{name}</InlineReference>, user: <InlineReference monospace>{user}</InlineReference> }} />}
       </p>
       {message && <p className="text-sm">{message}</p>}
+      {kind === "keyText" && <p className="text-sm">{t("remoteDaemons.secret.keyText.instructions")}</p>}
       {kind === "keyText" ? (
         <TextAreaInput
           label={t("remoteDaemons.secret.keyText.label")}
           hideLabel
           value={secret}
           onChange={setSecret}
-          placeholder={t("common.example", { example: KEY_TEXT_EXAMPLE })}
+          placeholder={KEY_TEXT_EXAMPLE}
           description={t("remoteDaemons.secret.description")}
           errorMessage={shown(error)}
           rows={4}

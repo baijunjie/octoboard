@@ -4489,6 +4489,7 @@ export const zhCN: Translation<"other"> = {
   "remoteDaemons.secret.password.title": "输入密码",
   "remoteDaemons.secret.passphrase.title": "输入私钥的密码短语",
   "remoteDaemons.secret.keyText.title": "粘贴私钥",
+  "remoteDaemons.secret.keyText.instructions": "请完整粘贴私钥，保留原有的首尾两行，无需手动添加。",
   "remoteDaemons.secret.keyText.label": "私钥",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "无法粘贴私钥",
   "remoteDaemons.secret.subject": "以 {user} 身份登录 {name}。",

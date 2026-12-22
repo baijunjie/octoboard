@@ -4238,6 +4238,7 @@ export const id: Translation<"other"> = {
   "remoteDaemons.secret.password.title": "Masukkan kata sandi",
   "remoteDaemons.secret.passphrase.title": "Masukkan frasa sandi kunci privat",
   "remoteDaemons.secret.keyText.title": "Tempel kunci privat",
+  "remoteDaemons.secret.keyText.instructions": "Tempel seluruh kunci privat tanpa mengubah baris pertama dan terakhir.",
   "remoteDaemons.secret.keyText.label": "Kunci privat",
   "remoteDaemons.secret.keyText.pasteFailedTitle": "Tidak dapat menempel kunci privat",
   "remoteDaemons.secret.subject": "Masuk ke {name} sebagai {user}.",
