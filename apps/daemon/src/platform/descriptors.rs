@@ -167,6 +167,16 @@ mod tests {
         let (reader, _writer) = std::io::pipe().expect("a pipe");
         // SAFETY: duplicates a descriptor this process owns; the copy is closed on exit.
         let copy = unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_DUPFD, high) };
+        if copy == -1 {
+            // macOS accepts a limit above `kern.maxfilesperproc` and still refuses such a descriptor.
+            let error = std::io::Error::last_os_error();
+            assert!(
+                matches!(error.raw_os_error(), Some(libc::EINVAL | libc::EMFILE)),
+                "{error}"
+            );
+            eprintln!("the host does not allow so high a descriptor: only the cap was checked");
+            return;
+        }
         assert_eq!(copy, high);
         assert_eq!(
             open_bound(),
