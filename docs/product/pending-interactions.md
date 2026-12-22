@@ -147,8 +147,8 @@ Measured on 2.1.328.
   switch the permission mode (to auto mode, or to accepting edits for the session) are not published. On a terminal
   shorter than the prompt (a phone's, say), the agent leaves out the prompt's top rows (2.1.332); the prompt is still
   published while what is left shows the command whole, and, once the command's first rows are left out, only while
-  that is the turn's newest call's whole command and the end of no other call's. A prompt cut further than that has no
-  card and is answered in the terminal.
+  that is the turn's newest call's whole command and the end of no other call's. A prompt cut further than that is
+  no longer published.
 - **`AskUserQuestion`**: one question or several, single-select or multi-select. A single-select question takes a
   written answer `instead` of an option, a multi-select one `with` its options. Several questions are answered in
   turn and submitted from the review page the agent shows last. Its `Chat about this` option is not published.
@@ -156,7 +156,7 @@ Measured on 2.1.328.
   question's dialog, the agent leaves out its top rows as it does a permission prompt's (2.1.332): the question is
   still published, and answered as usual, while only the dialog's top rule is left out and every row of the question
   is drawn, its header row then the screen's top row. Once its options are cut down too, or its header row is left
-  out, it has no card and is answered in the terminal.
+  out, it is no longer published.
 
 ## Codex
 
