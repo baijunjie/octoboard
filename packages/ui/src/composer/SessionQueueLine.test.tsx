@@ -80,7 +80,8 @@ describe("SessionQueueLine", () => {
   it("counts the marks in the composer's queue button", () => {
     const { container } = setUp(marked, { composerOn: true });
     const button = container.querySelector('button[aria-label="2 messages queued, 1 not delivered"]');
-    expect(button?.textContent).toBe("2 messages queued1 not delivered");
+    expect(button?.textContent).toBe("1 not delivered");
+    expect(button?.querySelector("svg.lucide-message-circle")).not.toBeNull();
     expect(button?.querySelector('[data-color="warning"]')).not.toBeNull();
   });
 
@@ -111,7 +112,7 @@ describe("SessionQueueLine", () => {
     expect(row("m1").textContent).toContain("first");
     expect(row("m1").textContent).toContain("When idle");
     await click(row("m1").querySelector('button[aria-label="Send now"]'));
-    await click(row("m2").querySelector('button[aria-label="Withdraw"]'));
+    await act(async () => (await menuItem("m2", "Withdraw"))!.click());
     expect(sent).toEqual([
       { type: "send_queued_message", session: "s", message: "m1" },
       { type: "withdraw_queued_message", session: "s", message: "m2" },

@@ -210,7 +210,7 @@ scrolls (see "Names too long for their space" in `docs/product/labels-and-toolti
 
 The queue entry appears when the selected, unarchived session has queued messages.
 
-- With the composer open, a button showing the queued message count sits in the toolbar below the editor, before
+- With the composer open, a message icon with a count badge sits in the toolbar below the editor, before
   **When to send**. It opens the queue popover above the toolbar.
 - With the composer closed, a compact line at the top of the conversation view shows the count and a **View** button
   that opens the queue popover. The line follows the standing notices banner and the upload notice (see
@@ -233,7 +233,7 @@ The popover lists the messages in queue order under **Queued messages**. Each ro
 - the start of the message on one line, its mentions, images and files as the chips the editor shows (see "Chips" in
   `docs/product/message-composer.md`), display only: a chip here opens nothing. A slash command is in a monospaced
   face. Where the line is clipped, its tooltip gives it as text, each session by its title and each path in full;
-- its mode, **When idle** or **Manual**;
+- its mode, **When idle** or **Manual**, with the same icon as in the composer;
 - **Command** for a slash command, and how many images and files it carries, counted together as files;
 - **Not delivered** or **Refused**, for a message that came back (see "Messages that come back" above), followed by a
   mark whose popover, **Why it was not sent**, gives the reason in the user's language and then the step for that row:
@@ -242,18 +242,18 @@ The popover lists the messages in queue order under **Queued messages**. Each ro
   message's own text, which the row already shows, nor an alert's offer to copy it;
 - an **Editing** badge while the message is being edited in this window's composer.
 
-Each row ends with **Send now** (unavailable while the message is being edited), **Withdraw**, and a **Message actions**
+Each row ends with **Send now** (unavailable while the message is being edited), and a **Message actions**
 menu holding **Edit**, only while the composer is on in the window and unavailable for a message holding content this
 client cannot read (see "Editing a queued message" in
 `docs/product/message-composer.md`), the two modes **When idle** and **Manual** with the current one marked, **Transfer
-to** (see "Transferring a queued message to another session" above), and **Move earlier** and **Move later**. With more than one message, a row can also be dragged by its handle, with a mouse or a
+to** (see "Transferring a queued message to another session" above), **Move earlier**, **Move later** and **Withdraw**. With more than one message, a row can also be dragged by its handle, with a mouse or a
 pen, to another place, the row being dragged drawn lifted above the others; the menu's moves are the way for every
 input. While a message is being handed over, its row's Send now is busy, a wait indicator over its icon: pressing it
-does nothing, and it keeps keyboard focus. Its Message actions menu is unavailable and does not open, and its handle is
-dimmed and starts no drag, while the other rows can still be moved around it. Its Withdraw stays, refused once the
+does nothing, and it keeps keyboard focus. Only **Withdraw** remains available in **Message actions**. Its handle is
+dimmed and starts no drag, while the other rows can still be moved around it. Withdrawal is refused once the
 daemon can no longer take the message back (see "Sending a queued message now" above). The order shown is the daemon's:
 a drop shows the new order until the daemon's queue changes, and falls back where the move is refused. When a row leaves
-with keyboard focus in it, focus goes to the Withdraw of the row now in its place, else of the row before it (never to
+with keyboard focus in it, focus goes to the Message actions button of the row now in its place, else of the row before it (never to
 Send now, where a repeated Enter would send it). A failure raises an error alert saying the message could not be sent,
 could not be withdrawn, or the queued message could not be changed.
 

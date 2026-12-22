@@ -1,3 +1,4 @@
+import { MessageCircle } from "lucide-react";
 import React, { useContext, useEffect, useRef, useState } from "react";
 
 import { afterFrames } from "../components/focus/afterFrames";
@@ -6,8 +7,9 @@ import { useHostPaths } from "../components/hooks/useHostPaths";
 import { FadedScroller } from "../components/scroll/scrollFade";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { joinPhrases } from "../i18n/joinPhrases";
+import { textDirection } from "../i18n/languages";
 import { useCurrentLanguage, useT } from "../i18n/react";
-import { Button, Popover, PopoverContent } from "../primitives";
+import { Badge, BadgedControl, Button, Popover, PopoverContent } from "../primitives";
 import type { QueuedMessage } from "../protocol";
 import { useDaemon } from "../store";
 import { chooseEditedMode, editedModeOf, editQueuedMessage } from "./composerActions";
@@ -15,11 +17,16 @@ import { focusComposer, useComposerDraft } from "./composerDrafts";
 import { failedCount } from "./messageQueue";
 import { QueuedMessageList } from "./QueuedMessageList";
 
+// Lucide supplies the round bubble but has no message-circle-text glyph in this version.
+function MessageCircleText(): React.ReactElement {
+  return <MessageCircle aria-hidden="true"><path d="M8 10h8M8 14h5" /></MessageCircle>;
+}
+
 const COMPOSER_QUEUE_POPOVER_OWNER = "composer-queue";
 export const COMPOSER_QUEUE_POPOVERS = ownedBy(COMPOSER_QUEUE_POPOVER_OWNER);
 export const COMPOSER_QUEUE_CONTROLS = `[data-composer-queue], ${COMPOSER_QUEUE_POPOVERS}`;
 
-/** How many queued messages did not go, as a warning badge: after the queue's count in the composer toolbar's button
+/** How many queued messages did not go, as a warning badge: after the queue icon in the composer toolbar's button
  * and in the terminal's queue line. Its words are in the trigger's accessible name too. */
 export function FailedBadge({ failed }: { failed: number }): React.ReactElement {
   const t = useT();
@@ -47,21 +54,26 @@ export function SessionQueueButton({ session, messages, anchor, inComposer = fal
   const language = useCurrentLanguage();
   const count = messages.length;
   const failed = failedCount(messages);
-  const text = inComposer ? t("queue.count", { count }) : t("queue.view");
-  const name = inComposer ? text : t("queue.view.label", { count });
+  const name = inComposer ? t("queue.count", { count }) : t("queue.view.label", { count });
   const label = failed > 0 ? joinPhrases(language, [name, t("queue.failedCount", { count: failed })]) : name;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Button
-        size={inComposer ? "sm" : "xs"}
-        variant="secondary"
-        focusOnPress={inComposer}
-        label={label}
-      >
-        {text}
-        {inComposer && failed > 0 && <FailedBadge failed={failed} />}
-      </Button>
+      <BadgedControl badge={inComposer ? (
+        <Badge color="accent" placement={textDirection(language) === "rtl" ? "top-left" : "top-right"}>{count}</Badge>
+      ) : undefined}>
+        <Button
+          size={inComposer ? "sm" : "xs"}
+          variant="secondary"
+          focusOnPress={inComposer}
+          label={label}
+          tooltip={inComposer ? label : undefined}
+          iconOnly={inComposer && failed === 0}
+        >
+          {inComposer ? <MessageCircleText /> : t("queue.view")}
+          {inComposer && failed > 0 && <FailedBadge failed={failed} />}
+        </Button>
+      </BadgedControl>
       <PopoverContent
         anchor={anchor}
         placement={inComposer ? "top end" : "bottom"}

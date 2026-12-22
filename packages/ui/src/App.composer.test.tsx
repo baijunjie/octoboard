@@ -70,7 +70,8 @@ it("puts the queue entry under the message field and before the send mode while 
   const trigger = composerQueueButton();
   const field = shown.querySelector(".cm-content");
   const mode = pickerNamed("When to send");
-  expect(trigger?.textContent).toBe("2 messages queued");
+  expect(trigger?.getAttribute("aria-label")).toBe("2 messages queued");
+  expect(trigger?.closest("[data-composer-queue]")?.textContent).toBe("2");
   expect(field).not.toBeNull();
   expect(shown.contains(mode)).toBe(true);
   expect(field!.compareDocumentPosition(trigger!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -116,9 +117,9 @@ it.each(["trigger", "popover"] as const)("returns focus to the terminal when the
   if (surface === "popover") {
     await pressElement(trigger);
     await settleFrames();
-    const withdraw = document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Withdraw"]');
-    expect(withdraw).not.toBeNull();
-    focused = withdraw!;
+    const actions = document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]');
+    expect(actions).not.toBeNull();
+    focused = actions!;
   }
   act(() => focused.focus());
   expect(document.activeElement).toBe(focused);
@@ -138,10 +139,10 @@ it("shows the entry when messages arrive and removes it when the queue empties",
   await deliver(daemon, { type: "session_message_queue", session: live.id, messages: [QUEUE[0]!] });
   const trigger = composerQueueButton("1 message queued");
   await pressElement(trigger);
-  const withdraw = document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Withdraw"]');
-  expect(withdraw).not.toBeNull();
-  act(() => withdraw!.focus());
-  expect(document.activeElement).toBe(withdraw);
+  const actions = document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]');
+  expect(actions).not.toBeNull();
+  act(() => actions!.focus());
+  expect(document.activeElement).toBe(actions);
 
   await deliver(daemon, { type: "session_message_queue", session: live.id, messages: [] });
   expect(trigger!.isConnected).toBe(false);

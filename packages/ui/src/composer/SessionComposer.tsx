@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 
 import { takesSlashCommands } from "../agents/providers";
@@ -40,6 +40,7 @@ import { RichTextInput, type RichTextInputHandle } from "./RichTextInput";
 import { composerSendKey, SEND_KEY_BINDINGS, sessionComposerEnabled } from "./composerSetting";
 import { COMPOSER_QUEUE_CONTROLS, SessionQueueButton } from "./SessionQueueButton";
 import { SEND_MODES, sendModeOf, useMessageQueue, useQueueOffered } from "./messageQueue";
+import { SEND_MODE_ICONS } from "./sendModeIcons";
 
 // A queued message waits for the agent to be idle or for manual sending, so the editing menu omits Send now.
 const EDITED_MODE_OPTIONS: readonly QueuedMode[] = ["when_idle", "manual"];
@@ -146,6 +147,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
 
   const selectedMode = editing ? editedModeOf(editing) : mode;
   const modeChoices: readonly SendMode[] = editing ? EDITED_MODE_OPTIONS : SEND_MODES;
+  const ModeIcon = selectedMode === undefined ? SlidersHorizontal : SEND_MODE_ICONS[selectedMode];
   const modeLabel = t("composer.mode.label");
   const modeValue = selectedMode === undefined ? modeLabel : t(`composer.mode.${selectedMode}`);
   // A mode this client does not know is the daemon's to apply: the message goes with none, and its button says Send.
@@ -229,14 +231,16 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                 </div>
               )}
               <div className="flex shrink-0 items-center gap-2">
-                {/* The current mode is a text button in the toolbar. ActionMenu sizes its trigger for an icon. */}
                 <Menu open={modeMenuOpen} onOpenChange={setModeMenuOpen}>
                   <Button
                     size="sm"
                     variant="tertiary"
+                    tooltip={modeValue}
+                    describedBy=""
                     labelledBy={selectedMode === undefined ? modeValueId : `${modeValueId} ${modeValueId}-purpose`}
                   >
-                    <span id={modeValueId}>{modeValue}</span>
+                    <ModeIcon />
+                    <span id={modeValueId} className="sr-only">{modeValue}</span>
                     {selectedMode !== undefined && <span id={`${modeValueId}-purpose`} className="sr-only">{modeLabel}</span>}
                     <ChevronDown className="text-app-muted" />
                   </Button>
@@ -245,7 +249,14 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                       <MenuChoices selected={selectedMode === undefined ? [] : [selectedMode]}>
                         {modeChoices.map((value) => {
                           const label = t(`composer.mode.${value}`);
-                          return <MenuItem key={value} id={value} textValue={label}><Label>{label}</Label><MenuItemCheck /></MenuItem>;
+                          const Icon = SEND_MODE_ICONS[value];
+                          return (
+                            <MenuItem key={value} id={value} textValue={label}>
+                              <Icon className="size-4 shrink-0 text-app-muted" />
+                              <Label>{label}</Label>
+                              <MenuItemCheck />
+                            </MenuItem>
+                          );
                         })}
                       </MenuChoices>
                     </MenuList>

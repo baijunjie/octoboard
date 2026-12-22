@@ -47,7 +47,7 @@ for them beside Attach files.
   below).
 - **The queue button**, present when the session has queued messages, opens the list for managing them (see "The queue
   line" in `docs/product/composer-queue.md`).
-- **When to send**, the gray button before the send button, displays the session's default send mode. It opens a menu
+- **When to send**, the gray button before the send button, shows the default mode as an icon with its name in a tooltip. It opens a menu
   with **Send now**, **When idle** and **Manual**, with the current choice marked (see "Send modes" in
   `docs/product/composer-queue.md`). Choosing another mode changes the default for every client. A failure raises an
   error alert saying when messages are sent could not be changed. A mode this build does not know leaves all entries

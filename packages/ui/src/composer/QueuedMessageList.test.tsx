@@ -79,9 +79,9 @@ describe("a queued message's row", () => {
       queuedMessage({ id: "m2", text: "/compact", command: true }),
     ]);
     expect(row("m1").textContent).toContain("first line");
-    expect(row("m1").textContent).toContain("Manual");
+    expect(row("m1").querySelector("svg.lucide-mouse-pointer-click")?.parentElement?.textContent).toBe("Manual");
     expect(row("m1").textContent).toContain("3 files");
-    expect(row("m2").textContent).toContain("When idle");
+    expect(row("m2").querySelector("svg.lucide-clock")?.parentElement?.textContent).toBe("When idle");
     expect(row("m2").textContent).toContain("Command");
     expect(row("m2").textContent).not.toContain("files");
   });
@@ -222,10 +222,7 @@ describe("a message being handed over", () => {
   const detailLine = (row: HTMLElement) => row.querySelector(".flex-wrap");
   // The row's handle: the first block of the row, drawn for every row when there is more than one message.
   const handle = (row: HTMLElement) => row.firstElementChild!.firstElementChild!;
-  const withdraw = (row: HTMLElement) => row.querySelector('button[aria-label="Withdraw"]');
   const sendNow = (row: HTMLElement) => row.querySelector<HTMLButtonElement>('button[aria-label="Send now"]');
-  const menuTrigger = (row: HTMLElement) => row.querySelector('button[aria-label="Message actions"]');
-
   it("shows its mode on the second line as a waiting message does, and no state badge", () => {
     const { row } = setUp([queuedMessage({ id: "m1", text: "going", state: "sending", mode: "manual" }), second]);
     expect(detailLine(row("m1"))!.textContent).toContain("Manual");
@@ -270,23 +267,16 @@ describe("a message being handed over", () => {
     expect(document.activeElement).toBe(sendNow(row("m1")));
   });
 
-  it("keeps Withdraw enabled, and withdraws through it, which the daemon answers by whether it is too late", async () => {
-    const { row, sent } = setUp([sending, second]);
-    expect(isDisabled(withdraw(row("m1")))).toBe(false);
-    await click(withdraw(row("m1")));
+  it("keeps only Withdraw available in the menu during delivery", async () => {
+    const { row, sent, openMenu } = setUp([sending, second]);
+    expect(row("m1").querySelector('button[aria-label="Withdraw"]')).toBeNull();
+    const items = await openMenu("m1");
+    const withdraw = itemNamed(items, "Withdraw")!;
+    expect(items.at(-1)).toBe(withdraw);
+    expect(isDisabled(withdraw)).toBe(false);
+    expect(isDisabled(itemNamed(items, "Transfer to"))).toBe(true);
+    await click(withdraw);
     expect(sent).toEqual([{ type: "withdraw_queued_message", session: "s", message: "m1" }]);
-  });
-
-  it("keeps the actions menu but disabled, so it cannot be opened", async () => {
-    const { row, openMenu } = setUp([sending, second]);
-    expect(menuTrigger(row("m1"))).not.toBeNull();
-    expect(isDisabled(menuTrigger(row("m1")))).toBe(true);
-    await click(menuTrigger(row("m1")));
-    expect(openMenuItems()).toEqual([]);
-    expect(menuTrigger(row("m1"))!.getAttribute("aria-expanded")).not.toBe("true");
-    // A waiting message's menu opens the same way.
-    expect(isDisabled(menuTrigger(row("m2")))).toBe(false);
-    expect((await openMenu("m2")).length).toBeGreaterThan(0);
   });
 
   describe("its drag handle", () => {
@@ -318,7 +308,7 @@ describe("a message being handed over", () => {
     });
   });
 
-  it("disables every entry of a menu that is open when its message turns to sending", async () => {
+  it("disables every entry except Withdraw in a menu that is open when its message turns to sending", async () => {
     const { openMenu, rerender } = setUp([first, second, third]);
     const items = await openMenu("m2");
     for (const name of ["Edit", "When idle", "Manual", "Move earlier", "Move later"]) {
@@ -327,6 +317,7 @@ describe("a message being handed over", () => {
     rerender([first, queuedMessage({ id: "m2", text: "second", state: "sending" }), third]);
     await act(async () => {});
     const now = openMenuItems();
+    expect(isDisabled(itemNamed(now, "Withdraw"))).toBe(false);
     for (const name of ["Edit", "When idle", "Manual", "Move earlier", "Move later"]) {
       expect(isDisabled(itemNamed(now, name))).toBe(true);
     }
@@ -336,8 +327,8 @@ describe("a message being handed over", () => {
     const { row, openMenu } = setUp([sending, queuedMessage({ id: "m2", text: "second", mode: "manual" })]);
     expect(detailLine(row("m2"))!.textContent).toContain("Manual");
     expect(isDisabled(sendNow(row("m2")))).toBe(false);
-    expect(isDisabled(withdraw(row("m2")))).toBe(false);
     const items = await openMenu("m2");
+    expect(isDisabled(itemNamed(items, "Withdraw"))).toBe(false);
     expect(itemNamed(items, "Edit")).toBeDefined();
     expect(isDisabled(itemNamed(items, "Move earlier"))).toBe(false);
   });
@@ -357,6 +348,8 @@ describe("moving a message from its menu", () => {
   it("marks the mode the message waits in", async () => {
     const { openMenu } = setUp([queuedMessage({ id: "m1", text: "x", mode: "manual" })]);
     const items = await openMenu("m1");
+    expect(itemNamed(items, "Manual")!.querySelector("svg.lucide-mouse-pointer-click")).not.toBeNull();
+    expect(itemNamed(items, "When idle")!.querySelector("svg.lucide-clock")).not.toBeNull();
     expect(itemNamed(items, "Manual")?.getAttribute("aria-checked")).toBe("true");
     expect(itemNamed(items, "When idle")?.getAttribute("aria-checked")).toBe("false");
   });
@@ -411,13 +404,13 @@ describe("dragging a message", () => {
 describe("a message leaving the list", () => {
   const focused = () => ({ row: document.activeElement?.closest("[data-queued]")?.getAttribute("data-queued"), label: document.activeElement?.getAttribute("aria-label") });
 
-  it("hands focus on from the message that held it to the next message's Withdraw", async () => {
+  it("hands focus on from the message that held it to the next message's actions menu", async () => {
     const { row, rerender } = setUp([first, second, third]);
-    act(() => row("m1").querySelector<HTMLElement>('button[aria-label="Withdraw"]')!.focus());
+    act(() => row("m1").querySelector<HTMLElement>('button[aria-label="Message actions"]')!.focus());
     expect(focused().row).toBe("m1");
     rerender([second, third]);
     await act(async () => {});
-    expect(focused()).toEqual({ row: "m2", label: "Withdraw" });
+    expect(focused()).toEqual({ row: "m2", label: "Message actions" });
   });
 
   it("lands on the message now in a middle message's place, not the first, and never on Send now", async () => {
@@ -425,23 +418,23 @@ describe("a message leaving the list", () => {
     act(() => row("m2").querySelector<HTMLElement>('button[aria-label="Send now"]')!.focus());
     rerender([first, third]);
     await act(async () => {});
-    expect(focused()).toEqual({ row: "m3", label: "Withdraw" });
+    expect(focused()).toEqual({ row: "m3", label: "Message actions" });
   });
 
-  it("lands on a message being handed over's Withdraw when it takes the place of the one that left", async () => {
+  it("lands on a message being handed over's actions menu when it takes the place of the one that left", async () => {
     const { row, rerender } = setUp([first, second, queuedMessage({ id: "m3", text: "going", state: "sending" })]);
-    act(() => row("m2").querySelector<HTMLElement>('button[aria-label="Withdraw"]')!.focus());
+    act(() => row("m2").querySelector<HTMLElement>('button[aria-label="Message actions"]')!.focus());
     rerender([first, queuedMessage({ id: "m3", text: "going", state: "sending" })]);
     await act(async () => {});
-    expect(focused()).toEqual({ row: "m3", label: "Withdraw" });
+    expect(focused()).toEqual({ row: "m3", label: "Message actions" });
   });
 
   it("lands on the message before the last one when the last goes, even one being handed over", async () => {
     const { row, rerender } = setUp([queuedMessage({ id: "m1", text: "going", state: "sending" }), second]);
-    act(() => row("m2").querySelector<HTMLElement>('button[aria-label="Withdraw"]')!.focus());
+    act(() => row("m2").querySelector<HTMLElement>('button[aria-label="Message actions"]')!.focus());
     rerender([queuedMessage({ id: "m1", text: "going", state: "sending" })]);
     await act(async () => {});
-    expect(focused()).toEqual({ row: "m1", label: "Withdraw" });
+    expect(focused()).toEqual({ row: "m1", label: "Message actions" });
   });
 });
 

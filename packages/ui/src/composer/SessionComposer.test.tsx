@@ -198,6 +198,12 @@ describe("SessionComposer sending", () => {
     const { sent } = setUp();
     await click(modeButton());
     expect(modeChoices()).toEqual([["Send now", "true"], ["When idle", "false"], ["Manual", "false"]]);
+    expect(modeButton().querySelector("svg.lucide-zap")).not.toBeNull();
+    expect(modeButton().querySelector("svg.lucide-chevron-down")).not.toBeNull();
+    expect(modeButton().querySelector(".sr-only")?.textContent).toBe("Send now");
+    expect(modeItems()[0]!.querySelector("svg.lucide-zap")).not.toBeNull();
+    expect(modeItems()[1]!.querySelector("svg.lucide-clock")).not.toBeNull();
+    expect(modeItems()[2]!.querySelector("svg.lucide-mouse-pointer-click")).not.toBeNull();
     await pickMode("Manual");
     expect(sent).toEqual([{ type: "set_session_send_mode", session: "s", mode: "manual" }]);
   });
@@ -303,7 +309,8 @@ describe("SessionComposer state", () => {
   it("leaves the mode to the daemon where the session's is one this client does not know", async () => {
     const { sent, field, button } = setUp({ session: sessionWith({ send_mode: "at_noon" as never }) });
     const trigger = modeButton();
-    expect(trigger.textContent).toBe("When to send");
+    expect(trigger.querySelector("svg.lucide-sliders-horizontal")).not.toBeNull();
+    expect(trigger.querySelector(".sr-only")?.textContent).toBe("When to send");
     expect(modeButtonName()).toBe("When to send");
     await click(trigger);
     expect(modeChoices()).toEqual([["Send now", "false"], ["When idle", "false"], ["Manual", "false"]]);
@@ -330,6 +337,21 @@ describe("SessionComposer queue", () => {
     expect(button("2 messages queued")?.classList.contains("button--secondary")).toBe(true);
     expect(container.querySelector("[data-queued]")).toBeNull();
     expect(container.textContent).not.toContain("first");
+  });
+
+  it("updates the queue icon's count and name until the last message leaves", () => {
+    const queue = Array.from({ length: 100 }, (_, i) => queuedMessage({ id: String(i), text: "queued" }));
+    const { button, container, daemon } = setUp({ queue });
+    const trigger = button("100 messages queued")!;
+    expect(trigger.querySelector("svg.lucide-message-circle")).not.toBeNull();
+    expect(trigger.textContent).toBe("");
+    const entry = () => container.querySelector("[data-composer-queue]");
+    expect(entry()?.textContent).toBe("100");
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: queue.slice(0, 1) }));
+    expect(button("1 message queued")).toBe(trigger);
+    expect(entry()?.textContent).toBe("1");
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [] }));
+    expect(entry()).toBeNull();
   });
 
   it("edits a queued message in the editor, its file a chip where it stood, and saves it, bringing the new message back", async () => {
@@ -921,12 +943,13 @@ describe("SessionComposer mode while editing a queued message", () => {
   });
 
   it.each([
-    ["when_idle", "When idle"],
-    ["manual", "Manual"],
-  ] as const)("shows the edited message's own mode, %s, rather than the session's default", (mode, name) => {
+    ["when_idle", "When idle", "clock"],
+    ["manual", "Manual", "mouse-pointer-click"],
+  ] as const)("shows the edited message's own mode, %s, rather than the session's default", (mode, name, icon) => {
     const { daemon } = setUp({ session: sessionWith({ send_mode: "now" }), queue: [queuedMessage({ id: "m1", text: "q", mode })] });
     startEdit(daemon, queuedIn(daemon));
     expect(modeButtonName()).toBe(`${name} When to send`);
+    expect(modeButton().querySelector(`svg.lucide-${icon}`)).not.toBeNull();
   });
 
   it("goes back to the session's default mode once the edit ends", () => {

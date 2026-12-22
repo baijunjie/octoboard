@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Clock, GripVertical, Hand, Paperclip, Pencil, Send, Share, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Paperclip, Pencil, Send, Share, X } from "lucide-react";
 import React, { useContext, useRef, useState } from "react";
 
 import { PopoverOwnerContext } from "../components/hint/popoverOwner";
@@ -22,6 +22,7 @@ import type { ComposerContext } from "./composerActions";
 import { readsEverySegment } from "./draftSegments";
 import { moveQueued, sendQueuedNow, setQueuedMode, transferQueued, withdrawQueued } from "./composerActions";
 import { messageAttachmentCount, queuedMode } from "./messageQueue";
+import { SEND_MODE_ICONS } from "./sendModeIcons";
 import { QueuedMessageExcerpt } from "./QueuedMessageExcerpt";
 import { queueFailureLine } from "./queueRefusals";
 import { beginRowDrag } from "./rowDrag";
@@ -43,7 +44,7 @@ function FailureMark({ failure }: { failure: QueuedMessageFailure }): React.Reac
  * menu's Move earlier and Move later for every input), given another mode, and edited where `onEdit` is given (a window
  * with the composer on), which `editing` marks. The order shown is the daemon's: a drop shows the new order only until
  * the daemon's queue changes, or its move is refused. Focus on a message that leaves goes to the message now in its
- * place, else the one before it, landing on its Withdraw (never on Send now, where a repeated Enter would send it).
+ * place, else the one before it, landing on its actions menu button (never on Send now, where a repeated Enter would send it).
  */
 export function QueuedMessageList({ session, messages, context, editing, editedMode, onEditedMode, onEdit, label }: {
   session: string;
@@ -71,7 +72,7 @@ export function QueuedMessageList({ session, messages, context, editing, editedM
   const handoff = useHandoffAfterRemoval(() => {
     const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-queued]") ?? [])].filter((row) => row.isConnected && !row.hasAttribute("inert"));
     const row = rows[Math.min(focusedAt.current, rows.length - 1)];
-    return row?.querySelector<HTMLElement>("[data-row-landing]") ?? null;
+    return row?.querySelector<HTMLElement>("[data-row-actions] button[aria-haspopup]") ?? null;
   });
   const dragStart = useStableHandler((id: string, event: PointerEvent) => {
     beginRowDrag({
@@ -141,12 +142,13 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
   // While the message is edited its menu shows and records the mode it is to wait in afterwards, sending nothing: the
   // daemon holds it as manual until the edit ends.
   const mode = editing && editedMode ? editedMode : queuedMode(message);
+  const ModeIcon = SEND_MODE_ICONS[mode];
   const pickMode = (picked: QueuedMode) => (editing && onEditedMode ? onEditedMode(picked) : void setQueuedMode(context, session, message.id, picked));
   const attachments = messageAttachmentCount(message);
   // The sessions it can be transferred to are read as the menu opens, so one started or archived since is not stale.
   const transferEntry = (): ActionMenuEntry => {
     // Not while the message is being edited, as Send now is not: what would go is not what the editor holds.
-    if (editing) return { label: t("queue.transfer"), icon: Share, disabled: true, onClick: () => {} };
+    if (sending || editing) return { label: t("queue.transfer"), icon: Share, disabled: true, onClick: () => {} };
     const { sessions, providers, settings } = context.store.getState();
     const source = sessions.get(session);
     const targets = source ? transferTargets(sessions.values(), source) : [];
@@ -166,13 +168,16 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
         onClick: () => onEdit(message),
       }, "separator" as const]
       : []),
-    { label: t("composer.mode.when_idle"), icon: Clock, selected: mode === "when_idle", disabled: sending, onClick: () => pickMode("when_idle") },
-    { label: t("composer.mode.manual"), icon: Hand, selected: mode === "manual", disabled: sending, onClick: () => pickMode("manual") },
+    { label: t("composer.mode.when_idle"), icon: SEND_MODE_ICONS.when_idle, selected: mode === "when_idle", disabled: sending, onClick: () => pickMode("when_idle") },
+    { label: t("composer.mode.manual"), icon: SEND_MODE_ICONS.manual, selected: mode === "manual", disabled: sending, onClick: () => pickMode("manual") },
     "separator",
     transferEntry(),
     "separator",
     { label: t("queue.moveEarlier"), icon: ArrowUp, disabled: sending || index <= 0, onClick: () => void moveQueued(context, session, message.id, index - 1) },
     { label: t("queue.moveLater"), icon: ArrowDown, disabled: sending || index >= count - 1, onClick: () => void moveQueued(context, session, message.id, index + 1) },
+    "separator",
+    // The daemon can still accept a withdrawal during part of delivery.
+    { label: t("queue.withdraw"), icon: X, destructive: true, onClick: () => void withdrawQueued(context, session, message.id) },
   ];
   return (
     <div className="flex items-start gap-2 py-2 ps-1 pe-2">
@@ -193,7 +198,10 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
       <div className="min-w-0 flex-1">
         <QueuedMessageExcerpt message={message} controls />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-muted">
-          <StatusBadge variant="soft">{t(mode === "when_idle" ? "composer.mode.when_idle" : "composer.mode.manual")}</StatusBadge>
+          <StatusBadge variant="soft" className="inline-flex items-center gap-1">
+            <ModeIcon className="size-3.5" />
+            {t(`composer.mode.${mode}`)}
+          </StatusBadge>
           {message.command && <StatusBadge>{t("queue.command")}</StatusBadge>}
           {attachments > 0 && (
             <span className="inline-flex items-center gap-1">
@@ -210,7 +218,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
           {editing && <StatusBadge variant="soft" color="accent">{t("queue.editing")}</StatusBadge>}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div data-row-actions="" className="flex shrink-0 items-center gap-1">
         {/* The actions menu's trigger look (`ICON_TRIGGER_CLASS`), so the row's icon buttons read as one set. */}
         {/* Not while the message is being edited: what would go is not what the editor holds. While it is handed over it
             is pending, whose spinner tells that it is being sent and which, unlike disabling it, keeps the focus it
@@ -218,12 +226,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
         <Button variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.sendNow")} tooltip={t("queue.sendNow")} pending={sending} disabled={editing} onPress={() => void sendQueuedNow(context, session, message.id)}>
           <Send className="size-4" />
         </Button>
-        <Button data-row-landing="" variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.withdraw")} tooltip={t("queue.withdraw")} onPress={() => void withdrawQueued(context, session, message.id)}>
-          <X className="size-4" />
-        </Button>
-        {/* Every entry is unavailable while it is handed over, so the menu does not open then. A trigger disabled while it
-            holds focus loses it in WebKit; the user accepted that rather than an automatic focus move here. */}
-        <ActionMenu label={t("queue.actions")} items={items} disabled={sending} popoverOwner={popoverOwner} />
+        <ActionMenu label={t("queue.actions")} items={items} popoverOwner={popoverOwner} />
       </div>
     </div>
   );
