@@ -1267,7 +1267,22 @@ mod tests {
                 "{independent}"
             );
             assert!(under.contains(&format!("`{}` starts a session here", tool("open_session"))));
-            assert!(under.contains(&format!("`{}` pushes a page", tool("show_page"))));
+            let show = format!("- `{}`", tool("show_page"));
+            let ask = format!("- `{}`", tool("ask_questions"));
+            for text in [&under, &independent] {
+                assert!(
+                    text.lines().any(|line| line.starts_with(&show)
+                        && line.contains("read-only")
+                        && line.contains("no reply is needed")),
+                    "{text}"
+                );
+                assert!(
+                    text.lines().any(|line| line.starts_with(&ask)
+                        && line.contains("feedback, decisions and values")
+                        && line.contains("Questions card")),
+                    "{text}"
+                );
+            }
             assert!(!under.contains(&format!("`{}` ends and archives you", tool("archive_self"))));
             assert!(independent.contains("You answer directly to the user in this terminal"));
             assert!(
