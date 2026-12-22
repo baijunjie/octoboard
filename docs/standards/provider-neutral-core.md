@@ -53,6 +53,8 @@ file goes is in the structure docs (`docs/structure/daemon.md` and `docs/structu
 - **A provider setting that decides what sessions may do without asking is `shown_to_agents: false`, and `confirm: true`
   where a choice lets sessions run every action without asking.** Its heading copy
   `provider.<id>.setting.<setting>.heading` lands in the same change: Settings silently leaves out a setting with none.
+- **A provider setting that says which model something runs on names a family or tier, never a version**; the newest
+  one the account offers is chosen at run time. Why: a new release then needs no change of code.
 
 ## UI
 
