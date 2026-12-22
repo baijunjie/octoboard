@@ -241,13 +241,14 @@ async fn a_script_runs_in_the_tasks_directory_with_the_runs_variables() {
         &stand_ins.launcher(),
     )
     .await;
-    let project_dir = crate::hostfs::canonical(project_dir).unwrap();
     let lines: Vec<String> = script_of(&run)
         .stdout_tail
         .lines()
         .map(str::to_string)
         .collect();
-    assert_eq!(lines[0], project_dir.to_string_lossy());
+    // `pwd` names the directory without links; the variable holds the project's path as it is kept.
+    let resolved = crate::hostfs::canonical(&project_dir).unwrap();
+    assert_eq!(lines[0], resolved.to_string_lossy());
     assert_eq!(&lines[1..3], ["p", "run_now"]);
     assert_eq!(&lines[4..], ["1", project_dir.to_str().unwrap()]);
 }
