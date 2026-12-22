@@ -9,8 +9,8 @@ import type { ProjectSourceInfo } from "../../protocol";
 import { press } from "../../components/alerts/detailsTestSupport";
 import { FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
-import { change, changeViewFixture, mountRows } from "../browserTestSupport";
-import { changeItem } from "./changes";
+import { change, changeViewFixture, committedChange, mountRows } from "../browserTestSupport";
+import { changeItem, commitItems } from "./changes";
 import { GitView, type ChangesViewProps } from "./GitView";
 import { fakeTimers } from "../../test/clock";
 
@@ -619,15 +619,55 @@ it.each(["together", "loading", "failed"] as const)("keeps the commit grouping c
   if (state !== "together") expect(container.querySelector<HTMLButtonElement>('button[aria-label="Expand all commits"]')?.disabled).toBe(true);
   const tree = container.querySelector<HTMLElement>("[role=treegrid]")!;
   act(() => tree.focus());
-  act(() => tree.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
-  expect(document.activeElement).toBe(committedHeading(container));
-  act(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
+  const arrow = (key: string) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  const heading = committedHeading(container);
+  const mark = heading.closest("[role=row]")!.querySelector<HTMLButtonElement>("[data-status-mark]");
+  expect(mark !== null).toBe(state === "failed");
+  arrow("ArrowDown");
+  expect(document.activeElement).toBe(heading);
+  if (state === "failed") {
+    arrow("ArrowRight");
+    expect(document.activeElement).toBe(mark);
+  }
+  arrow("ArrowRight");
   expect(document.activeElement).toBe(toggle);
+  arrow("ArrowLeft");
+  expect(document.activeElement).toBe(mark ?? heading);
+  if (state === "failed") {
+    arrow("ArrowLeft");
+    expect(document.activeElement).toBe(heading);
+  }
   act(() => toggle.click());
-  expect(onChange).toHaveBeenCalledWith(state === "together");
-  if (state === "failed") expect(committedHeading(container).closest("[role=row]")?.querySelector("[data-status-mark]")).not.toBeNull();
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(state === "together");
 });
 
+it.each([
+  { layout: "flat", count: 2, filter: "", expected: "Committed2 (2+)" },
+  { layout: "tree", count: 2, filter: "", expected: "Committed2 (2+)" },
+  { layout: "flat", count: 3, filter: "", expected: "Committed2 (2)" },
+  { layout: "tree", count: 2, filter: ".ts", expected: "Committed2 (2)" },
+] as const)("places the warning after $expected and before the commit controls in $layout with limit $count and filter '$filter'", ({ layout, count, filter, expected }) => {
+  const items = commitItems([
+    { commit: "3333333333", parent: "2222222222", subject: "Rework the parser", changes: [committedChange("src/parse.ts")] },
+    { commit: "2222222222", parent: "1111111111", subject: "Add the lexer", changes: [committedChange("src/lex.ts")] },
+  ]);
+  const { container } = mountPartFailure({
+    uncommitted: { state: "notCheckedOut", branch: "feature" },
+    items,
+    committed: {
+      state: "compare", branch: "feature", base: "main", baseKind: "local",
+      comparison: { state: "loaded", left: { branch: "main", commit: "c1" }, right: { branch: "feature", commit: "c2" }, base: "c1", items: [], complete: true, receivedAt: 0 },
+      commits: { state: "loaded", base: "c1", tip: "c2", items, count, complete: true, commitsComplete: false },
+    },
+    changeView: changeViewFixture({ layout, filter, byCommit: { value: true, onChange: () => {} } }),
+  });
+  const heading = committedHeading(container);
+  expect(heading.textContent).toBe(expected);
+  const row = heading.closest("[role=row]")!;
+  expect([...row.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    expected, "Committed changes are cut short", "Collapse all commits", "Show commits together",
+  ]);
+});
 
 /** The Changes view with `branch` shown (or none) and the branch list as given, mounted with a clipboard to copy to. */
 function mountBranchCopy(branch: string | undefined, branches: ChangesViewProps["branches"], clipboard: { writeText: (text: string) => Promise<void> }) {
