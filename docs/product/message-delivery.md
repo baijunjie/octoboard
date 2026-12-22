@@ -198,6 +198,12 @@ relaunching a session does not preserve messages held only in its running proces
    mid-turn included (see "A message written but not sent" below). The path stays readable text, unless it contains a
    space, which the backticks then split; a path line inside a fenced code block is wrapped as well. A path followed by
    punctuation or already in backticks is not touched. Codex and Grok Build have not been measured for this.
+5. For a Codex session only, and only where the message goes in through the terminal: a message whose last word begins
+   with `$` or `@` (`$name`, `see @notes.txt`) is written with a space after it. Codex opens its list of skills or files
+   for such a word, and the Enter written after the message would pick an entry of that list and leave the message
+   unsent. Codex removes the space as it sends the message, so the model and the conversation have the text as written.
+   A slash command sent as a command (`/plan use $name`) gets the space for the same reason, though not the guard of
+   step 3.
 
 This holds for everything Octoboard writes into a running session — an instruction, a report, information shared by
 another session, the answers to a question set, the instruction `resume_session` hands over, the prompt to continue

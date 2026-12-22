@@ -31,6 +31,17 @@ impl ScreenReader for CodexScreen {
         typed.trim() == reported
     }
 
+    /// A space where the last word begins with `$` or `@`: Codex 0.175.0 opens its list of skills or
+    /// files for such a word, and an Enter picks from it. A space in the paste keeps the list closed,
+    /// and Codex takes it off the prompt (under "A message that ends in a name Codex completes" in
+    /// `docs/agent-cli-reference.md`).
+    fn completion_guard(&self, text: &str) -> &'static str {
+        match text.rsplit(char::is_whitespace).next() {
+            Some(word) if word.starts_with(['$', '@']) => " ",
+            _ => "",
+        }
+    }
+
     /// `[Pasted Content <n> chars]`, as Codex 0.167.1 draws a long paste in its composer (under
     /// "Keys that clear the composer" in `docs/agent-cli-reference.md`).
     fn collapsed_paste(&self, text: &str) -> bool {

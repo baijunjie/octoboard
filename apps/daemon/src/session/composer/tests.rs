@@ -381,6 +381,76 @@ impl crate::session::screen::ScreenReader for SpacedLoneCommand {
 
 static SPACED_LONE_COMMAND: SpacedLoneCommand = SpacedLoneCommand;
 
+/// The test provider's made-up input box, read by a provider that completes a last word beginning
+/// with `$` unless a space follows it.
+struct CompletesLastWord;
+
+impl crate::session::screen::ScreenReader for CompletesLastWord {
+    fn input_box_rows(&self, screen: &str) -> Option<Vec<String>> {
+        TestScreen.input_box_rows(screen)
+    }
+    fn command_completion(&self, screen: &str) -> Option<String> {
+        TestScreen.command_completion(screen)
+    }
+    fn clears_input_box_with_ctrl_u(&self) -> bool {
+        TestScreen.clears_input_box_with_ctrl_u()
+    }
+    fn completion_guard(&self, text: &str) -> &'static str {
+        match text.split(' ').next_back() {
+            Some(word) if word.starts_with('$') => " ",
+            _ => "",
+        }
+    }
+}
+
+static COMPLETES_LAST_WORD: CompletesLastWord = CompletesLastWord;
+
+/// A command whose last argument the provider would complete is pasted with what keeps the list
+/// closed and seen in the box with it, so its one Enter runs it; any other is pasted as it is.
+#[test]
+fn a_command_ending_in_a_word_the_provider_completes_is_pasted_with_its_guard() {
+    let _reader = crate::test_support::test_provider::declaring_screen(&COMPLETES_LAST_WORD);
+    let agent = self::agent("composer-guarded-arg", "yes", "0", "");
+    agent
+        .live
+        .write_command("m", "/plan use $name", false)
+        .unwrap();
+    assert_eq!(
+        agent.logged(),
+        ["PASTE /plan use $name ", "SENT /plan use $name "]
+    );
+    let agent = self::agent("composer-unguarded-arg", "yes", "0", "");
+    agent
+        .live
+        .write_command("m", "/plan $name it", false)
+        .unwrap();
+    assert_eq!(
+        agent.logged(),
+        ["PASTE /plan $name it", "SENT /plan $name it"]
+    );
+}
+
+/// A guarded command that is refused names the command as it was given, and counts the bytes of the
+/// paste as it was written.
+#[test]
+fn a_refused_command_with_a_guard_counts_the_paste_as_written() {
+    let _reader = crate::test_support::test_provider::declaring_screen(&COMPLETES_LAST_WORD);
+    let agent = agent("composer-guarded-refused", "yes", "0", "planner");
+    let failure = agent
+        .live
+        .write_command("m", "/plan $name", false)
+        .unwrap_err();
+    let refused = failure
+        .error
+        .get_ref()
+        .and_then(|error| error.downcast_ref::<CommandNotRecognised>())
+        .expect("a command not recognised");
+    assert_eq!(refused.command, "/plan $name");
+    let paste = crate::platform::term::encode(&[Input::Paste("/plan $name ".to_string())]).len();
+    assert_eq!(failure.written, paste);
+    assert_eq!(agent.logged(), ["PASTE /plan $name ", "CLEARED"]);
+}
+
 /// [`SpacedLoneCommand`], reading its list as `shown` whatever the screen.
 struct SpacedListReadAs {
     shown: Option<bool>,

@@ -55,6 +55,9 @@ with `ack` once the command is written.
   the provider reads that list closed, which shows the space landed. No list read up before the space leaves the
   command in the box unsent, with no space typed; a list still up after it, or one the provider cannot tell of, leaves
   the command and its space there; either is a command left in the box.
+- **A space after a last argument the agent would complete.** A command for Codex whose last word begins with `$` or `@`
+  (`/plan use $name`) is pasted with a space after it, as a message is (step 5 of "A message is not written verbatim" in
+  `docs/product/message-delivery.md`).
 - **Sent once the box empties.** An agent's own command reports no prompt, so its Enter is confirmed by the input box
   emptying, not by a hook. A command left in the box is a message left in the input box whole, with the
   `message_not_sent` notice and no hold on later messages (see "A message written but not sent" in

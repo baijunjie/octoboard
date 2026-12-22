@@ -1109,6 +1109,31 @@ rest does not fit, each row indented by two columns. The footer takes at most fo
 empty composer the status line takes up to three of them, the last cut with `…`, above the hints row. The captures and what the composer reader
 takes are in `apps/daemon/testdata/codex-composer.md`, section "The status line wrapped".
 
+### A message that ends in a name Codex completes
+
+Measured on 0.175.0 (2026-12-22, macOS, a 40x120 pseudoterminal, a scratch `CODEX_HOME` with two skills, a stand-in
+model server). While the cursor stands at a word that begins with `$` or `@`, Codex opens a list above the composer: its
+skills for `$` (footer `enter insert · esc close`), files for `@`. An Enter then puts the highlighted entry into the
+composer and sends nothing; a further Enter sends it.
+
+- **`$`**: a paste and an Enter in one write are not sent when the text is or ends in a skill's name: `$name`,
+  `say $name`, `$kit:name`, a second line ending in `$name`, and the start of a name (`$na`, which the Enter completes
+  to another text than was written). With the Enter a second after the paste, neither are `$name.`, `$name)`, `$NAME`
+  and a bare `$`. A word that matches no skill (`$HOME`, `$5`) is sent, as is one where the `$` is not first
+  (`a$name`, `($name`), which loads the skill all the same.
+- **`@`**: `see @notes`, `see @notes.txt` and a bare `@` are sent with the Enter in the write of the paste, and not
+  with the Enter a second later, once the files are listed. One that matches no file is sent either way.
+- **`/`** at the end of a text (`look at /status`, a second line `/status`) is sent as text either way.
+- **A long paste** shown as `[Pasted Content <n> chars]` opens no list: one ending in `$name` is sent either way.
+- **A slash command's argument** opens the list too: with the Enter 0.3 s or a second after the paste, neither
+  `/plan use $name`, `/review look at $name`, `/plan see @notes` nor `/review @notes.txt` ran; the Enter turned
+  `@notes.txt` into `notes.txt` in the composer. `/plan costs $HOME` ran. With a space at the end of the paste each ran on
+  one Enter, its argument recorded without the space.
+- **What avoids it**: a space or a line break at the end of the paste, with the Enter in the same write or later. The
+  prompt Codex records does not have it, and a skill named so is loaded. A space typed after the paste in one write
+  with the Enter does not, nor does a zero-width space, nor Esc in one write with the Enter; Esc half a second ahead of
+  the Enter does.
+
 ### Keys that interrupt a turn
 
 Measured on 0.163.0, in a PTY with a real account. One Esc stops a turn: the `Interrupt` hook fires 20–130 ms later, the

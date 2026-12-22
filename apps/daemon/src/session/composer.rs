@@ -380,10 +380,13 @@ impl LiveSession {
         past_grace: bool,
         timing: Timing,
     ) -> Result<(), PartialWrite> {
-        let paste = [Input::Paste(command.to_string())];
+        let guard = crate::adapter::provider(self.agent)
+            .screen()
+            .completion_guard(command);
+        let paste = [Input::Paste(format!("{command}{guard}"))];
         // A command reports no prompt of its own, so none is recorded for it.
         let tail = Tail {
-            then: &|written| self.finish_command(&written, command, past_grace, timing),
+            then: &|written| self.finish_command(&written, command, &paste, past_grace, timing),
             records_prompt: false,
             needs_empty_box: true,
             needs_box_before: false,
@@ -393,11 +396,12 @@ impl LiveSession {
         self.write_message_input_finishing(id, &paste, command, past_grace, Some(&tail))
     }
 
-    /// What follows a command's paste: the look at the completion, and the Enter.
+    /// What follows `paste`, the paste of `command`: the look at the completion, and the Enter.
     fn finish_command(
         &self,
         written: &Written,
         command: &str,
+        paste: &[Input],
         past_grace: bool,
         timing: Timing,
     ) -> Result<(), PartialWrite> {
@@ -407,31 +411,28 @@ impl LiveSession {
             .next()
             .unwrap_or_default();
         let gated = Gated::after(self, written.writes, Some(name));
-        let paste = [Input::Paste(command.to_string())];
+        let pasted = term::encode(paste).len();
         let alone = self.checks_composer && !past_grace;
         let result = paste_apart::submit_checked(
             &gated,
             timing,
-            &paste,
+            paste,
             &[Input::Enter],
             alone,
             !written.stashed,
             |_| match self.other_completion(name) {
-                Some(offered) => Err(self.refuse_command(command, Some(offered), &gated)),
+                Some(offered) => Err(self.refuse_command(command, pasted, Some(offered), &gated)),
                 None if self.offers_no_command(command) => {
-                    Err(self.refuse_command(command, None, &gated))
+                    Err(self.refuse_command(command, pasted, None, &gated))
                 }
-                None => self.space_after_lone_command(
-                    &gated,
-                    command,
-                    timing,
-                    term::encode(&paste).len(),
-                ),
+                None => self.space_after_lone_command(&gated, command, timing, pasted),
             },
         );
         // A popup that came up after the look refused the Enter itself.
         match (result, gated.late.take()) {
-            (Err(_), Some(offered)) => Err(self.refuse_command(command, Some(offered), &gated)),
+            (Err(_), Some(offered)) => {
+                Err(self.refuse_command(command, pasted, Some(offered), &gated))
+            }
             (result, _) => result,
         }
     }
@@ -502,11 +503,12 @@ impl LiveSession {
                 .list_offers_no_command(&self.screen_text_undimmed())
     }
 
-    /// Refuses the command `command`, with the box cleared, because `offered` would run in its
-    /// place, or, with none, because the agent has no such command.
+    /// Refuses the command `command`, whose paste was `written` bytes, with the box cleared, because
+    /// `offered` would run in its place, or, with none, because the agent has no such command.
     fn refuse_command(
         &self,
         command: &str,
+        written: usize,
         offered: Option<String>,
         gated: &Gated<'_>,
     ) -> PartialWrite {
@@ -558,7 +560,6 @@ impl LiveSession {
                 "{why}; it was not sent, but the command could not be cleared from its input box"
             )
         };
-        let written = term::encode(&[Input::Paste(command.to_string())]).len();
         let command = command.to_string();
         let cleared = cleared == Cleared::Empty;
         let error = match offered {

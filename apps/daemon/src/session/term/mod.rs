@@ -1315,10 +1315,11 @@ pub fn images_first(pieces: &[Piece]) -> Vec<Piece> {
 }
 
 /// The pastes a message with images is written into the terminal as, in order, each text framed
-/// as [`frame_message`] frames a message (the leading-slash guard only for the first text), each
-/// image its path pasted alone: in place where the session's provider keeps an image where it was
-/// pasted ([`crate::session::screen::ScreenReader::keeps_pasted_images_in_place`]), else the
-/// images first, then the text.
+/// as [`frame_message`] frames a message (the leading-slash guard only for the first text, the
+/// completion guard only for one that ends the message), each image its path pasted alone: in
+/// place where the session's provider keeps an image where it was pasted
+/// ([`crate::session::screen::ScreenReader::keeps_pasted_images_in_place`]), else the images
+/// first, then the text.
 pub(crate) fn terminal_pieces(agent: AgentId, pieces: &[Piece]) -> Vec<Piece> {
     let screen = crate::adapter::provider(agent).screen();
     let pieces = shaped_pieces(pieces, |text| text.to_string());
@@ -1328,12 +1329,14 @@ pub(crate) fn terminal_pieces(agent: AgentId, pieces: &[Piece]) -> Vec<Piece> {
         images_first(&pieces)
     };
     let mut first = true;
+    let last = pieces.len().saturating_sub(1);
     pieces
         .into_iter()
-        .map(|piece| match piece {
+        .enumerate()
+        .map(|(at, piece)| match piece {
             Piece::Text(text) => {
                 let leads = std::mem::replace(&mut first, false);
-                Piece::Text(frame_text(agent, &text, leads))
+                Piece::Text(frame_text(agent, &text, leads, at == last))
             }
             image => image,
         })
@@ -1421,35 +1424,31 @@ fn kept_for_next_daemon() -> PartialWrite {
 /// `LiveSession` and a PTY, which is why it is not tested directly.
 pub(crate) fn frame_message(agent: AgentId, text: &str) -> [Input; 2] {
     [
-        Input::Paste(frame_text(agent, &stripped(text), true)),
+        Input::Paste(frame_text(agent, &stripped(text), true, true)),
         Input::Enter,
     ]
 }
 
 /// `text`, already stripped, as [`frame_message`] pastes it: its leading slash guarded as the
-/// provider says where it `leads` the message, and its image paths guarded where the provider
-/// needs that.
-fn frame_text(agent: AgentId, text: &str, leads: bool) -> String {
-    let text = if leads {
-        guarded(
-            text,
-            crate::adapter::provider(agent)
-                .screen()
-                .leading_slash_guard(),
-        )
+/// provider says where it `leads` the message, its image paths guarded where the provider needs
+/// that, and what keeps the provider's own completion list closed put after it where it `ends` the
+/// message.
+fn frame_text(agent: AgentId, text: &str, leads: bool, ends: bool) -> String {
+    let screen = crate::adapter::provider(agent).screen();
+    let mut framed = if leads {
+        guarded(text, screen.leading_slash_guard())
     } else {
         text.to_string()
     };
     // An agent that reads a pasted piece ending in an image extension as an image loses the Enter
     // that follows (see `image_path`).
-    if crate::adapter::provider(agent)
-        .screen()
-        .pasted_image_path_loses_enter()
-    {
-        image_path::guard_image_paths(&text)
-    } else {
-        text
+    if screen.pasted_image_path_loses_enter() {
+        framed = image_path::guard_image_paths(&framed);
     }
+    if ends {
+        framed.push_str(screen.completion_guard(text));
+    }
+    framed
 }
 
 /// A message as the agent should read it: control and invisible characters stripped, then a
@@ -1991,6 +1990,59 @@ mod tests {
             String::from_utf8(frame_message(AgentId::GROK, "see /session-info")).unwrap(),
             "\x1b[200~see /session-info\x1b[201~\r"
         );
+    }
+
+    /// A message whose last word Codex would complete ends in a space, which Codex takes off again:
+    /// what it reports is still the message as pasted. No other word and no other provider gets one.
+    #[test]
+    fn a_message_ending_in_a_name_codex_completes_ends_in_a_space() {
+        let pasted = |agent, text: &str| {
+            let [Input::Paste(pasted), Input::Enter] = super::frame_message(agent, text) else {
+                panic!("a message is a paste and an Enter");
+            };
+            pasted
+        };
+        for text in [
+            "$name",
+            "say $name",
+            "$kit:name",
+            "line one\nthen $name",
+            "costs $HOME",
+            "it is $5",
+            "see @notes.txt",
+        ] {
+            assert_eq!(pasted(AgentId::CODEX, text), format!("{text} "));
+            assert_eq!(pasted(AgentId::CLAUDE, text), text);
+            let screen = crate::adapter::provider(AgentId::CODEX).screen();
+            assert!(screen.same_as_submitted(&pasted(AgentId::CODEX, text), text));
+        }
+        for text in [
+            "plain text",
+            "$name does it",
+            "$name ",
+            "$name\n",
+            "look at /status",
+            "a$name",
+            "(@name",
+            "",
+        ] {
+            assert_eq!(pasted(AgentId::CODEX, text), text, "{text:?}");
+        }
+    }
+
+    /// The images of a Codex message go in first, so its text is what the Enter follows, wherever
+    /// the images stood.
+    #[test]
+    fn the_text_of_a_codex_message_with_images_ends_in_the_space_too() {
+        for pieces in [
+            [image("/a.png"), text("use $name")],
+            [text("use $name"), image("/a.png")],
+        ] {
+            assert_eq!(
+                terminal_pieces(AgentId::CODEX, &pieces),
+                [image("/a.png"), text("use $name ")]
+            );
+        }
     }
 
     #[test]
