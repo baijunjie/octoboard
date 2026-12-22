@@ -8,7 +8,7 @@ import { opencode } from "./opencode";
 import { pi } from "./pi";
 import { qwen } from "./qwen";
 import { testAgent } from "./testAgent";
-import type { ProviderColour, ProviderMark, ProviderMessageName, ProviderPresentation } from "./types";
+import type { ChoiceReference, ProviderColour, ProviderMark, ProviderMessageName, ProviderPresentation, SettingGroup } from "./types";
 
 /** The modules of the providers this build ships. The catalogs' keys and the code records are typed from these. */
 export const BUILT_IN = [claude, codex, grok, antigravity, copilot, opencode, qwen, pi] as const;
@@ -68,6 +68,16 @@ export const PROVIDER_CODES = Object.assign({}, ...MODULES.map((module) => modul
 /** The literals the description of the setting `setting` of provider `id` sets apart as references, by placeholder. */
 export function settingReferences(id: string, setting: string): Readonly<Record<string, string>> {
   return providerPresentation(id)?.settingReferences?.[setting] ?? {};
+}
+
+/** The choices the copy of the setting or group `setting` of provider `id` names, by placeholder. */
+export function settingChoiceReferences(id: string, setting: string): Readonly<Record<string, ChoiceReference>> {
+  return providerPresentation(id)?.settingChoiceReferences?.[setting] ?? {};
+}
+
+/** The groups provider `id` has some of its settings edited in, each with its id. */
+export function settingGroups(id: string): readonly (readonly [string, SettingGroup])[] {
+  return Object.entries(providerPresentation(id)?.settingGroups ?? {});
 }
 
 /** The brand-name placeholders the modules declare (`params`), for the catalog to offer every message. */

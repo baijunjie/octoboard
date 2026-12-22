@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Autocomplete } from "react-aria-components";
 
 import { setPointerModality } from "./focus";
+import { usePrimitiveLabels } from "./labels";
 import { SearchField } from "./TextField";
 
 /** Whether an item's text contains what was typed, ignoring case and the spaces around it: the test a `MenuFilter`
@@ -16,6 +17,13 @@ const MenuFilterContext = createContext(false);
 
 export function useMenuFiltered(): boolean {
   return useContext(MenuFilterContext);
+}
+
+/** What the list a `MenuFilter` narrows is called besides the name its trigger gives it, in place of react-aria's own word,
+ * which it has in fewer languages than the application; `undefined` for an unfiltered list. */
+export function useFilteredListLabel(): string | undefined {
+  const labels = usePrimitiveLabels();
+  return useMenuFiltered() ? labels?.suggestions : undefined;
 }
 
 /** Around what a filtered menu opens that the filter does not narrow (a submenu's content, which reads the context
@@ -53,7 +61,7 @@ export const FILTER_SCROLL_PADDING_CLASS = "scroll-pt-13";
  * confirmed decision. */
 export const FILTERED_ITEM_CLASS = "ui-focused:bg-(--default) ui-focused:hover:bg-(--default)! ui-focused:[box-shadow:none]! not-ui-focused:hover:bg-transparent not-ui-focused:ui-hovered:bg-transparent";
 
-/** react-aria's autocomplete around a `SearchField` and a `MenuList`, for a menu with a field to narrow its items by
+/** react-aria's autocomplete around a `SearchField` and a `MenuList`, or the `ListBox` of a `Select`, for a list with a field to narrow its items by
  * the text they show: the field, the menu's first row, keeps focus while the arrow keys move through the items that
  * remain, and Enter chooses the one that is highlighted (marked by the hover fill). `query` and `onQueryChange` hold
  * the field's text, which the caller resets for each opening; `label` names the field, `clearButton` is the layer

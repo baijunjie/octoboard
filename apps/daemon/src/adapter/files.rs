@@ -3,12 +3,14 @@
 //! (`crate::hostfs::read_regular_text`, re-exported here); and whether a file a package names as its
 //! program holds one (`holds_a_program`).
 
+use std::ffi::OsString;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 use crate::browse::live;
 pub(super) use crate::hostfs::read_regular_text;
+use crate::platform::names::{names_local_volume, reaches_network_or_device};
 use crate::wire_path::RelPath;
 
 /// The most bytes read from a small configuration file (a JSON settings file, a TOML config).
@@ -77,9 +79,91 @@ pub(super) fn is_agent_config_dir(dir: &Path, config_dir: &Path) -> bool {
     key(&crate::hostfs::lexically_normalise(dir)) == key(&resolved)
 }
 
+/// The directory a session's project keeps its files in, which no link of theirs is followed out of:
+/// the last of [`project_dirs`], the repository root, or `project` (canonical) itself outside a
+/// repository.
+pub(super) fn project_root(project: &Path) -> &Path {
+    project_dirs(project).last().copied().unwrap_or(project)
+}
+
+/// How many links lead to one path at most, as the host counts them.
+const LINK_LIMIT: usize = 40;
+
+/// Whether `path` lies in the directory `root` (canonical) once every link on the way is followed.
+/// Told from what the links say, one at a time, so that nothing outside is opened to find out and no
+/// other machine is asked, which a link or a path to a network share would do. Refused though they end
+/// inside: a relative link that leaves the root and comes back, and a link through another spelling of
+/// a root that lies in an automounted tree.
+pub(super) fn stays_inside(path: &Path, root: &Path) -> bool {
+    let parts = |path: &Path| -> Vec<OsString> {
+        let parts = path.components().rev();
+        parts.map(|part| part.as_os_str().to_owned()).collect()
+    };
+    let Ok(below) = path.strip_prefix(root) else {
+        return false;
+    };
+    let mut left = parts(below);
+    let mut at = root.to_path_buf();
+    let mut links = 0;
+    while let Some(part) = left.pop() {
+        if part == "." {
+            continue;
+        }
+        if part == ".." {
+            if at == root || !at.pop() {
+                return false;
+            }
+            continue;
+        }
+        let next = at.join(&part);
+        if !std::fs::symlink_metadata(&next).is_ok_and(|meta| meta.is_symlink()) {
+            at = next;
+            continue;
+        }
+        links += 1;
+        let Ok(target) = std::fs::read_link(&next) else {
+            return false;
+        };
+        if links > LINK_LIMIT {
+            return false;
+        }
+        if !target.has_root() && !matches!(target.components().next(), Some(Component::Prefix(_))) {
+            left.extend(parts(&target));
+            continue;
+        }
+        // A `..` in it is left to the walk, as it may follow a link.
+        let below = match target.strip_prefix(root) {
+            Ok(below) => below.to_path_buf(),
+            // Another spelling of the root, on this machine.
+            Err(_) if !reaches_out(&target) => {
+                let real = crate::hostfs::canonical(&target).unwrap_or(target);
+                match real.strip_prefix(root) {
+                    Ok(below) => below.to_path_buf(),
+                    Err(_) => return false,
+                }
+            }
+            Err(_) => return false,
+        };
+        at = root.to_path_buf();
+        left.extend(parts(&below));
+    }
+    true
+}
+
+/// Whether resolving `path` would ask another machine or a device, itself or through a link on the way.
+fn reaches_out(path: &Path) -> bool {
+    crate::hostfs::links::leads_into(
+        path,
+        &|prefix, _| reaches_network_or_device(prefix),
+        &names_local_volume,
+    )
+}
+
 /// The text of a configuration file in the project's tree, read within `limit` bytes. Inside
-/// `project` (canonical) it goes through `browse::live`, which refuses a link out of the project, a
-/// FIFO and the like; anywhere else (a directory above the project) as `read_regular_text` does.
+/// `project` (canonical) a link out of the project is refused before anything it leads to is looked at
+/// ([`stays_inside`]), and `browse::live` refuses a FIFO and the like; anywhere else (a directory above
+/// the project) as `read_regular_text` does. A file that is not there is `NotFound`, whether its own
+/// name is missing or what it links to is.
 pub(super) fn read_bounded_text(
     path: &Path,
     project: &Path,
@@ -90,8 +174,11 @@ pub(super) fn read_bounded_text(
     let Some(rel) = RelPath::below(project, path) else {
         return read_regular_text(path, limit);
     };
+    if !stays_inside(path, project) {
+        return Err(Error::other("a link leads out of the project"));
+    }
     // Absent is told from the metadata, since `live` reports it only as a failure.
-    std::fs::symlink_metadata(path)?;
+    std::fs::metadata(path)?;
     let bytes = live::read_file(project, &rel, limit, &AtomicBool::new(false))
         .map_err(|err| Error::other(err.to_string()))?
         .bytes;
@@ -138,9 +225,91 @@ mod tests {
         );
         assert_eq!(read_text_of_owner(&plain, None, 100).unwrap(), "plain");
         assert!(read_text_of_owner(&link, Some(&project), 100).is_err());
+        let broken = project.join("broken.txt");
+        std::os::unix::fs::symlink("gone.txt", &broken).unwrap();
+        for owner in [Some(project.as_path()), None] {
+            let err = read_text_of_owner(&broken, owner, 100).unwrap_err();
+            assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
+        }
         assert_eq!(read_text_of_owner(&link, None, 100).unwrap(), "outside");
         assert!(read_text_of_owner(&plain, Some(&project), 2).is_err());
         assert!(read_text_of_owner(&plain, None, 2).is_err());
+    }
+
+    /// A path stays inside a directory where every link on the way to it does, whatever the links are
+    /// written as; one that climbs out, leads out or goes round in a circle does not.
+    #[cfg(unix)]
+    #[test]
+    fn a_path_stays_inside_only_where_its_links_do() {
+        use std::os::unix::fs::symlink;
+        let scratch = crate::test_support::ScratchDir::new("stays-inside");
+        let base = canonical_project(&scratch);
+        let root = base.join("root");
+        std::fs::create_dir_all(root.join("a/b")).unwrap();
+        std::fs::create_dir_all(base.join("out/deep")).unwrap();
+        std::fs::write(base.join("out/deep/f"), "x").unwrap();
+        symlink("../a/b", root.join("a/rel")).unwrap();
+        symlink(root.join("a"), root.join("abs")).unwrap();
+        symlink(scratch.join("root/a"), root.join("spelt")).unwrap();
+        symlink("../out", root.join("up")).unwrap();
+        symlink("up/deep", root.join("through")).unwrap();
+        symlink(base.join("out"), root.join("away")).unwrap();
+        symlink("round", root.join("round")).unwrap();
+        // By the letter `lnk/../sec` is `sec`, but the `..` starts from where `lnk` leads.
+        symlink("../out/deep", root.join("lnk")).unwrap();
+        std::fs::write(root.join("sec"), "x").unwrap();
+        std::fs::write(base.join("out/sec"), "x").unwrap();
+        symlink(root.join("lnk/../sec"), root.join("dotted")).unwrap();
+        symlink(root.join("a/b/../new"), root.join("dots")).unwrap();
+        for inside in [
+            "a/b",
+            "a/rel/new",
+            "abs/b",
+            "spelt/b",
+            "missing",
+            "a/../a",
+            "dots",
+        ] {
+            assert!(stays_inside(&root.join(inside), &root), "{inside}");
+        }
+        for outside in [
+            "up",
+            "up/f",
+            "through",
+            "away/deep/f",
+            "round",
+            "dotted",
+            "../out",
+            "a/../../root",
+        ] {
+            assert!(!stays_inside(&root.join(outside), &root), "{outside}");
+        }
+        assert!(!stays_inside(&base.join("out"), &root));
+
+        // Told before the host is asked to resolve them, which would mount what they name.
+        symlink("/net/host/share", base.join("remote")).unwrap();
+        symlink(base.join("remote/deep"), base.join("chain")).unwrap();
+        assert!(reaches_out(Path::new("/net/host/share")));
+        assert!(reaches_out(&base.join("chain")));
+        assert!(!reaches_out(&root.join("abs/b")));
+        symlink(base.join("chain"), root.join("mounted")).unwrap();
+        assert!(!stays_inside(&root.join("mounted"), &root));
+    }
+
+    /// A drive's path is this machine's however it is written; a share's is another's.
+    #[cfg(windows)]
+    #[test]
+    fn a_verbatim_drive_path_reaches_no_other_machine() {
+        for local in [r"C:\a\b", r"\\?\C:\a\b"] {
+            assert!(!reaches_out(Path::new(local)), "{local}");
+        }
+        for remote in [
+            r"\\server\share\a",
+            r"\\?\UNC\server\share\a",
+            r"\\.\pipe\x",
+        ] {
+            assert!(reaches_out(Path::new(remote)), "{remote}");
+        }
     }
 
     /// The configuration directory is often spelt through a link above it (a temporary directory

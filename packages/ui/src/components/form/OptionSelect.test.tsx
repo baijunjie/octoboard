@@ -9,11 +9,14 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { Tooltip, partSelector } from "../../primitives";
 
 import { currentLanguage, setLanguage } from "../../i18n/language";
+import { LanguageProvider } from "../../i18n/react";
 import { fakeTimers, runOutTimers } from "../../test/clock";
+import { optionElements, type, typeInto } from "../../test/dom";
 
 import { enter, leave, mountForTooltip, openTooltip, tooltipsCooledDown } from "../hint/tooltipTestSupport";
 import { expectIndependentMarquees, stubMarquee } from "../motion/marqueeTestSupport";
 
+import { Dialog } from "../dialog/Dialog";
 import { OptionSelect } from "./OptionSelect";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -379,6 +382,108 @@ it("shows a held value outside the choices and keeps the beside label associated
   expect(options.map((option) => option.textContent)).toEqual(["main"]);
   await act(async () => options[0]!.click());
   expect(changed).toHaveBeenCalledExactlyOnceWith("main");
+});
+
+it("narrows a searchable list and its groups by the whole name, which the trigger shows", async () => {
+  onTestFinished(() => setLanguage("en"));
+  const changed = vi.fn();
+  const { root, container } = componentRoot();
+  const family = (provider: string, name: string) => ({ value: `${provider}/${name}`, label: name, fullLabel: `${provider}/${name}`, labelDir: "ltr" as const });
+  const select = (
+    <OptionSelect
+      label="Family"
+      value="acme/tall"
+      onChange={changed}
+      search={{ label: "Search families", emptyMessage: "No families" }}
+      options={[{ value: "same", label: "Same" }]}
+      groups={[
+        { label: "acme", labelDir: "ltr", options: [family("acme", "tall"), family("acme", "small")] },
+        { label: "other", options: [family("other", "tall")] },
+      ]}
+    />
+  );
+  // One of the languages react-aria has no words of its own in.
+  act(() => setLanguage("vi"));
+  act(() => root.render(<LanguageProvider>{select}</LanguageProvider>));
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
+  expect(trigger.textContent).toBe("acme/tall");
+  expect(container.querySelector('option[value="acme/tall"]')?.textContent).toBe("acme/tall");
+  await act(async () => trigger.click());
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!;
+  const shown = () => optionElements().map((option) => option.dataset.key);
+  expect(list.getAttribute("aria-label")).toBe("Gợi ý");
+  expect(optionElements().map((option) => option.textContent)).toEqual(["Same", "tall", "small", "tall"]);
+  expect([...list.querySelectorAll('[role="group"]')].map((group) => document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent)).toEqual(["acme", "other"]);
+  const field = document.querySelector<HTMLInputElement>('input[aria-label="Search families"]')!;
+  await act(async () => type(field, "ACME/"));
+  expect(shown()).toEqual(["acme/tall", "acme/small"]);
+  await act(async () => type(field, "nothing"));
+  expect(shown()).toEqual([]);
+  expect(document.body.textContent).toContain("No families");
+  await act(async () => type(field, "other"));
+  await act(async () => optionElements()[0]!.click());
+  expect(changed).toHaveBeenCalledExactlyOnceWith("other/tall");
+});
+
+it("chooses from a searchable list with the keyboard, and in a dialog takes a first Escape to clear the search and a second to close the list", async () => {
+  fakeTimers();
+  const changed = vi.fn();
+  const closed = vi.fn();
+  const { root } = componentRoot();
+  act(() => root.render(
+    <Dialog title="Mapping" onClose={closed} footer={null}>
+      <OptionSelect label="Family" value="tall" onChange={changed} search={{ label: "Search families", emptyMessage: "No families" }} options={[{ value: "tall", label: "Tall" }]} groups={[{ label: "acme", options: [{ value: "small", label: "Small" }, { value: "smaller", label: "Smaller" }] }]} />
+    </Dialog>,
+  ));
+  runOutTimers();
+  const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Search families"]')!;
+  const list = () => document.querySelector('[role="listbox"]');
+  const key = (name: string) => act(async () => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keyup", { key: name, bubbles: true, cancelable: true }));
+  });
+  const openList = async () => {
+    await act(async () => document.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!.click());
+    runOutTimers();
+    expect(document.activeElement).toBe(field());
+  };
+  const search = async (text: string) => {
+    await act(async () => typeInto(field(), text));
+    runOutTimers();
+  };
+
+  await openList();
+  await search("small");
+  await key("ArrowDown");
+  runOutTimers();
+  await key("Enter");
+  runOutTimers();
+  expect(changed).toHaveBeenCalledExactlyOnceWith("smaller");
+  expect(list()).toBeNull();
+
+  await openList();
+  await search("zz");
+  expect(optionElements()).toEqual([]);
+  await key("Escape");
+  runOutTimers();
+  expect(field().value).toBe("");
+  expect(optionElements()).toHaveLength(3);
+  await key("Escape");
+  runOutTimers();
+  expect(list()).toBeNull();
+  expect(closed).not.toHaveBeenCalled();
+});
+
+it.each([["touch", true], ["mouse", false]])("takes no typing in the search field as the list opens after a %s press alone", async (pointerType, readOnly) => {
+  const press = (type: string) => act(() => void window.dispatchEvent(Object.assign(new Event("pointerdown"), { pointerType: type, width: 20, height: 20, pressure: 0.5 })));
+  onTestFinished(() => press("mouse"));
+  fakeTimers();
+  const { root, container } = componentRoot();
+  act(() => root.render(<OptionSelect label="Family" value="a" onChange={() => {}} search={{ label: "Search families", emptyMessage: "No families" }} options={[{ value: "a", label: "A" }]} />));
+  press(pointerType);
+  await act(async () => container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!.click());
+  runOutTimers();
+  expect(document.querySelector<HTMLInputElement>('input[aria-label="Search families"]')!.readOnly).toBe(readOnly);
 });
 
 it("keeps multiline reason options outside the fixed-height virtualized layout", async () => {

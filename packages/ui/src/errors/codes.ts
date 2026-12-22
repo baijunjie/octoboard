@@ -63,6 +63,9 @@ export interface CodeRecord extends MessageFacets {
   detailLabel?: true;
   /** `false` where `detailBlock` is set but the catalog has no `.summary`, so the plain sentence stays. */
   summaryForDetail?: false;
+  /** Its `daemon.<code>.details` hold part of what the plain message says, whatever params it carries:
+   * `daemon.<code>.summary` is the sentence without that part, for a surface that offers the details beside it. */
+  detailsApart?: true;
   /** Has a step of its own: `daemon.<code>.summary` says what happened and `.recovery` that step. */
   recoveryLine?: true;
   /** No `daemon.<code>.summary`: raised only by an action whose alert is titled for what failed, whose summary could
@@ -324,6 +327,8 @@ const CORE_CODES = {
   account_sign_in_unconfirmed: { origin: "daemon", defaultAccountParams: ["account"], nameParams: ["account"] },
   shell_environment_unavailable: { origin: "daemon", variants: { earlier_capture: {}, daemon: {} }, variantOf: (params) => shellEnvironmentUnavailableCause(params.cause) },
   session_git_hooks_unavailable: { origin: "daemon", variants: { git_too_old: {}, user_configuration: {} }, variantOf: (params) => { const cause = sessionGitHooksUnavailableCause(params.cause); return cause === "other" ? undefined : cause; } },
+  items_skipped: { origin: "daemon" },
+  agent_models_unmatched: { origin: "daemon", detailsApart: true, nameParams: ["agents"] },
   launch_failed: { origin: "daemon", unexpected: "shown as the failure its `reason_code` names", nested: "failureAndRemedy", failureNotice: true, alertTitle: true, nameParams: ["title"], variants: { title: { nameParams: ["title"] } } },
   limit_exceeded: { origin: "daemon", recovery: "limit" },
   login_already_running: { origin: "daemon", recovery: "none" },

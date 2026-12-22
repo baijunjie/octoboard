@@ -189,6 +189,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
                     confirm: true,
                 },
             ],
+            default: None,
         },
         // Only a launch flag: it travels, and changes none of the account's files.
         exported: true,
@@ -259,7 +260,7 @@ mod tests {
             panic!("one setting: {}", descriptor.settings.len());
         };
         assert_eq!(setting.id, "approval_mode");
-        let SettingKind::Choice { choices } = &setting.kind else {
+        let SettingKind::Choice { choices, .. } = &setting.kind else {
             panic!("a choice");
         };
         assert_eq!(

@@ -22,7 +22,7 @@ use crate::hostfs::json_paths::{below, moved_below, rewrite_paths, Select};
 /// The entry of a Grok home that holds installed plugins and their registry.
 pub(super) const PLUGINS_DIR: &str = "installed-plugins";
 /// The registry inside [`PLUGINS_DIR`].
-const REGISTRY_FILE: &str = "registry.json";
+pub(super) const REGISTRY_FILE: &str = "registry.json";
 
 /// What a session leaves to do with the user's plugin registry once its process has exited.
 ///

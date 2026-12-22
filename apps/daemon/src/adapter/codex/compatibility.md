@@ -11,7 +11,7 @@ Locate first, then read only what the task needs. Read a rule or instruction fil
 1. Instructions. Read `C/AGENTS.override.md` if it exists, otherwise `C/AGENTS.md`. Then, from the repository root down to each path the task touches, read the `AGENTS.override.md` of each directory if it exists, otherwise its `AGENTS.md`. Skip a file that is already in your context (a project's `AGENTS.md` may already be loaded by {CONSUMER} itself).
 2. Rules. Read the `C/rules/*.rules` files, and the `rules/*.rules` files of the project's `.codex/` directories. Each `prefix_rule(...)` names a command prefix and what Codex does with it: `decision = "forbidden"` is a prohibition, `"prompt"` is a request for confirmation, and `"allow"` changes nothing here. A rule's `match` and `not_match` examples show what it is meant to cover.
 3. Hooks. Read `C/hooks.json`, the `hooks.json` of the project's `.codex/` directories and the `[hooks]` tables of `C/config.toml` and the project's `.codex/config.toml`, where they exist.
-4. Agents. Read the `[agents]` roles in `C/config.toml` and the project's `.codex/config.toml` only when a rule asks for delegation.
+4. {AGENTS}
 5. Documents. Start from the documentation index that the instruction files point to, and read only what the task needs. Where there is no index or no relevant entry, do not walk the documentation directory.
 
 When listing, do not let `.gitignore` filter anything out, and skip caches, logs, session records and build output. Follow symbolic links under `C` and the project's `.codex/`, and read a file linked at a fixed path as it is; with `rg` that means `-L --hidden --no-ignore`. Elsewhere in the project, do not follow links that point outside it.
@@ -24,7 +24,7 @@ Keep the intent of the Codex configuration and carry it out with the equivalent 
 - Agreement in the conversation does not lift a deny or a blocking hook. Stop, say which one stopped you, and ask the user to change the configuration or do it themselves.
 - A hook that blocks, by exiting with a failure or by returning a decision to stop, is a restriction like a deny and applies by intent. A hook's intent is often in the script it runs: when a command points to a script, read it (following links) to see what it blocks and does. Report any blocking hook you cannot understand.
 - Other hooks do not fire in {CONSUMER}; carry them out by intent at the moment they would run. For ones that inject context (`SessionStart`, `UserPromptSubmit`, and the like), read what they inject as instructions. For checks and formatters, run the equivalent command on the files you changed. Do not run a hook script that depends on event data from stdin, and do not run one whose purpose you cannot tell.
-- An `[agents]` role maps onto an {CONSUMER} subagent. Delegate to one only when an applicable Codex rule explicitly requires delegation and this environment supports it.
+- {AGENT_USE}
 - Codex's `approval_policy` and `sandbox_mode` are not adopted: this session's own permission mode applies. They must never be used to get around the restrictions above.
 - Do not create migrated copies, modify anything under `.codex/`, or generate project-level {CONSUMER} configuration unless the user asks.
 

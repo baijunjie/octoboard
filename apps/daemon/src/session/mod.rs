@@ -290,6 +290,9 @@ pub struct LiveSession {
     tool_listing_until: Mutex<Option<Instant>>,
     /// The agent's configuration directory this launch runs on, where the launch named one.
     config_dir: Option<std::path::PathBuf>,
+    /// The skills given to this launch that its agent took, where it was asked
+    /// ([`NewSession::given_skills`]).
+    pub given_skills: Vec<crate::protocol::SessionSkill>,
     /// What the provider's hook interpreter keeps for this session from one event to the next
     /// (`crate::hooks::HookSession::carry`); gone with the process.
     pub(crate) hook_carry: crate::hooks::HookCarry,
@@ -345,6 +348,9 @@ pub struct NewSession {
     pub integration: integration::Integration,
     /// The agent's configuration directory the launch runs on (`LaunchSpec::config_dir`).
     pub config_dir: Option<std::path::PathBuf>,
+    /// The skills given to the launch that its agent took, where it was asked
+    /// (`crate::extensions::outcome`).
+    pub given_skills: Vec<crate::protocol::SessionSkill>,
 }
 
 impl LiveSession {
@@ -434,6 +440,7 @@ impl LiveSession {
             title_watch: AtomicBool::new(false),
             tool_listing_until: Mutex::new(None),
             config_dir: session.config_dir,
+            given_skills: session.given_skills,
             hook_carry: crate::hooks::HookCarry::default(),
             integration,
             hooks,

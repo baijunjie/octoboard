@@ -4,7 +4,7 @@ import type { Translate } from "../i18n/catalog";
 import type { ReplyOf } from "../requests";
 import type { Imported } from "../configuration/ImportResult";
 import type { Inspection } from "../configuration/importPlan";
-import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, LoopbackCallback, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuestionSet, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
+import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, LoopbackCallback, ModelProviderFamilies, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuestionSet, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
 import type { FormValues } from "../forms/formModel";
 import type { MessageParams } from "../errors/codedError";
 import type { PathLinkRefusedCause } from "../errors/causes";
@@ -255,6 +255,9 @@ export interface Fixture {
    * configuration names a model, sent with `default_model_source: "best_available"`; the other
    * agents have none. */
   agentModels?: Partial<Record<Agent, { models: AgentModel[]; unavailable?: ModelsUnavailable } | "pending">>;
+  /** What `list_model_families` answers per agent: the families by model provider, a reason there are none, or
+   * `"pending"` for a request that is never answered. An agent not listed gets `SAMPLE_MODEL_FAMILIES`. */
+  modelFamilies?: Partial<Record<Agent, { providers: ModelProviderFamilies[]; unavailable?: ModelsUnavailable } | "pending">>;
   /** A refused session launch, such as a shell environment that could not be read. */
   sessionOpenError?: FixtureError;
   /** What `locate_conversation_to_resume` answers for any ID: where the conversation is held, a daemon

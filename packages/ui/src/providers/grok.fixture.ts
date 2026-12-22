@@ -2,7 +2,8 @@ import type { ProviderInfo } from "../protocol";
 
 /** What the daemon serves for Grok Build (`apps/daemon/src/providers/grok.rs`), for the fixture daemon and the tests.
  * The permission approval is a choice an export carries and no agent reads; Claude and Codex compatibility are switches,
- * off until chosen. */
+ * off until chosen. An agent defined for either runs on the model of whoever starts it until the user maps the kind of
+ * model it names. */
 export const served: ProviderInfo = {
   id: "grok",
   label: "Grok Build",
@@ -26,7 +27,7 @@ export const served: ProviderInfo = {
     message_images: true,
     slash_commands: true,
     skill_mention: null,
-    extensions: { skills: "native", plugin_mcp_servers: "native", plugins: "native" },
+    extensions: { skills: "native", plugin_mcp_servers: "native", plugin_agents: "native", plugin_commands: "native", plugins: "native" },
     overrides_account_mcp_servers: true,
     connector_cwd: false,
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
@@ -39,5 +40,12 @@ export const served: ProviderInfo = {
     { id: "approval_mode", kind: { type: "choice", choices: [{ value: "ask", confirm: false }, { value: "auto", confirm: false }, { value: "always_approve", confirm: true }] }, exported: true, shown_to_agents: false, compatibility_with: null },
     { id: "claude_compatibility", kind: { type: "switch", default: "off" }, exported: true, shown_to_agents: true, compatibility_with: "claude" },
     { id: "codex_compatibility", kind: { type: "switch", default: "off" }, exported: true, shown_to_agents: true, compatibility_with: "codex" },
+    ...["haiku", "sonnet", "opus", "fable", "luna", "terra", "sol", "astra"].map((model) => ({
+      id: `agent_model_${model}`,
+      kind: { type: "choice" as const, choices: ["newest", "fast", "parent"].map((value) => ({ value, confirm: false })), default: "parent" },
+      exported: true,
+      shown_to_agents: false,
+      compatibility_with: null,
+    })),
   ],
 };

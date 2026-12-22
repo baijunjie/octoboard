@@ -6,7 +6,7 @@ import { recoveryParams } from "../components/alerts/ErrorGuidance";
 import { TEST_AGENTS, TEST_PROVIDERS, UNPRESENTED_PROVIDER } from "../test/testProviders";
 import { CATALOGS, CORE_PARAM_NAMES, translatorFor, type MessageKey } from "../i18n/catalog";
 import { GENERIC_MARK } from "./genericMark";
-import { BUILT_IN, providerColour, providerMark, providerPresentation, providerReferences } from "./registry";
+import { BUILT_IN, providerColour, providerMark, providerPresentation, providerReferences, settingGroups } from "./registry";
 import { BUILT_IN_SERVED } from "./servedFixtures";
 
 /** The brand names the modules declare as global placeholders, which no caller passes. */
@@ -99,12 +99,14 @@ describe("the settings the providers declare", () => {
     for (const descriptor of served.settings) {
       const prefix = `provider.${agent}.setting.${descriptor.id}.`;
       const preferred = (name: string, fallback: string) => source[prefix + name] !== undefined ? name : fallback;
+      // A grouped setting is named in its group, whose own copy explains it.
+      const grouped = settingGroups(agent).some(([, { settings }]) => settings.includes(descriptor.id));
       const names = new Set([
-        "heading", "helpLabel", "label", "saveFailedTitle",
-        preferred("helpTiming", "description"),
+        "heading", "saveFailedTitle",
+        ...(grouped ? ["inGroup"] : ["label", "helpLabel", preferred("helpTiming", "description")]),
         ...Object.keys(source).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)),
       ]);
-      if (descriptor.kind.type === "choice") {
+      if (descriptor.kind.type !== "switch") {
         for (const choice of descriptor.kind.choices) {
           names.add(`choice.${choice.value}`);
           if (choice.confirm) {
@@ -125,6 +127,16 @@ describe("the settings the providers declare", () => {
   });
 });
 
+it.each(BUILT_IN_SERVED.map(({ id }) => id))("%s has the copy of each of its groups of settings in every language", (agent) => {
+  for (const [group] of settingGroups(agent)) {
+    for (const [language, messages] of Object.entries(providerPresentation(agent)!.messages) as [string, Record<string, string>][]) {
+      for (const name of ["heading", "explanation", "column.setting", "column.choice", "restoreFailedTitle"]) {
+        expect(messages[`provider.${agent}.setting.${group}.${name}`]?.trim(), `${language} ${group}.${name}`).toBeTruthy();
+      }
+    }
+  }
+});
+
 describe("the placeholders of the settings' messages", () => {
   it.each(TEST_AGENTS)("%s words no placeholder that neither the application nor the setting's references supply", (agent) => {
     const module = providerPresentation(agent)!;
@@ -132,7 +144,7 @@ describe("the placeholders of the settings' messages", () => {
       for (const [key, text] of Object.entries(messages)) {
         const setting = key.match(new RegExp(`^provider\\.${agent}\\.setting\\.([a-z_]+)\\.`))?.[1];
         if (setting === undefined) continue;
-        const supplied = new Set(["agent", ...GLOBAL_PLACEHOLDERS, ...Object.keys(module.settingReferences?.[setting] ?? {})]);
+        const supplied = new Set(["agent", ...GLOBAL_PLACEHOLDERS, ...Object.keys(module.settingReferences?.[setting] ?? {}), ...Object.keys(module.settingChoiceReferences?.[setting] ?? {})]);
         for (const [, name] of text.matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\}/g)) {
           expect(supplied.has(name!), `${language} ${key} uses {${name}}`).toBe(true);
         }

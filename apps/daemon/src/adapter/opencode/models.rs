@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
-use crate::agents::models::{run_catalogue_command, unreadable, Listing, ModelCatalogue};
+use crate::agents::models::{run_catalogue_command, unreadable, Families, Listing, ModelCatalogue};
 use crate::protocol::{AgentId, AgentModel};
 use crate::terminal::plain_text::strip_escapes;
 
@@ -36,6 +36,10 @@ impl ModelCatalogue for OpenCodeCatalogue {
                 Ok(models)
             })
             .map_or_else(Listing::unavailable, Listing::found)
+    }
+
+    fn families(&self, shell_env: &HashMap<String, String>) -> Families {
+        super::families::read(shell_env)
     }
 }
 

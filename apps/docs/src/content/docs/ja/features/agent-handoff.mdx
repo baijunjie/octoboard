@@ -45,12 +45,13 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 別のエージェントの設定を使う
 
-一部のエージェントは別のエージェントの設定も読み込めます。引き継ぎ後も、元のエージェント向けに用意したルールが使えます。<strong>互換性</strong>の設定にはClaude Codeの<strong>Codex との互換性</strong>、Codexの<strong>Claude との互換性</strong>があり、Grok Buildは両方に対応します。OpenCodeはClaude Codeの指示とスキルを使えます。Qwen CodeはClaude Codeの指示ファイルを使えます。Pi、Antigravity CLI、GitHub Copilot CLIは、それぞれ独自のルールで設定を探します。互換性はデフォルトでオフです。
+一部のエージェントは別のエージェントの設定も読み込めます。引き継ぎ後も、元のエージェント向けに用意したルールが使えます。<strong>互換性</strong>の設定にはClaude Codeの<strong>Codex との互換性</strong>、CodexとOpenCodeの<strong>Claude との互換性</strong>があり、Grok Buildは両方に対応します。OpenCodeの互換性は、Claude Codeの指示、スキル、サブエージェントが対象です。Qwen CodeはClaude Codeの指示ファイルを使えます。Pi、Antigravity CLI、GitHub Copilot CLIは、それぞれ独自のルールで設定を探します。互換性はデフォルトでオフです。
 
-- Claude Code、Codex、Grok Buildを互換性オンで起動すると、もう一方のエージェントの指示（<code dir="ltr">CLAUDE.md</code>とルール、または<code dir="ltr">AGENTS.md</code>とルール）、スキル、コマンドまたはカスタムプロンプト、MCPサーバーが渡され、フックや権限にも従うよう指示されます。エージェントはこれらを指示として扱い、{productName}は従い方までは確認しません。Grok Buildの再開時には初回起動時の指示が残るため、追加で読み込むのはMCPサーバーとスキルだけです。
+- Claude Code、Codex、Grok Buildを互換性オンで起動すると、もう一方のエージェントの指示（<code dir="ltr">CLAUDE.md</code>とルール、または<code dir="ltr">AGENTS.md</code>とルール）、スキル、サブエージェント、コマンドまたはカスタムプロンプト、MCPサーバーが渡され、フックや権限にも従うよう指示されます。Claude Codeのスキル、サブエージェント、コマンドはCodex自体が読み込みます。指示、フック、権限はエージェントに文章で伝えられるだけで、{productName}は従い方までは確認しません。サブエージェントのツール制限のうち、移った先のエージェントが強制できないものも同様です。再開したGrok Buildのセッションには、MCPサーバー、スキル、サブエージェントの変更は反映されますが、互換性の指示は初回起動時のままです。
+- 元のエージェントのモデルを指定しているサブエージェントは、移った先の対応するモデル系列で動きます。<strong>エージェントの設定</strong>ダイアログで互換性の切り替えの左にある<strong>編集</strong>から、この対応を確認、変更できます。対応がなければ、起動元のエージェントのモデルで動きます。Grok Buildでは、別のモデルを選ぶまではこれがデフォルトです。
 - {productName}が別のエージェントのファイルに対して行うのは読み取りだけです。起動のたびに読み直すため、変更はセッションの開始、再開、引き継ぎ時に反映されます。
-- {productName}が安全に渡せないサーバーは省かれます。どのサーバーを省いたかは画面に表示されません。Codexのプロジェクト設定は、Codexで信頼済みのフォルダだけで適用されます。
-- Grok Buildは独自にClaude Codeに対応しており、自身の設定で無効にしない限り有効です。互換性の切り替えがオフでもClaude Codeの設定を読み込むことがあります。
+- 読み込めなかったスキル、サブエージェント、コマンドは、セッション内の通知に一覧表示されます。{productName}が安全に渡せないサーバーは省かれます。どのサーバーを省いたかは画面に表示されません。Codexのプロジェクト設定は、Codexで信頼済みのフォルダだけで適用されます。
+- Grok Buildは独自にClaude Codeに対応しており、自身の設定で無効にしない限り有効です。互換性の切り替えがオフでもClaude Codeの設定を読み込むことがあります。Claude Codeのサブエージェントは、その設定で無効にしていても読み込みます。
 
 あるエージェントの全アカウントに適用するには、<strong>設定 › アカウント</strong>を開き、そのエージェントのメニューの<strong>設定</strong>を選び、<strong>エージェントの設定</strong>ダイアログで切り替えを探します。コンソール、プロジェクト、個別のセッションでも値を指定できます。<strong>詳細オプション</strong>に<strong>プロジェクトと同じ</strong>などの選択肢が表示されます。
 

@@ -18,7 +18,7 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use crate::adapter::provider;
-use crate::agents::models::Listing;
+use crate::agents::models::{Families, Listing};
 use crate::protocol::{
     error_code, AgentId, CodedError, DefaultModelSource, Launch, LaunchChange, PerAgent,
 };
@@ -235,6 +235,17 @@ pub async fn agent_listing(
         ..Resolve::new(agent, config_dir)
     };
     Ok(resolve(state, request).await?.listing)
+}
+
+/// The families of models the account of `agent` offers, from the cache or by asking the agent.
+pub async fn model_families(state: &Arc<AppState>, agent: AgentId) -> Result<Families> {
+    let state = state.clone();
+    Ok(tokio::task::spawn_blocking(move || {
+        state
+            .agent_models
+            .families(agent, || crate::agents::models::load_families(agent))
+    })
+    .await?)
 }
 
 /// The model a session resolves to when no setting names one, and where that came from.

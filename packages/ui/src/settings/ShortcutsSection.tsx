@@ -163,7 +163,7 @@ export function ShortcutsSection(): React.ReactElement {
               speak(t("settings.shortcuts.announce.restoredAll"), true);
             }}
           >
-            {t("settings.shortcuts.restoreAll")}
+            {t("common.restoreDefaults")}
           </Button>
         )}
       </div>

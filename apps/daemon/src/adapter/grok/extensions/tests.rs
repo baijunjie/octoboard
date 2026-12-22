@@ -63,7 +63,9 @@ fn skills_and_plugins_are_given_through_the_sessions_home() {
     );
 
     let added = give(&fixture.spec(), &farm, &config);
-    assert_eq!(added, ["tools"]);
+    assert_eq!(added.enabled, ["tools"]);
+    let given: Vec<&str> = added.plugins.iter().map(|plugin| &*plugin.name).collect();
+    assert_eq!(given, ["tools"]);
 
     let document: toml::Table = std::fs::read_to_string(&config).unwrap().parse().unwrap();
     let skills_dir = fixture.scratch.join(SKILLS_DIR);
@@ -99,7 +101,8 @@ fn nothing_to_give_leaves_the_copy_alone() {
     let farm = fixture.scratch.join("farm");
     let config = farm.join("config.toml");
     write(&config, "# the user's\n");
-    assert!(give(&fixture.spec(), &farm, &config).is_empty());
+    let given = give(&fixture.spec(), &farm, &config);
+    assert!(given.enabled.is_empty() && given.plugins.is_empty());
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "# the user's\n");
     assert!(!farm.join(PLUGINS_DIR).exists());
 }

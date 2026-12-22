@@ -1,0 +1,3 @@
+Error: invalid type: string "x", expected a sequence
+in `hooks`
+

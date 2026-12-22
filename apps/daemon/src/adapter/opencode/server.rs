@@ -4,12 +4,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
 use base64::prelude::*;
 use serde_json::{json, Value};
 
+use crate::extensions::outcome::GivenExtensions;
 use crate::platform::shell::ResolvedBinary;
 use crate::platform::term::{Command, PartialWrite};
 use crate::records::rows::RowRecords;
@@ -24,7 +25,7 @@ use crate::terminal::server_host::{
 use super::version::Generation;
 
 const READY: &str = "opencode server listening on http://127.0.0.1:";
-const V2_READY: &str = "server listening on http://127.0.0.1:";
+pub(super) const V2_READY: &str = "server listening on http://127.0.0.1:";
 const V2_PASSWORD: &str = "OPENCODE_PASSWORD";
 const PASSWORD: &str = "OPENCODE_SERVER_PASSWORD";
 const USERNAME: &str = "OPENCODE_SERVER_USERNAME";
@@ -36,6 +37,9 @@ const BOOTSTRAP_TIMEOUT: Duration = Duration::from_secs(45);
 // could create another conversation, so let the original request finish within a longer budget.
 const WINDOWS_BOOTSTRAP_TIMEOUT: Duration = Duration::from_secs(240);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long the session waits, once OpenCode serves its directory, for the agents Octoboard's plugin
+/// gives: they are there within a second, but for the user's own plugins that load slowly.
+const AGENTS_TIMEOUT: Duration = Duration::from_secs(10);
 const EXIT_POLL: Duration = Duration::from_millis(250);
 
 pub(super) struct Attachment {
@@ -49,6 +53,8 @@ pub(super) struct OpenCodeServer {
     pub model: Option<String>,
     pub auto: bool,
     pub attachment: Option<Attachment>,
+    /// The agents Octoboard's plugin gives.
+    pub agents: Option<super::agents::Given>,
 }
 
 impl PrivateServer for OpenCodeServer {
@@ -64,18 +70,7 @@ impl PrivateServer for OpenCodeServer {
         else {
             bail!("the host opened no loopback endpoint");
         };
-        let mut command = Command::new(&binary.program);
-        command.args(&binary.leading_args);
-        command.args(["serve", "--hostname", "127.0.0.1", "--port", "0"]);
-        command.env_clear();
-        for (key, value) in environment {
-            command.env(key, value);
-        }
-        command.env(PASSWORD, &token);
-        if self.generation == Generation::V2 {
-            command.env(V2_PASSWORD, &token);
-        }
-        command.env(USERNAME, USER);
+        let mut command = serve_command(binary, environment, cwd, &token, self.generation);
         command.env(
             "OCTOBOARD_OPENCODE_SERVER",
             if self.auto { "auto" } else { "1" },
@@ -95,7 +90,6 @@ impl PrivateServer for OpenCodeServer {
             config["model"] = json!(model);
             command.env(super::CONFIG_CONTENT_VAR, config.to_string());
         }
-        command.cwd(cwd);
         let ready = match self.generation {
             Generation::V1 => READY,
             Generation::V2 => V2_READY,
@@ -121,6 +115,21 @@ impl PrivateServer for OpenCodeServer {
             } else {
                 BOOTSTRAP_TIMEOUT
             };
+        // A conversation started before OpenCode has the agents is without them in its first turn.
+        let given = self.agents.as_ref().map(|agents| {
+            // The first request for the directory has OpenCode load its plugins.
+            let (path, query) = match self.generation {
+                Generation::V1 => ("/agent", Vec::new()),
+                Generation::V2 => (
+                    "/api/agent",
+                    vec![("location[directory]", super::path_text(cwd))],
+                ),
+            };
+            if let Err(err) = transport.get(path, &query, bootstrap_timeout) {
+                tracing::warn!(%launch_id, err = format!("{err:#}"), "OpenCode did not list its agents");
+            }
+            agents.outcome(Instant::now() + AGENTS_TIMEOUT, || transport.server.exited())
+        });
         let session = match &self.resume {
             Some(id) => {
                 anyhow::ensure!(
@@ -219,7 +228,12 @@ impl PrivateServer for OpenCodeServer {
             args,
             env,
             transport: Arc::new(transport),
+            given,
         })
+    }
+
+    fn learned(&self) -> Option<GivenExtensions> {
+        self.agents.as_ref()?.learned()
     }
 
     #[cfg(test)]
@@ -228,7 +242,31 @@ impl PrivateServer for OpenCodeServer {
     }
 }
 
-struct OpenCodeTransport {
+/// The command that serves OpenCode in `cwd` on a loopback port of its choice, guarded by `token`.
+pub(super) fn serve_command(
+    binary: &ResolvedBinary,
+    environment: &HashMap<String, String>,
+    cwd: &Path,
+    token: &str,
+    generation: Generation,
+) -> Command {
+    let mut command = Command::new(&binary.program);
+    command.args(&binary.leading_args);
+    command.args(["serve", "--hostname", "127.0.0.1", "--port", "0"]);
+    command.env_clear();
+    for (key, value) in environment {
+        command.env(key, value);
+    }
+    command.env(PASSWORD, token);
+    if generation == Generation::V2 {
+        command.env(V2_PASSWORD, token);
+    }
+    command.env(USERNAME, USER);
+    command.cwd(cwd);
+    command
+}
+
+pub(super) struct OpenCodeTransport {
     generation: Generation,
     url: String,
     route: Option<PathBuf>,
@@ -239,7 +277,33 @@ struct OpenCodeTransport {
 }
 
 impl OpenCodeTransport {
-    fn new(
+    /// What the server answers a `GET` of `path` with, held to `timeout` with its body; an answer
+    /// that is no success is an error.
+    pub(super) fn get(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
+        timeout: Duration,
+    ) -> Result<ureq::http::Response<ureq::Body>> {
+        let response = self
+            .http
+            .get(format!("{}{path}", self.url))
+            .query_pairs(query.iter().map(|(key, value)| (*key, value.as_str())))
+            .config()
+            .timeout_global(Some(timeout))
+            .build()
+            .header("Authorization", &self.auth)
+            .call()
+            .with_context(|| format!("OpenCode did not answer {path}"))?;
+        anyhow::ensure!(
+            response.status().is_success(),
+            "OpenCode refused {path} (HTTP {})",
+            response.status().as_u16()
+        );
+        Ok(response)
+    }
+
+    pub(super) fn new(
         generation: Generation,
         port: u16,
         token: &str,

@@ -294,6 +294,13 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         account: Option<String>,
     },
+    /// The families of models the account of `agent` offers, for its `model_family` settings,
+    /// answered with `model_families`. Reading them can take seconds and may run the agent's CLI,
+    /// so a client asks when it shows such a setting's choices. As for `list_agent_models`,
+    /// what goes wrong is an empty answer with a reason.
+    ListModelFamilies {
+        agent: AgentId,
+    },
     /// Where the conversation `agent_session_id` (an id the agent wrote, as `open_session`'s
     /// `resume_agent_session_id`) is held, for the new-session dialog of the project `project`,
     /// answered with `conversation_located`. A session that records it comes first, whatever its
@@ -2496,6 +2503,7 @@ impl RequestBody {
             | Self::DetectDirectoryAgent { .. }
             | Self::ProbeGitRemote { .. }
             | Self::ListAgentModels { .. }
+            | Self::ListModelFamilies { .. }
             | Self::LocateConversationToResume { .. }
             | Self::ExportConfiguration { .. }
             | Self::InspectConfiguration { .. }

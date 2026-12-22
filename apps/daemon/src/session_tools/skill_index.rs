@@ -1,6 +1,7 @@
 //! The skill index: the fallback through which a session whose agent takes no skill directories
 //! per launch (`ExtensionDelivery::Fallback` in `Capabilities::extensions`) is given the skills of
-//! the extension library its assignment rules resolve. The role description lists each skill's
+//! the extension library its assignment rules resolve; a provider that takes skills natively uses it
+//! too for a launch whose agent has no way in for them. The role description lists each skill's
 //! name, description and the path of its `SKILL.md`, between tags of its own, and tells the agent to
 //! read the file when the skill fits the task; the agent reads nothing else of a skill until then.
 //! Like the memory index, it is a launch snapshot within a size limit, and a closing tag in what a
@@ -20,15 +21,20 @@ pub(super) const SKILL_INDEX_LIMIT: usize = 4 * 1024;
 /// The most characters of a skill's description the index gives.
 const DESCRIPTION_CHARS: usize = 300;
 
-/// The section on the skills a session is given, `None` for none.
+/// The section on the skills a session is given, `None` for none. A skill its file leaves to the user
+/// alone is not in it, as only the model reads it.
 pub(super) fn skill_section(skills: &[LaunchSkill]) -> Option<String> {
+    let skills: Vec<&LaunchSkill> = skills
+        .iter()
+        .filter(|skill| !crate::adapter::is_user_only(skill))
+        .collect();
     if skills.is_empty() {
         return None;
     }
     let close_tag = format!("</{TAG}>");
     let mut index = String::new();
     let mut listed = 0;
-    for skill in skills {
+    for skill in &skills {
         let description = skill
             .description
             .as_deref()
@@ -117,6 +123,23 @@ mod tests {
         );
         assert!(text.contains("read its `SKILL.md` first"), "{text}");
         assert!(text.ends_with("</skills>"), "{text}");
+    }
+
+    /// A skill only the user is to invoke is not told of, and is not counted as left out.
+    #[test]
+    fn the_index_leaves_out_what_only_the_user_invokes() {
+        let scratch = crate::test_support::ScratchDir::new("skill-index-user-only");
+        let own = LaunchSkill {
+            dir: scratch.to_path_buf(),
+            ..skill("own", None)
+        };
+        let front = "---\nname: own\ndisable-model-invocation: true\n---\n";
+        std::fs::write(own.skill_file(), front).unwrap();
+        assert_eq!(skill_section(std::slice::from_ref(&own)), None);
+        let text = skill_section(&[own, skill("lint", None)]).unwrap();
+        assert!(text.contains("- lint"), "{text}");
+        assert!(!text.contains("- own"), "{text}");
+        assert!(!text.contains("not listed here"), "{text}");
     }
 
     /// Past the size limit the index stops and says how many skills it leaves out.

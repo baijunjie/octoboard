@@ -27,7 +27,7 @@ export const served: ProviderInfo = {
     message_images: false,
     slash_commands: false,
     skill_mention: null,
-    extensions: { skills: "unsupported", plugin_mcp_servers: "unsupported", plugins: "unsupported" },
+    extensions: { skills: "unsupported", plugin_mcp_servers: "unsupported", plugin_agents: "unsupported", plugin_commands: "unsupported", plugins: "unsupported" },
     overrides_account_mcp_servers: false,
     connector_cwd: false,
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },

@@ -1554,6 +1554,35 @@ fn home_missing() -> crate::adapter::EarlyExit {
     ))
 }
 
+/// Codex 0.175.0 refusing a hook of an event it does not have, a field of a hook it does not know, and
+/// hooks of the wrong type.
+fn refused_hooks() -> [crate::adapter::EarlyExit; 3] {
+    [
+        early_exit(include_bytes!(
+            "../../../testdata/codex_exit_refused_hooks_event.bin"
+        )),
+        early_exit(include_bytes!(
+            "../../../testdata/codex_exit_refused_hooks_field.bin"
+        )),
+        early_exit(include_bytes!(
+            "../../../testdata/codex_exit_refused_hooks_type.bin"
+        )),
+    ]
+}
+
+/// Codex 0.175.0 refusing the `agents` table, for a role named as one of its settings and for a value
+/// that is no table.
+pub(super) fn refused_agents() -> [crate::adapter::EarlyExit; 2] {
+    [
+        early_exit(include_bytes!(
+            "../../../testdata/codex_exit_refused_agents_setting.bin"
+        )),
+        early_exit(include_bytes!(
+            "../../../testdata/codex_exit_refused_agents_type.bin"
+        )),
+    ]
+}
+
 /// A refusal of a setting's value leaves out that key's override, the permission keys as one
 /// preset (a profile `default_permissions` names that Codex does not know among them); an exit
 /// that names no setting, an option refused and the near-miss alike, leaves out the hooks and the
@@ -1574,6 +1603,47 @@ fn what_a_reduced_launch_leaves_out_is_read_from_the_captured_exit() {
         LeftOut::Permissions("default_permissions".to_string())
     );
     assert_eq!(LeftOut::after(&home_missing()), LeftOut::Hooks);
+    for exit in refused_hooks() {
+        assert_eq!(LeftOut::after(&exit), LeftOut::Hooks, "{}", exit.output);
+    }
+    for exit in refused_agents() {
+        assert!(LeftOut::after(&exit).is_agents(), "{}", exit.output);
+    }
+}
+
+/// After Codex refuses a hook the launch goes without the hooks alone; after it refuses a key within
+/// one the launch sets as a whole, without that one.
+#[test]
+fn a_refusal_of_a_hook_or_of_a_key_within_an_override_is_reduced() {
+    let fixture = spec_fixture();
+    let spec = fixture.spec();
+    let full = CodexProvider.plan(&spec).unwrap();
+    for exit in refused_hooks() {
+        let plan = CodexProvider.reduced_plan(&spec, &exit).expect("reduced");
+        assert!(!carries_hooks(&plan) && plan.private_server.is_none());
+        assert!(!plan.args.iter().any(|arg| arg.starts_with("hooks.")));
+        assert!(!overrides_of(&plan.args, "developer_instructions").is_empty());
+    }
+    let exit = early_exit(include_bytes!(
+        "../../../testdata/codex_exit_refused_title_type.bin"
+    ));
+    let plan = CodexProvider.reduced_plan(&spec, &exit).expect("reduced");
+    assert!(!overrides_of(&full.args, "tui.terminal_title").is_empty());
+    assert!(overrides_of(&plan.args, "tui.terminal_title").is_empty());
+    assert_eq!(plan.args.len() + 2, full.args.len());
+
+    // An unknown key of a server is named without the server, so it is left out of each.
+    let exit = early_exit(include_bytes!(
+        "../../../testdata/codex_exit_refused_mcp_field.bin"
+    ));
+    let key = "mcp_servers.*.bogus";
+    assert_eq!(LeftOut::after(&exit), LeftOut::Setting(key.to_string()));
+    let output = exit.output.replace(key, "mcp_servers.*.tool_timeout_sec");
+    let exit = crate::adapter::EarlyExit { output, ..exit };
+    let plan = CodexProvider.reduced_plan(&spec, &exit).expect("reduced");
+    assert!(carries_hooks(&plan));
+    assert!(overrides_of(&plan.args, "mcp_servers.octoboard.tool_timeout_sec").is_empty());
+    assert_eq!(plan.args.len() + 2, full.args.len());
 }
 
 /// The values of the overrides in `args` whose key is `key`.
@@ -1901,4 +1971,176 @@ fn library_servers_the_projects_codex_config_defines_are_reported_as_overridden(
     assert!(!all
         .iter()
         .any(|value| value.starts_with("mcp_servers.near.")));
+}
+
+/// The library's skills go through the private server alone or through the index alone: the
+/// server's and its terminal's instructions name none of them, the ordinary arguments and a launch
+/// without the server hold their index, and so do both once the server refused the skills.
+#[test]
+fn the_librarys_skills_are_given_through_the_server_or_the_index_and_never_both() {
+    let mut fixture = spec_fixture();
+    fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+        name: "probe-skill".to_string(),
+        description: Some("Probes.".to_string()),
+        dir: "/library/probe-skill".into(),
+    }];
+    let names = |args: &[String]| args.iter().any(|arg| arg.contains("probe-skill"));
+    let spec = fixture.spec();
+    let plan = CodexProvider.plan(&spec).unwrap();
+    let private = private_plan(&plan);
+    assert!(names(&plan.args));
+    assert!(!names(&private.args) && !names(&private.tui_args));
+    let skills = private.skills.as_ref().expect("the skills");
+    let given: Vec<_> = skills.skills.iter().map(|given| &given.skill).collect();
+    assert_eq!(given, fixture.extensions.skills.iter().collect::<Vec<_>>());
+    assert!(skills.links.starts_with(&fixture.scratch));
+    let refused = skills.fallback_args(&private.args);
+    assert!(names(&refused));
+    assert_eq!(refused.len(), private.args.len());
+    // The index is all that differs from the ordinary launch's.
+    assert_eq!(overrides(&refused), overrides(&plan.args));
+    // Started again without the server, the launch has the index.
+    let reduced = CodexProvider
+        .reduced_plan(&spec, &unknown_option())
+        .expect("a reduced plan");
+    assert!(reduced.private_server.is_none() && names(&reduced.args));
+
+    fixture.extensions.skills.clear();
+    let plan = CodexProvider.plan(&fixture.spec()).unwrap();
+    assert!(private_plan(&plan).skills.is_none());
+}
+
+/// With Claude compatibility on, the skills of Claude Code's configuration go through the server
+/// ahead of the library's, whose instructions then do not send Codex to look for them; the ordinary
+/// arguments and those for a server that refused them do. Off, or with none there, nothing changes.
+#[test]
+fn claude_codes_skills_go_through_the_server_ahead_of_the_librarys() {
+    const FIND: &str = "List the names and descriptions";
+    let scratch = crate::test_support::ScratchDir::new("codex-claude-skills-plan");
+    let mut fixture = spec_fixture();
+    let config = scratch.join("claude");
+    fixture.shell_env.insert(
+        "CLAUDE_CONFIG_DIR".to_string(),
+        config.to_string_lossy().into_owned(),
+    );
+    let holds = |args: &[String], text: &str| args.iter().any(|arg| arg.contains(text));
+    let planned = |fixture: &crate::adapter::tests::SpecFixture, on: bool| {
+        let mut spec = fixture.spec();
+        if on {
+            spec.compatibility_sources = claude_sources();
+        }
+        CodexProvider.plan(&spec).unwrap()
+    };
+
+    let none = planned(&fixture, true);
+    assert!(private_plan(&none).skills.is_none());
+    assert!(holds(&private_plan(&none).args, FIND));
+
+    let write = |name: &str, text: &str| {
+        let dir = config.join("skills").join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("SKILL.md"), text).unwrap();
+    };
+    write("lint", "---\ndescription: Lints.\n---\n");
+    write(
+        "live",
+        "---\ndisable-model-invocation: true\n---\n!`date`\n",
+    );
+    fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+        name: "lint".to_string(),
+        description: None,
+        dir: "/library/lint".into(),
+    }];
+    let plan = planned(&fixture, true);
+    let private = private_plan(&plan);
+    let skills = private.skills.as_ref().expect("the skills");
+    let seen: Vec<_> = skills
+        .skills
+        .iter()
+        .map(|it| (it.skill.dir.clone(), it.unusable.clone(), it.user_only))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (config.join("skills/lint"), None, false),
+            (
+                config.join("skills/live"),
+                Some((crate::protocol::SkipReason::RunsCommands, None)),
+                true
+            ),
+            ("/library/lint".into(), None, false),
+        ]
+    );
+    for args in [&private.args, &private.tui_args] {
+        assert!(!holds(args, FIND) && holds(args, "have been added to your own skills"));
+        assert!(holds(&skills.fallback_args(args), FIND));
+    }
+    assert!(holds(&plan.args, FIND));
+    assert!(!holds(&plan.args, "{SKILLS}") && !holds(&private.args, "{PLUGIN_CONTENT}"));
+
+    let off = planned(&fixture, false);
+    let skills = private_plan(&off).skills.as_ref().expect("the library's");
+    assert_eq!(skills.skills.len(), 1);
+}
+
+/// The commands of Claude Code's configuration and of the library's plugins go through the server as
+/// skills only the user invokes: a skill before a command of its place, the configuration's before the
+/// library's. The library's are given with Claude compatibility off too.
+#[test]
+fn commands_go_through_the_server_after_the_skills_of_their_place() {
+    const FIND: &str = "List the `commands/`";
+    let scratch = crate::test_support::ScratchDir::new("codex-commands-plan");
+    let mut fixture = spec_fixture();
+    let config = scratch.join("claude");
+    fixture.shell_env.insert(
+        "CLAUDE_CONFIG_DIR".to_string(),
+        config.to_string_lossy().into_owned(),
+    );
+    let write = |path: &std::path::Path, text: &str| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(&config.join("skills/lint/SKILL.md"), "Lint.");
+    write(&config.join("commands/lint.md"), "Lint it.");
+    write(&scratch.join("kit/commands/go.md"), "Go.");
+    fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+        name: "pdf".to_string(),
+        description: None,
+        dir: "/library/pdf".into(),
+    }];
+    fixture.extensions.command_plugins = vec![crate::extensions::launch::PluginDir {
+        name: "kit".to_string(),
+        dir: scratch.join("kit"),
+    }];
+    let seen = |plan: &LaunchPlan| -> Vec<(String, bool)> {
+        let skills = private_plan(plan).skills.as_ref().expect("the skills");
+        skills
+            .skills
+            .iter()
+            .map(|it| (it.skill.name.clone(), it.user_only))
+            .collect()
+    };
+    let named = |name: &str, command| (name.to_string(), command);
+    let holds = |args: &[String], text: &str| args.iter().any(|arg| arg.contains(text));
+
+    let off = CodexProvider.plan(&fixture.spec()).unwrap();
+    assert_eq!(seen(&off), [named("pdf", false), named("kit:go", true)]);
+
+    let mut spec = fixture.spec();
+    spec.compatibility_sources = claude_sources();
+    let on = CodexProvider.plan(&spec).unwrap();
+    assert_eq!(
+        seen(&on),
+        [
+            named("lint", false),
+            named("lint", true),
+            named("pdf", false),
+            named("kit:go", true)
+        ]
+    );
+    // Told not to look for them only where they are given.
+    let private = private_plan(&on);
+    let skills = private.skills.as_ref().unwrap();
+    assert!(!holds(&private.args, FIND));
+    assert!(holds(&on.args, FIND) && holds(&skills.fallback_args(&private.args), FIND));
 }

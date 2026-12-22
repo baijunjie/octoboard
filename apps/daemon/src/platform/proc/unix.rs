@@ -651,6 +651,10 @@ impl Waiter {
 /// macOS and more on Linux).
 pub(crate) const ARGUMENT_BYTES: usize = 96 * 1024;
 
+/// The most bytes of arguments given to one program at all: [`ARGUMENT_BYTES`], as what an `exec`
+/// carries holds the environment too, whose size is not known here.
+pub(crate) const COMMAND_LINE_LIMIT: usize = ARGUMENT_BYTES;
+
 /// Whether `pid` is a process the host runs to give others a console: none on Unix, where a
 /// terminal is the kernel's.
 pub(crate) fn is_console_host(_pid: ProcessId) -> bool {

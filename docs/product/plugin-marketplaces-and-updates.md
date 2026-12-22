@@ -106,7 +106,8 @@ Each version is stored in a directory of its own, so several sit side by side. O
 launched from then on are given. The others are **kept for running sessions**: a session keeps the versions its launch
 was given until it is archived. A version that is not current is removed, files and record, once every session it was
 given to is archived (or its record is gone) and holds no process; an interrupted session keeps it, since a resume may
-replay its first launch's role description, whose skill index names the version's files. This is looked at when an
+replay its first launch's role description, whose skill index names the version's files, and the conversation's history
+names the files of the skills it loaded. This is looked at when an
 update is installed, when a session's process ends, when a session is archived, and every hour.
 
 There is no choosing or going back to an older version: turning automatic updates off keeps a package at its current

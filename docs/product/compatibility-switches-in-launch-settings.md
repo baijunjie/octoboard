@@ -1,12 +1,13 @@
 # Compatibility switches in launch settings
 
-An agent's compatibility switches are the provider settings that make its sessions load another agent's configuration
-as well as its own: Claude Code's **Codex compatibility** (`codex_compatibility`), Codex's **Claude compatibility**
-(`claude_compatibility`), and Grok Build's **Claude compatibility** and **Codex compatibility** (`claude_compatibility`,
-`codex_compatibility`). Each agent's provider declares which of its settings are such switches, and only those can be
-held at a launch level; no other provider setting, Permission approval included, can. The row in the agent's settings
-dialog is the agent-level value (see "Claude compatibility" and "Codex compatibility" in
-`docs/product/per-agent-settings.md`); what a launch is given while a switch is on is in
+An agent's compatibility switches are the provider settings that make its sessions load another agent's configuration as
+well as its own: Claude Code's **Codex compatibility** (`codex_compatibility`), Codex's **Claude compatibility**
+(`claude_compatibility`), Grok Build's **Claude compatibility** and **Codex compatibility** (`claude_compatibility`,
+`codex_compatibility`), OpenCode's **Claude compatibility** (`claude_compatibility`), and Qwen Code's **Claude Code
+instructions** (`claude_instructions`). Each agent's provider declares which of its settings are such switches, and only
+those can be held at a launch level; no other provider setting can, Permission approval and the models another agent's
+agents run on included. The row in the agent's settings dialog is the agent-level value (see "Claude compatibility" and
+"Codex compatibility" in `docs/product/per-agent-settings.md`); what a launch is given while a switch is on is in
 `docs/product/compatibility-between-agents.md`.
 
 Wherever a model and reasoning effort are set, each switch can also be held:

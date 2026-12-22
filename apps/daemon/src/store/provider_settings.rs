@@ -21,8 +21,7 @@ impl Store {
     }
 
     /// The value in effect of every setting of every registered provider, by provider id and then
-    /// setting id: a switch is the user's choice or else its default, a choice setting
-    /// the user's or else `None`.
+    /// setting id: the user's choice, or else the setting's default, `None` for one that has none.
     pub fn provider_settings(
         &self,
     ) -> Result<BTreeMap<String, BTreeMap<String, Option<SettingValue>>>> {

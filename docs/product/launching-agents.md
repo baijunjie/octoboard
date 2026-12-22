@@ -259,22 +259,22 @@ the launch environment described below:
   `extensions_guide`, to read before looking at the library of skills, plugins and connectors
   (see "The guides of the tool families" in `docs/product/hub-orchestration.md`). While Octoboard's memory is on at the launch, it next carries
   a section on its project's memory, with that memory's index as it stands at the launch (see "The index a session
-  starts with" in `docs/product/memory.md`). Where its agent takes skills through the fallback and the session's rules
-  give it skills of Octoboard's library, it next carries the skill index (see "The skill index" in
-  `docs/product/skills-and-plugins.md`), as a console session's short description does too. Where its project's effective git workflow settings have
-  sessions develop on a branch or in a worktree of their own at the launch, it also carries the development rule (see
-  "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask in the Questions card** is on at the
-  launch, the guidance on asking the user after it (see "The guidance on asking the user" below), and where the daemon
-  holds a language, the guidance on the user's language after that (see "The guidance on the user's
-  language" below). Every project session's text then says that everything else is the ordinary work of the project,
-  under its own instructions, conventions and configuration. Every role description, for console and project sessions
-  alike, ends with a separated section on the scope of host instructions: they govern the assistant's behavior without
-  establishing the user's task context. Requests are interpreted through the current project, where applicable, and the
-  conversation; a concept mentioned in the host instructions alone does not make a request about the host unless the
-  user explicitly refers to it. Instruction priority resolves conflicts without determining what the user's request
-  refers to. The text is written from who the session reports to when it launches, and says that what Octoboard tells it
-  of a later change of owner replaces what it says (see "When a binding changes while a session runs" in
-  `docs/product/changing-session-owners.md`); a change made while the session was not running is told at its next
+  starts with" in `docs/product/memory.md`). Where the session's rules give it skills of Octoboard's library that its
+  agent is not given natively, it next carries the skill index (see "The skill index" in
+  `docs/product/skills-and-plugins.md`), as a console session's short description does too. Where its project's
+  effective git workflow settings have sessions develop on a branch or in a worktree of their own at the launch, it also
+  carries the development rule (see "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask in
+  the Questions card** is on at the launch, the guidance on asking the user after it (see "The guidance on asking the
+  user" below), and where the daemon holds a language, the guidance on the user's language after that (see "The guidance
+  on the user's language" below). Every project session's text then says that everything else is the ordinary work of
+  the project, under its own instructions, conventions and configuration. Every role description, for console and
+  project sessions alike, ends with a separated section on the scope of host instructions: they govern the assistant's
+  behavior without establishing the user's task context. Requests are interpreted through the current project, where
+  applicable, and the conversation; a concept mentioned in the host instructions alone does not make a request about the
+  host unless the user explicitly refers to it. Instruction priority resolves conflicts without determining what the
+  user's request refers to. The text is written from who the session reports to when it launches, and says that what
+  Octoboard tells it of a later change of owner replaces what it says (see "When a binding changes while a session runs"
+  in `docs/product/changing-session-owners.md`); a change made while the session was not running is told at its next
   launch, ahead of that launch's own instruction (see "A change of owner told at the next launch" in
   `docs/product/changing-session-owners.md`). The role and the session's binding as it stands decide which tools the
   session is offered, so an independent project session still has `report`, and calling it is refused while it is
@@ -321,12 +321,12 @@ arguments every time and a resume that omitted them would leave a session nobody
 with.
 
 The model and reasoning effort resolved for the session are passed on the launch as well (see "The model and reasoning
-effort" below), as is an explicit permission preset or mode chosen for the agent (see
-"Approval modes" in `docs/product/per-agent-settings.md`), and, while one of the agent's compatibility switches is on
-for the session (see "Which value a launch uses" in `docs/product/compatibility-switches-in-launch-settings.md`),
-what has the session load another agent's configuration: Claude Code's for Codex and Grok Build, Codex's for Claude
-Code and Grok Build — MCP servers, skills and a section added to the role description (see "Claude compatibility" and
-"Codex compatibility" in `docs/product/per-agent-settings.md`, and `docs/product/compatibility-between-agents.md`).
+effort" below), as is an explicit permission preset or mode chosen for the agent (see "Approval modes" in
+`docs/product/per-agent-settings.md`), and, while one of the agent's compatibility switches is on for the session (see
+"Which value a launch uses" in `docs/product/compatibility-switches-in-launch-settings.md`), what has the session load
+another agent's configuration: Claude Code's for Codex, Grok Build, OpenCode and Qwen Code, Codex's for Claude Code and
+Grok Build — depending on the agent, instructions, MCP servers, skills, agents and commands (see "Claude compatibility"
+and "Codex compatibility" in `docs/product/per-agent-settings.md`, and `docs/product/compatibility-between-agents.md`).
 These are the user's choices carried to the agent, separate from the injected capabilities.
 
 ### The console session's instruction file

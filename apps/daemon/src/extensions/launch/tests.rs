@@ -174,6 +174,8 @@ fn a_provider_is_given_what_it_declares() {
         mcp_servers: Default::default(),
     };
     let all = LaunchExtensions {
+        agent_plugins: Vec::new(),
+        command_plugins: Vec::new(),
         skills: vec![skill.clone(), held.clone()],
         plugins: vec![plugin.clone()],
         mcp_servers: BTreeMap::from([("s".to_string(), json!({"command": "x"}))]),
@@ -183,7 +185,11 @@ fn a_provider_is_given_what_it_declares() {
         plugin_servers: Default::default(),
     };
 
-    let (given, index) = all.clone().for_provider(ExtensionSupport::FALLBACK, true);
+    let through_the_index = ExtensionSupport {
+        skills: ExtensionDelivery::Fallback,
+        ..ExtensionSupport::NATIVE_SKILLS
+    };
+    let (given, index) = all.clone().for_provider(through_the_index, true);
     assert_eq!(index, vec![skill.clone(), held.clone()]);
     assert!(given.skills.is_empty());
     assert!(given.plugins.is_empty());
@@ -197,10 +203,40 @@ fn a_provider_is_given_what_it_declares() {
     assert!(given.plugins.is_empty());
     assert_eq!(given.mcp_servers, all.mcp_servers);
 
+    assert!(given.agent_plugins.is_empty());
+
+    // The agents alone, without the plugin they come in.
+    let agents_too = ExtensionSupport {
+        plugin_agents: ExtensionDelivery::Native,
+        ..ExtensionSupport::NATIVE_SKILLS
+    };
+    let (given, _) = all.clone().for_provider(agents_too, true);
+    assert!(given.plugins.is_empty());
+    assert_eq!(
+        given.agent_plugins,
+        [PluginDir {
+            name: "tools".to_string(),
+            dir: plugin.dir.clone(),
+        }]
+    );
+    assert!(given.command_plugins.is_empty());
+
+    // The commands alone.
+    let commands_too = ExtensionSupport {
+        plugin_commands: ExtensionDelivery::Native,
+        ..ExtensionSupport::NATIVE_SKILLS
+    };
+    let (given, _) = all.clone().for_provider(commands_too, true);
+    assert!(given.plugins.is_empty() && given.agent_plugins.is_empty());
+    assert_eq!(given.command_plugins.len(), 1);
+    assert_eq!(given.command_plugins[0].dir, plugin.dir);
+
     let (given, index) = all.clone().for_provider(ExtensionSupport::NATIVE, true);
     assert!(index.is_empty());
     assert_eq!(given.skills, vec![skill.clone()]);
     assert_eq!(given.plugins, vec![plugin]);
+    assert!(given.agent_plugins.is_empty(), "they come with the plugin");
+    assert!(given.command_plugins.is_empty(), "they too");
     assert!(given.mcp_servers.is_empty());
     assert_eq!(
         given.connectors, all.connectors,

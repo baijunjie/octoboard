@@ -178,15 +178,16 @@ holds:
 - **Provider settings** (see "Provider settings" in `docs/product/per-agent-settings.md`), under `provider_settings`, an
   object keyed by agent, each holding an object keyed by setting id with the user's explicit choice: `true` or `false`
   for a switch, the choice's text for a choice setting. Only the settings their provider declares as carried are in it —
-  each setting the provider declares exportable, including permission approval, compatibility switches and Claude Code’s Simple shell commands, `{"claude":
-  {"approval_mode": "bypass", "codex_compatibility": true, "simple_shell_commands": true}, "codex":
-  {"claude_compatibility": true}}` say — and of those only the ones the user made a choice for: a setting never chosen
-  for is absent, so on the importing machine it keeps following that machine's default — an unset switch there is
-  off, an unset Permission approval leaves native configuration and resume behavior to
-  the agent — and an agent with nothing carried is absent, an export where no choice was made carrying `{}`. An entry
-  naming an agent or a setting this build does not declare as carried, or a value the setting does not take, is skipped
-  rather than refused, in the inspection as in the apply, so a hand-edited document cannot set a provider setting the
-  build does not carry.
+  each setting the provider declares exportable, including permission approval, compatibility switches, the models
+  another agent's agents run on and Claude Code's Simple shell commands,
+  `{"claude": {"approval_mode": "bypass", "codex_compatibility": true, "simple_shell_commands": true},
+  "codex": {"claude_compatibility": true, "agent_model_haiku": "luna"}}` say — and of those only the ones the user made a choice for: a setting never chosen for is absent, so on the importing
+  machine it keeps following that machine's default — an unset switch there is off, an unset model for another agent's
+  agents is its default, an unset Permission approval leaves native configuration and resume behavior to the agent — and
+  an agent with nothing carried is absent, an export where no choice was made carrying `{}`. An entry naming an agent or
+  a setting this build does not declare as carried, or a value the setting does not take, is skipped rather than refused
+  (a model family of OpenCode's is taken whether or not an account here offers it), in the inspection as in the apply,
+  so a hand-edited document cannot set a provider setting the build does not carry.
 - **Agent tags** (see "Agent tags" in `docs/product/per-agent-settings.md`), under `agent_tags`, an object keyed by
   agent (`claude`, `codex`, `grok`) holding each agent's tags as a list. It carries every agent that has tags, a removed
   agent's included; an agent without tags is absent, and an export where no agent has tags carries `{}`. An agent this
@@ -275,11 +276,11 @@ The agent account settings are applied **whenever the accounts are imported**, w
 application settings, and right after the accounts — after the agents are added and the accounts created, before any
 console is (see "Importing accounts" in `docs/product/configuration-export-and-import.md`) — through the same path as a
 change made in Settings. The inspection says what the document sets and what is set now, for the provider settings the
-value in effect here of every setting a document can carry (`null` for a choice setting left unset), so what applying
-would change can be shown first. Applying records each provider choice the document carries as the importing machine's
-own, setting by setting, and leaves a setting it does not carry as it is; it replaces the tags of each agent the
-document lists with the document's, normalised as the Tags row's are, and leaves an agent it does not list as it is.
-Where the import takes only some of the document's agents (see "Importing accounts" in
+value in effect here of every setting a document can carry (`null` for a choice setting without a default left unset),
+so what applying would change can be shown first. Applying records each provider choice the document carries as the
+importing machine's own, setting by setting, and leaves a setting it does not carry as it is; it replaces the tags of
+each agent the document lists with the document's, normalised as the Tags row's are, and leaves an agent it does not
+list as it is. Where the import takes only some of the document's agents (see "Importing accounts" in
 `docs/product/configuration-export-and-import.md`), the provider settings and tags of the others are not applied; the
 three switches are applied whichever agents are taken.
 
@@ -287,10 +288,11 @@ three switches are applied whichever agents are taken.
 - One that turns automatic switching at the usage limit on or off changes no session.
 - One that turns the starting of usage windows on looks over the quota readings already held at once (see "When an
   account is kicked" in `docs/product/starting-usage-windows.md`).
-- One that changes an agent's Claude compatibility, Codex compatibility, Simple shell commands or Permission approval
-  changes no session already running; the value is read when a session next starts or resumes. A Permission approval of **Bypass
-  permissions**, **Full access** or **Always-approve** is applied without the separate confirmation the Permission approval row asks for (see "Approval
-  modes" in `docs/product/per-agent-settings.md`); the review names the choice before anything is done.
+- One that changes an agent's Claude compatibility, Codex compatibility, models for another agent's agents, Simple shell
+  commands or Permission approval changes no session already running; the value is read when a session next starts or
+  resumes. A Permission approval of **Bypass permissions**, **Full access** or **Always-approve** is applied without the
+  separate confirmation the Permission approval row asks for (see "Approval modes" in
+  `docs/product/per-agent-settings.md`); the review names the choice before anything is done.
 
 Agent account settings that could not be applied are reported in the accounts' result, and the import stands. A
 document of the first version carried these settings among its application settings; reading it moves them to its

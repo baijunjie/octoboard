@@ -1,0 +1,1 @@
+Error: unknown configuration field `hooks.PreToolUse.hooks.bogus` for -c/--config. Use a dedicated flag or set the key in config.toml.

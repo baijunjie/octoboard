@@ -6,7 +6,7 @@ import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
-import type { ClientRequestBody, ConnectionCheck, ExtensionPackage, PluginServer } from "../../protocol";
+import type { ClientRequestBody, ConnectionCheck, ExtensionPackage, PluginServer, ProviderInfo } from "../../protocol";
 import { DEFAULT_SETTINGS } from "../../store";
 import { framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import { CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../../components/hint/tooltipTestSupport";
@@ -623,20 +623,6 @@ it("follows a change another window makes to the library", async () => {
   expect(packageRows(container)).toHaveLength(3);
 });
 
-it("shows each added agent's support for skills, plugin MCP servers and whole plugins in the help dialog", async () => {
-  const { container } = await mount();
-  expect(container.querySelector("table")).toBeNull();
-  await click(byLabel("Support by agent"));
-  await settle();
-  const table = dialog()!.querySelector("table")!;
-  const text = strip(table.textContent);
-  expect(text).toContain("Claude Code");
-  expect(text).toContain("Codex");
-  expect(text).toContain("Fallback");
-  expect(text).toContain("Native");
-  expect(text).toContain("Not supported");
-});
-
 it("shows under Marketplace only the marketplaces, the plugins not installed counted on the row and not listed", async () => {
   const { container } = await mount({ ...library, plugins: { "mkt-acme": [...library.plugins!["mkt-acme"]!, { name: "docs-writer", installable: true }] } });
   await click(tab("Marketplace"));
@@ -881,16 +867,52 @@ it("offers a single Add marketplace button, no menu, on the Marketplace tab, ope
   expect(dialog()?.textContent).toContain("Folder or repository");
 });
 
-it("shows in the support table whether each agent gives connectors and lets the library's server win over the account's", async () => {
-  await mount();
+/** The support table in the dialog that Support by agent opens: its column headers, a cell's words (a glyph's name, else
+ * its text) and the words the first legend, that of the deliveries, explains. */
+async function openSupport(beforeMount?: (daemon: ReturnType<typeof createFixtureDaemon>) => void) {
+  await mount(library, "Skills", beforeMount);
   await click(byLabel("Support by agent"));
   await settle();
   const table = dialog()!.querySelector("table")!;
-  const headers = [...table.querySelectorAll('[role="columnheader"]')].map((header) => header.textContent);
-  expect(headers).toEqual(expect.arrayContaining(["Connectors", "Overrides account"]));
-  const rowText = (agent: string) => strip([...table.querySelectorAll<HTMLElement>('[role="row"]')].find((row) => row.textContent?.includes(agent))?.textContent);
-  expect(rowText("Claude Code")).toMatch(/Yes$/u);
-  expect(rowText("Codex")).toMatch(/No$/u);
+  const headers = [...table.querySelectorAll('[role="columnheader"]')].map((header) => header.textContent!);
+  const cell = (agent: string, column: string) => {
+    const element = [...table.querySelectorAll<HTMLElement>('[role="row"]')].find((row) => row.textContent?.includes(agent))!.children[headers.indexOf(column)]!;
+    return element.querySelector('[role="img"]')?.getAttribute("aria-label") ?? strip(element.textContent);
+  };
+  const legend = [...dialog()!.querySelector("ul")!.children].map((item) => strip(item.textContent));
+  return { headers, cell, legend };
+}
+
+/** Changes what the daemon says of the extensions of the provider `id`, before the section mounts. */
+const withExtensions = (id: string, change: (extensions: ProviderInfo["capabilities"]["extensions"]) => Partial<ProviderInfo["capabilities"]["extensions"]>) => (daemon: ReturnType<typeof createFixtureDaemon>) =>
+  daemon.store.setState((state) => ({
+    providers: state.providers.map((provider) => (provider.id === id
+      ? { ...provider, capabilities: { ...provider.capabilities, extensions: change(provider.capabilities.extensions) as typeof provider.capabilities.extensions } }
+      : provider)),
+  }));
+
+it("names in the support table how each added agent takes each kind of content, connectors with the MCP servers, and whether the library's server wins over the account's", async () => {
+  const { headers, cell } = await openSupport();
+  expect(headers).toEqual(["Agent", "Skills", "MCP servers and connectors", "Plugin agents", "Plugin commands", "Whole plugins", "Overrides account"]);
+  expect(headers.slice(1).map((column) => cell("Claude Code", column))).toEqual(["Native", "Native", "Native", "Native", "Native", "Yes"]);
+  expect(headers.slice(1).map((column) => cell("Codex", column))).toEqual(["Native", "Native", "Native", "Native", "Not supported", "No"]);
+});
+
+it("reads a plugin's agents and commands as unknown where the daemon predates them", async () => {
+  const { cell } = await openSupport(withExtensions("codex", ({ plugin_agents: _agents, plugin_commands: _commands, ...older }) => older));
+  expect([cell("Codex", "Plugin agents"), cell("Codex", "Plugin commands"), cell("Codex", "Whole plugins")]).toEqual(["Unknown", "Unknown", "Not supported"]);
+  expect(cell("Claude Code", "Plugin agents")).toBe("Native");
+});
+
+it("explains under the support table only the deliveries some row has", async () => {
+  const { legend } = await openSupport();
+  expect(legend).toEqual(["NativeThe agent loads it itself.", "Not supportedThe agent does not take this kind of content."]);
+});
+
+it("explains the fallback under the support table once an agent takes something through it", async () => {
+  const { cell, legend } = await openSupport(withExtensions("codex", (extensions) => ({ ...extensions, skills: "fallback" })));
+  expect(cell("Codex", "Skills")).toBe("Fallback");
+  expect(legend.map((line) => line.match(/^(Native|Fallback|Not supported)/u)?.[1])).toEqual(["Native", "Fallback", "Not supported"]);
 });
 
 /** A plugin with one MCP server that names `${TOKEN}` in its URL and has no value for it. */

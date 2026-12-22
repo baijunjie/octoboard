@@ -180,6 +180,7 @@ fn enhancements_unavailable(agent: AgentId, err: &anyhow::Error) -> Notice {
         ),
         params,
         standing: true,
+        skipped: Vec::new(),
     }
 }
 

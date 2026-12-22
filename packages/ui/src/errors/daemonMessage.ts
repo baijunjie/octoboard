@@ -67,11 +67,11 @@ export function furtherKey(code: string, params: MessageParams): MessageKey | un
   return [`${messageKey(messageCode(code, params))}.details`, `${messageKey(code)}.details`].find(isMessageKey);
 }
 
-/** The rich sentence omits a raw diagnostic that is rendered separately. Plain messages keep the
- * complete catalog sentence for native notifications and other text-only consumers. */
+/** The rich sentence omits what is rendered separately: a raw diagnostic, a recovery line, or details kept apart.
+ * Plain messages keep the complete catalog sentence for native notifications and other text-only consumers. */
 export function richMessageCode(code: string, params: MessageParams): string {
   const record = codeRecord(code);
-  return record?.recoveryLine || (record?.detailBlock && record.summaryForDetail !== false && params.detail) ? `${messageCode(code, params)}.summary` : messageCode(code, params);
+  return record?.recoveryLine || record?.detailsApart || (record?.detailBlock && record.summaryForDetail !== false && params.detail) ? `${messageCode(code, params)}.summary` : messageCode(code, params);
 }
 
 /** Whether the failure is worded with no opening sentence of its own (`noSummary` in `codes.ts`), whatever its

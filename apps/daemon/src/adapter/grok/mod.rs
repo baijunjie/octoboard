@@ -101,6 +101,13 @@
 
 pub(crate) mod accounts;
 mod adoption;
+mod agent_decision;
+mod agent_files;
+mod agent_models;
+mod agent_places;
+mod agent_plugins;
+mod agent_tools;
+mod agents;
 mod compatibility_consumer;
 mod conversation;
 mod extensions;
@@ -113,6 +120,7 @@ mod login;
 mod mcp_inventory;
 pub(crate) mod models;
 mod plugin_paths;
+mod plugin_rules;
 #[cfg(test)]
 pub(crate) use plugin_paths::after_exit_for_test as plugin_paths_after_exit_for_test;
 mod query_home;
@@ -407,6 +415,8 @@ fn plan_with(
         env: home_env,
         claude_mcps_supplied,
         given_plugins,
+        codex_agents_given,
+        agents,
     } = build_grok_home(spec, &source_home)?;
 
     // Grok's leader mode (`[cli] use_leader = true` in the user's configuration, which the farm
@@ -449,7 +459,12 @@ fn plan_with(
     // The guidance of the Codex compatibility source, after the role text.
     if let Some(source) = spec.compatibility_source(AgentId::CODEX) {
         rules.push_str("\n\n");
-        rules.push_str(&source.instructions(AgentId::GROK.label(), spec.shell_env));
+        let given = super::GivenNatively {
+            agents: codex_agents_given,
+            ..Default::default()
+        };
+        let label = AgentId::GROK.label();
+        rules.push_str(&source.instructions_beside(label, spec.shell_env, given));
     }
     args.push(rules);
 
@@ -575,6 +590,7 @@ fn plan_with(
         }),
         after_exit: adoption::after_exit(writeback, plugin_paths),
         adoption,
+        given: (agents != Default::default()).then_some(agents),
         ..LaunchPlan::default()
     })
 }

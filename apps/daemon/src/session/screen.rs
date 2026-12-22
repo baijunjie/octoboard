@@ -148,11 +148,12 @@ pub trait ScreenReader: Send + Sync {
         " "
     }
 
-    /// What goes after `text`, the end of a message or a slash command, in a paste so that its Enter
-    /// sends it (`crate::session::term::frame_message`, `crate::session::composer`): something that closes the list the provider
-    /// opens by itself for the word the cursor stands at, where the Enter would pick an entry of
-    /// that list instead. Only what the provider takes off the text as it sends it, so that the text
-    /// reaches the model as written. Nothing by default.
+    /// What goes after `text`, the end of a message or a slash command, in a paste so that its
+    /// Enter sends it (`crate::session::term::frame_message`, `crate::session::composer`):
+    /// something that closes the list the provider opens by itself for the word the cursor stands
+    /// at, where the Enter would pick an entry of that list instead. Only what the provider takes
+    /// off the text as it sends it, so that the text reaches the model as written. Nothing by
+    /// default.
     fn completion_guard(&self, _text: &str) -> &'static str {
         ""
     }

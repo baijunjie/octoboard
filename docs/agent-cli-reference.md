@@ -327,7 +327,16 @@ through (fail open), silently. After a deny the model did not try to write the f
   nothing, so it is probably gated.
 - `.agents/skills` and `.codex/skills` are not read.
 - `--plugin-dir <dir>` loads a directory that has no plugin manifest: its `skills/*/SKILL.md` appear as
-  `<dirname>:<skill>`, and symlinked skill directories are followed.
+  `<dirname>:<skill>`, and symlinked skill directories are followed. Its `agents/*.md` are agents, started as
+  `<dirname>:<name>` (2.1.354, `claude -p` in a throwaway home with a local stand-in for the API). The `name` of the
+  front matter may hold spaces, dots, colons, a leading dash and any script, in a double-quoted YAML string as JSON
+  writes it, line breaks included, but for three hyphens in a row: they end the front matter even within quotes,
+  whatever stands before or after them, and what follows is lost, in agents, skills and commands alike
+  (`\u002d\u002d\u002d` is read as three hyphens; Codex 0.175.0 takes them as they are); one that is empty or over 256
+  characters is replaced by the file's name, and of two of one name the first file's is taken. `model` takes `haiku`,
+  `sonnet`, `opus`, `fable` and `inherit`; `effort` takes `low`, `medium`, `high`, `xhigh` and `max`, and any other is
+  ignored. The file's text reaches the agent's system prompt as it is, empty or with `---` lines and `$ARGUMENTS` in
+  it, but for `${CLAUDE_PLUGIN_ROOT}`, which is replaced by the directory.
 - In a `--mcp-config` JSON string, `${VAR}` and `${VAR:-default}` are expanded in a stdio server's `args` and `env`
   values and in an HTTP server's `headers`. A `--mcp-config` server replaces a project `.mcp.json` server of the same
   name, and the project one is never started.
@@ -442,9 +451,41 @@ above it; outside a repository, up to the home directory but not including it. F
 `settings.json` `enabledPlugins` is read in the working directory only (not the repository root's), and
 `settings.local.json` in the working directory and at the repository root; a project setting beats the user's either way
 round. A plugin in `installed_plugins.json` is loaded from its `installPath` whatever the `projectPath` of its entry
-says, so that field does not gate loading. Not measured: that a climb stops at a home directory spelt through a link
-(Octoboard reads the directory by what it is on disk), and how a limit on the number of skills or on a very large tree
-behaves.
+says, so that field does not gate loading. Enabled plugins load in the order the settings name them, not
+alphabetically: the user's `enabledPlugins` first, then the keys the project's add, one both name at its place in the
+user's (2.1.354). Not measured: where a key that only a `settings.local.json` names comes (Octoboard puts it last);
+that a climb stops at a home directory spelt through a link (Octoboard reads the directory by what it is on disk);
+and how a limit on the number of skills or on a very large tree behaves. On 2.1.354 a linked directory below `commands`
+is entered, which 2.1.335 did not do.
+
+**Custom commands** (2.1.354, `claude -p '/<command> <arguments>'` in throwaway homes with a local stand-in for the API,
+which shows the text that is sent; the numbering is documented too):
+
+- **Of one name**: a skill wins over a command, a project's skill over the user's command too; the user's command over the
+  project's. In a plugin that holds both, the command runs.
+- **A command's name** is its path's, whatever `name` its front matter states. A directory below `commands` holding a
+  `SKILL.md` is one command of the directory's name, its other files none; the text sent starts with `Base directory for
+  this skill: <directory>`. A file whose name holds a space cannot be called. `skillOverrides` turns a command `off` too.
+- **A plugin's manifest**: `commands` as a path or a list of paths takes the place of `commands/`, files below a directory
+  it names being named from there (`./extra/` with `s/f.md` is `<plugin>:s:f`); as an object, each key is a command with
+  a `source` file or its text as `content`, and a `description`.
+- **`$ARGUMENTS`** is what follows the command, trimmed, otherwise as written (quotes and inner white space kept); nothing
+  without arguments.
+- **`$0` is the first argument**, `$1` the second, and so on, as `$ARGUMENTS[0]` and `$ARGUMENTS[1]` are. Arguments are
+  split at white space, line breaks included; a part in quotes is one, without them; an unpaired `'` (`it's`) is a plain
+  character. One digit only, and only where no ASCII letter, digit or `_` follows, nor a `.` and a digit: `$10`, `$5.00`,
+  `$1abc` and `${0}` stay, `$1-x` and `$1.` do not. Without an argument of that number it stays as written.
+- **Named arguments**: with `arguments: [who, what]` or `arguments: who what`, `$who` is the first and `$what` the second,
+  and nothing where there is none. A name that is a number is passed over, the next taking its position.
+- **Filled in once**: an argument that is itself `$1` stays `$1`. Inside code blocks and inline code placeholders are
+  filled in too. A `\` before one keeps it and is dropped (`\$0` becomes `$0`), `\\` does not.
+- **Arguments no placeholder took**, the text having none or none being reached, are added after the text as a last
+  paragraph, `ARGUMENTS: <as written>`.
+- **`@<path>`** at the start of a word in the filled-in text is read and sent beside it: relative to the working directory,
+  `~/` and `@"with space.txt"` taken, `#L2-3` for those lines, a directory listed; inside a code block too, inside inline
+  code not. In a word or after `(` it is text, and one that leads to nothing is left without a word.
+- **`${CLAUDE_PROJECT_DIR}`** is the working directory, `${CLAUDE_SESSION_ID}` the session's id; `${CLAUDE_PLUGIN_ROOT}`
+  is filled in for a plugin's command only.
 
 ### Model and reasoning effort
 
@@ -972,6 +1013,72 @@ deduplicated by name, and takes its name from its front matter. The roots are `<
 `.system`) and `~/.agents/skills`; a `.agents/skills` above the git root is not read. `[[skills.config]]` with
 `enabled = false` removes only the skill it names. Project skills load whatever the project's trust.
 
+**Giving an app server skills of one's own** (0.175.0, a `codex app-server` with a terminal attached by `--remote`, in
+throwaway homes with a local stand-in for the model service). `skills/extraRoots/set` with `{extraRoots: [<absolute
+directory>]}` makes the server look for skills there too, and answers `{}` within milliseconds:
+
+- **The set is the server's, and whole.** It stands after the connection that made it closes, a later request replaces
+  it, `[]` empties it, and it is gone with the server. It is read again on the next `skills/list` or turn without
+  `forceReload`. A root that does not exist is accepted; a relative one is refused with error -32600, as a method a
+  server does not know is.
+- **What a root holds** is found at any depth, a linked directory followed; a directory whose `SKILL.md` is itself a
+  link is not. `skills/list` (`{cwds: [<directory>]}`) gives each skill's `name`, `enabled`, `scope` and its `path`,
+  links resolved. A `SKILL.md` with no `name` is named after its directory with links resolved, not after the link.
+- **What is not taken** is in the listing's `errors`, by `path` and `message`: no front matter, no `description`, a
+  `name` over 64 characters.
+- **Two enabled skills of one name** are both listed. Named as `$name` in a message sent with `turn/start`, neither
+  loads; the terminal's own `$` picker loads the project's. Names are compared as they are written: `CaseX` and `casex`
+  are two. One turned off by `path` leaves its name to the other, and one turned off by `name` turns off both.
+- **A skill for the user alone**: with `policy:` and under it `allow_implicit_invocation: false` in the skill's
+  `agents/openai.yaml`, the model is not told of it, and it loads when named as `$name`.
+- **What can be named**: a name of ASCII letters, digits, `_`, `-` and `:` (`$a:b`), anywhere in the message. Any other
+  name is listed and offered by the terminal's `$` picker but loads neither typed nor picked there: one with a space, a
+  `.`, a `+` or a letter of another script. A `{type: "skill", name, path}` item of `turn/start` loads it.
+- **Claude Code's front matter** (`hooks`, `allowed-tools`, `model`) does not keep Codex from taking a skill.
+- **A loaded skill** reaches the model as a user message holding its `SKILL.md`, with the path of the file.
+- **Developer instructions are the server's.** With a terminal attached, the `-c developer_instructions` of the server
+  reaches the model and the terminal's does not. A resumed conversation keeps those it was started with, whatever the
+  server or `thread/resume` is given, while skills given to the new server load in it.
+
+**Agent roles** (0.175.0, an app server in throwaway homes with a local stand-in for the model service). A role is an
+agent the model can start with `spawn_agent` by naming it in `agent_type`:
+
+- **Where they come from**: `default`, `explorer` and `worker` are built in; `[agents.<name>]` tables of `config.toml`,
+  the home's and a trusted project's, each with a `config_file` relative to that file; and every `.toml` below `agents/`
+  of the home and of each `.codex` from the repository root down to the working directory, at any depth, hidden
+  directories and links included.
+- **The file** holds `name`, `description`, `developer_instructions`, and settings such as `model` and
+  `model_reasoning_effort`. A role goes by the file's `name`, else by its table's key. One that does not parse, has an
+  unknown field, a value of the wrong type or a blank description, or lies in `agents/` without a name or instructions, is
+  passed over with a `configWarning`; an effort no model has is taken. The fields it may hold are the top-level ones of
+  `config.toml`, listed in `codex-rs/core/config.schema.json` of the Codex repository.
+- **A table** holds `description`, `config_file` and `nickname_candidates`; a field it does not know is ignored. One with a
+  description and no file is a role; one whose file is missing is passed over. Where both state a description the file's is
+  used. A value of the wrong type, like a `config.toml` that does not parse, refuses the thread or the start ("failed to
+  load configuration").
+- **Two of one name**: a layer nearer the working directory wins over a farther one, and any project layer over the home,
+  whether it is a table or a file; what the winner leaves out (description, file) is taken from the one below. Within a
+  layer the tables come first, by key, then the files of `agents/` by path, and the first of a name stays. An untrusted
+  project gives none.
+- **For one launch**, `-c 'agents={"<name>"={config_file="<absolute path>"},…}'`. A dotted key
+  (`agents.<name>.config_file`) is split at the dots in a name, so names go into one inline table; a second such
+  override replaces the first, and both merge with the tables of `config.toml`. A role given so **silently replaces**
+  any other of its name, a built-in one included. A name that is one of the settings beside the roles in `[agents]`
+  (`enabled`, `max_depth`, `interrupt_message`, `default_subagent_model`, `max_threads`,
+  `max_concurrent_threads_per_session` and the like) keeps Codex from starting: the terminal says ``unknown
+  configuration field `agents.enabled.config_file` for -c/--config``, the app server ``invalid type: map, expected a
+  boolean`` and ``in `agents.enabled` ``. So does a value TOML does not take, such as U+007F unescaped in a string
+  (``invalid type: string``, ``in `agents` ``).
+- **Names** may hold colons, spaces, dots and characters of any script, and are told apart by case.
+- **A started agent** gets the role's model, effort and `developer_instructions`, these in place of those of the agent
+  that started it; one whose role states none, such as the built-in `explorer`, is given its starter's. An unknown name
+  is refused (`unknown agent_type`), an unknown model is passed on to the service.
+- **Effort**: starting a role is refused where its model, being one Codex knows, does not take the effort in effect
+  (``Reasoning effort `ultra` is not supported for model `gpt-6-luna` ``). A role that states none is held to its starter's.
+- **A resumed conversation** can start the roles the new server was given.
+- **The models an account offers** are in `models_cache.json` of the home, in the form `codex debug models` prints:
+  `slug`, `visibility`, `supported_reasoning_levels` and `default_reasoning_level`.
+
 **An update prompt can come first**: when a newer version is out, Codex can open with an "Update now / Skip / Skip
 until next version" prompt (seen as an "Update available!" banner in the probe on 0.161.0). Octoboard passes
 `-c check_for_update_on_startup=false` on every launch, the setting Codex's own config defines for whether it checks
@@ -1242,17 +1349,27 @@ in `codex-exit-captures.md`):
   bracketed paste and the alternate screen, still before it drew anything: `Error loading configuration:
   default_permissions refers to unknown built-in profile `:bogus``, exit status 1. It is an exit at start like the
   others, and its line names the key: the reduced launch leaves out the permission preset and keeps the hooks.
-- **A key it does not know at all** is passed over without a word and the launch draws its screen: an unknown top-level
-  key, a hook event (`hooks.BogusEvent`), an unknown field in a hook entry or an MCP server table, unknown `tui.`,
-  `notice.` and `features.` keys, a misspelt `default_permissions`, and an unknown terminal title item.
+- **A key it does not know at all** is passed over by 0.167.1 without a word and the launch draws its screen: an unknown
+  top-level key, a hook event (`hooks.BogusEvent`), an unknown field in a hook entry or an MCP server table, unknown
+  `tui.`, `notice.` and `features.` keys, a misspelt `default_permissions`, and an unknown terminal title item.
+- **0.175.0 refuses more of an override** (2026-12-22, macOS arm64, the same way), before anything is drawn and with
+  exit status 1. Every key it does not know, at the top level and below `hooks`, `agents`, `mcp_servers`, `tui`,
+  `notice` and `features` alike: `Error: unknown configuration field `hooks.Gone` for -c/--config. Use a dedicated flag
+  or set the key in config.toml.`, a field below one of the settings of `agents` too (`agents.enabled.config_file`). A
+  field of a hook entry is named without its places in the lists (`hooks.PreToolUse.hooks.bogus`), and one below an
+  entry whose name is the user's with `*` for that name (`mcp_servers.*.bogus`, `mcp_servers.*.tools.*.bogus`,
+  `notice.model_migrations.*.y`). A value of the wrong type: `Error: invalid type: string "x", expected a sequence` and
+  `in `hooks`` on the next line, which names `hooks` and `agents` alone and other keys in full (`tui.terminal_title`,
+  `mcp_servers.octoboard.args`). An unknown terminal title item, and an unknown key in `config.toml` itself, are still
+  passed over.
 - **The near-miss**: a `CODEX_HOME` that does not exist ends the launch at start with exit status 1 and `Error finding
   codex home: CODEX_HOME points to "…", but that path does not exist`, naming no option or setting.
 
 So a release without one of the options Octoboard passes (`--dangerously-bypass-hook-trust`, `--remote`) ends at start,
-and one without one of its keys starts without it. The releases kept locally (0.166.0, 0.167.0 and 0.167.1) all list
-`--dangerously-bypass-hook-trust` in their help; no release before them was run, so which one introduced it is not
-known and the option has no floor. What a reduced launch leaves out after each kind of exit is in "When Codex exits as
-it starts" in `docs/product/per-agent-launch-specifics.md`.
+and one without one of its keys starts without it (0.167.1) or ends at start too (0.175.0). The releases kept locally
+(0.166.0, 0.167.0 and 0.167.1) all list `--dangerously-bypass-hook-trust` in their help; no release before them was run,
+so which one introduced it is not known and the option has no floor. What a reduced launch leaves out after each kind of
+exit is in "When Codex exits as it starts" in `docs/product/per-agent-launch-specifics.md`.
 
 **Codex reports its status through OSC 7501 by itself** (0.167.1, as on 0.166.0 under Windows): with no support query
 answered it wrote `ESC]7501;state=idle:app=codex ESC\` once its composer was up and `state=working` when a turn started
@@ -1594,9 +1711,11 @@ goes on past an unknown option, so every refusal of one is an exit as it starts.
 known option given a value it does not take is refused as fast with another line, `error: invalid value '<value>' for
 '<option> <VALUE>'` and the possible values (for `--permission-mode` on 1.0.92: `default`, `acceptEdits`, `auto`,
 `dontAsk`, `bypassPermissions`, `plan`). An unreadable `config.toml` ends it with status 1 in 0.3 s, `Error: Failed to
-load config: <path> cannot be read or parsed: …`, an early exit that refuses no option. A resume of an id the home does
-not hold is no early exit: it printed `Session "<id>" not found locally, restoring conversation from remote...` and was
-still running 8 s later, signed out.
+load config: <path> cannot be read or parsed: …`, an early exit that refuses no option. On 1.0.92 so did a table header
+left open, a table stated twice and a byte that is not UTF-8, with `-p`; the first and the last ended the TUI at its
+start too. No session therefore runs on a configuration copy Octoboard cannot parse, and none of its agents need naming
+as left out. A resume of an id the home does not hold is no early exit: it printed `Session "<id>" not found locally,
+restoring conversation from remote...` and was still running 8 s later, signed out.
 
 On both versions `--no-leader --version` printed the version and exited 0, as on 1.0.41, 1.0.67 and 1.0.70 (above), so
 no measured release lacks `--no-leader` and none is known to have introduced it: it gets no version floor. Octoboard
@@ -1640,6 +1759,123 @@ Measured on **Grok Build 1.0.77** with `grok inspect --json` and `grok -p` under
 - Grok reads `~/.agents/skills` (and, per its guide, the project's `.agents/skills`). It does not read
   `~/.codex/AGENTS.md`, `~/.codex/skills`, `.codex/skills` or the servers in Codex's `config.toml`. The `[compat.codex]`
   cells `skills`, `rules`, `agents`, `mcps` and `hooks` are documented as reserved and are inert; only `sessions` exists.
+
+The `agents` cell does nothing on 1.0.92; see "Agents" below.
+
+### Agents
+
+Measured on **Grok Build 1.0.92** on macOS, under scratch homes with a stand-in model service that recorded the model,
+the effort, the tools and the system prompt of each request; plugins and pins also in the TUI. Where a real account's
+service differs (whether it refuses an effort it does not list, say) has not been measured.
+
+**Where agents come from.** `<directory>/.claude/agents/*.md` and `<directory>/.grok/agents/*.md` for each directory from
+the working directory up to the repository root, the nearest first; `$HOME/.claude/agents` and `$GROK_HOME/agents`; and
+`agents/` of each enabled plugin. No directory is searched below. Of one name the nearest directory of the project wins,
+and within one directory `.grok` over `.claude`; then `$GROK_HOME/agents`, `$HOME/.grok/agents` (read as well where the
+two differ) and `$HOME/.claude/agents`; the built-in `explore`, `plan` and `general-purpose` win over all. A
+`.claude/agents` that is a link out of the project is followed. `CLAUDE_CONFIG_DIR` counts for nothing. A plugin's
+manifest may name directories in an `agents` array, in place of `agents/`; a file named there is not loaded.
+
+**Plugins of Claude Code's.** One installed in `~/.claude/plugins/installed_plugins.json` is loaded where
+`enabledPlugins` of `~/.claude/settings.json` has it as `true`, or `[plugins] enabled` of Grok's `config.toml` has its
+name. It goes by the name in its key (`<name>@<marketplace>`), whatever its manifest says: `keyed@mk` with the manifest
+name `manifest-says` gave `keyed:a` and no `manifest-says:a`. A manifest without a `name` kept the plugin out, while one
+with no manifest was loaded. What decides, beyond that:
+
+- `enabledPlugins` in the project's `.claude/settings.json` or `settings.local.json` counts for nothing, `false`
+  included.
+- `false` under one key of a name wins over `true` under another; `[plugins] disabled` wins over `enabledPlugins`.
+- `[plugins] disabled` takes a name or Grok's own id, `<scope>/<hash>/<name>`, for a plugin of the Grok home too. The
+  scope is `user` for one of the Grok home or of Claude Code's and `config` for one from `[plugins] paths`; the hash is
+  the first eight hex digits of the SHA-256 of the plugin's directory with links followed. An id with another hash, or
+  with that of the path before links are followed, counts for nothing.
+- `[plugins]` in a `.grok/config.toml` of the working directory or of one above it up to the repository root: its
+  `disabled` adds to the user's, whether or not the folder is trusted and through a link out of the project too. Its
+  `enabled` turned on neither a plugin Claude Code has off nor one the user's `disabled` names, and its `paths` neither
+  added a plugin nor replaced the user's of the name, in a trusted folder either. A file that is not TOML was passed
+  over.
+- A plugin of the name in a directory of the user's `[plugins] paths` yields to Claude Code's.
+- The key of Claude Code's settings (`name@marketplace`) in `[plugins] enabled` counts for nothing.
+- Of two entries under one key the first `installPath` was taken, though the second had the project's `projectPath`.
+- A plugin of the name in `$GROK_HOME/plugins` takes its place; one in the project's `.claude/plugins` does too, and is
+  itself not loaded in a folder that is not trusted. A plugin of the project's (`.claude/plugins` or `.grok/plugins`)
+  takes the place of one in `$GROK_HOME/plugins` just the same, by its manifest's name: with the name in
+  `[plugins] enabled`, the project's is loaded in a trusted folder and neither in another.
+- With `[claude_compat] imported = true` in `config.toml`, `enabledPlugins` is no longer read, and only the names in
+  `[plugins] enabled` count. `/import-claude` that finds nothing to import writes that entry. It also writes
+  `claude_import_state.json`, which alone changes nothing.
+
+**`GROK_CLAUDE_AGENTS_ENABLED=false`, like `agents = false` in `[compat.claude]`, turns no agent off.** `grok inspect`
+reports the cell as off, while the agents of `.claude/agents` are still in the list the model is given and still start. A
+session with Octoboard's Claude compatibility off therefore has them as well, whatever the cell says, on the model of the
+agent that starts them.
+
+**An agent is started by its file's name**, a plugin's as `<plugin>:<file name>`. Where the front matter states another
+`name`, that one is listed and does not start.
+
+**The front matter is strict YAML, and a file that fails is dropped without a word.** Dropped: an unquoted `description`
+holding `: ` (an `<example>user: …` too) or starting with `*`, `@` or `[…]`; a missing `name` or `description`; a key stated
+twice; `skills` or `mcpServers` as one string rather than a list; `effort: High`, and any effort but `low`, `medium`,
+`high`, `xhigh` and `max`; a `maxTurns`, `background`, `permissionMode`, `isolation` or `memory` of no known value. Taken:
+unknown keys, comments, `>` and `|` blocks, lists in either form, keys without a value, CRLF line ends and a byte order
+mark. An agent without `Read` whose `tools` has `Edit` is listed and fails to start.
+
+**Model.** A name Grok does not know, `haiku`, `sonnet`, `opus` and `fable` among them, runs the agent on the model of the
+one that starts it, with nothing said. What decides, first to last: the `model` of the call that starts it, the `model` of
+the role of its name, `[subagents.models] <name>`, the definition. A pin or role goes by the name the agent is started by
+(`"plugin:agent"`), letter case included; an unknown model there is ignored in silence too. An effort is sent on as it is,
+whether or not the model lists it.
+
+**A role of an agent's name** (`[subagents.roles.<name>]`) is laid over it, a user's, a project's and a plugin's alike:
+`default_capability_mode`, `reasoning_effort` (before the definition's) and `prompt_file`, an absolute path whose text
+goes into the system prompt as role instructions; a missing file does no harm.
+
+A role may also lie in a file, `roles/<name>.toml`, by the file's name whatever `name` it states: in `$GROK_HOME`, and
+in the `.grok` of the working directory once the folder is trusted, a link out of the project followed. Not read:
+`$HOME/.grok/roles` where `GROK_HOME` is another, the `.grok/roles` of a directory above the working directory, and the
+roles of a project's `.grok/config.toml`. A role in `config.toml` takes the place of the file's whole: with
+`reasoning_effort` alone there, the file's `model` and mode no longer count. A file's `model` wins over
+`[subagents.models]`. Of two files of one name the project's counts, whole: the model that only the user's names is not
+used.
+
+**Tools.**
+
+| Capability mode | What the agent has |
+|---|---|
+| `read-only` | Reading, listing, searching, the web tools, the to-do list; no editing, no shell, no MCP |
+| `read-write` | The same with `search_replace` and `write`; no shell, no MCP |
+| `execute` | Reading and the shell; no editing, no MCP |
+| `all` | Everything |
+
+- What a mode takes away beside editing, the shell and MCP: `execute` also takes `monitor`, the `scheduler_…` tools and
+  `wait_commands_or_subagents`; the two modes without the shell take these, `get_command_or_subagent_output` and
+  `kill_command_or_subagent`.
+- With `tools: Read, Bash, X` in `execute`, `Read, X` in `read-only` and `Read, Edit, X` in `read-write`, for X each of
+  `Grep`, `Glob`, `LS`, `WebSearch`, `WebFetch`, `TodoWrite`, `Skill`, `AskUserQuestion`, `ToolSearch`, `LSP`,
+  `BashOutput`, `KillShell`, `Task` and `Agent`, the mode took away the MCP tools alone, with one exception: `Task` and
+  `Agent` beside `Bash` give three tools for following commands and subagents, of which `execute` takes
+  `wait_commands_or_subagents`. `Skill`, `AskUserQuestion`, `ToolSearch`, `LSP`, `BashOutput` and `KillShell` add no
+  tool to a started agent, with a mode or without.
+- `tools` is an allow list in Claude Code's names: `Read`, `Grep`, `Glob`, `LS`, `Bash`, `BashOutput`, `KillShell`, `Write`,
+  `Edit`, `MultiEdit`, `NotebookEdit`, `Skill`, `WebSearch`, `WebFetch`, `TodoWrite`, `Task`, `Agent`, `AskUserQuestion`,
+  `ToolSearch`, `TaskOutput`, `LSP` and `mcp__…`; `NotebookEdit` gives `search_replace`, for any file. One name it does
+  not know (`NotebookRead`, `ExitPlanMode`, `Monitor`, `TaskCreate`, `SendMessage`, `*`, `Bash(git *)`), and the list
+  limits nothing but the `scheduler_…` tools, which are then missing; an empty one limits nothing. The MCP tools stay
+  beside any list. With a mode the agent has what both allow.
+- `disallowedTools` takes Grok's names alone (`search_replace`, `write`, `run_terminal_command`, `monitor`, `grep`,
+  `list_dir`, `todo_write`, `web_search`, `web_fetch`); Claude Code's are ignored. `run_terminal_command` takes the
+  `scheduler_…` tools and those for following commands with it, but leaves `monitor`, which runs a script too. An agent
+  that is refused `read_file` alone does not start.
+- `permissionMode: plan` restricts nothing.
+
+**Hooks** in an agent's file run for a user's or a project's agent, with a pin and a role on it too, and not for a
+plugin's.
+
+**`[subagents.toggle] <name> = false`** takes the name off the list and disables the file of that name. It does not touch
+a plugin's agent of the same short name.
+
+**What an agent is told.** It gets the user's `~/.claude/CLAUDE.md`, but not the `--rules` of the session that starts it,
+and no tool for starting agents.
 
 ### When Grok writes its conversation
 
@@ -3690,6 +3926,9 @@ an organization's and a managed configuration, and last `OPENCODE_PERMISSION`. O
   an inline `{"octoboard_**": "allow"}` merged to `{"octoboard_*": "deny", "*": "ask", "octoboard_**": "allow"}`,
   and the tool ran unasked (the call reached a stand-in MCP server). A rule written inline is still the user's to
   overrule: a file of theirs that writes that very key ahead of a `*` keeps it there.
+  A ` *` at the end of a pattern is optional, in a tool's name and in what it is asked for alike, and OpenCode 2 reads
+  its `permissions` the same way (1.19.6, 2.4.1, 2.6.6): a deny for `bash *` (`shell *` in 2.x) took the tool from the
+  model, and one of the `skill` tool for `pdf *` refused the skill `pdf`, while the skill `lint` was not refused.
 - **A plugin's `config` hook is handed the merged configuration, and what it changes there holds** (1.19.6). It is
   called once the files, the inline value and `OPENCODE_PERMISSION` are merged (a hook saw the rules of a global
   file, of the inline value and of `OPENCODE_PERMISSION` in one `permission`, nested rules as written), and before
@@ -4386,6 +4625,44 @@ layouts and uses the package of the detected install for its registry check and 
   session under it. No database where it is looked for, a pending migration (before which no OpenCode command is
   run), a timeout, busy readers or an unreadable answer resume anyway with the standing
   `conversation_record_not_found` on a launch with Octoboard's additions.
+
+**Agents given by a plugin, and the models they run on.** Measured on 2026-12-22 on macOS with 1.19.6, 2.3.2, 2.4.1 and
+2.6.6, in scratch `HOME` and XDG directories with a stand-in for the model service. OpenCode reads Claude Code's skills
+but not its agents.
+
+- *Adding them.* On 1.19.6 a plugin's `config` hook adds `agent.<name>` to the configuration it is handed, where the
+  user's own agents are visible and the built-in ones (`build`, `plan`, `general`, `explore`, `title`, `summary`,
+  `compaction`) are not. A name every JavaScript object has (`constructor`, `toString`) makes OpenCode exit with status 1;
+  `:`, `/`, spaces, digits and non-ASCII names work. On 2.x a plugin adds them with `agent.transform`; the agents already
+  there can be listed from the first `agent.updated`, after which `agent.reload` applies the transform again. Agents added
+  after a session was created are missing from its first turn only. What the user's configuration says of an agent is put
+  over what a transform made of the name: on 2.4.1 and 2.6.6 an agent file added while the server ran kept the plugin's
+  permissions and took the file's text and description, and `agent.updated` was sent. The inline configuration is not fit for them: a
+  `{env:…}` in an agent's text is replaced, and a missing `{file:…}` stops 1.x.
+- *The model of one start.* On 1.19.6 the `chat.message` hook can set `output.message.model`, with its variant, for the
+  child's turn. On 2.x the `execute.before` hook of the `subagent` tool can set `input.model` to `provider/model#variant`.
+  A variant the model does not have is ignored on 1.19.6 and fails the start on 2.x; an unknown model fails both.
+- *Permissions.* On 1.19.6 an agent's own `permission` comes after the user's rules, so an `allow` there would overrule a
+  `deny` of theirs. On 2.x the rules a transform adds come before the user's, whose `allow` would reopen what they deny;
+  the `permission` hook `evaluate` can still deny. A tool denied whole is not offered to the model. On 2.3.2 and 2.4.1
+  `skill` is offered all the same, and refused; 2.6.6 does not offer it. In `execute` denied MCP tools are refused too,
+  and `fetch` follows `webfetch`.
+- *The catalogue.* `opencode models --verbose` (1.x) and `GET /api/model` (2.x) give each model's `family`. Only `serve`
+  gives 2.x's whole list, once `plugin.updated` was sent for the directory; asked earlier it is empty. On 1.19.6 the list
+  took 0.7 to 1.7 s; on 2.x a first run 7.5 to 8.7 s and later ones 1.1 to 2.8 s. The inline policy `mcp.use` denied for
+  `*` kept the user's MCP servers from starting on 2.3.2, 2.4.1 and 2.6.6; the user's plugins are loaded. It is followed
+  beside the `policies` of the user's own file rather than in their place: with `provider.use` denied there for `openai`,
+  2.4.1 and 2.6.6 listed no model of OpenAI's, and all 81 without that.
+
+A run from Octoboard's own launch plan on each of the four versions, started without a network but for this computer: an
+agent on `haiku` mapped to a family ran on the newest of its two models, one on `opus` on the newest Claude Opus of the
+starting agent's provider, and one mapped to a family not offered on the starting agent's model, which the launch
+reported. An agent limited to `Read` and `Grep` and one denied `Bash` were not offered the shell, and their calls of it
+were refused; one allowed `Bash` ran its command. With **Ask** on 1.19.6 and 2.4.1 that command waited for the user's
+approval, as the start of each agent did. The launches took 1.0 to 5.3 s in all.
+
+Not measured: whether a real account can use every model of its list; 2.4.0; Windows and Linux; answering an agent's
+permission prompt and the command then running.
 
 In the macOS development-daemon smoke run on 2.4.1, a stand-in turn reported 110 context tokens. Both entries were
 readable from the archive. Resume kept the Octoboard and native conversation IDs and accepted another message.
@@ -6174,7 +6451,7 @@ version, and a standalone skill. Each agent's providers declare what follows as 
 | Pi (1.5.2) | `--skill`, repeatable | No | Skills; plugin servers in the MCP configuration |
 | OpenCode (1.19.6) | `skills.paths`, added by Octoboard's plugin | No | Skills; on OpenCode 2 the skill index |
 | Antigravity CLI (1.5.14) | `config/skills` of the launch directory | Its own format only | Skills; plugin servers in the MCP configuration |
-| Codex (0.167.1) | No per-launch way | No | The skill index; plugin servers in the MCP configuration |
+| Codex (0.175.0) | `skills/extraRoots/set` of a private app server | No | Skills, else the skill index; a plugin's agents as roles, its commands as skills for the user alone; plugin servers in the MCP configuration |
 
 **Claude Code** (`claude -p --output-format stream-json --verbose` under a scratch `HOME` whose `Library/Keychains`
 links the real one; the `system`/`init` event lists what loaded). `--plugin-dir` given twice loaded both plugins: their
@@ -6239,10 +6516,12 @@ directory's `config/skills` its own, a link to each of the user's skills and to 
 a name both have; a skill the user creates during such a session lands in the launch's directory and is gone with it.
 
 **Codex** (a `codex app-server` in a scratch `CODEX_HOME`, asked `skills/list`). `-c 'skills.config=[{path=…,
-enabled=true}]'` added no skill: the key switches skills Codex already found. The app server has a
-`skills/extraRoots/set` request, which the TUI a session runs offers no way to send, and no configuration key or
-variable for extra skill roots was found in the 0.167.1 executable. A plugin is enabled only once installed into the
-Codex home (`plugins/cache/`), and the plan keeps per-session Codex homes out. Codex stays on the skill index.
+enabled=true}]'` added no skill: the key switches skills Codex already found, and no configuration key or variable for
+extra skill roots was found in the 0.167.1 executable. The app server's `skills/extraRoots/set` adds them, which
+Octoboard sends to the private server its terminal attaches to (see "Giving an app server skills of one's own" above),
+and the `agents` override gives it roles (see "Agent roles" above). A
+plugin is enabled only once installed into the Codex home (`plugins/cache/`), which the user's sessions share, so
+plugins are not loaded whole.
 
 ### MCP servers of one name, and making the launch's own win
 

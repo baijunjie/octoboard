@@ -2143,6 +2143,23 @@
         {
           "type": "object",
           "properties": {
+            "agent": {
+              "$ref": "#/$defs/Agent"
+            },
+            "type": {
+              "type": "string",
+              "const": "list_model_families"
+            }
+          },
+          "required": [
+            "type",
+            "agent"
+          ],
+          "description": "The families of models the account of `agent` offers, for its `model_family` settings,\nanswered with `model_families`. Reading them can take seconds and may run the agent's CLI,\nso a client asks when it shows such a setting's choices. As for `list_agent_models`,\nwhat goes wrong is an empty answer with a reason."
+        },
+        {
+          "type": "object",
+          "properties": {
             "project": {
               "type": "string"
             },

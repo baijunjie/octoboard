@@ -101,6 +101,7 @@ async function load(data, context = {}) {
   const dir = fs.mkdtempSync(join(tmpdir(), "octoboard-opencode-plugin-"));
   directories.push(dir);
   fs.copyFileSync(PLUGIN, join(dir, "octoboard.js"));
+  fs.copyFileSync(join(dirname(PLUGIN), "agents.js"), join(dir, "octoboard-agents.js"));
   // OpenCode loads the file as a module whatever is beside it; Node goes by the nearest
   // `package.json`.
   fs.writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }));
@@ -437,7 +438,7 @@ test("the hook writes no file", async () => {
   const before = fs.readdirSync(dir).sort();
   await hooks.config({ permission: { edit: "deny" } });
   assert.deepEqual(fs.readdirSync(dir).sort(), before);
-  assert.deepEqual(before, ["octoboard.js", "octoboard.json", "package.json"]);
+  assert.deepEqual(before, ["octoboard-agents.js", "octoboard.js", "octoboard.json", "package.json"]);
 });
 
 test("the shell gets the user's compatibility variables back, and none the user lacks, not even as empty", async () => {
@@ -834,7 +835,7 @@ test("a failure while the plugin sets itself up turns it off instead of failing 
 });
 
 test("the second generation's plugin turns itself off where OpenCode's plugin interface changed", async () => {
-  const dir = scratchWith({ "octoboard.js": "plugin.js", "plugin/index.js": "plugin-v2.js" });
+  const dir = scratchWith({ "octoboard.js": "plugin.js", "octoboard-agents.js": "agents.js", "plugin/index.js": "plugin-v2.js" });
   fs.writeFileSync(join(dir, "octoboard.json"), JSON.stringify(launch(false)));
   const plugin = (await import(pathToFileURL(join(dir, "plugin", "index.js")).href)).default;
   const changed = {

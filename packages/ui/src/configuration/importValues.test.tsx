@@ -54,6 +54,21 @@ describe("providerSettingLines", () => {
   });
 });
 
+// A family is the account's to offer: a file may name one this machine has not heard of.
+describe("providerSettingLines for a model family setting", () => {
+  const settings = TEST_PROVIDERS.flatMap((provider) => provider.settings.filter((setting) => setting.kind.type === "model_family").map((setting) => [provider.id, setting.id] as const));
+  const shown = (agent: ProviderInfo["id"], setting: string, value: string) => providerSettingLines(t, TEST_PROVIDERS, agent, { [setting]: value }).map((line) => line.values[0]!.value);
+
+  it("takes any family, shown by its ids, and the fixed choices by their words, and nothing else", () => {
+    expect(settings.length).toBeGreaterThan(0);
+    for (const [agent, setting] of settings) {
+      expect(shown(agent, setting, "acme_labs/tall-one")).toEqual(["acme_labs/tall-one"]);
+      expect(shown(agent, setting, "parent")).toEqual(["Same as the starting agent"]);
+      for (const value of ["invented", "acme/", "acme/tall one"]) expect(shown(agent, setting, value), value).toEqual([]);
+    }
+  });
+});
+
 describe("providerSettingLines for the test-only provider", () => {
   const exported = (provider: ProviderInfo): ProviderInfo => ({ ...provider, settings: provider.settings.map((setting) => ({ ...setting, exported: true })) });
 

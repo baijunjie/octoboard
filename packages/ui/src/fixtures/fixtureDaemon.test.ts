@@ -1089,9 +1089,9 @@ function providerSettings(compatibility: { codex?: boolean; grok?: boolean } = {
   return {
     // Any other registered provider holds its settings' defaults, which its own descriptor sets.
     ...Object.fromEntries(Object.entries(effectiveProviderSettings({})).filter(([agent]) => !NAMED_AGENTS.includes(agent))),
-    claude: { approval_mode: claude.approval_mode ?? null, codex_compatibility: false, simple_shell_commands: claude.simple_shell_commands ?? false },
-    codex: { approval_reviewer: codex.approval_reviewer ?? null, claude_compatibility: compatibility.codex ?? false },
-    grok: { approval_mode: grok.approval_mode ?? null, claude_compatibility: compatibility.grok ?? false, codex_compatibility: false },
+    claude: { approval_mode: claude.approval_mode ?? null, codex_compatibility: false, simple_shell_commands: claude.simple_shell_commands ?? false, agent_model_luna: "haiku", agent_model_terra: "sonnet", agent_model_sol: "sonnet", agent_model_astra: "opus" },
+    codex: { approval_reviewer: codex.approval_reviewer ?? null, claude_compatibility: compatibility.codex ?? false, agent_model_haiku: "luna", agent_model_sonnet: "sol", agent_model_opus: "astra", agent_model_fable: "astra" },
+    grok: { approval_mode: grok.approval_mode ?? null, claude_compatibility: compatibility.grok ?? false, codex_compatibility: false, agent_model_haiku: "parent", agent_model_sonnet: "parent", agent_model_opus: "parent", agent_model_fable: "parent", agent_model_luna: "parent", agent_model_terra: "parent", agent_model_sol: "parent", agent_model_astra: "parent" },
   };
 }
 

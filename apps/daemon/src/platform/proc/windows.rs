@@ -93,6 +93,9 @@ pub(super) fn ended_wait() -> std::time::Duration {
 /// UTF-16 units, and the rest is left for the program's path and the quoting.
 pub(crate) const ARGUMENT_BYTES: usize = 24 * 1024;
 
+/// The most UTF-16 units a command line holds, the program's path and the closing NUL among them.
+pub(crate) const COMMAND_LINE_LIMIT: usize = 32_767;
+
 fn last_error() -> io::Error {
     io::Error::last_os_error()
 }

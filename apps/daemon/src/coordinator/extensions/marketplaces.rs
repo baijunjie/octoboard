@@ -546,7 +546,8 @@ pub fn run_automatic_updates(state: &Arc<AppState>) {
 /// Removes every stored version that is not its package's current one and that no unarchived
 /// session's launch was given, record and files; tells every client when one went. A session
 /// holds what its launch was given until it is archived, an interrupted one included: a resume
-/// may replay the first launch's role description, whose skill index names the version's files.
+/// may replay the first launch's role description, whose skill index names the version's files, and
+/// a conversation's history names the files of the skills it loaded.
 /// A session with a process holds it whatever its record says, and one whose record is gone holds
 /// nothing. Failures are logged; a stop asked for ends the pass before the next removal.
 pub fn remove_unused_versions(state: &Arc<AppState>) {

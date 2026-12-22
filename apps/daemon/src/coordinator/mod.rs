@@ -452,6 +452,16 @@ async fn handle_inner(
             }))
         }
 
+        RequestBody::ListModelFamilies { agent } => {
+            let families = launch_settings::model_families(state, agent).await?;
+            Ok(Some(Event::ModelFamilies {
+                id: request_id,
+                agent,
+                providers: families.providers,
+                unavailable: families.unavailable,
+            }))
+        }
+
         RequestBody::LocateConversationToResume {
             project,
             agent_session_id,

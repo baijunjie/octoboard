@@ -41,6 +41,7 @@
 mod resume;
 mod rpc;
 mod server;
+mod skills;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -57,6 +58,7 @@ use anyhow::{anyhow, Context, Result};
 use serde_json::{json, Value};
 
 use super::private_server::PrivateServerPlan;
+use crate::extensions::outcome::GivenExtensions;
 use crate::platform::shell::ResolvedBinary;
 use crate::platform::term::PartialWrite;
 use crate::session::term::{self, MessageTransport, Piece, QueueStart, Sent, TransportEvents};
@@ -334,8 +336,11 @@ pub struct CodexTransport {
 impl CodexTransport {
     /// Starts the private server of the launch `launch_id` through `host`, as `plan` says, before
     /// the terminal. A resume starts it twice: the first, on an endpoint of its own, tells the
-    /// fingerprints of the hooks to trust, and is ended before the second starts. A start that
-    /// fails leaves whatever the daemon ran ended; what a holder ran is ended through `host`
+    /// fingerprints of the hooks to trust, and is ended before the second starts. The plan's skills
+    /// are given to the server the terminal attaches to, before it does, and the outcome returned
+    /// with the transport; a server that refuses them is started again with the instructions that
+    /// tell of them instead, and the outcome is then `None`, as it is for a plan with none. A start
+    /// that fails leaves whatever the daemon ran ended; what a holder ran is ended through `host`
     /// ([`ServerHost::end`]). **Blocks.**
     pub fn start(
         binary: &ResolvedBinary,
@@ -344,7 +349,7 @@ impl CodexTransport {
         cwd: &Path,
         host: &dyn ServerHost,
         launch_id: &str,
-    ) -> Result<Self> {
+    ) -> Result<(Self, Option<GivenExtensions>)> {
         let launch = |args: &[String]| launch_server(host, binary, args, environment, cwd);
         let mut server_args = plan.args.clone();
         let (mut server, mut endpoint) = launch(&server_args)?;
@@ -369,6 +374,24 @@ impl CodexTransport {
                 .connect()
                 .context("initializing the restarted private Codex app server")?;
         }
+        let mut given = None;
+        if let Some(offered) = &plan.skills {
+            match skills::give(&mut rpc, cwd, offered) {
+                Ok(outcome) => given = Some(outcome),
+                Err(error) => {
+                    tracing::warn!(error = %format!("{error:#}"), "Codex did not take the skills; the session's instructions tell of them instead");
+                    drop(rpc);
+                    server.end();
+                    drop(server);
+                    // The server's instructions are the ones a conversation gets, whatever its
+                    // terminal passes, so the index has to be in them from its start.
+                    (server, endpoint) = launch(&offered.fallback_args(&server_args))?;
+                    rpc = endpoint.connect().context(
+                        "initializing the private Codex app server with the skill index",
+                    )?;
+                }
+            }
+        }
         let shared = Arc::new(Shared::for_launch(launch_id));
         if let Some(thread) = &plan.resume_thread {
             if let Some(permissions) = plan.resume_permissions {
@@ -383,7 +406,7 @@ impl CodexTransport {
             // Opened before the terminal starts, so it is told of the thread the terminal starts.
             watch_for_thread(rpc, shared.clone());
         }
-        Ok(Self::running(server, endpoint, shared))
+        Ok((Self::running(server, endpoint, shared), given))
     }
 
     /// The transport of the launch `launch_id`, whose terminal a daemon took over, to `server`

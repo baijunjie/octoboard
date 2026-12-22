@@ -192,6 +192,8 @@ it.each([
   ["shell_environment_unavailable", { cause: "daemon" }, "started on the app's own environment"],
   ["shell_environment_unavailable", {}, "started on a fallback one"],
   ["shell_environment_unavailable", { cause: "from_a_newer_daemon" }, "started on a fallback one"],
+  ["items_skipped", { agent: "Codex" }, "Some items were left out of this session"],
+  ["agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus)" }, "these agents ask for: \u2068reviewer (opus)\u2069. They run on the model of the agent that starts them."],
   ["session_git_hooks_unavailable", { cause: "git_too_old" }, "git is too old"],
   ["session_git_hooks_unavailable", { cause: "user_configuration" }, "A git setting of yours"],
   ["session_git_hooks_unavailable", { cause: "other" }, "could not give this session its git hooks"],

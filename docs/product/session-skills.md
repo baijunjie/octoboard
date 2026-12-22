@@ -23,23 +23,25 @@ list, which is no error.
 `list_session_skills` takes the session and is answered with `session_skills_listed` (`id`, `session`, `skills`). Each
 entry of `skills` is `{name, description?}`: `name` is what follows the prefix (`review`, `plugin:skill`,
 `dir:command`), and `description` is the `description` of the skill's or command's own front matter, left out where it
-gives none. The list is sorted by name and holds each name once, the first found of a name winning (the order of each
-agent below).
+gives none, but for a Claude Code command, which then has the first line of its text, as in Claude Code. The list is
+sorted by name and holds each name once, the first found of a name winning (the order of each agent below).
 
 The skills are read from the disk afresh on every request, as the session's launch would find them: from the session's
-own working directory, from its account's configuration directory, with the compatibility sources its launch
-settings turn on, and with the skills and plugins of Octoboard's library its rules would give a launch now, as its
-agent takes them natively (see `docs/product/skills-and-plugins.md`). The request is refused with `unknown_session` for a session the daemon does not know, and with
-`session_skills_timed_out` when the scan does not finish in time (see "Limits" below). An account directory that the
-agent's variable cannot name is refused as the session's launch refuses it, never answered with the default account's
-skills.
+own working directory, from its account's configuration directory, with the compatibility sources its launch settings
+turn on, and with the skills and plugins of Octoboard's library its rules would give a launch now, as its agent takes
+them natively (see `docs/product/skills-and-plugins.md`). For a Codex session, what comes from the library and from
+Claude compatibility is instead what its running launch gave it (see "Codex's skills" below). The request is refused
+with `unknown_session` for a session the daemon does not know, and with `session_skills_timed_out` when the scan does
+not finish in time (see "Limits" below). An account directory that the agent's variable cannot name is refused as the
+session's launch refuses it, never answered with the default account's skills.
 
-**Only skills and Claude Code's custom commands are listed**: never an agent's built-in commands, and never Codex's
-custom prompts in a Codex session.
+**Only skills and Claude Code's custom commands are listed**, in a Codex session the commands given to it as skills:
+never an agent's built-in commands, and never Codex's custom prompts in a Codex session.
 
 ## Claude Code's skills and commands
 
-Found in this order, which decides a name clash (the user level wins over the project, as Claude Code decides it):
+Found in this order, which decides a name clash (the user level wins over the project, as Claude Code decides it). A
+skill also wins over a command of its name, wherever either lies, but in a plugin holding both the command wins:
 
 1. **The user level**: the skills and commands of the account's configuration directory.
 2. **The project level**: those of the `.claude` directory of the working directory and of each directory above it up
@@ -65,8 +67,11 @@ Within each of these places:
   does not change it. One whose front matter says `user-invocable: false` is left out.
 - **A command** is a Markdown file under `commands`, named by its path below `commands` without `.md`, with `:` between
   directories: `commands/frontend/component.md` is `frontend:component`, and a plugin's `commands/dir/c.md` is
-  `<plugin>:dir:c`. Commands are looked for at most 8 directories deep, and a directory under `commands` that is a link
-  is not followed.
+  `<plugin>:dir:c`. A directory below `commands` that holds a `SKILL.md` is one command, named by its directory, and its
+  other files are none. A plugin's manifest may name other files and directories in `commands`, which then take the
+  place of its `commands` directory. One whose front matter says `user-invocable: false`, or that `skillOverrides` in
+  the settings turns `off` (a plugin's excepted), is left out. A linked directory is followed, but not one of a
+  project's that leads out of the repository, whose commands are not listed although Claude Code has them.
 
 ## Codex's skills
 
@@ -80,8 +85,10 @@ Codex trusts the project, as Codex itself loads them; then the `skills` of the C
 - **A skill the Codex home's `config.toml` turns off** (a `[[skills.config]]` entry with `enabled = false` naming its
   `SKILL.md`) is left out, and a farther skill of the same name is listed in its place. While that file cannot be read,
   no skill is listed. The `[[skills.config]]` entries of a project's own `config.toml` are not read.
-- **Octoboard's library's skills are not listed**: they reach a Codex session only through the skill index in its role
-  description (see "The skill index" in `docs/product/skills-and-plugins.md`).
+- **Skills and commands the session's running launch gave Codex**, those of Octoboard's library and, with Claude
+  compatibility on, of the user's Claude Code configuration, are listed under the names Codex took them by; one it left
+  out is not, nor is any while the session has no process or its launch gave them as instructions only (see "Codex's
+  skills" and "Codex's commands" in `docs/product/skills-and-plugins.md`).
 - **Codex 0.166 differs** in finding a `SKILL.md` at any depth under a root and in listing two skills of one name both.
 
 ## Limits

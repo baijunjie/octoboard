@@ -63,8 +63,20 @@ pub struct AgentModel {
     pub available: Option<bool>,
 }
 
-/// Why `list_agent_models` has no list, as a coded message of the same shape as an `error`. It
-/// travels inside a reply because failing to ask the agent must never fail the form that asked.
+/// The families of models one model provider offers an agent's account, as `list_model_families`
+/// reports them. A value of a `model_family` setting is `<provider>/<family>`.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ModelProviderFamilies {
+    /// The model provider's id, as the agent spells it before a model's own.
+    pub provider: String,
+    /// The ids of its families, in alphabetical order; never empty.
+    pub families: Vec<String>,
+}
+
+/// Why `list_agent_models` or `list_model_families` has no list, as a coded message of the same shape
+/// as an `error`. It travels inside a reply because failing to ask the agent must never fail the form
+/// that asked.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ModelsUnavailable {

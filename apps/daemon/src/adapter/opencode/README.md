@@ -10,6 +10,10 @@ configuration and event handling in this adapter.
 - `OpenCodeProvider` in `mod.rs` assembles the launch plan and wires the record store and account operations.
   `plugin.js` and `plugin-v2.js` forward native events. `tui.mjs` and `tui-v2.js` handle events that originate
   in the attached terminal. Their entry points are total: a changed plugin interface turns them off, never OpenCode.
+- `agents.rs` writes the agents of the user's Claude Code configuration for the plugin, with their limits as OpenCode's
+  permissions, and reads what came of them. `agents.js`, which both generations' plugins import, holds the rules both
+  share: permissions that never loosen the user's, and the model an agent is started on. `families.rs` reads the
+  families of models for the settings that choose one.
 - `OpenCodeServer` and its `MessageTransport` in `server.rs` start the private server, attach the terminal and deliver
   prompts through the selected generation's API. `adopt` reconnects to a server kept by a holder. The first session
   creation or v2 lookup has a 45-second bootstrap budget, extended to four minutes on Windows for first-run setup such

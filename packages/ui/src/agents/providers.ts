@@ -1,5 +1,5 @@
 import { isMessageKey, type MessageKey, type PlainMessageKey, type Translate } from "../i18n/catalog";
-import type { Agent, AgentAvailability, ModelDisplay, ProviderInfo, SettingDescriptor, SkillMention } from "../protocol";
+import type { Agent, AgentAvailability, ExtensionDelivery, ModelDisplay, ProviderInfo, SettingDescriptor, SkillMention } from "../protocol";
 import type { ProviderMessageName } from "../providers/types";
 
 /** The UI's records of the codes the providers declare (`PROVIDER_CODES`, for the code registry) and their plan names
@@ -92,6 +92,13 @@ export function overridesAccountServers(providers: readonly ProviderInfo[], id: 
   const served = servedProvider(providers, id);
   // The generated type has the field required, but a daemon that predates it does not send it.
   return served?.capabilities.overrides_account_mcp_servers as boolean | undefined;
+}
+
+/** How the provider's sessions take one part of a plugin, its agents or its commands; `undefined` where the daemon does
+ * not say (one that predates the field). */
+export function pluginPartDelivery(providers: readonly ProviderInfo[], id: string, part: "plugin_agents" | "plugin_commands"): ExtensionDelivery | undefined {
+  // The generated type has the fields required, but a daemon that predates them does not send them.
+  return servedProvider(providers, id)?.capabilities.extensions[part] as ExtensionDelivery | undefined;
 }
 
 /** Whether the provider starts a connector's local server in the working directory the connector names; a provider that
@@ -206,6 +213,19 @@ export function nativeAppLabel(t: Translate, providers: readonly ProviderInfo[],
   return key && t(key as PlainMessageKey);
 }
 
+/** The model provider and the family a value of a `model_family` setting names (`<model provider>/<family>`, the family
+ * being all after the first slash), or `undefined` for one of the setting's fixed choices and for text that names none.
+ * The daemon has the same rule (`model_family_of`, `apps/daemon/src/providers/mod.rs`); each runs the cases in
+ * `apps/daemon/testdata/model_family_cases.json`. */
+export function modelFamilyOf(value: string): { provider: string; family: string } | undefined {
+  const slash = value.indexOf("/");
+  const plain = !/[\p{White_Space}\p{Cc}]/u.test(value) && new TextEncoder().encode(value).length <= MODEL_FAMILY_LIMIT;
+  return plain && slash > 0 && slash < value.length - 1 ? { provider: value.slice(0, slash), family: value.slice(slash + 1) } : undefined;
+}
+
+/** The most bytes of UTF-8 a stored model family may have. */
+const MODEL_FAMILY_LIMIT = 256;
+
 /** An id in words, for a setting or choice a provider's module has no copy for: its separators as spaces, capitalised
  * (`bypass_permissions` as "Bypass permissions"). */
 export function idWords(id: string): string {
@@ -216,7 +236,8 @@ export function idWords(id: string): string {
 /** The catalog key of the message `name` of the setting `setting` of provider `id`
  * (`provider.<id>.setting.<setting>.<name>`), where the name is `heading`, `helpLabel`, `label`, `description` /
  * `helpTiming` / `helpCustom`, `inherit` / `inheritDescription` / `inheritSummary`, `saveFailedTitle`,
- * `choice.<value>` / `.description` / `.summary` or
+ * `choice.<value>` / `.description` / `.summary`, `inGroup` (its name in a group of settings, whose own names are in
+ * `ProviderPresentation.settingGroups`) or
  * `confirm.<value>.title` / `.consequence` / `.message`; `undefined` for a provider, setting or name the catalogs have
  * no message for (a provider with no presentation module). */
 export function settingMessageKey(id: string, setting: string, name: string): MessageKey | undefined {

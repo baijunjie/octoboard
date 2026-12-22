@@ -1,7 +1,7 @@
 //! Codex as a compatibility source (`ProviderDescriptor::compatibility_source`): the MCP servers,
-//! skills and custom prompts it would load for a session, and the guidance to read the rest of its
-//! configuration, offered to the providers made compatible with it. Read, never written: none of
-//! Codex's files is touched.
+//! skills, custom prompts and agent roles it would load for a session, and the guidance to read the
+//! rest of its configuration, offered to the providers made compatible with it. Read, never written:
+//! none of Codex's files is touched.
 //!
 //! The servers are the `[mcp_servers]` of the Codex home's `config.toml` (`CODEX_HOME` as the
 //! launch's shell snapshot has it, else `~/.codex`), layered under the project's
@@ -38,13 +38,23 @@ use crate::adapter::account_cli::snapshot_home;
 use crate::adapter::compatibility_offer::is_env_name;
 use crate::adapter::files::{canonical_project, is_agent_config_dir, project_dirs};
 use crate::adapter::skills::{children, SKILL_FILE};
-use crate::adapter::{CompatibilitySource, SkillDir};
+use crate::adapter::{CompatibilitySource, FoundExtensions, GivenNatively, SkillDir};
 use crate::hostfs::identity::{DirectoryIdentities, Resolved};
 use crate::protocol::AgentId;
 
 /// The consumer's name goes where this has `{CONSUMER}`, and the Codex home where it has
-/// `{CODEX_HOME}`.
+/// `{CODEX_HOME}`. `{AGENTS}` and `{AGENT_USE}` are the step on agents and the rule for starting one,
+/// each for a consumer that finds them itself or for one whose agent was given them.
 const INSTRUCTIONS: &str = include_str!("compatibility.md");
+
+const AGENTS_TO_FIND: &str = "Agents. Codex's agents are the TOML files at any depth of `C/agents` and of the `agents/` of the project's `.codex/` directories, and the `[agents.<name>]` tables of `C/config.toml` and of the project's `.codex/config.toml` files, whose `config_file` names a file of the same kind. Each file states the agent's `name`, its `description` and, as `developer_instructions`, its instructions. Look for them only when a rule asks for delegation, or a rule, a skill or the user names one. On a name clash the project-level agent wins, the one nearest the working directory first.";
+
+/// Which of the agents were left out is not known when the instructions are written.
+const AGENTS_GIVEN: &str = "Agents. The agents of `C/agents`, of the `agents/` of the project's `.codex/` directories and of the `[agents.<name>]` tables of the `config.toml` files there, as far as Codex loads them, have been added to the kinds of agent you can start (as `codex-compat:<name>`). Do not list or read those directories to look for agents. Some may have been left out: only when the user, an applicable rule or a skill names a Codex agent you do not have, find its file there and read it.";
+
+const AGENT_USE_TO_FIND: &str = "A Codex agent maps onto an {CONSUMER} subagent given that agent's instructions. Delegate to one only when an applicable Codex rule explicitly requires delegation, or a skill or the user calls for that agent, and this environment supports it.";
+
+const AGENT_USE_GIVEN: &str = "Where an applicable Codex rule, a skill or the user calls for a Codex agent by its name, start the one you were given under that name.";
 
 pub(super) struct CodexCompatibility;
 
@@ -60,7 +70,25 @@ impl CompatibilitySource for CodexCompatibility {
     /// Names the Codex home as the launch's shell snapshot resolves it (`~/.codex` when it names
     /// none).
     fn instructions(&self, consumer_label: &str, shell_env: &HashMap<String, String>) -> String {
+        self.instructions_beside(consumer_label, shell_env, GivenNatively::default())
+    }
+
+    /// Skills, prompts and servers are worded for every consumer alike; of `given`, the agents alone
+    /// make a difference.
+    fn instructions_beside(
+        &self,
+        consumer_label: &str,
+        shell_env: &HashMap<String, String>,
+        given: GivenNatively,
+    ) -> String {
+        let (agents, agent_use) = if given.agents {
+            (AGENTS_GIVEN, AGENT_USE_GIVEN)
+        } else {
+            (AGENTS_TO_FIND, AGENT_USE_TO_FIND)
+        };
         INSTRUCTIONS
+            .replace("{AGENTS}", agents)
+            .replace("{AGENT_USE}", agent_use)
             .replace("{CONSUMER}", consumer_label)
             .replace("{CODEX_HOME}", &codex_home(shell_env).to_string_lossy())
     }
@@ -79,6 +107,14 @@ impl CompatibilitySource for CodexCompatibility {
     /// either.
     fn skill_dirs(&self, shell_env: &HashMap<String, String>, cwd: &Path) -> Vec<SkillDir> {
         Launch::read(shell_env, cwd).skill_dirs(shell_env)
+    }
+
+    fn extensions(&self, shell_env: &HashMap<String, String>, cwd: &Path) -> FoundExtensions {
+        let launch = Launch::read(shell_env, cwd);
+        FoundExtensions {
+            agents: super::compatibility_agents::found(&launch, shell_env),
+            ..Default::default()
+        }
     }
 
     /// The custom prompts, the Markdown files of the Codex home's `prompts`.
@@ -104,13 +140,13 @@ pub(super) fn own_skill_dirs(shell_env: &HashMap<String, String>, cwd: &Path) ->
 
 /// What one reading of the Codex configuration for a launch is made from: the home in effect, its
 /// `config.toml` read once, and the directories Codex trusts, decided once from it.
-struct Launch {
-    home: PathBuf,
+pub(super) struct Launch {
+    pub(super) home: PathBuf,
     /// The working directory, canonical.
-    project: PathBuf,
-    config: ConfigFile,
+    pub(super) project: PathBuf,
+    pub(super) config: ConfigFile,
     /// The directories of [`project_dirs`] that Codex trusts.
-    trusted: Vec<PathBuf>,
+    pub(super) trusted: Vec<PathBuf>,
 }
 
 impl Launch {
@@ -257,7 +293,7 @@ fn merge(base: &mut toml::Table, over: toml::Table) {
 /// else for the repository's top, else for the main repository's root; the first entry holding a
 /// `trust_level` string decides and only `"trusted"` trusts. The keys are looked up as Codex wrote
 /// them (canonical), not resolved.
-fn trusted_dirs(home_config: &toml::Table, project: &Path) -> Vec<PathBuf> {
+pub(super) fn trusted_dirs(home_config: &toml::Table, project: &Path) -> Vec<PathBuf> {
     let Some(projects) = home_config.get("projects").and_then(toml::Value::as_table) else {
         return Vec::new();
     };

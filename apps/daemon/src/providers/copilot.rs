@@ -122,6 +122,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
                 value: "allow_all",
                 confirm: true,
             }],
+            default: None,
         },
         // A launch flag, which changes none of the account's files.
         exported: true,
@@ -170,7 +171,7 @@ mod tests {
         assert!(setting.exported);
         assert!(!setting.shown_to_agents);
         assert_eq!(setting.compatibility_with, None);
-        let SettingKind::Choice { choices } = setting.kind else {
+        let SettingKind::Choice { choices, .. } = setting.kind else {
             panic!("a choice");
         };
         let values: Vec<_> = choices

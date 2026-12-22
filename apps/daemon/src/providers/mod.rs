@@ -359,10 +359,73 @@ pub struct SettingDescriptor {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SettingKind {
-    /// One of the choices; unset leaves configuration and resume behavior to the native agent.
-    Choice { choices: &'static [SettingChoice] },
+    /// One of the choices: the user's, or else `default`; where there is none, unset leaves
+    /// configuration and resume behavior to the native agent.
+    Choice {
+        choices: &'static [SettingChoice],
+        /// The choice in effect while the user has made none. A client offers no way to leave such a
+        /// setting unset.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        default: Option<&'static str>,
+    },
     /// On or off, by the user's choice or else by its default.
     Switch { default: SwitchDefault },
+    /// A family of models: one of the fixed `choices`, or a family of any model provider the
+    /// agent's account offers, held as `<model provider>/<family>` and never naming a version. The
+    /// families are the account's and are asked for (`list_model_families`), so a value of that
+    /// shape is taken whether or not the account offers it now, and one it no longer offers stays
+    /// the user's choice.
+    ModelFamily {
+        choices: &'static [SettingChoice],
+        /// The fixed choice in effect while the user has made none.
+        default: &'static str,
+    },
+}
+
+/// The model provider and the family a value of a [`SettingKind::ModelFamily`] setting names;
+/// `None` for one of its fixed choices and for text that names none. The UI has the same rule
+/// (`modelFamilyOf`, `packages/ui/src/agents/providers.ts`); each runs the cases in
+/// `testdata/model_family_cases.json`.
+pub fn model_family_of(value: &str) -> Option<(&str, &str)> {
+    let plain = value.len() <= MODEL_FAMILY_LIMIT
+        && !value.contains(|c: char| c.is_whitespace() || c.is_control());
+    value
+        .split_once('/')
+        .filter(|(provider, family)| plain && !provider.is_empty() && !family.is_empty())
+}
+
+/// The most bytes a stored model family may have, far above any catalogue's.
+const MODEL_FAMILY_LIMIT: usize = 256;
+
+/// The choice of an [`agent_model_setting`] that names no model: the agent runs on that of the agent
+/// that starts it.
+pub(crate) const AGENT_MODEL_PARENT: &str = "parent";
+
+/// The setting `id` that says what an agent written for another provider, naming one kind of that
+/// provider's models, runs on here: one of `choices`, `default` until the user chooses.
+const fn agent_model_setting(
+    id: &'static str,
+    choices: &'static [SettingChoice],
+    default: &'static str,
+) -> SettingDescriptor {
+    SettingDescriptor {
+        id,
+        kind: SettingKind::Choice {
+            choices,
+            default: Some(default),
+        },
+        exported: true,
+        shown_to_agents: false,
+        compatibility_with: None,
+    }
+}
+
+const fn agent_model_choice(value: &'static str) -> SettingChoice {
+    SettingChoice {
+        value,
+        confirm: false,
+    }
 }
 
 /// One choice of a [`SettingKind::Choice`] setting.
@@ -406,25 +469,34 @@ impl SettingDescriptor {
     pub fn accepts(&self, value: &SettingValue) -> bool {
         match (&self.kind, value) {
             (SettingKind::Switch { .. }, SettingValue::Switch(_)) => true,
-            (SettingKind::Choice { choices }, SettingValue::Choice(chosen)) => {
+            (SettingKind::Choice { choices, .. }, SettingValue::Choice(chosen)) => {
                 choices.iter().any(|choice| choice.value == chosen)
+            }
+            (SettingKind::ModelFamily { choices, .. }, SettingValue::Choice(chosen)) => {
+                choices.iter().any(|choice| choice.value == chosen)
+                    || model_family_of(chosen).is_some()
             }
             _ => false,
         }
     }
 
     /// The value in effect given the user's `chosen` one, if they made one this setting still
-    /// takes: a switch falls back to its default, a choice to unset.
+    /// takes: a switch falls back to its default, a choice to its own or else to unset.
     pub fn in_effect(&self, chosen: Option<&SettingValue>) -> Option<SettingValue> {
         if let Some(value) = chosen.filter(|value| self.accepts(value)) {
             return Some(value.clone());
         }
         match self.kind {
-            SettingKind::Choice { .. } => None,
+            SettingKind::Choice { default, .. } => {
+                default.map(|value| SettingValue::Choice(value.to_string()))
+            }
             SettingKind::Switch { default } => Some(SettingValue::Switch(match default {
                 SwitchDefault::On => true,
                 SwitchDefault::Off => false,
             })),
+            SettingKind::ModelFamily { default, .. } => {
+                Some(SettingValue::Choice(default.to_string()))
+            }
         }
     }
 }
@@ -596,6 +668,12 @@ pub struct ExtensionSupport {
     pub skills: ExtensionDelivery,
     /// The MCP servers a plugin declares, merged into the MCP configuration the launch injects.
     pub plugin_mcp_servers: ExtensionDelivery,
+    /// The agents a plugin defines, which the session's agent can start as agents of its own:
+    /// loaded with the plugin, or given one by one per launch. There is no fallback for them.
+    pub plugin_agents: ExtensionDelivery,
+    /// The commands a plugin defines, which the user can run in the session: loaded with the plugin, or
+    /// given one by one per launch. There is no fallback for them.
+    pub plugin_commands: ExtensionDelivery,
     /// A plugin as a whole, its hooks, agents and commands included, loaded by the agent per
     /// launch. There is no fallback for it.
     pub plugins: ExtensionDelivery,
@@ -615,19 +693,14 @@ pub enum ExtensionDelivery {
 }
 
 impl ExtensionSupport {
-    /// Skills through the index, plugin MCP servers merged into the launch's MCP configuration, and
-    /// no whole plugin: what a provider with no per-launch way in for skills or plugins takes.
-    pub const FALLBACK: Self = Self {
-        skills: ExtensionDelivery::Fallback,
-        plugin_mcp_servers: ExtensionDelivery::Native,
-        plugins: ExtensionDelivery::Unsupported,
-    };
     /// Skills through the agent's own per-launch way in and plugin MCP servers merged into the
     /// launch's MCP configuration, and no whole plugin: what a provider whose agent can be given
     /// skill directories per launch but loads no plugin of the library's format takes.
     pub const NATIVE_SKILLS: Self = Self {
         skills: ExtensionDelivery::Native,
         plugin_mcp_servers: ExtensionDelivery::Native,
+        plugin_agents: ExtensionDelivery::Unsupported,
+        plugin_commands: ExtensionDelivery::Unsupported,
         plugins: ExtensionDelivery::Unsupported,
     };
     /// Everything through the agent's own per-launch ways in: skill directories, and each plugin
@@ -635,12 +708,16 @@ impl ExtensionSupport {
     pub const NATIVE: Self = Self {
         skills: ExtensionDelivery::Native,
         plugin_mcp_servers: ExtensionDelivery::Native,
+        plugin_agents: ExtensionDelivery::Native,
+        plugin_commands: ExtensionDelivery::Native,
         plugins: ExtensionDelivery::Native,
     };
     /// Nothing at all.
     pub const NONE: Self = Self {
         skills: ExtensionDelivery::Unsupported,
         plugin_mcp_servers: ExtensionDelivery::Unsupported,
+        plugin_agents: ExtensionDelivery::Unsupported,
+        plugin_commands: ExtensionDelivery::Unsupported,
         plugins: ExtensionDelivery::Unsupported,
     };
 }
@@ -1119,9 +1196,31 @@ mod tests {
                     "{which}: the id is not snake_case"
                 );
                 assert!(ids.insert(setting.id), "{which} declared twice");
-                if let SettingKind::Choice { choices } = setting.kind {
+                let choice = match setting.kind {
+                    SettingKind::Choice { choices, default } => Some((choices, default)),
+                    SettingKind::ModelFamily { choices, default } => {
+                        // The choice is one for every account of the agent, while the families are
+                        // one account's: an agent whose accounts differ would need them put
+                        // together first.
+                        assert!(
+                            !descriptor.capabilities.owned_accounts,
+                            "{which}: the agent has more than one account"
+                        );
+                        assert!(
+                            choices.iter().all(|c| model_family_of(c.value).is_none()),
+                            "{which}: a fixed choice reads as a family"
+                        );
+                        Some((choices, Some(default)))
+                    }
+                    SettingKind::Switch { .. } => None,
+                };
+                if let Some((choices, default)) = choice {
                     assert!(!choices.is_empty(), "{which}: no choices");
                     let values: HashSet<_> = choices.iter().map(|c| c.value).collect();
+                    assert!(
+                        default.is_none_or(|default| values.contains(default)),
+                        "{which}: the default is no choice of it"
+                    );
                     assert_eq!(values.len(), choices.len(), "{which}: repeated choice");
                     assert!(
                         values.iter().all(|value| !value.is_empty()),
@@ -1195,6 +1294,59 @@ mod tests {
         assert!(!reviewer.accepts(&SettingValue::Switch(true)));
     }
 
+    /// A model family is taken by its shape, offered now or not; anything else that is no fixed
+    /// choice is not, and leaves the default in effect.
+    #[test]
+    fn a_model_family_setting_takes_a_fixed_choice_or_any_family() {
+        const FIXED: &[SettingChoice] = &[agent_model_choice(AGENT_MODEL_PARENT)];
+        let setting = SettingDescriptor {
+            id: "family",
+            kind: SettingKind::ModelFamily {
+                choices: FIXED,
+                default: AGENT_MODEL_PARENT,
+            },
+            exported: true,
+            shown_to_agents: false,
+            compatibility_with: None,
+        };
+        let choice = |value: &str| SettingValue::Choice(value.to_string());
+        for taken in ["parent", "acme/tall", "router/acme/tall"] {
+            assert!(setting.accepts(&choice(taken)), "{taken}");
+            assert_eq!(setting.in_effect(Some(&choice(taken))), Some(choice(taken)));
+        }
+        for refused in ["", "tall", "acme/ta ll"] {
+            assert!(!setting.accepts(&choice(refused)), "{refused}");
+        }
+        assert!(!setting.accepts(&SettingValue::Switch(true)));
+        assert_eq!(setting.in_effect(None), Some(choice("parent")));
+        assert_eq!(
+            setting.in_effect(Some(&choice("tall"))),
+            Some(choice("parent"))
+        );
+        assert_eq!(
+            serde_json::to_value(setting.kind).unwrap(),
+            serde_json::json!({
+                "type": "model_family",
+                "choices": [{ "value": "parent", "confirm": false }],
+                "default": "parent",
+            })
+        );
+    }
+
+    /// The cases the UI's `modelFamilyOf` runs too.
+    #[test]
+    fn a_model_family_is_named_as_the_ui_reads_it() {
+        let table: serde_json::Value =
+            serde_json::from_str(include_str!("../../testdata/model_family_cases.json")).unwrap();
+        for case in table["cases"].as_array().unwrap() {
+            let named = model_family_of(case["value"].as_str().unwrap()).map_or(
+                serde_json::Value::Null,
+                |(provider, family)| serde_json::json!({ "provider": provider, "family": family }),
+            );
+            assert_eq!(named, case["family"], "{}", case["value"]);
+        }
+    }
+
     #[test]
     fn no_marker_of_a_providers_own_is_claimed_by_another() {
         let mut seen = HashSet::new();
@@ -1251,7 +1403,7 @@ mod tests {
                     setting.compatibility_with.is_some()
                 );
                 assert_eq!(setting.overridable(), setting.compatibility_with.is_some());
-                if matches!(setting.kind, SettingKind::Choice { .. }) {
+                if !matches!(setting.kind, SettingKind::Switch { .. }) {
                     assert!(!descriptor.is_overridable(setting.id));
                 }
             }

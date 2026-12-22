@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { DEFAULT_ACCOUNT_ONLY_PROVIDER, FIXTURE_PROVIDERS, NO_QUOTA_PROVIDER, UNPRESENTED_PROVIDER } from "../fixtures/fixtureProviders";
-import { choiceLoginQuestionKeys, hasPlanQuota, offersLoginFlow, offersOwnedAccounts, overridesAccountServers, skillMentionOf, startsConnectorsInCwd, takesMessageImages, takesSlashCommands } from "./providers";
+import { choiceLoginQuestionKeys, hasPlanQuota, offersLoginFlow, offersOwnedAccounts, overridesAccountServers, pluginPartDelivery, skillMentionOf, startsConnectorsInCwd, takesMessageImages, takesSlashCommands } from "./providers";
 
 it("offers owned accounts for a served provider that declares them, and not for one that declares it has the default account only", () => {
   const served = [...FIXTURE_PROVIDERS, DEFAULT_ACCOUNT_ONLY_PROVIDER];
@@ -136,6 +136,14 @@ it("says nothing of overriding for a provider the daemon does not serve or a dae
   expect(overridesAccountServers([{ ...first, capabilities: older as typeof first.capabilities }], first.id)).toBeUndefined();
   expect(overridesAccountServers(FIXTURE_PROVIDERS, "not_served")).toBeUndefined();
   expect(overridesAccountServers([], first.id)).toBeUndefined();
+});
+
+it.each(["plugin_agents", "plugin_commands"] as const)("reads how a provider takes %s, and nothing where the daemon predates the capability or does not serve the provider", (part) => {
+  for (const provider of FIXTURE_PROVIDERS) expect(pluginPartDelivery(FIXTURE_PROVIDERS, provider.id, part), provider.id).toBe(provider.capabilities.extensions[part]);
+  const [first] = FIXTURE_PROVIDERS;
+  const { [part]: _omitted, ...older } = first.capabilities.extensions;
+  expect(pluginPartDelivery([{ ...first, capabilities: { ...first.capabilities, extensions: older as typeof first.capabilities.extensions } }], first.id, part)).toBeUndefined();
+  expect(pluginPartDelivery(FIXTURE_PROVIDERS, "not_served", part)).toBeUndefined();
 });
 
 it("starts a connector in its working directory exactly where the served provider declares it, and nowhere it does not say", () => {

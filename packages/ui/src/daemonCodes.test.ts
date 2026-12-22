@@ -199,8 +199,9 @@ describe("the registry in errors/codes.ts", () => {
       const worded = wordedUnder(code, record).filter((message) => has(`${messageKey(message)}`));
       const some = (part: string) => worded.some((message) => has(`${messageKey(message)}.${part}`));
       if (record.noSummary) expect(some("summary"), code).toBe(false);
-      else if (record.recoveryLine || (record.detailBlock && record.summaryForDetail !== false)) expect(some("summary"), code).toBe(true);
+      else if (record.recoveryLine || record.detailsApart || (record.detailBlock && record.summaryForDetail !== false)) expect(some("summary"), code).toBe(true);
       if (record.recoveryLine) expect(some("recovery"), code).toBe(true);
+      if (record.detailsApart) expect(some("details"), code).toBe(true);
     }
   });
 });

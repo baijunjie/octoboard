@@ -25,34 +25,45 @@ use std::path::Path;
 
 use toml_edit::{value, Array, DocumentMut, Item, Table};
 
+use super::agent_plugins::strings_at;
+use super::plugin_rules::PluginRules;
 use crate::adapter::extension_dirs::{add_entry_links, skill_links, SKILLS_DIR};
 use crate::adapter::files::{read_regular_text, LARGE_FILE_LIMIT};
 use crate::adapter::LaunchSpec;
+use crate::extensions::launch::PluginDir;
 
 /// The entry of a Grok home holding plugins that Grok trusts.
-const PLUGINS_DIR: &str = "plugins";
+pub(super) const PLUGINS_DIR: &str = "plugins";
+
+/// What a session was given of the library's plugins.
+#[derive(Debug, Default)]
+pub(super) struct Given {
+    /// The names added to `[plugins] enabled`, which were not there.
+    pub enabled: Vec<String>,
+    /// Those linked and not turned off, one that a project's plugin may displace included.
+    pub plugins: Vec<PluginDir>,
+}
 
 /// Gives the launch's skills and plugins to the session whose home is `farm` and whose
 /// configuration copy is `config` (see the module's text).
-/// Returns the names of the plugins it added to `[plugins] enabled`, which were not there.
-pub(super) fn give(spec: &LaunchSpec<'_>, farm: &Path, config: &Path) -> Vec<String> {
+pub(super) fn give(spec: &LaunchSpec<'_>, farm: &Path, config: &Path) -> Given {
     let skills = skill_links(spec, SKILLS_DIR);
     let plugins = plugins(spec, farm);
     if skills.is_none() && plugins.is_empty() {
-        return Vec::new();
+        return Given::default();
     }
     let text = match read_regular_text(config, LARGE_FILE_LIMIT) {
         Ok(text) => text,
         Err(err) => {
             tracing::warn!(path = %config.display(), %err, "could not read the Grok configuration copy; the library's skills and plugins are not given");
-            return Vec::new();
+            return Given::default();
         }
     };
     let mut document = match text.parse::<DocumentMut>() {
         Ok(document) => document,
         Err(err) => {
             tracing::warn!(path = %config.display(), %err, "could not parse the Grok configuration copy; the library's skills and plugins are not given");
-            return Vec::new();
+            return Given::default();
         }
     };
     let mut changed = false;
@@ -65,10 +76,17 @@ pub(super) fn give(spec: &LaunchSpec<'_>, farm: &Path, config: &Path) -> Vec<Str
         )
         .is_empty();
     }
-    let enabled = append(&mut document, "plugins", "enabled", &plugins);
+    let names: Vec<String> = plugins.iter().map(|plugin| plugin.name.clone()).collect();
+    let enabled = append(&mut document, "plugins", "enabled", &names);
     changed |= !enabled.is_empty();
+    let on = strings_at(&document, &["plugins", "enabled"]);
+    let rules = PluginRules::of(spec, &document);
+    let mut given = Given { enabled, plugins };
+    given
+        .plugins
+        .retain(|plugin| on.contains(&plugin.name) && !rules.turn_off(&plugin.name, &plugin.dir));
     if !changed {
-        return Vec::new();
+        return given;
     }
     let written = crate::hostfs::replace::replace_beside(
         config,
@@ -77,14 +95,14 @@ pub(super) fn give(spec: &LaunchSpec<'_>, farm: &Path, config: &Path) -> Vec<Str
     );
     if let Err(err) = written {
         tracing::warn!(path = %config.display(), %err, "could not write the library's skills and plugins into the Grok configuration copy");
-        return Vec::new();
+        return Given::default();
     }
-    enabled
+    given
 }
 
 /// Links each of the launch's plugins into `farm`'s `plugins/` under the name Grok gives it, and
-/// returns the names linked.
-fn plugins(spec: &LaunchSpec<'_>, farm: &Path) -> Vec<String> {
+/// returns those linked, by that name.
+fn plugins(spec: &LaunchSpec<'_>, farm: &Path) -> Vec<PluginDir> {
     if spec.extensions.plugins.is_empty() {
         return Vec::new();
     }
@@ -99,12 +117,26 @@ fn plugins(spec: &LaunchSpec<'_>, farm: &Path) -> Vec<String> {
         .iter()
         .map(|plugin| (plugin.plugin_name.clone(), plugin.dir.as_path()))
         .collect();
-    add_entry_links(&dir, &entries)
+    let linked = add_entry_links(&dir, &entries).into_iter();
+    linked
+        .filter_map(|name| {
+            // Of two of one name, the one the link leads to.
+            let at = crate::hostfs::canonical(dir.join(&name)).ok()?;
+            let is_it = |path: &Path| crate::hostfs::canonical(path).is_ok_and(|path| path == at);
+            let (_, path) = entries
+                .iter()
+                .find(|(entry, path)| *entry == name && is_it(path))?;
+            Some(PluginDir {
+                name,
+                dir: path.to_path_buf(),
+            })
+        })
+        .collect()
 }
 
 /// Makes `dir` a directory of the session's own: where it is a link to the user's directory, a
 /// directory with a link to each of its entries in the link's place.
-fn own_directory(dir: &Path) -> std::io::Result<()> {
+pub(super) fn own_directory(dir: &Path) -> std::io::Result<()> {
     let linked = std::fs::symlink_metadata(dir).is_ok_and(|metadata| !metadata.is_dir())
         || crate::platform::fs::read_alias(dir)
             .ok()
@@ -136,7 +168,12 @@ fn own_directory(dir: &Path) -> std::io::Result<()> {
 /// Appends each of `items` that is not there yet to the list `key` of the table `table`, made
 /// where absent, and returns those appended; none where either is something else, which is left
 /// alone.
-fn append(document: &mut DocumentMut, table: &str, key: &str, items: &[String]) -> Vec<String> {
+pub(super) fn append(
+    document: &mut DocumentMut,
+    table: &str,
+    key: &str,
+    items: &[String],
+) -> Vec<String> {
     if items.is_empty() {
         return Vec::new();
     }

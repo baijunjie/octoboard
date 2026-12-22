@@ -18,6 +18,7 @@ export const REPLY_TYPES = {
   detect_directory_agent: "agent_detected",
   probe_git_remote: "agent_detected",
   list_agent_models: "agent_models",
+  list_model_families: "model_families",
   locate_conversation_to_resume: "conversation_located",
   refresh_account_quotas: "ack",
   start_account_login: "ack",

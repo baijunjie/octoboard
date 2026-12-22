@@ -552,8 +552,8 @@ export const standingNoticeNotification = (session: string, code: string, params
   ({ kind: "broadcast", event: { type: "session_notice", session, code, params, message, standing: true } });
 
 /** A standing notice as a session's record holds it (`Session.standing_notices`), for a scenario's starting state. */
-export const standingNoticeOf = (code: string, params: MessageParams = {}, message = "", at = 1_767_225_600_000): StandingNotice =>
-  ({ code, params, message, at });
+export const standingNoticeOf = (code: string, params: MessageParams = {}, message = "", at = 1_767_225_600_000, skipped?: StandingNotice["skipped"]): StandingNotice =>
+  ({ code, params, message, at, ...(skipped && { skipped }) });
 
 /** An error the daemon sends that answers no request and names no session, shown as the app shows the real one. */
 export const broadcastErrorNotification = (code: string, params: MessageParams = {}, message = ""): NotificationFixture =>
@@ -566,7 +566,7 @@ export const failureTitle = (key: PlainMessageKey) => (t: Translate) => t(key);
 
 /** The value in effect of every setting of every provider, as the daemon puts them in `Settings.provider_settings`: the
  * user's explicit choice (`choices`, the same shape) when there is one, otherwise what the setting follows without one.
- * A choice setting without a choice is `null`; a switch without a choice is its default. The gallery's daemon keeps a
+ * Without one, a choice setting is its default, or `null` where it has none, and a switch is its default. The gallery's daemon keeps a
  * scenario's `settings.provider_settings` as the explicit choices and reports this. By default the providers are the
  * registered ones; a scenario that serves another beside them passes the providers it serves. */
 export function effectiveProviderSettings(choices: Settings["provider_settings"], providers: readonly ProviderInfo[] = FIXTURE_PROVIDERS): Settings["provider_settings"] {
@@ -576,7 +576,8 @@ export function effectiveProviderSettings(choices: Settings["provider_settings"]
       Object.fromEntries(
         settings.map(({ id: setting, kind }): [string, boolean | string | null] => {
           const chosen = choices[id]?.[setting] ?? null;
-          if (kind.type === "choice" || chosen !== null) return [setting, chosen];
+          if (kind.type !== "switch") return [setting, chosen ?? kind.default ?? null];
+          if (chosen !== null) return [setting, chosen];
           return [setting, kind.default === "on"];
         }),
       ),

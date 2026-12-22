@@ -3,7 +3,8 @@
 //! say (`AgentProvider::skills`); this gives it the launch's own view: the session's working
 //! directory, the shell environment with the session's account directory exported as a launch
 //! exports it, the compatibility sources its launch settings turn on, and the extension library's
-//! packages its assignment rules resolve, as its provider takes them natively. The scan reads the
+//! packages its assignment rules resolve, as its provider takes them natively, or those the
+//! running launch's agent took where it was asked. The scan reads the
 //! disk, so it runs on a thread of its own and is waited for only until [`SCAN_DEADLINE`].
 
 use std::collections::HashMap;
@@ -43,6 +44,10 @@ pub(super) async fn list_session_skills(
         // The scheduled snapshot, which never forks a login shell; a failed one reads the agent's
         // default configuration directory.
         let shell_env = tools.scheduled_shell_env;
+        let given = state
+            .live_session(&session)
+            .map(|live| live.given_skills.clone())
+            .unwrap_or_default();
         let (owned, key, scanned) = (state.clone(), session.clone(), cwd.clone());
         let found = tokio::task::spawn_blocking(move || -> Result<Option<Vec<SessionSkill>>> {
             let mut env = shell_env().unwrap_or_default();
@@ -58,8 +63,9 @@ pub(super) async fn list_session_skills(
                         agent.descriptor().capabilities.extensions,
                         agent.descriptor().capabilities.connector_cwd,
                     );
-                    let scope =
-                        SkillScope::new(&env, &scanned, &sources).with_extensions(&extensions);
+                    let scope = SkillScope::new(&env, &scanned, &sources)
+                        .with_extensions(&extensions)
+                        .with_given(&given);
                     Some(provider(agent).skills(&scope))
                 },
             );

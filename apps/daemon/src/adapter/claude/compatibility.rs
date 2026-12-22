@@ -1,7 +1,8 @@
 //! Claude Code as a compatibility source (`ProviderDescriptor::compatibility_source`): the MCP
-//! servers it would load for a session and the guidance to read the rest of its configuration,
-//! offered to the providers made compatible with it. Read, never written: none of Claude Code's
-//! files is touched.
+//! servers, the skills ([`super::compatibility_skills`]), the agents
+//! ([`super::compatibility_agents`]) and the commands ([`super::compatibility_commands`]) it would
+//! load for a session and the guidance to read the rest of its configuration, offered to the
+//! providers made compatible with it. Read, never written: none of Claude Code's files is touched.
 //!
 //! The servers are read from Claude Code's own scopes, merged the way it merges them (local over
 //! project over user, by server name):
@@ -27,18 +28,46 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::places::{walk_budget, Places};
 use super::settings::{global_config_file, project_entry};
 use crate::adapter::files::{
     canonical_project, is_agent_config_dir, read_bounded_text, read_regular_text, LARGE_FILE_LIMIT,
     SMALL_FILE_LIMIT,
 };
-use crate::adapter::CompatibilitySource;
+use crate::adapter::{
+    AgentDefinition, CompatibilitySource, FoundCommand, FoundExtensions, GivenNatively, NamedTool,
+};
+use crate::extensions::launch::PluginDir;
 use crate::protocol::AgentId;
 use crate::providers::claude::CLAUDE_SETTINGS_FILE;
 
 /// The consumer's name goes where this has `{CONSUMER}`, and Claude Code's user-level
-/// configuration directory where it has `{CLAUDE_CONFIG_DIR}`.
+/// configuration directory where it has `{CLAUDE_CONFIG_DIR}`. `{PLUGIN_CONTENT}` is what of an enabled
+/// plugin it is sent to read, and `{SKILLS}` and `{AGENTS}` are the steps on skills and on commands,
+/// agents and rules, each for a consumer that finds them itself or for one whose agent was given them.
 const INSTRUCTIONS: &str = include_str!("compatibility.md");
+
+const SKILLS_TO_FIND: &str = "Skills. List the names and descriptions of `C/skills/*/SKILL.md`, the project's `.claude/skills/*/SKILL.md` and the enabled plugins' `skills/*/SKILL.md`, and read in full those relevant to the task. When a skill tells you to read an index, rules or other files first, follow its routing. On a name clash the user-level skill wins over the project-level one, as in Claude Code.";
+
+/// Which of the skills the agent took is not known when the instructions are written, so they go by
+/// what the agent finds it has.
+const SKILLS_GIVEN: &str = "Skills. The skills of `C/skills`, of the project's `.claude/skills` and of the enabled plugins have been added to your own skills, under the `name` their `SKILL.md` states. Use them as you use your own; do not list or read those directories to look for skills. Some may have been left out, and the `.claude/skills` of a subdirectory below the working directory is not included: only when the user, an applicable rule or another skill names a Claude skill you do not have, find its `SKILL.md` there and read it in full. Do not start a skill whose `SKILL.md` says `disable-model-invocation: true` unless the user asks for it. When a skill tells you to read an index, rules or other files first, follow its routing.";
+
+/// The step on commands, agents and rules: `{DIRS}` are those of their directories the consumer goes
+/// through itself, and what follows is of the agents, then of the commands.
+const DEFINITIONS: &str = "Commands, agents and rules. List the {DIRS} at both levels and read those the task names, a relevant skill routes you to, or that apply to the files in scope.";
+
+const AGENTS_TO_FIND: &str = "On a name clash the project-level agent wins.";
+
+const AGENTS_GIVEN: &str = "The agents of `C/agents`, of the project's `.claude/agents` and of the enabled plugins have been added to the kinds of agent you can start, under the `name` their file states, a plugin's as `<plugin>:<name>`. Where a rule, a skill or the user calls for one, start the agent of that name; do not list or read those directories to look for agents. Some may have been left out, and the `.claude/agents` of a subdirectory below the working directory is not included: only when the user, an applicable rule or a skill names a Claude agent you do not have, find its file there and read it in full.";
+
+const COMMANDS_TO_FIND: &str = "When two commands share a name but differ, do not pick one yourself: say briefly that both exist and how they differ, and only if it affects your approach.";
+
+/// The agent is not told which commands the user has been given, only the text of one the user calls.
+const COMMANDS_GIVEN: &str = "The commands of `C/commands`, of the project's `.claude/commands` and of the enabled plugins have been added to what the user can call by name here, one in a subdirectory as `<directory>:<name>` and a plugin's as `<plugin>:<name>`. When the user calls one, you are given its text with that message; do not list or read those directories to look for commands. Some may have been left out: only when the user, an applicable rule or a skill calls for a Claude command whose text you were not given, find its file there and read it in full.";
+
+/// What binds an agent the consumer's own agent starts, which reads none of the above.
+const CHILD_INSTRUCTIONS: &str = "This user also works with Claude Code, whose user-level configuration directory is `{CLAUDE_CONFIG_DIR}`. Before you change a file or run a command that may change something, read `CLAUDE.md` there and the project's `CLAUDE.md` files that apply to the current path and follow them, and read the restrictions Claude Code sets here: `permissions.deny`, `permissions.ask` and the blocking hooks in the `settings.json` there and in the project's `.claude/settings.json` and `.claude/settings.local.json`. They bind you too, by intent: a deny or a blocking hook covers every equivalent operation, by a shell command as well. Do not carry out an operation that one of them denies or that an `ask` rule covers, unless your task says the user has confirmed the latter; say in your result what stopped you.";
 
 pub(super) struct ClaudeCompatibility;
 
@@ -51,14 +80,102 @@ impl CompatibilitySource for ClaudeCompatibility {
         load(shell_env, cwd)
     }
 
-    /// Names the user-level configuration directory of Claude Code's default account as the
-    /// launch's shell snapshot resolves it (`~/.claude` when it names none).
     fn instructions(&self, consumer_label: &str, shell_env: &HashMap<String, String>) -> String {
-        INSTRUCTIONS.replace("{CONSUMER}", consumer_label).replace(
-            "{CLAUDE_CONFIG_DIR}",
-            &crate::adapter::default_account_dir(AgentId::CLAUDE, shell_env).to_string_lossy(),
-        )
+        self.instructions_beside(consumer_label, shell_env, GivenNatively::default())
     }
+
+    fn instructions_beside(
+        &self,
+        consumer_label: &str,
+        shell_env: &HashMap<String, String>,
+        given: GivenNatively,
+    ) -> String {
+        // What the consumer still finds itself, of what a plugin or a level holds.
+        let to_find = |all: &[(&'static str, bool)]| -> Vec<&'static str> {
+            all.iter()
+                .filter(|(_, given)| !given)
+                .map(|(name, _)| *name)
+                .collect()
+        };
+        let plugin_content = listed(&to_find(&[
+            ("skills", given.skills),
+            ("commands", given.commands),
+            ("agents", given.agents),
+            ("hooks", false),
+        ]));
+        let dirs = to_find(&[
+            ("`commands/`", given.commands),
+            ("`agents/`", given.agents),
+            ("`rules/`", false),
+        ]);
+        let noun = if dirs.len() == 1 {
+            "directory"
+        } else {
+            "directories"
+        };
+        let pick = |given, natively, to_find| if given { natively } else { to_find };
+        let skills = pick(given.skills, SKILLS_GIVEN, SKILLS_TO_FIND);
+        let definitions = [
+            &DEFINITIONS.replace("{DIRS}", &format!("{} {noun}", listed(&dirs))),
+            pick(given.agents, AGENTS_GIVEN, AGENTS_TO_FIND),
+            pick(given.commands, COMMANDS_GIVEN, COMMANDS_TO_FIND),
+        ]
+        .join(" ");
+        let text = INSTRUCTIONS
+            .replace("{PLUGIN_CONTENT}", &plugin_content)
+            .replace("{SKILLS}", skills)
+            .replace("{AGENTS}", &definitions)
+            .replace("{CONSUMER}", consumer_label);
+        with_config_dir(&text, shell_env)
+    }
+
+    fn child_instructions(&self, shell_env: &HashMap<String, String>) -> Option<String> {
+        Some(with_config_dir(CHILD_INSTRUCTIONS, shell_env))
+    }
+
+    fn extensions(&self, shell_env: &HashMap<String, String>, cwd: &Path) -> FoundExtensions {
+        let places = Places::of_default_account(shell_env, cwd);
+        let mut budget = walk_budget();
+        let found = FoundExtensions {
+            skills: super::compatibility_skills::found(&places, &mut budget),
+            agents: super::compatibility_agents::found(&places, &mut budget),
+            commands: super::compatibility_commands::found(&places, &mut budget, cwd),
+        };
+        if budget.spent() {
+            tracing::warn!(cwd = %cwd.display(), "looking for Claude Code's skills, agents and commands stopped at its limit");
+        }
+        found
+    }
+
+    fn tool(&self, name: &str) -> Option<NamedTool> {
+        super::compatibility_agents::tool(name)
+    }
+
+    fn plugin_agents(&self, plugin: &PluginDir) -> Vec<AgentDefinition> {
+        super::compatibility_agents::of_plugin(plugin)
+    }
+
+    fn plugin_commands(&self, plugin: &PluginDir, cwd: &Path) -> Vec<FoundCommand> {
+        super::compatibility_commands::of_plugin(plugin, cwd)
+    }
+}
+
+/// `names` as a list in a sentence.
+fn listed(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [only] => only.to_string(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    }
+}
+
+/// `text` naming the user-level configuration directory of Claude Code's default account as the
+/// launch's shell snapshot resolves it (`~/.claude` when it names none).
+fn with_config_dir(text: &str, shell_env: &HashMap<String, String>) -> String {
+    text.replace(
+        "{CLAUDE_CONFIG_DIR}",
+        &crate::adapter::default_account_dir(AgentId::CLAUDE, shell_env).to_string_lossy(),
+    )
 }
 
 /// The servers Claude Code would load, by name, the later scope replacing the earlier.
@@ -448,5 +565,30 @@ mod tests {
         );
         assert!(!text.contains("{CONSUMER}") && !text.contains("{CLAUDE_CONFIG_DIR}"));
         assert!(!text.contains("Codex"));
+    }
+
+    /// What the consumer's agent was given it is not sent to look for, and the rest it is.
+    #[test]
+    fn the_instructions_send_to_what_was_not_given() {
+        let text = |skills, agents, commands| {
+            let given = GivenNatively {
+                skills,
+                agents,
+                commands,
+            };
+            ClaudeCompatibility.instructions_beside("Some Agent", &HashMap::new(), given)
+        };
+        let none = text(false, false, false);
+        assert!(none.contains("only for the skills, commands, agents and hooks the task"));
+        assert!(none.contains("List the `commands/`, `agents/` and `rules/` directories"));
+        assert!(none.contains("When two commands share a name"));
+        let agents = text(false, true, false);
+        assert!(agents.contains("List the `commands/` and `rules/` directories"));
+        let all = text(true, true, true);
+        assert!(all.contains("only for the hooks the task needs"));
+        assert!(all.contains("List the `rules/` directory at both levels"));
+        assert!(all.contains("what the user can call by name"));
+        assert!(!all.contains("When two commands share a name"));
+        assert!(!all.contains("{DIRS}") && !all.contains("{AGENTS}"));
     }
 }

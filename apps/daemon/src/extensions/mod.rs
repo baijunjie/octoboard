@@ -30,6 +30,7 @@ mod manifest;
 pub mod marketplace;
 pub mod mcp_json;
 pub mod oauth;
+pub mod outcome;
 pub mod plugin_servers;
 pub mod secrets;
 mod stage;

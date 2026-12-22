@@ -180,7 +180,7 @@ async fn a_scan_that_is_still_stuck_refuses_with_its_own_code() {
 
 /// The extension library's skills a session's rules give it are listed as its agent names them
 /// where the agent takes them natively (Claude Code, through the plugin `octoboard-skills`); an
-/// agent given them only through the skill index (Codex) lists none of them.
+/// agent whose running launch says which it took (Codex) lists none while none runs.
 #[tokio::test]
 async fn the_libraries_skills_are_listed_where_the_agent_takes_them_natively() {
     let (state, dir) = crate::test_support::app_state("coordinator-list-session-skills-library");
@@ -216,4 +216,32 @@ async fn the_libraries_skills_are_listed_where_the_agent_takes_them_natively() {
         .await
         .iter()
         .any(|name| name.contains("lint")));
+}
+
+/// A running Codex launch's session lists, beside Codex's own, the library's skills its server
+/// took, named as Codex names them; once no launch runs they are gone.
+#[tokio::test]
+async fn a_codex_session_lists_the_library_skills_its_running_launch_took() {
+    let (state, dir) = crate::test_support::app_state("coordinator-list-session-skills-given");
+    let workdir = console_workdir_in(&dir);
+    std::fs::create_dir_all(workdir.join(".git")).unwrap();
+    state
+        .store
+        .insert_console(&console(AgentId::CODEX, &workdir))
+        .unwrap();
+    let account = dir.join("account/codex-home");
+    write(&account.join("skills/alpha/SKILL.md"), "---\n---\n");
+    let mut session = bare_session("codex", SessionKind::Console);
+    session.agent = AgentId::CODEX;
+    session.config_dir = Some(account.to_string_lossy().into_owned());
+    state.store.insert_session(&session).unwrap();
+
+    let given = vec![crate::protocol::SessionSkill {
+        name: "lint".to_string(),
+        description: None,
+    }];
+    let live =
+        crate::test_support::idle_stand_in_of("codex", AgentId::CODEX).with_given_skills(given);
+    state.register_live(live.clone());
+    assert_eq!(listed(&state, "codex").await, ["alpha", "lint"]);
 }

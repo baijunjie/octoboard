@@ -9,6 +9,7 @@ use serde_json::json;
 use super::HOOK_EVENTS;
 use crate::adapter::files::{canonical_project, LARGE_FILE_LIMIT};
 use crate::adapter::{add_guard_group, GuardHook, LaunchSpec, COMMAND_HOOK_TIMEOUT_SECS};
+use crate::extensions::outcome::GivenExtensions;
 use crate::platform::fs::{self as platform, create_private};
 use crate::providers::grok::{GROK_CONFIG_FILE, GROK_SIGN_IN_FILE, GROK_TRUST_STORE};
 use crate::session_tools;
@@ -42,9 +43,13 @@ pub(super) struct GrokHome {
     /// Whether the copy holds Claude Code's MCP servers, so that Grok's own reading of them is to
     /// be turned off ([`super::compatibility_consumer::CLAUDE_MCPS_VAR`]).
     pub claude_mcps_supplied: bool,
-    /// The names of the extension library's plugins the launch added to `[plugins] enabled`
-    /// (`super::extensions`), which are never carried back to the user's file.
+    /// The names of the plugins the launch added to `[plugins] enabled` (`super::extensions`,
+    /// `super::agents`), which are never carried back to the user's file.
     pub given_plugins: Vec<String>,
+    /// Codex's agents are given as Grok's own (`super::agents`).
+    pub codex_agents_given: bool,
+    /// What came of the agents the launch had for the session.
+    pub agents: GivenExtensions,
 }
 
 #[cfg(test)]
@@ -182,7 +187,10 @@ pub(super) fn build_grok_home(spec: &LaunchSpec<'_>, source_home: &Path) -> Resu
     // name the copy already defines.
     let library_env = super::library_servers::add_to_config(&config, spec);
     let added = super::compatibility_consumer::add_to_config(&config, source_home, spec);
-    let given_plugins = super::extensions::give(spec, &farm, &config);
+    let library = super::extensions::give(spec, &farm, &config);
+    let agents = super::agents::give(spec, &farm, &config, source_home, &library.plugins);
+    let mut given_plugins = library.enabled;
+    given_plugins.extend(agents.plugins);
     let mut env = library_env;
     env.extend(added.env);
 
@@ -204,6 +212,8 @@ pub(super) fn build_grok_home(spec: &LaunchSpec<'_>, source_home: &Path) -> Resu
         env,
         claude_mcps_supplied: added.claude_mcps_supplied,
         given_plugins,
+        codex_agents_given: agents.of_codex,
+        agents: agents.outcome,
     })
 }
 

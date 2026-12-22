@@ -40,6 +40,18 @@ export type ProviderMessageName =
    * help. A provider without one shows nothing there. */
   | "sessionNote";
 
+/** A choice of a setting: the one worded `provider.<id>.setting.<setting>.choice.<choice>`. */
+export interface ChoiceReference {
+  readonly setting: string;
+  readonly choice: string;
+}
+
+/** The settings of a `ProviderPresentation.settingGroups` entry, and the switch setting on whose row they are opened. */
+export interface SettingGroup {
+  readonly on: string;
+  readonly settings: readonly string[];
+}
+
 /** What the UI presents of one provider, apart from the facts the daemon serves about it (`ProviderInfo`): its mark, its
  * colour, its brand-name placeholders, its messages and its error codes. `messages` holds the provider's catalog entries
  * per language, keys under `provider.<id>.`, for the catalogs to merge in: its names, the copy named by
@@ -62,6 +74,16 @@ export interface ProviderPresentation<Id extends string = string, Messages exten
   readonly references?: { readonly [Name in ProviderMessageName]?: Readonly<Record<string, string>> };
   /** The literals a setting's description names, set apart as references like `references`, by setting id. */
   readonly settingReferences?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** The choices a setting's (or a group's) copy names, set apart as references under each choice's own label, by setting
+   * id and placeholder. */
+  readonly settingChoiceReferences?: Readonly<Record<string, Readonly<Record<string, ChoiceReference>>>>;
+  /** Choice settings that are edited as one (`settings`), in a dialog that lists them in this order, opened by an Edit
+   * button on the row of the switch setting they belong to (`on`), before its switch; where the daemon serves no such
+   * switch, on a row of the group's own. By the group's id, which is no setting's and under which the group is worded as
+   * a setting is (`provider.<id>.setting.<group>.*`): `heading`, `explanation`, the headings `column.setting` and
+   * `column.choice`, and `restoreFailedTitle`. A setting in a group is named in it by its own `inGroup`, and needs no
+   * `label`, `helpLabel` or `description`. */
+  readonly settingGroups?: Readonly<Record<string, SettingGroup>>;
   /** The display names of plans whose id would read badly in the generic case (`self_serve_business_prolite`), by the
    * plan id the daemon serves. */
   readonly planNames?: Readonly<Record<string, string>>;

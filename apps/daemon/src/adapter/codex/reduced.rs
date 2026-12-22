@@ -1,22 +1,27 @@
 //! What a reduced Codex launch leaves out after the enhanced one exited as it started
 //! (`docs/architecture.md`, "Terminal-first design decisions"), read from what Codex wrote as it exited.
 //!
-//! Measured on 0.167.1 (`testdata/codex-exit-captures.md`; `docs/agent-cli-reference.md`, "What
-//! Codex does with an option or a setting it does not take"): an option it does not take is refused
-//! at argument parsing, before anything is drawn, with `error: unexpected argument '<arg>' found`;
-//! a value of a setting it does not know is refused while the configuration loads, also before
-//! anything is drawn, with `unknown variant …` and a line `in `<key>`` naming the whole key path; a
-//! profile `default_permissions` names that it does not know is refused only once the terminal is
-//! set up, with `Error loading configuration: default_permissions refers to unknown built-in
-//! profile …`, still before anything is drawn; a key it does not know at all is passed over without
-//! a word. So a refusal that names a key Octoboard set leaves out exactly that key's override (the
-//! three permission keys together, since they make one preset), and anything else leaves out what a
-//! release may not take as a whole: `--dangerously-bypass-hook-trust` with the hooks it lets
-//! through (without the flag Codex would raise its hook review for them), and the private server
-//! and its `--remote` terminal. Which release introduced either is not known, so neither has a
-//! floor.
+//! Measured on 0.167.1 and 0.175.0 (`testdata/codex-exit-captures.md`;
+//! `docs/agent-cli-reference.md`, "What Codex does with an option or a setting it does not take"):
+//! an option it does not take is refused at argument parsing, before anything is drawn, with
+//! `error: unexpected argument '<arg>' found`; a value of a setting it does not know is refused
+//! while the configuration loads, also before anything is drawn, with `unknown variant …` and a
+//! line `in `<key>`` naming the whole key path; a profile `default_permissions` names that it does
+//! not know is refused only once the terminal is set up, with `Error loading configuration:
+//! default_permissions refers to unknown built-in profile …`, still before anything is drawn. A key
+//! it does not know at all 0.167.1 passes over without a word; 0.175.0 refuses every one an
+//! override sets, with ``unknown configuration field `<key>` for -c/--config``, a key path without
+//! the places in its lists and with `*` for the name of an MCP server and the like, and a value of
+//! the wrong type with `invalid type: …` and the ``in `<key>` `` line, which names `hooks` and
+//! `agents` alone and other keys in full. So a refusal that names a key Octoboard set, or one
+//! within it, leaves out exactly that override (the three permission keys together, since they make
+//! one preset), and one that names a hook, like anything else, leaves out what a release may not
+//! take as a whole: `--dangerously-bypass-hook-trust` with the hooks it lets through (without the
+//! flag Codex would raise its hook review for them), and the private server and its `--remote`
+//! terminal. Which release introduced either is not known, so neither has a floor.
 
 use super::private_server::PERMISSION_KEYS;
+use super::role_sources::AGENTS;
 use crate::adapter::EarlyExit;
 use crate::protocol::{Code, Notice};
 use crate::providers::codex;
@@ -37,9 +42,18 @@ impl LeftOut {
     pub(super) fn after(exit: &EarlyExit) -> Self {
         match refused_key(&exit.output) {
             Some(key) if PERMISSION_KEYS.contains(&key) => Self::Permissions(key.to_string()),
+            // One override holds the whole table, whichever of its agents is refused.
+            Some(key) if key.split('.').next() == Some(AGENTS) => Self::Setting(AGENTS.to_string()),
+            // The hooks go together with the bypass of their review.
+            Some(key) if key.split('.').next() == Some(HOOKS) => Self::Hooks,
             Some(key) => Self::Setting(key.to_string()),
             None => Self::Hooks,
         }
+    }
+
+    /// Whether the agents given as roles are left out.
+    pub(super) fn is_agents(&self) -> bool {
+        matches!(self, Self::Setting(key) if key == AGENTS)
     }
 
     /// The configuration keys whose overrides the launch leaves out.
@@ -85,12 +99,18 @@ impl LeftOut {
 }
 
 /// The key a refusal of a setting's value names: the `in `<key>`` line that follows Codex's
-/// `unknown variant` error, or the key that starts `Error loading configuration: <key> refers to
-/// unknown …`, as a profile `default_permissions` names and Codex does not know is refused.
-/// `None` for any other output.
+/// `unknown variant` or `invalid type` error, the key it calls an unknown configuration field, or the
+/// key that starts `Error loading configuration: <key> refers to unknown …`, as a profile
+/// `default_permissions` names and Codex does not know is refused. `None` for any other output.
 fn refused_key(output: &str) -> Option<&str> {
     let is_key = |key: &str| !key.is_empty() && !key.contains(char::is_whitespace);
-    if output.contains("unknown variant") {
+    if let Some((_, rest)) = output.split_once(UNKNOWN_FIELD) {
+        let key = rest.split('`').next().unwrap_or_default();
+        if is_key(key) {
+            return Some(key);
+        }
+    }
+    if output.contains("unknown variant") || output.contains("invalid type") {
         let named = output.lines().find_map(|line| {
             let key = line.trim().strip_prefix("in `")?.strip_suffix('`')?;
             is_key(key).then_some(key)
@@ -106,6 +126,10 @@ fn refused_key(output: &str) -> Option<&str> {
     })
 }
 
+/// The table of the hooks.
+const HOOKS: &str = "hooks";
+/// What comes before the key in Codex's refusal of an override it knows no such field for (0.175.0).
+const UNKNOWN_FIELD: &str = "unknown configuration field `";
 /// How Codex starts a refusal found once its configuration has been read (0.167.1).
 const CONFIGURATION_ERROR: &str = "Error loading configuration: ";
 /// What follows the key in such a refusal of a value that names something Codex does not know.

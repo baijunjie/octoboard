@@ -14,6 +14,8 @@ use crate::terminal::server_host::{LocalHost, LocalServer};
 use crate::terminal::server_host::{ServerListen, ServerReady};
 use crate::test_support::PATIENCE;
 
+mod skills;
+
 /// A transport to `endpoint`, with no server process behind it.
 fn fixture_transport(endpoint: Endpoint) -> CodexTransport {
     CodexTransport {
@@ -2393,6 +2395,7 @@ fn start_fake(mode: &str) -> (Result<CodexTransport>, Vec<fake::Started>) {
             approval_policy: "on-request",
             reviewer: "user",
         }),
+        skills: None,
     };
     let containment = Containment::create("test", "codex-fake-server").unwrap();
     let started = CodexTransport::start(
@@ -2402,7 +2405,8 @@ fn start_fake(mode: &str) -> (Result<CodexTransport>, Vec<fake::Started>) {
         &scratch,
         &LocalHost::new(&containment),
         "launch",
-    );
+    )
+    .map(|(transport, _)| transport);
     let starts = fake::starts(&log);
     (started, starts)
 }
@@ -2980,8 +2984,9 @@ fn a_resume_restarts_the_server_through_the_host_on_an_endpoint_of_its_own() {
             approval_policy: "on-request",
             reviewer: "user",
         }),
+        skills: None,
     };
-    let transport = CodexTransport::start(
+    let (transport, _) = CodexTransport::start(
         &ResolvedBinary::new("codex"),
         &plan,
         &HashMap::new(),

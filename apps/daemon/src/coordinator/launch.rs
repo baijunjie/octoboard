@@ -683,6 +683,7 @@ pub(super) async fn start_process(
     state.connector_auth.grant(&mcp_token, granted, |token| {
         state.session_for_mcp_token(token).is_some()
     });
+    let settings = launch_provider_settings(state, session)?;
     let request = term::LaunchRequest {
         session_id: session.id.clone(),
         agent: session.agent,
@@ -698,8 +699,9 @@ pub(super) async fn start_process(
         task: task.map(str::to_string),
         resume_agent_session_id: resume_agent_session_id.map(str::to_string),
         config_dir: session.config_dir.as_ref().map(PathBuf::from),
-        settings: launch_provider_settings(state, session)?,
+        settings,
         shared_default_dir: sharing.shared_default_dir,
+        run_homes: state.agent_query_homes.clone(),
         model,
         effort,
         terminal_appearance,

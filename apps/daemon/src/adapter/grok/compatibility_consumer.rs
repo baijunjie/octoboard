@@ -205,8 +205,13 @@ fn server_names(table: &Table) -> BTreeSet<String> {
 
 /// A table of `document` under `key`, made when absent and turned from an inline table into a
 /// regular one; `None` when the key holds anything else.
-fn table_of<'a>(document: &'a mut DocumentMut, key: &str) -> Option<&'a mut Table> {
-    let item = document.as_table_mut().entry(key).or_insert_with(|| {
+pub(super) fn table_of<'a>(document: &'a mut DocumentMut, key: &str) -> Option<&'a mut Table> {
+    table_in(document.as_table_mut(), key)
+}
+
+/// [`table_of`], in a table.
+pub(super) fn table_in<'a>(table: &'a mut Table, key: &str) -> Option<&'a mut Table> {
+    let item = table.entry(key).or_insert_with(|| {
         let mut table = Table::new();
         table.set_implicit(true);
         Item::Table(table)

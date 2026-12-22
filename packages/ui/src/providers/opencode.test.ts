@@ -149,7 +149,7 @@ describe("the OpenCode presentation module", () => {
     expect(served.capabilities.preallocates_session_id).toBe(false);
     expect(served.capabilities.owned_accounts).toBe(false);
     expect(served.capabilities.mcp_inventory).toBe(true);
-    expect(served.settings.map((setting) => setting.id)).toEqual(["approval_mode", "claude_compatibility"]);
+    expect(served.settings.map((setting) => setting.id)).toEqual(["approval_mode", "claude_compatibility", "agent_model_haiku", "agent_model_sonnet", "agent_model_opus", "agent_model_fable"]);
     expect(served.quota_windows.kinds).toEqual(["session_model", "weekly_model", "monthly_model"]);
   });
 });

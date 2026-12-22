@@ -57,6 +57,7 @@ export const UI_DISK_TESTS_COVERED = [
   "src/sessions/order.test.ts",
   "src/sessions/sessionLabel.test.ts",
   "src/settings/commandLineTool.test.ts",
+  "src/agents/modelFamilyCases.test.ts",
   "src/settings/extensions/connectorFieldCases.test.ts",
   "scripts/generate-licenses.test.mjs",
 ];
@@ -76,6 +77,7 @@ export const UI_READERS = [
   { match: "apps/daemon/testdata/transfer_scope_cases.json", tests: ["src/sessions/order.test.ts"] },
   { match: "apps/daemon/testdata/blank_prompt_cases.json", tests: ["src/scheduledTasks/blankPrompt.test.ts"] },
   { match: "apps/daemon/testdata/connector_field_cases.json", tests: ["src/settings/extensions/connectorFieldCases.test.ts"] },
+  { match: "apps/daemon/testdata/model_family_cases.json", tests: ["src/agents/modelFamilyCases.test.ts"] },
   { match: "apps/daemon/testdata/session_account_cases.json", tests: ["src/sessions/sessionLabel.test.ts"] },
   { match: "apps/daemon/testdata/session_title_cases.json", tests: ["src/sessions/sessionLabel.test.ts"] },
   { match: "apps/desktop/src-tauri/Info.template.plist", tests: ["src/i18n/bundleLocalizations.test.ts"] },
@@ -120,7 +122,7 @@ const WIRE_TYPE_FILES = [
   "src/protocol/git_workflow.rs", "src/protocol/history.rs", "src/protocol/host.rs", "src/protocol/interaction.rs", "src/protocol/mcp_inventory.rs", "src/protocol/memory.rs", "src/protocol/models.rs", "src/protocol/page_content/chart.rs",
   "src/protocol/page_content/mod.rs", "src/protocol/path_links.rs", "src/protocol/processes.rs",
   "src/protocol/providers.rs", "src/protocol/questions.rs", "src/protocol/quotas.rs", "src/protocol/records.rs", "src/protocol/remote_access.rs", "src/protocol/requests.rs", "src/protocol/scheduled_tasks.rs", "src/protocol/session_branches.rs", "src/protocol/settings.rs",
-  "src/protocol/skills.rs", "src/protocol/terminal.rs", "src/providers/mod.rs",
+  "src/protocol/skills.rs", "src/protocol/skipped_items.rs", "src/protocol/terminal.rs", "src/providers/mod.rs",
 ];
 
 // Tests of one crate that check the whole crate, so a change to any module can fail them: they run

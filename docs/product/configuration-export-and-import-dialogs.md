@@ -264,14 +264,15 @@ each part only where the file has it:
 - a line saying that the default account will be disabled, or enabled, where the import would turn it off or back on;
   one the file leaves as this machine has it is not mentioned;
 - the agent's **provider settings** (see "Provider settings" in `docs/product/per-agent-settings.md`), a line for each
-  setting — today **Permission approval**, **Claude compatibility**, **Codex compatibility** and **Simple shell commands** — for which the file carries a choice that this
-  machine's agent declares as carried and that the setting takes, named as the agent's tab names it, or, where the
-  window has no wording for it, by the setting's id in words (an id `sandbox_mode` as "Sandbox mode"). Badged **Set to
-  the file's**, it gives the file's value with, in brackets, the value this machine has now: a switch **On** or
-  **Off**, a choice by its name, or by its value in words where the window has no name for it, and a choice left unset
-  here by its provider's inheritance label — **Custom (config.toml)** for Codex permission approval, otherwise
-  **Follow account configuration**. It is badged **No change** when the value is the same, or when this machine does
-  not report the setting;
+  setting — **Permission approval**, the compatibility switches, **Simple shell commands**, and each model another
+  agent's agents run on, as **Model for Haiku subagents** — for which the file carries a choice that this machine's
+  agent declares as carried and that the setting takes, named as the agent's settings name it, or, where the window has
+  no wording for it, by the setting's id in words (an id `sandbox_mode` as "Sandbox mode"). Badged **Set to the
+  file's**, it gives the file's value with, in brackets, the value this machine has now: a switch **On** or **Off**, a
+  choice by its name, or by its value in words where the window has no name for it, a model family by its id
+  (`anthropic/claude-haiku`), and a choice without a default left unset here by its provider's inheritance label —
+  **Custom (config.toml)** for Codex permission approval, otherwise **Follow account configuration**. It is badged **No
+  change** when the value is the same, or when this machine does not report the setting;
 - **Tags**, where the file carries tags for the agent: badged **Set to the file's**, with the file's tags shown as tags,
   or **No tags** for none, and in brackets the agent's tags now; or **No change** when they are the same;
 - under a band headed **Accounts** — the band only where something stands above it — a row for each account the file

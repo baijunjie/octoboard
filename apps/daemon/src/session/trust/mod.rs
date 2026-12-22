@@ -1052,6 +1052,7 @@ fn report_failure(state: &Arc<AppState>, session_id: &str, agent: AgentId, err: 
         message: coded.message.clone(),
         params: coded.params.clone(),
         standing: false,
+        skipped: Vec::new(),
     };
     let notice = match err.downcast_ref::<CodedError>() {
         Some(coded) if coded.code == error_code::TRUST_ANSWER_FAILED => {

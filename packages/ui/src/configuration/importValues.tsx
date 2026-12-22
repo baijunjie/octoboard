@@ -1,6 +1,6 @@
 import React from "react";
 
-import { idWords, servedProvider, settingMessageKey } from "../agents/providers";
+import { idWords, modelFamilyOf, servedProvider, settingMessageKey } from "../agents/providers";
 import { Tag } from "../components/form/Tag";
 import { joinNodes } from "../i18n/joinPhrases";
 import type { Language } from "../i18n/languages";
@@ -84,21 +84,24 @@ function settingWord(t: Translate, agent: string, setting: string, name: string)
   return key && (t as (key: MessageKey) => string)(key);
 }
 
-/** Whether `value` is one the setting takes: a switch's on or off, one of a choice's declared values; a setting of a
+/** Whether `value` is one the setting takes: a switch's on or off, one of a choice's declared values, or for a
+ * `model_family` also any family, offered by this machine's account or not; a setting of a
  * kind this build does not know (a newer daemon's) takes none. */
 function isSettingValue(descriptor: SettingDescriptor, value: unknown): value is boolean | string {
   const { kind } = descriptor;
   if (kind.type === "switch") return typeof value === "boolean";
   if (kind.type === "choice") return typeof value === "string" && kind.choices.some((choice) => choice.value === value);
+  if (kind.type === "model_family") return typeof value === "string" && (modelFamilyOf(value) !== undefined || kind.choices.some((choice) => choice.value === value));
   return false;
 }
 
-/** How a setting's value reads in the review: a switch On or Off, a choice by its provider's word for it, and a choice
+/** How a setting's value reads in the review: a switch On or Off, a choice by its provider's word for it, a model
+ * family by its id, and a choice
  * left unset by its provider's inheritance label, else as following the account configuration. */
 function settingValueText(t: Translate, agent: string, setting: string, value: boolean | string | null): string {
   if (typeof value === "boolean") return t(onOff(value));
   if (value === null) return settingWord(t, agent, setting, "inherit") ?? t("settings.accounts.setting.inherit");
-  return settingWord(t, agent, setting, `choice.${value}`) ?? idWords(value);
+  return settingWord(t, agent, setting, `choice.${value}`) ?? (modelFamilyOf(value) ? value : idWords(value));
 }
 
 /**

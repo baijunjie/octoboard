@@ -7,6 +7,8 @@
 //! - [`skill_links`]: a directory holding a link to each skill's directory under the skill's
 //!   name, which an agent scanning `<dir>/<name>/SKILL.md` loads (Grok Build's `[skills] paths`,
 //!   Qwen Code's `skills.directories`).
+//! - [`numbered_skill_links`]: the same for an agent that names a skill by its `SKILL.md` alone, or
+//!   by the directory its link leads to (Codex's skill roots).
 //! - [`skills_plugin`]: those links as the `skills/` of a plugin whose manifest lies where the
 //!   calling provider's agent reads one, for an agent that loads a plugin directory per launch
 //!   (Claude Code's and Copilot CLI's `--plugin-dir`).
@@ -38,7 +40,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
+use super::files::{read_regular_text, SMALL_FILE_LIMIT};
 use super::launch_servers::{settled_for_copy, Settling};
+use super::skills::{read_front_matter, skill_file_copied, SKILL_FILE};
 use super::LaunchSpec;
 use crate::extensions::launch::{
     server_declarations_replacing, server_declarations_without, skill_declarations_without,
@@ -289,6 +293,141 @@ pub(super) fn skill_links(spec: &LaunchSpec<'_>, within: &str) -> Option<PathBuf
         return None;
     }
     (link_skills(&dir, &spec.extensions.skills) > 0).then_some(dir)
+}
+
+/// A skill to link, with what its directory is to differ in from the skill's own.
+pub(super) struct LinkedSkill<'a> {
+    pub skill: &'a LaunchSkill,
+    /// Its `SKILL.md` is to state the skill's name in the place of its own.
+    pub renamed: bool,
+    /// A file it is to hold.
+    pub beside: Option<Beside>,
+}
+
+/// A file given within a skill.
+#[derive(Clone, Copy)]
+pub(super) struct Beside {
+    /// Its path below the skill's directory, joined with `/`, in ASCII.
+    pub path: &'static str,
+    /// Its text, made from that of the file the skill holds there itself, where it does.
+    pub text: fn(Option<&str>) -> String,
+}
+
+/// Builds `dir` afresh with an entry for each of `skills`, for an agent that finds a skill at any
+/// depth, follows the links to its resolved directory but reads no `SKILL.md` through one, and names
+/// one whose `SKILL.md` states no name after that directory (a version's, in the library). The
+/// entries are numbered, so that any name a skill states can be given. A skill whose own `SKILL.md`
+/// serves is linked; any other gets a directory of its own, bearing its name where it states none,
+/// with a copy of its `SKILL.md` ([`skill_file_copied`]) beside links to the rest. Returns each
+/// skill's `SKILL.md` as the agent resolves it, in the order of `skills`, or why it has no entry.
+/// Nothing is written into a skill's own directory.
+pub(super) fn numbered_skill_links(
+    dir: &Path,
+    skills: &[LinkedSkill<'_>],
+) -> std::io::Result<Vec<std::io::Result<PathBuf>>> {
+    crate::hostfs::remove_any(dir)?;
+    std::fs::create_dir_all(dir)?;
+    let entries = skills.iter().enumerate().map(|(position, skill)| {
+        let at = dir.join((position + 1).to_string());
+        let entry = skill_entry(&at, skill);
+        if entry.is_err() {
+            if let Err(err) = crate::hostfs::remove_any(&at) {
+                tracing::warn!(path = %at.display(), %err, "could not remove what was made of a skill's entry");
+            }
+        }
+        entry
+    });
+    Ok(entries.collect())
+}
+
+/// Makes the entry `at` of one skill, and says where its `SKILL.md` is.
+fn skill_entry(at: &Path, linked: &LinkedSkill<'_>) -> std::io::Result<PathBuf> {
+    let LinkedSkill {
+        skill,
+        renamed,
+        beside,
+    } = linked;
+    let file = skill.skill_file();
+    let to_name = is_entry_name(&skill.name) && read_front_matter(&file, None).name.is_none();
+    let is_link = std::fs::symlink_metadata(&file)?.is_symlink();
+    if !(to_name || *renamed || is_link || beside.is_some()) {
+        link_entry(&skill.dir, at)?;
+        return crate::hostfs::canonical(at.join(SKILL_FILE));
+    }
+    let given = if to_name {
+        at.join(&skill.name)
+    } else {
+        at.to_path_buf()
+    };
+    std::fs::create_dir_all(&given)?;
+    let text = read_regular_text(&file, SMALL_FILE_LIMIT)?;
+    let name = renamed.then_some(skill.name.as_str());
+    write_new(
+        &given.join(SKILL_FILE),
+        &skill_file_copied(&text, name, &skill.dir),
+    )?;
+    if let Some(beside) = beside {
+        write_beside(&skill.dir, &given, beside.path, beside.text)?;
+    }
+    link_entries(&skill.dir, &given)?;
+    crate::hostfs::canonical(given.join(SKILL_FILE))
+}
+
+/// Writes the file `path` below `to`, a directory of the launch's own, with the text `text` makes of
+/// the file at that path below `from`; the directories on the way are made, with links to the entries
+/// of those of `from`.
+fn write_beside(
+    from: &Path,
+    to: &Path,
+    path: &str,
+    text: fn(Option<&str>) -> String,
+) -> std::io::Result<()> {
+    let Some((first, rest)) = path.split_once('/') else {
+        let own = match read_regular_text(&from.join(path), SMALL_FILE_LIMIT) {
+            Ok(own) => Some(own),
+            // Not there, or below what is a file in the skill, which stays out of what is given.
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) =>
+            {
+                None
+            }
+            Err(err) => return Err(err),
+        };
+        return write_new(&to.join(path), &text(own.as_deref()));
+    };
+    let (from, to) = (from.join(first), to.join(first));
+    std::fs::create_dir(&to)?;
+    write_beside(&from, &to, rest, text)?;
+    if from.is_dir() {
+        link_entries(&from, &to)?;
+    }
+    Ok(())
+}
+
+/// Writes a file that is not there yet, so never through a link.
+fn write_new(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?
+        .write_all(text.as_bytes())
+}
+
+/// Links the entries of `from` into `to`, but those `to` holds already, as the disk compares names:
+/// what the launch made in their place.
+fn link_entries(from: &Path, to: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let at = to.join(entry.file_name());
+        if std::fs::symlink_metadata(&at).is_err() {
+            link_entry(&entry.path(), &at)?;
+        }
+    }
+    Ok(())
 }
 
 /// Adds a link to each of `skills` to the existing directory `dir`, named after the skill, beside

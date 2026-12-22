@@ -135,6 +135,29 @@ pub fn role_description(
     text
 }
 
+/// What an agent that a session's own agent starts for a task is told of the session, whose role
+/// description it is not given: only what binds it too. A launch that gives such an agent its
+/// instructions ends them with this.
+pub fn spawned_agent_description(kind: SessionKind, agent: AgentId) -> String {
+    let mut text = format!(
+        "You were started by another agent for one task. Do that task yourself and nothing beyond \
+         it, and hand the result back to the agent that started you: what you found or changed, \
+         and what is unfinished or unverified. Decisions and questions for the user go back to it \
+         too. The `{prefix}` tools are that agent's to use, not yours: do not report, ask the \
+         user, save to a memory, or start or message a session through them. Do not merge, push, \
+         open a pull request, or remove a branch or worktree unless your task says so. Never use \
+         your agent's own memory.",
+        prefix = qualified_tool_name(agent, ""),
+    );
+    if kind == SessionKind::Console {
+        text.push_str(
+            " You may read this console's projects, but do not change a project: a session of that \
+             project does so.",
+        );
+    }
+    text
+}
+
 /// The section on the project's memory, which every project session is given: what belongs in it
 /// and what does not, how it ranks, how to keep one entry a subject, and the index as it stands at
 /// this launch between the `project_memory` tags ([`super::memory_index::memory_index`]), worded as
@@ -939,6 +962,23 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
 mod tests {
     use super::*;
     use crate::session_tools::console_instructions::console_session_instructions;
+
+    /// An agent a session's own agent starts is told to leave the session's tools to that agent, by
+    /// the name its agent knows them by; a console's is also kept from changing a project.
+    #[test]
+    fn a_spawned_agent_is_told_what_of_the_session_binds_it() {
+        for agent in AgentId::ALL {
+            let console = spawned_agent_description(SessionKind::Console, agent);
+            let project = spawned_agent_description(SessionKind::Project, agent);
+            let tools = format!("`{}` tools", qualified_tool_name(agent, ""));
+            for text in [&console, &project] {
+                assert!(text.contains(&tools), "{}: {text}", agent.label());
+                assert!(text.contains("hand the result back"));
+            }
+            assert!(console.contains("do not change a project"));
+            assert!(!project.contains("do not change a project"));
+        }
+    }
 
     /// A role description that names a tool with the wrong prefix or separator points the model at
     /// something it cannot see, and both differ between the agents; every tool each kind is

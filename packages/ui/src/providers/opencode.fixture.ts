@@ -3,7 +3,7 @@ import type { ProviderInfo } from "../protocol";
 /** What the daemon serves for OpenCode (`apps/daemon/src/providers/opencode.rs`), for the tests: a preview provider whose plugin runs
  * the hook script, whose permission prompts and questions are answered from Octoboard, which takes images
  * and slash commands in a message, confirms a delivery by the prompt it reports, and ends its command groups
- * when it exits; with the Go plan's three quota windows (a model's own: session, weekly and monthly), a login flow, and settings for approval and Claude compatibility. The gallery
+ * when it exits; with the Go plan's three quota windows (a model's own: session, weekly and monthly), a login flow, and settings for approval, Claude compatibility and the models of Claude's agents. The gallery
  * and the fixture daemon do not serve it until it is released (`fixtures/fixtureProviders.ts`). */
 export const served: ProviderInfo = {
   id: "opencode",
@@ -28,7 +28,7 @@ export const served: ProviderInfo = {
     message_images: true,
     slash_commands: true,
     skill_mention: null,
-    extensions: { skills: "native", plugin_mcp_servers: "native", plugins: "unsupported" },
+    extensions: { skills: "native", plugin_mcp_servers: "native", plugin_agents: "unsupported", plugin_commands: "unsupported", plugins: "unsupported" },
     overrides_account_mcp_servers: true,
     connector_cwd: false,
     delivery: { confirms_by_reported_prompt: true, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
@@ -46,5 +46,12 @@ export const served: ProviderInfo = {
       compatibility_with: null,
     },
     { id: "claude_compatibility", kind: { type: "switch", default: "off" }, exported: true, shown_to_agents: true, compatibility_with: "claude" },
+    ...["haiku", "sonnet", "opus", "fable"].map((tier) => ({
+      id: `agent_model_${tier}`,
+      kind: { type: "model_family" as const, choices: ["same_family", "parent"].map((value) => ({ value, confirm: false })), default: "same_family" },
+      exported: true,
+      shown_to_agents: false,
+      compatibility_with: null,
+    })),
   ],
 };

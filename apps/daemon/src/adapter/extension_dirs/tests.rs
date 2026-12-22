@@ -588,3 +588,158 @@ fn a_manifests_skills_are_rewritten_only_where_an_omitted_skill_is_reached() {
         json!(["./other"])
     );
 }
+
+fn linked(skill: &LaunchSkill) -> LinkedSkill<'_> {
+    LinkedSkill {
+        skill,
+        renamed: false,
+        beside: None,
+    }
+}
+
+/// A file given beside a skill lies in a directory of the launch's own among links to the skill's
+/// entries, those of the directory it lies in too, and never in the skill's; it is made from the one
+/// a skill holds itself.
+#[test]
+fn a_file_given_beside_a_skill_is_never_written_into_it() {
+    let library = ScratchDir::new("extension-dirs-beside");
+    let dir = library.join("links");
+    let bare = skill(&library, "bare", "bare");
+    let filled = skill(&library, "filled", "filled");
+    write(&filled.dir.join("agents/other.md"), "other");
+    let own = skill(&library, "own", "own");
+    write(&own.dir.join("agents/policy.yaml"), "own");
+    let blocked = skill(&library, "blocked", "blocked");
+    write(&blocked.dir.join("agents"), "a file");
+    let beside = |skill| LinkedSkill {
+        skill,
+        renamed: false,
+        beside: Some(Beside {
+            path: "agents/policy.yaml",
+            text: |own| format!("given{}", own.unwrap_or_default()),
+        }),
+    };
+    let skills = [&bare, &filled, &own, &blocked].map(beside);
+    let files = numbered_skill_links(&dir, &skills).unwrap();
+    let read = |path: &str| std::fs::read_to_string(dir.join(path)).unwrap();
+    assert_eq!(read("1/agents/policy.yaml"), "given");
+    assert_eq!(read("2/agents/policy.yaml"), "given");
+    assert_eq!(read("2/agents/other.md"), "other");
+    assert_eq!(read("3/agents/policy.yaml"), "givenown");
+    assert_eq!(read("4/agents/policy.yaml"), "given");
+    assert_eq!(
+        std::fs::read_to_string(blocked.dir.join("agents")).unwrap(),
+        "a file"
+    );
+    assert_eq!(
+        std::fs::read_to_string(own.dir.join("agents/policy.yaml")).unwrap(),
+        "own"
+    );
+    assert_eq!(
+        *files[0].as_ref().unwrap(),
+        crate::hostfs::canonical(dir.join("1/SKILL.md")).unwrap()
+    );
+    assert!(!bare.dir.join("agents").exists());
+    assert!(!filled.dir.join("agents/policy.yaml").exists());
+}
+
+/// The numbered entries take any name a skill states and every skill of one name, and lead to the
+/// skills' directories; a skill that states no name gets a directory bearing the one it is given
+/// under, with a copy of its `SKILL.md` and the rest linked. A later launch's entries replace them.
+#[test]
+fn numbered_skill_links_take_any_name_and_bear_the_name_a_skill_does_not_state() {
+    let library = ScratchDir::new("extension-dirs-numbered");
+    let dir = library.join("links");
+    let odd = skill(&library, "odd/v-1", "a: b/c");
+    let mut plain = skill(&library, "plain/v-1", "plain");
+    write(
+        &plain.dir.join("SKILL.md"),
+        "---\ndescription: Plain.\n---\n",
+    );
+    write(&plain.dir.join("notes/more.md"), "More.");
+    plain.name = "plain".to_string();
+
+    let files = numbered_skill_links(&dir, &[linked(&odd), linked(&plain)]).unwrap();
+    assert!(crate::hostfs::is_same_path(&dir.join("1"), &odd.dir));
+    assert!(crate::hostfs::is_same_path(
+        files[0].as_ref().unwrap(),
+        &odd.dir.join("SKILL.md")
+    ));
+    assert_eq!(
+        *files[1].as_ref().unwrap(),
+        crate::hostfs::canonical(dir.join("2/plain/SKILL.md")).unwrap()
+    );
+    assert!(!std::fs::symlink_metadata(files[1].as_ref().unwrap())
+        .unwrap()
+        .is_symlink());
+    assert!(dir.join("2/plain/notes/more.md").is_file());
+
+    numbered_skill_links(&dir, &[linked(&plain)]).unwrap();
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    // Only the links went: the skills are as they were.
+    assert!(odd.dir.join("SKILL.md").is_file() && plain.dir.join("notes/more.md").is_file());
+}
+
+/// A skill whose `SKILL.md` is itself a link gets a copy of it, one whose directory for the given file
+/// goes by another case is not written into, and one that cannot be read costs itself alone.
+#[cfg(unix)]
+#[test]
+fn a_skill_that_no_link_serves_is_copied_and_a_broken_one_costs_itself() {
+    let library = ScratchDir::new("extension-dirs-copied");
+    let dir = library.join("links");
+    let through = skill(&library, "through", "through");
+    std::fs::rename(through.skill_file(), library.join("real.md")).unwrap();
+    std::os::unix::fs::symlink(library.join("real.md"), through.skill_file()).unwrap();
+    let cased = skill(&library, "cased", "cased");
+    write(&cased.dir.join("Agents/other.md"), "other");
+    let gone = LaunchSkill {
+        name: "gone".to_string(),
+        description: None,
+        dir: library.join("gone"),
+    };
+    let last = skill(&library, "last", "last");
+    let policy = LinkedSkill {
+        skill: &cased,
+        renamed: false,
+        beside: Some(Beside {
+            path: "agents/policy.yaml",
+            text: |_| "given".to_string(),
+        }),
+    };
+    let skills = [linked(&through), policy, linked(&gone), linked(&last)];
+    let files = numbered_skill_links(&dir, &skills).unwrap();
+    let copied = std::fs::symlink_metadata(files[0].as_ref().unwrap()).unwrap();
+    assert!(copied.is_file());
+    assert!(files[1].is_ok() && files[2].is_err() && files[3].is_ok());
+    assert_eq!(
+        std::fs::read_to_string(dir.join("2/agents/policy.yaml")).unwrap(),
+        "given"
+    );
+    let own: Vec<_> = std::fs::read_dir(cased.dir.join("Agents"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(own, ["other.md"]);
+    assert!(std::fs::symlink_metadata(dir.join("3")).is_err());
+}
+
+/// A skill given under another name states that name in a copy, its own file as it was.
+#[test]
+fn a_renamed_skill_states_its_name_in_a_copy() {
+    let library = ScratchDir::new("extension-dirs-renamed");
+    let dir = library.join("links");
+    let mut renamed = skill(&library, "a.b", "a.b");
+    let before = std::fs::read_to_string(renamed.skill_file()).unwrap();
+    renamed.name = "a-b".to_string();
+    let linked = LinkedSkill {
+        renamed: true,
+        ..linked(&renamed)
+    };
+    let files = numbered_skill_links(&dir, &[linked]).unwrap();
+    let front = read_front_matter(files[0].as_ref().unwrap(), None);
+    assert_eq!(front.name.as_deref(), Some("a-b"));
+    assert_eq!(
+        std::fs::read_to_string(renamed.skill_file()).unwrap(),
+        before
+    );
+}

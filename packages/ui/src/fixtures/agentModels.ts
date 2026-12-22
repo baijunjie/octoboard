@@ -1,4 +1,4 @@
-import type { Agent, AgentModel } from "../protocol";
+import type { Agent, AgentModel, ModelProviderFamilies } from "../protocol";
 
 /** What the fixture daemon lists for Claude Code when a scenario says nothing else: its aliases,
  * best first, with the version each stands for and whether the account may use it (here all of
@@ -48,3 +48,11 @@ export const SAMPLE_MODELS: Record<Agent, AgentModel[]> = {
   codex: SAMPLE_CODEX_MODELS,
   grok: SAMPLE_GROK_MODELS,
 };
+
+/** The families of models of an account signed in to three model providers, one of which resells the others': what
+ * OpenCode's catalogue names them, with enough of the reseller's to need the search field. */
+export const SAMPLE_MODEL_FAMILIES: ModelProviderFamilies[] = [
+  { provider: "anthropic", families: ["claude-fable", "claude-haiku", "claude-opus", "claude-sonnet"] },
+  { provider: "openai", families: ["gpt", "gpt-astra", "gpt-luna", "gpt-mini", "gpt-pro", "gpt-sol", "gpt-terra"] },
+  { provider: "openrouter", families: ["claude-haiku", "claude-opus", "claude-sonnet", "deepseek", "gemini-flash", "gemini-pro", "glm", "gpt-luna", "gpt-sol", "grok", "kimi", "llama", "minimax", "mistral-large", "qwen"] },
+];

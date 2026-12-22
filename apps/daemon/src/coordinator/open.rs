@@ -171,6 +171,7 @@ pub(crate) fn report_failed_launch(state: &Arc<AppState>, session: &Session, err
             message: format!("could not start {}: {reason}", session.title),
             params,
             standing: false,
+            skipped: Vec::new(),
         }
         .about(&session.id),
     );

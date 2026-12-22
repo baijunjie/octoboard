@@ -8,10 +8,13 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::adapter::files::read_regular_text;
 use crate::agents::models::{
     entry_efforts, levels, run_catalogue_command, unreadable, Listing, ModelCatalogue,
 };
 use crate::protocol::{AgentId, AgentModel};
+use crate::providers::codex::CODEX_MODELS_CACHE;
+use crate::records::line_file::JSON_FILE_LIMIT;
 
 /// Codex's models, asked of its CLI.
 pub(crate) struct CodexCatalogue;
@@ -91,6 +94,49 @@ fn parse(stdout: &str) -> Result<Vec<AgentModel>, ()> {
     Ok(listed.into_iter().map(|(_, model)| model).collect())
 }
 
+/// A model of the catalogue Codex caches in its home.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct CachedModel {
+    pub id: String,
+    /// The efforts it takes, from the lowest up.
+    pub efforts: Vec<String>,
+    /// The effort it runs at where none is chosen.
+    pub default_effort: Option<String>,
+}
+
+impl CachedModel {
+    pub(super) fn takes(&self, effort: &str) -> bool {
+        self.efforts.iter().any(|taken| taken == effort)
+    }
+}
+
+/// The models Codex last found its account offers, hidden ones left out, from the cache in
+/// `codex_home`, which has the form of `debug models`; empty where there is none to read.
+pub(super) fn cached_models(codex_home: &Path) -> Vec<CachedModel> {
+    let path = codex_home.join(CODEX_MODELS_CACHE);
+    let Ok(text) = read_regular_text(&path, JSON_FILE_LIMIT as usize) else {
+        return Vec::new();
+    };
+    let cache: Value = serde_json::from_str(&text).unwrap_or_default();
+    let default_effort = |id: &str| {
+        let entries = cache.get("models")?.as_array()?;
+        let entry = entries
+            .iter()
+            .find(|entry| entry.get("slug").and_then(Value::as_str) == Some(id))?;
+        Some(entry.get("default_reasoning_level")?.as_str()?.to_string())
+    };
+    parse(&text)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|model| CachedModel {
+            default_effort: default_effort(&model.id)
+                .filter(|effort| model.efforts.contains(effort)),
+            id: model.id,
+            efforts: model.efforts,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +152,40 @@ mod tests {
 
     fn reason(listing: &Listing) -> crate::protocol::Code {
         listing.unavailable.as_ref().expect("a reason").code
+    }
+
+    /// What an agent's model is picked from: the visible models of the cache, each with its default
+    /// effort where it is one the model takes; nothing without a cache that can be read.
+    #[test]
+    fn the_cached_models_are_the_visible_ones_and_none_without_a_readable_cache() {
+        let home = ScratchDir::new("codex-cached-models");
+        assert!(cached_models(&home).is_empty());
+        let cache = home.join(CODEX_MODELS_CACHE);
+        std::fs::write(&cache, "not json").unwrap();
+        assert!(cached_models(&home).is_empty());
+        std::fs::write(
+            &cache,
+            r#"{"models":[
+                {"slug":"gpt-6-sol","visibility":"list","priority":1,
+                 "default_reasoning_level":"high",
+                 "supported_reasoning_levels":[{"effort":"low"},{"effort":"high"}]},
+                {"slug":"gpt-9-sol","visibility":"hide","priority":2},
+                {"slug":"gpt-6-luna","visibility":"list","priority":3,
+                 "default_reasoning_level":"max",
+                 "supported_reasoning_levels":[{"effort":"low"}]}]}"#,
+        )
+        .unwrap();
+        let models: Vec<_> = cached_models(&home)
+            .into_iter()
+            .map(|model| (model.id, model.default_effort))
+            .collect();
+        assert_eq!(
+            models,
+            [
+                ("gpt-6-sol".to_string(), Some("high".to_string())),
+                ("gpt-6-luna".to_string(), None),
+            ]
+        );
     }
 
     #[test]

@@ -31,6 +31,8 @@
 //! a file ([`hooks::EDIT_TOOLS`]) and throws the refusal's reason where it refuses.
 
 mod accounts;
+mod agents;
+mod families;
 mod hooks;
 mod interaction;
 mod login;
@@ -55,6 +57,7 @@ use super::user_json::{self, Takes};
 use super::{
     AgentProvider, CliPackaging, FirstHook, LaunchPlan, LaunchSpec, MCP_TOOL_TIMEOUT_SECS,
 };
+use crate::extensions::outcome::GivenExtensions;
 use crate::hostfs::replace::{replace_beside, Permissions};
 use crate::protocol::{error_code, Code, CodedError, Notice, ProviderOperation};
 use crate::providers::{AgentId, ProviderDescriptor};
@@ -444,6 +447,7 @@ impl AgentProvider for OpenCodeProvider {
                     .map(str::to_owned),
                 auto: spec.settings.choice("approval_mode") == Some("auto"),
                 attachment: injection.attachment,
+                agents: injection.agents,
             }) as Box<dyn crate::session::term::PrivateServer>
         });
         Ok(LaunchPlan {
@@ -452,6 +456,7 @@ impl AgentProvider for OpenCodeProvider {
             first_message,
             private_server,
             adoption,
+            given: (injection.given != GivenExtensions::default()).then_some(injection.given),
             ..LaunchPlan::default()
         })
     }
@@ -490,6 +495,9 @@ struct Injection {
     plugin: std::path::PathBuf,
     role: std::path::PathBuf,
     attachment: Option<server::Attachment>,
+    agents: Option<agents::Given>,
+    /// What is known of the agents before OpenCode starts.
+    given: GivenExtensions,
 }
 
 /// Writes the plugin, its data file and the role text into the session's scratch directory,
@@ -614,7 +622,10 @@ fn write_injection(
         Generation::V1 => plugin,
         Generation::V2 => dir.join(spec.launch_id),
     };
+    let (agents, given) = agents::write(spec, &dir, generation)?;
     Ok(Injection {
+        agents,
+        given,
         attachment,
         plugin,
         role: write(ROLE_FILE, role.as_bytes())?,

@@ -46,12 +46,19 @@ function skillMention(body: string): ProviderInfo["capabilities"]["skill_mention
   return { prefix: required(declared, /\bprefix: "([^"]+)"/, "prefix"), anywhere: required(declared, /\banywhere: (true|false)/, "anywhere") === "true" };
 }
 
-// What a descriptor declares by its `ExtensionSupport` constant.
+// What a descriptor declares of its `ExtensionSupport`: a constant, or fields of its own over one.
+function extensionsOf(body: string): ProviderInfo["capabilities"]["extensions"] {
+  const declared = required(body, /\bextensions: (super::ExtensionSupport::[A-Z_]+|super::ExtensionSupport \{[^}]*\})/, "extensions");
+  const own = [...declared.matchAll(/\b(\w+): super::ExtensionDelivery::(\w+)/g)].map(([, field, delivery]) => [field, delivery!.toLowerCase()]);
+  return { ...extensionSupport(required(declared, /ExtensionSupport::([A-Z_]+)/, "extensions")), ...Object.fromEntries(own) };
+}
+
+// An `ExtensionSupport` constant.
 function extensionSupport(constant: string): ProviderInfo["capabilities"]["extensions"] {
-  if (constant === "FALLBACK") return { skills: "fallback", plugin_mcp_servers: "native", plugins: "unsupported" };
-  if (constant === "NATIVE_SKILLS") return { skills: "native", plugin_mcp_servers: "native", plugins: "unsupported" };
-  if (constant === "NATIVE") return { skills: "native", plugin_mcp_servers: "native", plugins: "native" };
-  if (constant === "NONE") return { skills: "unsupported", plugin_mcp_servers: "unsupported", plugins: "unsupported" };
+  if (constant === "FALLBACK") return { skills: "fallback", plugin_mcp_servers: "native", plugin_agents: "unsupported", plugin_commands: "unsupported", plugins: "unsupported" };
+  if (constant === "NATIVE_SKILLS") return { skills: "native", plugin_mcp_servers: "native", plugin_agents: "unsupported", plugin_commands: "unsupported", plugins: "unsupported" };
+  if (constant === "NATIVE") return { skills: "native", plugin_mcp_servers: "native", plugin_agents: "native", plugin_commands: "native", plugins: "native" };
+  if (constant === "NONE") return { skills: "unsupported", plugin_mcp_servers: "unsupported", plugin_agents: "unsupported", plugin_commands: "unsupported", plugins: "unsupported" };
   throw new Error(`unknown ExtensionSupport::${constant}`);
 }
 
@@ -74,7 +81,7 @@ function capabilitiesOf(source: string): ProviderInfo["capabilities"] {
     message_images: flag("message_images"),
     slash_commands: flag("slash_commands"),
     skill_mention: skillMention(body),
-    extensions: extensionSupport(required(body, /\bextensions: super::ExtensionSupport::([A-Z_]+)/, "extensions")),
+    extensions: extensionsOf(body),
     overrides_account_mcp_servers: flag("overrides_account_mcp_servers"),
     connector_cwd: flag("connector_cwd"),
     delivery: {
@@ -111,20 +118,40 @@ function modelDisplayOf(source: string): ModelDisplay {
 
 function settingsOf(source: string): SettingDescriptor[] {
   const body = between(source, "settings: &[", "codes:");
-  return body.split("SettingDescriptor {").slice(1).map((setting): SettingDescriptor => {
+  const constant = (name: string) => required(source, new RegExp(`\\bconst ${name}: &str = "([a-z_][a-z_0-9]*)";`), "setting id");
+  // A setting made by the function the providers share (`agent_model_setting`) comes after the ones written out.
+  const made = [...body.matchAll(/^ {8}agent_model_setting\((\w+), AGENT_MODEL_CHOICES, "(\w+)"\),$/gm)].map(([, id, chosen]): SettingDescriptor => {
+    const values = [...between(source, "const AGENT_MODEL_CHOICES", "];").matchAll(/agent_model_choice\((?:"(\w+)"|AGENT_MODEL_PARENT)\)/g)];
+    return {
+      id: constant(id!),
+      kind: { type: "choice", choices: values.map(([, value]) => ({ value: value ?? "parent", confirm: false })), default: chosen! },
+      exported: true,
+      shown_to_agents: false,
+      compatibility_with: null,
+    };
+  });
+  // OpenCode's settings of a family of models, made by a function of its module.
+  const families = [...body.matchAll(/^ {8}claude_agent_model\((\w+)\),$/gm)].map(([, id]): SettingDescriptor => ({
+    id: constant(id!),
+    kind: { type: "model_family", choices: [constant("AGENT_MODEL_SAME_FAMILY"), "parent"].map((value) => ({ value, confirm: false })), default: constant("AGENT_MODEL_SAME_FAMILY") },
+    exported: true,
+    shown_to_agents: false,
+    compatibility_with: null,
+  }));
+  return [...body.split("SettingDescriptor {").slice(1).map((setting): SettingDescriptor => {
     const compatibility = required(setting, /compatibility_with: (None|Some\("[^"]*"\))/, "compatibility_with");
     const kind: SettingDescriptor["kind"] = setting.includes("SettingKind::Choice")
       ? { type: "choice", choices: [...setting.matchAll(/value: "([^"]+)",\s*confirm: (true|false)/g)].map(([, value, confirm]) => ({ value, confirm: confirm === "true" })) }
       : { type: "switch", default: switchDefault(required(setting, /default: SwitchDefault::(\w+)/, "default")) };
     const id = required(setting, /\bid: ("[a-z_][a-z_0-9]*"|[A-Z][A-Z_0-9]*),/, "setting id");
     return {
-      id: id.startsWith('"') ? id.slice(1, -1) : required(source, new RegExp(`\\bconst ${id}: &str = "([a-z_][a-z_0-9]*)";`), "setting id"),
+      id: id.startsWith('"') ? id.slice(1, -1) : constant(id),
       kind,
       exported: required(setting, /exported: (true|false)/, "exported") === "true",
       shown_to_agents: required(setting, /shown_to_agents: (true|false)/, "shown_to_agents") === "true",
       compatibility_with: compatibility === "None" ? null : compatibility.slice(6, -2),
     };
-  });
+  }), ...made, ...families];
 }
 
 function nativeMemory(variant: string): ProviderInfo["native_memory"] {

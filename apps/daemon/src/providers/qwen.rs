@@ -155,6 +155,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
                         confirm: true,
                     },
                 ],
+                default: None,
             },
             // The choice only becomes a launch flag, so it travels like any other setting; an agent
             // never reads or changes it.
@@ -328,7 +329,7 @@ mod tests {
         assert!(setting.exported);
         assert!(!setting.shown_to_agents);
         assert!(setting.compatibility_with.is_none());
-        let SettingKind::Choice { choices } = &setting.kind else {
+        let SettingKind::Choice { choices, .. } = &setting.kind else {
             panic!("a choice");
         };
         let listed: Vec<(&str, bool)> = choices

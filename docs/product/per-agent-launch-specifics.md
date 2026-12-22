@@ -23,8 +23,8 @@ agent. How each agent is given the skills and plugins of Octoboard's library is 
 | The role description | `--append-system-prompt`, added to Claude Code's own system prompt | `-c developer_instructions=…`, a developer message added beside Codex's own prompt, which stays as it is | `--rules`, appended to Grok's system prompt |
 | The model and reasoning effort | `--model`, `--effort` | `-c model=…`, `-c model_reasoning_effort=…` | `--model`, `--reasoning-effort` |
 | An explicit permission choice (see "Approval modes" in `docs/product/per-agent-settings.md`) | `--permission-mode`: `auto` for **Auto**, `default` for **Manual**, `acceptEdits` for **Accept edits**, `plan` for **Plan**, `bypassPermissions` for **Bypass permissions** | `-c default_permissions=…`, `-c approval_policy=…` and `-c approvals_reviewer=…` select a complete preset (see "Codex" below); a resume with Codex's private app server applies it to the conversation through the server instead (see "Codex's private app server" below) | `--permission-mode`: `default` for **Ask**, `auto` for **Auto**, `bypassPermissions` for **Always-approve** |
-| Claude compatibility while on (see "Claude compatibility" in `docs/product/per-agent-settings.md`) | Not applicable | A section appended to the `developer_instructions` text, and Claude Code's MCP servers as `-c mcp_servers.<name>.…` overrides (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) | `GROK_CLAUDE_*_ENABLED` in the environment, and, where Claude Code reads another global config file than `$HOME/.claude.json`, Claude Code's MCP servers in the per-session copy of `config.toml` (see "Claude compatibility for Grok Build" in `docs/product/compatibility-between-agents.md`) |
-| Codex compatibility while on (see "Codex compatibility" in `docs/product/per-agent-settings.md`) | Codex's MCP servers in `--mcp-config`, Codex's skills and custom prompts as a plugin passed with `--plugin-dir`, and a section appended to the `--append-system-prompt` text (see "Codex compatibility for Claude Code" in `docs/product/compatibility-between-agents.md`) | Not applicable | Codex's MCP servers and a `[skills] paths` entry in the per-session copy of `config.toml`, and a section appended to the `--rules` text (see "Codex compatibility for Grok Build" in `docs/product/compatibility-between-agents.md`) |
+| Claude compatibility while on (see "Claude compatibility" in `docs/product/per-agent-settings.md`) | Not applicable | A section appended to the `developer_instructions` text, Claude Code's MCP servers as `-c mcp_servers.<name>.…` overrides, its agents as roles in the `agents` override, and its skills and commands given to the private app server (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) | `GROK_CLAUDE_*_ENABLED` in the environment, and, where Claude Code reads another global config file than `$HOME/.claude.json`, Claude Code's MCP servers in the per-session copy of `config.toml`; the models, efforts and limits of Claude Code's agents in that copy and in the per-session Grok home (see "Claude compatibility for Grok Build" in `docs/product/compatibility-between-agents.md`) |
+| Codex compatibility while on (see "Codex compatibility" in `docs/product/per-agent-settings.md`) | Codex's MCP servers in `--mcp-config`, Codex's skills, custom prompts and agents as a plugin passed with `--plugin-dir`, and a section appended to the `--append-system-prompt` text (see "Codex compatibility for Claude Code" in `docs/product/compatibility-between-agents.md`) | Not applicable | Codex's MCP servers and a `[skills] paths` entry in the per-session copy of `config.toml`, Codex's agents as a plugin of the per-session Grok home, and a section appended to the `--rules` text (see "Codex compatibility for Grok Build" in `docs/product/compatibility-between-agents.md`) |
 | Simple shell commands while on (see "Simple shell commands" in `docs/product/per-agent-settings.md`) | One instruction appended to the `--append-system-prompt` text, after the Codex compatibility section when that is on | Not applicable | Not applicable |
 | Anything else | The status line, and under **Bypass permissions** the acceptance of Claude Code's warning, in the `--settings` file | The overrides listed under "Codex" below | `--no-leader` (see "Grok's leader mode" below) |
 
@@ -358,27 +358,32 @@ see "Messages through Codex's private app server" in `docs/product/message-deliv
 ### When Codex exits as it starts
 
 A Codex launch that ends by itself as it starts, before it has drawn anything and before a key was typed into it, is
-started again once with less, according to what Codex wrote as it exited (measured on Codex 0.167.1):
+started again once with less, according to what Codex wrote as it exited (measured on Codex 0.167.1 and 0.175.0):
 
 - **A setting's value Codex does not take.** Codex refuses a value of a configuration key it does not know (`unknown
   variant`), naming the key, and a `default_permissions` that names a built-in profile it does not know (`Error loading
-  configuration: default_permissions refers to unknown built-in profile …`). Where it is one Octoboard set for the
-  launch, the launch is started again without that one override, and the banner `provider.codex.setting_left_out` names
-  the key. Where it is one of the permission preset's three keys, all three are left out, and the banner
-  `provider.codex.permissions_left_out` says the permission approval chosen in Octoboard is not applied; Codex's own
-  configuration decides what it may do. A key Octoboard did not set is the user's own, and the launch goes on to the
-  plain one.
-- **Anything else**, an option Codex does not take among it: the launch is started again without the review bypass,
-  Octoboard's hooks and the private app server, which a release may not take as a whole, and with every other
-  addition. The banner `provider.codex.hooks_left_out` says so: the session's status follows what Codex reports through
-  its conversation view, which it does by itself, edits to another project's files are not blocked, and its prompts
-  can be answered only in the conversation view. Its automatic messages take the guarded terminal delivery. A new session started
-  this way has no hook to report its conversation's id, so the banner also carries `conversation_id_unknown`: its next
-  start opens a new conversation.
+  configuration: default_permissions refers to unknown built-in profile …`). Codex 0.175.0 also refuses a value of the
+  wrong type (`invalid type`) and any key of an override it does not know (`unknown configuration field`). Where it is
+  one Octoboard set for the launch, or lies within one, the launch is started again without that one override (for a key
+  of an MCP server, which Codex names without the server, without that of every server it was given), and the banner
+  `provider.codex.setting_left_out` names the key. Where it is one of the permission preset's three keys, all three are
+  left out, and the banner `provider.codex.permissions_left_out` says the permission approval chosen in Octoboard is not
+  applied; Codex's own configuration decides what it may do. Where it is one of the agents given to Codex as roles, all
+  of them are left out, and Codex is told where to find Claude Code's agents itself. A key Octoboard did not set is the
+  user's own, and the launch goes on to the plain one.
+- **Anything else**, an option Codex does not take and a refused hook among it: the launch is started again without the
+  review bypass, Octoboard's hooks and the private app server, which a release may not take as a whole, and with every
+  other addition, the library's skills as the skill index and Claude Code's as what its compatibility section tells
+  Codex to find. The banner `provider.codex.hooks_left_out` says so: the session's status follows what Codex reports
+  through its conversation view, which it does by itself, edits to another project's files are not blocked, and its
+  prompts can be answered only in the conversation view. Its automatic messages take the guarded terminal delivery. A
+  new session started this way has no hook to report its conversation's id, so the banner also carries
+  `conversation_id_unknown`: its next start opens a new conversation.
 
-A key Codex does not know at all is passed over without a word, so a release that lacks one of Octoboard's settings
-starts as usual without it. When the second launch exits as it starts too, Codex is started a last time as a plain
-terminal would, and when that exits too the session ends with Codex's own message on screen.
+A key Codex does not know is passed over without a word on 0.167.1, so that release starts as usual without one of
+Octoboard's settings it lacks; 0.175.0 passes over only those in the user's own `config.toml`. When the second launch
+exits as it starts too, Codex is started a last time as a plain terminal would, and when that exits too the session ends
+with Codex's own message on screen.
 
 A launch with Octoboard's hooks expects its first hook with its first turn: Codex runs none before the first prompt is
 submitted, on a new conversation and on a resume alike. As it starts, while it starts its MCP servers, Codex shows itself
@@ -750,6 +755,8 @@ launched: a version from 2.0.0 on, or one that cannot be read, is launched as Op
 - **Its plugin.** Octoboard's plugin turns itself off rather than fail if OpenCode's plugin interface changed;
   OpenCode itself goes on past a plugin that fails to load and shows nothing. The session then has no events: once its
   first prompt has gone in without one, the banner says that none arrive (`hooks_not_received`).
+- **Claude Code's agents.** With Claude compatibility on, the agents a session is given, and how long its start may wait
+  for them, are in "Claude Code's agents in OpenCode" in `docs/product/compatibility-between-agents.md`.
 - **Its private server.** When the server Octoboard starts for a session does not come up, the terminal is launched on
   its own and messages go through it.
 - **Its npm install on Windows.** On a Windows daemon host, where the `opencode` found on the `PATH` is a `.cmd` shim of

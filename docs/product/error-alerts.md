@@ -438,6 +438,8 @@ The places with a warning mark:
 - the model list a session, project or console dialog could not read, after the Model field's label — in the console
   dialog, after the Model row's name — with no **Try again** (see "While the list is being fetched, and when there is
   none" in `docs/product/model-and-reasoning-effort.md`);
+- the model families that could not be read for OpenCode's models for Claude agents, after the **Model family**
+  heading, with **Try again** (see "Models for Claude agents in OpenCode" in `docs/product/per-agent-settings.md`);
 - the Files tab's root listing that was cut short, after the pane's title, a folder of the tree whose listing was cut
   short, after its name, and a file name search that is incomplete, inside the search field (see "Rows and the
   keyboard" and "Filtering by file name" in `docs/product/project-pane.md`);
@@ -577,10 +579,10 @@ For example:
     text says and whatever remedy the action would otherwise give: `disk_full` gets the full-disk remedy; `access` the
     access remedy; `other` and a cause the window does not know the remedy for any other cause.
   - **An action that writes only Octoboard's own data** fails for a recognized operating-system cause, denied access or
-    a full disk: saving an application setting in Settings, saving an agent's settings (approvals, tags, Claude
-    and Codex compatibility, Claude Code's Simple shell commands), turning an account off or on, reordering accounts or agents, adding or removing an agent, removing
-    a trusted folder, or renaming the default account. An action that involves a folder the user chose keeps the
-    folder's remedy.
+    a full disk: saving an application setting in Settings, saving an agent's settings (approvals, tags, Claude and
+    Codex compatibility, the models another agent's agents run on, Claude Code's Simple shell commands), turning an
+    account off or on, reordering accounts or agents, adding or removing an agent, removing a trusted folder, or
+    renaming the default account. An action that involves a folder the user chose keeps the folder's remedy.
 - A locked session asks the user to choose Unlock in that session's action menu, then retry.
 - An invalid or unavailable path asks the user to correct it or browse to an existing, accessible location. A file or
   folder that File manager or Default application no longer finds, a folder a folder row's Terminal would start a

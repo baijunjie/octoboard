@@ -20,9 +20,9 @@
 //! ([`ModelCatalogue::names_default_model`]), which is read afresh each time so that the default
 //! it names never goes stale.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -31,7 +31,9 @@ use crate::adapter::account_cli::{self, BackgroundRun, NotRun, QueryFailure, Run
 use crate::adapter::provider;
 use crate::env_shell;
 use crate::processes::subprocess::BoundedFailure;
-use crate::protocol::{models_unavailable_code as code, AgentId, AgentModel, ModelsUnavailable};
+use crate::protocol::{
+    models_unavailable_code as code, AgentId, AgentModel, ModelProviderFamilies, ModelsUnavailable,
+};
 
 /// How long a catalogue command may run. The commands answer in well under a second from a
 /// warm cache and a few seconds when they refresh over the network; this leaves a wide margin
@@ -72,6 +74,13 @@ pub trait ModelCatalogue: Send + Sync {
         run_homes: &Path,
         timeout: Duration,
     ) -> Listing;
+
+    /// The families of models the provider's account offers, for its settings of
+    /// `SettingKind::ModelFamily`; read in `shell_env`. Blocking, like [`Self::list`], and never an
+    /// error either. Only a provider that declares such a setting is asked.
+    fn families(&self, _shell_env: &HashMap<String, String>) -> Families {
+        Families::default()
+    }
 
     /// How long [`load`] gives one listing. A provider whose listing is more than one short
     /// command (a conversation with its CLI, say) names the longer time it was measured to need.
@@ -189,6 +198,58 @@ impl Listing {
     }
 }
 
+/// The answer to one `list_model_families`: the families by model provider, or why there are none.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Families {
+    pub providers: Vec<ModelProviderFamilies>,
+    pub unavailable: Option<ModelsUnavailable>,
+}
+
+impl Families {
+    /// The families of `models`, each as its provider's id and its own, in alphabetical order and
+    /// each once.
+    pub(crate) fn of(models: impl IntoIterator<Item = (String, String)>) -> Self {
+        let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (provider, family) in models {
+            found.entry(provider).or_default().insert(family);
+        }
+        Self {
+            providers: found
+                .into_iter()
+                .map(|(provider, families)| ModelProviderFamilies {
+                    provider,
+                    families: families.into_iter().collect(),
+                })
+                .collect(),
+            unavailable: None,
+        }
+    }
+
+    pub(crate) fn unavailable(reason: ModelsUnavailable) -> Self {
+        Self {
+            providers: Vec::new(),
+            unavailable: Some(reason),
+        }
+    }
+}
+
+/// The families of models `agent`'s account offers, in the user's shell environment. Blocking.
+pub fn load_families(agent: AgentId) -> Families {
+    match env_shell::cached_snapshot() {
+        Ok(shell_env) => provider(agent).catalogue().families(&shell_env),
+        Err(err) => Families::unavailable(no_environment(&err)),
+    }
+}
+
+fn no_environment(err: &anyhow::Error) -> ModelsUnavailable {
+    let detail = format!("{err:#}");
+    ModelsUnavailable::new(
+        code::SHELL_ENVIRONMENT_FAILED,
+        format!("the shell environment could not be captured: {detail}"),
+        &[("detail", &detail)],
+    )
+}
+
 /// The listing for `agent` under `config_dir` (the pinned account's directory, `None` for the
 /// default account), in the user's shell environment. Blocking: it may run a subprocess.
 pub fn load(agent: AgentId, config_dir: Option<&Path>, run_homes: &Path) -> Listing {
@@ -202,14 +263,7 @@ pub fn load(agent: AgentId, config_dir: Option<&Path>, run_homes: &Path) -> List
             run_homes,
             provider(agent).catalogue().deadline(),
         ),
-        Err(err) => {
-            let detail = format!("{err:#}");
-            Listing::unavailable(ModelsUnavailable::new(
-                code::SHELL_ENVIRONMENT_FAILED,
-                format!("the shell environment could not be captured: {detail}"),
-                &[("detail", &detail)],
-            ))
-        }
+        Err(err) => Listing::unavailable(no_environment(&err)),
     }
 }
 
@@ -373,6 +427,8 @@ pub(crate) fn failed(agent: AgentId, detail: &str) -> ModelsUnavailable {
 #[derive(Default)]
 pub struct ModelCache {
     entries: Mutex<HashMap<CacheKey, (Instant, Listing)>>,
+    /// The families read lately, by agent, and the readings under way.
+    families: Mutex<HashMap<AgentId, FamiliesEntry>>,
     /// Listings of a provider that names a default model, which a test put in place of reading its
     /// files; see [`Self::seed`].
     #[cfg(test)]
@@ -380,6 +436,62 @@ pub struct ModelCache {
 }
 
 type CacheKey = (AgentId, Option<PathBuf>);
+
+enum FamiliesEntry {
+    Until(Instant, Families),
+    /// Being read by the caller whose [`FamiliesClaim`] ends it.
+    Reading(Arc<FamiliesReading>),
+}
+
+/// One reading of an agent's families, waited for by whoever asks meanwhile.
+#[derive(Default)]
+struct FamiliesReading {
+    /// `Some` once it is over: what it found, or `None` where it ended without an answer.
+    outcome: Mutex<Option<Option<Families>>>,
+    over: Condvar,
+}
+
+impl FamiliesReading {
+    fn wait(&self) -> Option<Families> {
+        let outcome = locked(&self.outcome);
+        let outcome = self.over.wait_while(outcome, |outcome| outcome.is_none());
+        outcome
+            .unwrap_or_else(|err| err.into_inner())
+            .clone()
+            .flatten()
+    }
+}
+
+/// The right to read the families of `agent`, which ends as this drops, whatever came of it.
+struct FamiliesClaim<'a> {
+    cache: &'a ModelCache,
+    agent: AgentId,
+    reading: Arc<FamiliesReading>,
+    found: Option<Families>,
+}
+
+impl Drop for FamiliesClaim<'_> {
+    fn drop(&mut self) {
+        let found = self.found.take();
+        let mut entries = locked(&self.cache.families);
+        match &found {
+            Some(families) if families.unavailable.is_none() => {
+                let until = Instant::now() + FOUND_TTL;
+                entries.insert(self.agent, FamiliesEntry::Until(until, families.clone()));
+            }
+            _ => {
+                entries.remove(&self.agent);
+            }
+        }
+        drop(entries);
+        *locked(&self.reading.outcome) = Some(found);
+        self.reading.over.notify_all();
+    }
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|err| err.into_inner())
+}
 
 impl ModelCache {
     /// Makes the listing of `agent` under `config_dir` this one, for a test that must not read the
@@ -403,6 +515,43 @@ impl ModelCache {
             .expect("model cache lock poisoned")
             .get(&key)
             .cloned()
+    }
+
+    /// The families of `agent` if they were read lately, else `load()`'s, which are then kept as long
+    /// as a listing is; a failure is not, as the user asks again to have it read again. A caller that
+    /// comes while they are read gets that reading's answer, a failure included, so that two windows
+    /// asking at once start the agent's CLI once; other agents' are not held up. Blocking.
+    pub fn families(&self, agent: AgentId, load: impl FnOnce() -> Families) -> Families {
+        loop {
+            let mut entries = locked(&self.families);
+            let under_way = match entries.get(&agent) {
+                Some(FamiliesEntry::Until(until, families)) if Instant::now() < *until => {
+                    return families.clone();
+                }
+                Some(FamiliesEntry::Reading(reading)) => Some(reading.clone()),
+                _ => None,
+            };
+            if let Some(reading) = under_way {
+                drop(entries);
+                match reading.wait() {
+                    Some(families) => return families,
+                    // It ended without an answer, so this caller may read them.
+                    None => continue,
+                }
+            }
+            let reading = Arc::<FamiliesReading>::default();
+            entries.insert(agent, FamiliesEntry::Reading(reading.clone()));
+            drop(entries);
+            let mut claim = FamiliesClaim {
+                cache: self,
+                agent,
+                reading,
+                found: None,
+            };
+            let families = load();
+            claim.found = Some(families.clone());
+            return families;
+        }
     }
 
     /// The cached listing for the key if it is still fresh, else `load()`'s, which is then kept.
@@ -456,6 +605,135 @@ impl ModelCache {
 mod tests {
     use super::*;
     use crate::test_support::{fake_agent, ScratchDir};
+
+    /// The families come out by provider, sorted and each once.
+    #[test]
+    fn families_are_grouped_by_their_provider() {
+        let pair = |provider: &str, family: &str| (provider.to_string(), family.to_string());
+        let families = Families::of([
+            pair("b", "tall"),
+            pair("a", "wide"),
+            pair("b", "short"),
+            pair("b", "tall"),
+        ]);
+        let listed: Vec<_> = families
+            .providers
+            .iter()
+            .map(|p| (p.provider.as_str(), p.families.join(" ")))
+            .collect();
+        assert_eq!(
+            listed,
+            [("a", "wide".to_string()), ("b", "short tall".to_string())]
+        );
+    }
+
+    /// An answer is reused for the agent it was read for; reading starts once per agent.
+    #[test]
+    fn families_are_read_once_while_fresh() {
+        let cache = ModelCache::default();
+        let read = std::cell::Cell::new(0);
+        let ask = |agent| {
+            cache.families(agent, || {
+                read.set(read.get() + 1);
+                Families::of([("a".to_string(), "wide".to_string())])
+            })
+        };
+        let first = ask(AgentId::TEST);
+        assert_eq!(ask(AgentId::TEST), first);
+        assert_eq!(read.get(), 1);
+        ask(AgentId::CODEX);
+        assert_eq!(read.get(), 2);
+        for _ in 0..2 {
+            cache.families(AgentId::CLAUDE, || {
+                read.set(read.get() + 1);
+                Families::unavailable(unreadable(AgentId::CLAUDE))
+            });
+        }
+        assert_eq!(read.get(), 4, "a failure was kept");
+    }
+
+    /// Whoever asks while an agent's families are read gets that reading's answer, a failure included,
+    /// and another agent's are read meanwhile.
+    #[test]
+    fn a_reading_under_way_answers_its_agents_callers_only() {
+        use std::sync::mpsc::channel;
+        for answer in [
+            Families::of([("a".to_string(), "wide".to_string())]),
+            Families::unavailable(unreadable(AgentId::TEST)),
+        ] {
+            let cache = &ModelCache::default();
+            let (begun, has_begun) = channel();
+            let (end, may_end) = channel::<()>();
+            std::thread::scope(|scope| {
+                let expected = answer.clone();
+                let first = scope.spawn(move || {
+                    cache.families(AgentId::TEST, || {
+                        begun.send(()).unwrap();
+                        may_end.recv().unwrap();
+                        answer
+                    })
+                });
+                has_begun.recv().unwrap();
+                let waiting =
+                    scope.spawn(|| cache.families(AgentId::TEST, || panic!("read twice")));
+                let other = Families::of([("b".to_string(), "tall".to_string())]);
+                assert_eq!(cache.families(AgentId::CODEX, || other.clone()), other);
+                while !waits(cache, AgentId::TEST) {
+                    std::thread::yield_now();
+                }
+                end.send(()).unwrap();
+                assert_eq!(first.join().unwrap(), expected);
+                assert_eq!(waiting.join().unwrap(), expected);
+            });
+        }
+    }
+
+    /// Whether a caller waits for the reading of `agent`'s families under way: it holds the reading
+    /// beside the cache and the claim.
+    fn waits(cache: &ModelCache, agent: AgentId) -> bool {
+        match locked(&cache.families).get(&agent) {
+            Some(FamiliesEntry::Reading(reading)) => Arc::strong_count(reading) > 2,
+            _ => false,
+        }
+    }
+
+    /// A reading that panics is given up, and the next caller reads.
+    #[test]
+    fn a_reading_that_fails_unexpectedly_holds_nobody_up() {
+        let cache = ModelCache::default();
+        let read = std::panic::AssertUnwindSafe(|| cache.families(AgentId::TEST, || panic!("x")));
+        assert!(std::panic::catch_unwind(read).is_err());
+        let families = Families::of([("a".to_string(), "wide".to_string())]);
+        assert_eq!(cache.families(AgentId::TEST, || families.clone()), families);
+    }
+
+    /// A caller already waiting for a reading that panics is not left waiting: it reads itself.
+    #[test]
+    fn a_waiter_of_a_reading_that_fails_unexpectedly_reads_itself() {
+        use std::sync::mpsc::channel;
+        let cache = &ModelCache::default();
+        let (begun, has_begun) = channel();
+        let (end, may_end) = channel::<()>();
+        let families = Families::of([("a".to_string(), "wide".to_string())]);
+        std::thread::scope(|scope| {
+            let first = scope.spawn(move || {
+                cache.families(AgentId::TEST, || {
+                    begun.send(()).unwrap();
+                    may_end.recv().unwrap();
+                    panic!("x")
+                })
+            });
+            has_begun.recv().unwrap();
+            let own = families.clone();
+            let waiting = scope.spawn(move || cache.families(AgentId::TEST, || own));
+            while !waits(cache, AgentId::TEST) {
+                std::thread::yield_now();
+            }
+            end.send(()).unwrap();
+            assert!(first.join().is_err());
+            assert_eq!(waiting.join().unwrap(), families);
+        });
+    }
 
     fn reason(listing: &Listing) -> crate::protocol::Code {
         listing.unavailable.as_ref().expect("a reason").code

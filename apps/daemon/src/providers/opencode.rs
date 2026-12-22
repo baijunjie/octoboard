@@ -7,6 +7,7 @@ use super::{
     AgentId, Capabilities, DeliveryQuirks, DetectionMarkers, InteractionKinds, ModelDisplay,
     NativeMemory, ProviderCode, ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming,
     SessionWindowName, SettingChoice, SettingDescriptor, SettingKind, SwitchDefault,
+    AGENT_MODEL_PARENT,
 };
 
 /// A launch of an OpenCode whose major and minor no measured version shares
@@ -51,6 +52,40 @@ pub(crate) const LAYOUT: AgentLayout = AgentLayout {
     title_index: None,
     title_summary: None,
 };
+
+/// The choice of a [`claude_agent_model`] setting that names no family: the Claude family the agent
+/// asks for, from the model provider of the agent that starts it, else that agent's own model.
+pub(crate) const AGENT_MODEL_SAME_FAMILY: &str = "same_family";
+
+/// The settings that say what an agent of Claude Code's runs on, one for each family it can ask for.
+pub(crate) const AGENT_MODEL_HAIKU: &str = "agent_model_haiku";
+pub(crate) const AGENT_MODEL_SONNET: &str = "agent_model_sonnet";
+pub(crate) const AGENT_MODEL_OPUS: &str = "agent_model_opus";
+pub(crate) const AGENT_MODEL_FABLE: &str = "agent_model_fable";
+
+/// The setting `id` that says which family of models an agent of Claude Code's that asks for one of
+/// Claude's runs on in OpenCode, which serves models of any provider the user signs in to.
+const fn claude_agent_model(id: &'static str) -> SettingDescriptor {
+    SettingDescriptor {
+        id,
+        kind: SettingKind::ModelFamily {
+            choices: &[
+                SettingChoice {
+                    value: AGENT_MODEL_SAME_FAMILY,
+                    confirm: false,
+                },
+                SettingChoice {
+                    value: AGENT_MODEL_PARENT,
+                    confirm: false,
+                },
+            ],
+            default: AGENT_MODEL_SAME_FAMILY,
+        },
+        exported: true,
+        shown_to_agents: false,
+        compatibility_with: None,
+    }
+}
 
 pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
     id: "opencode",
@@ -152,6 +187,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
                         confirm: true,
                     },
                 ],
+                default: None,
             },
             // A launch flag (`auto`) or a default Octoboard's plugin writes into the configuration
             // OpenCode merged, in memory (`ask`): it travels, and changes none of the account's
@@ -169,6 +205,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             shown_to_agents: true,
             compatibility_with: Some("claude"),
         },
+        claude_agent_model(AGENT_MODEL_HAIKU),
+        claude_agent_model(AGENT_MODEL_SONNET),
+        claude_agent_model(AGENT_MODEL_OPUS),
+        claude_agent_model(AGENT_MODEL_FABLE),
     ],
     codes: &[VERSION_UNMEASURED, MIGRATION_REQUIRED],
     extension_formats: super::ExtensionFormats::NONE,
@@ -301,7 +341,6 @@ mod tests {
     #[test]
     fn approving_tools_automatically_asks_for_confirmation() {
         let settings = AgentId::OPENCODE.descriptor().settings;
-        assert_eq!(settings.len(), 2);
         let setting = &settings[0];
         assert_eq!(setting.id, "approval_mode");
         assert_eq!(
@@ -316,12 +355,30 @@ mod tests {
                         value: "auto",
                         confirm: true
                     },
-                ]
+                ],
+                default: None,
             }
         );
         assert!(setting.exported);
         assert!(!setting.shown_to_agents);
         assert_eq!(setting.compatibility_with, None);
+    }
+
+    /// Each kind of Claude's models has a setting of its own, which travels with a configuration
+    /// export and follows the Claude family by default.
+    #[test]
+    fn an_agent_of_claude_codes_runs_on_its_own_family_by_default() {
+        let descriptor = AgentId::OPENCODE.descriptor();
+        for id in ["haiku", "sonnet", "opus", "fable"] {
+            let setting = descriptor.setting(&format!("agent_model_{id}")).unwrap();
+            let SettingKind::ModelFamily { choices, default } = setting.kind else {
+                panic!("{id}: {:?}", setting.kind);
+            };
+            assert_eq!(default, AGENT_MODEL_SAME_FAMILY);
+            let values: Vec<_> = choices.iter().map(|choice| choice.value).collect();
+            assert_eq!(values, [AGENT_MODEL_SAME_FAMILY, AGENT_MODEL_PARENT]);
+            assert!(setting.exported && !setting.shown_to_agents);
+        }
     }
 
     /// An Octoboard tool reaches the model as `octoboard_<tool>`, which is also the name OpenCode

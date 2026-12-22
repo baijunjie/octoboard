@@ -70,13 +70,17 @@
 //! the first prompt.
 
 pub(crate) mod accounts;
+mod agents;
 mod app_server;
 mod claude_compatibility;
 mod claude_mcp;
+mod commands;
 mod compatibility;
+mod compatibility_agents;
 mod config;
 mod conversation;
 mod feed;
+mod given_skills;
 mod home;
 mod hooks;
 mod interaction;
@@ -91,6 +95,9 @@ pub(crate) mod quota;
 pub(crate) mod records;
 mod reduced;
 mod reset_credit;
+mod role_fields;
+mod role_models;
+mod role_sources;
 mod rollout_files;
 pub(crate) mod rollout_watch;
 pub(crate) mod screen;
@@ -116,7 +123,10 @@ use crate::session::screen::ScreenReader;
 use crate::session_tools;
 use claude_compatibility::reserved_env;
 use config::{model_migrations, project_server_names, read_config, server_names, ConfigFile};
-use private_server::{without_overrides_of, PrivateServerPlan, ResumePermissions};
+use private_server::{
+    instructions_override, replace_instructions, without_overrides_of, NativeSkills,
+    PrivateServerPlan, ResumePermissions,
+};
 use reduced::LeftOut;
 
 /// The permission preset held under `approval_reviewer`. Unset leaves permission selection to
@@ -712,21 +722,52 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         args.push(format!("notice.model_migrations={upgrades}"));
     }
 
-    let mut instructions = session_tools::role::role_description(
-        spec.kind,
-        spec.owner.as_ref(),
-        AgentId::CODEX,
-        &spec.role_options(),
-    );
-    if let Some(source) = spec.compatibility_source(AgentId::CLAUDE) {
-        instructions.push_str("\n\n");
-        instructions.push_str(&source.instructions(AgentId::CODEX.label(), spec.shell_env));
+    // What the source has, its agents before those of the library's plugins, which are written in Claude
+    // Code's format whether or not Codex reads Claude Code's own configuration. No agent is told of
+    // to a launch that leaves them out.
+    let without_agents = left_out.is_some_and(LeftOut::is_agents);
+    let mut found = source
+        .map(|source| source.extensions(spec.shell_env, spec.cwd))
+        .unwrap_or_default();
+    let of_source = found.agents.len();
+    let mut found_agents = std::mem::take(&mut found.agents);
+    if let Some(format) = super::provider(AgentId::CLAUDE).compatibility_source() {
+        for plugin in &spec.extensions.agent_plugins {
+            found_agents.extend(format.plugin_agents(plugin));
+        }
     }
+
+    // `given`: what of the source goes to Codex as its own.
+    let instructions = |options: &session_tools::role::RoleOptions<'_>,
+                        given: super::GivenNatively| {
+        let mut text = session_tools::role::role_description(
+            spec.kind,
+            spec.owner.as_ref(),
+            AgentId::CODEX,
+            options,
+        );
+        if let Some(source) = spec.compatibility_source(AgentId::CLAUDE) {
+            let label = AgentId::CODEX.label();
+            text.push_str("\n\n");
+            text.push_str(&source.instructions_beside(label, spec.shell_env, given));
+        }
+        text
+    };
+    // The ordinary arguments, for a launch without the private server, hold the index of the
+    // library's skills and send Codex to look for the source's.
+    let library = &spec.extensions.skills;
+    let mut options_with_index = spec.role_options();
+    if !library.is_empty() {
+        options_with_index.skills = library;
+    }
+    // Taken for given until it is known whether one of them is.
+    let mut ordinary = super::GivenNatively {
+        agents: of_source > 0 && !without_agents,
+        ..Default::default()
+    };
+    let mut ordinary_instructions = instructions(&options_with_index, ordinary);
     args.push("-c".to_string());
-    args.push(format!(
-        "developer_instructions={}",
-        toml_string(&instructions)
-    ));
+    args.push(instructions_override(&ordinary_instructions));
 
     // Codex has no effort flag; the effort is reachable only as a config override, so the
     // model goes the same way to keep the two consistent. Both come before the positional
@@ -754,6 +795,32 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         }
     }
 
+    // Last of the overrides, as they take what room the others leave on the command line.
+    let source_rules = source.and_then(|source| source.child_instructions(spec.shell_env));
+    let roles = agents::give(
+        spec,
+        &home,
+        &config,
+        &canonical_project(spec.cwd),
+        &args,
+        found_agents,
+        source_rules.as_deref(),
+    )?;
+    if ordinary.agents && !roles.first_given.is_some_and(|place| place < of_source) {
+        ordinary.agents = false;
+        ordinary_instructions = instructions(&options_with_index, ordinary);
+        replace_instructions(&mut args, &ordinary_instructions);
+    }
+    let natively = super::GivenNatively {
+        skills: !found.skills.is_empty(),
+        commands: !found.commands.is_empty(),
+        ..ordinary
+    };
+    if let Some(roles) = roles.override_arg {
+        args.push("-c".to_string());
+        args.push(roles);
+    }
+
     let left_keys = left_out.map(LeftOut::keys).unwrap_or_default();
     if !left_keys.is_empty() {
         let kept = without_overrides_of(&args, &left_keys);
@@ -768,23 +835,36 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     }
     let preset = mode.map(PermissionMode::preset);
 
-    let options = args.clone();
+    let mut options = args.clone();
     let first_message = place_task(&mut args, spec);
     // The private server runs the hooks, and a resume through it trusts them by their
     // fingerprints, so a launch without them goes without it too; an exit that names no setting
     // may as well be a refusal of `--remote` as of the hook-trust bypass. Its terminal is given
     // the task as the ordinary one is, on its command line unless that cannot take it.
     let private_server = hooks.then(|| {
-        Box::new(PrivateServerPlan::new(
-            &options,
-            spec.cwd,
-            spec.task
-                .filter(|_| spec.resume_agent_session_id.is_none() && first_message.is_none()),
-            command.clone(),
-            guard_command.clone(),
-            spec.resume_agent_session_id,
-            preset,
-        )) as Box<dyn crate::session::term::PrivateServer>
+        // Its skills go through it, the commands among them, and its instructions take them for given.
+        let skills = given_skills::assemble(spec, found.skills, found.commands);
+        let skills = (!skills.is_empty()).then(|| {
+            replace_instructions(&mut options, &instructions(&spec.role_options(), natively));
+            NativeSkills {
+                skills,
+                links: spec.scratch.join(super::extension_dirs::SKILLS_DIR),
+                fallback_instructions: ordinary_instructions,
+            }
+        });
+        Box::new(
+            PrivateServerPlan::new(
+                &options,
+                spec.cwd,
+                spec.task
+                    .filter(|_| spec.resume_agent_session_id.is_none() && first_message.is_none()),
+                command.clone(),
+                guard_command.clone(),
+                spec.resume_agent_session_id,
+                preset,
+            )
+            .with_skills(skills),
+        ) as Box<dyn crate::session::term::PrivateServer>
     });
 
     Ok(LaunchPlan {
@@ -794,6 +874,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         env,
         resolves_approvals_itself: resolves_approvals_itself(mode, &config),
         server_override_check,
+        given: (roles.outcome != Default::default() && !without_agents).then_some(roles.outcome),
         ..LaunchPlan::default()
     })
 }
@@ -865,7 +946,8 @@ fn is_project_item(item: &str, name: &str) -> bool {
 }
 
 /// A TOML basic string. JSON string escaping is a subset of TOML's, so serde_json produces a valid
-/// one and spares us a second escaping implementation.
+/// one and spares us a second escaping implementation, but for U+007F, which JSON leaves as it is and
+/// TOML does not allow.
 pub(super) fn toml_string(value: &str) -> String {
-    json!(value).to_string()
+    json!(value).to_string().replace('\u{7f}', "\\u007f")
 }

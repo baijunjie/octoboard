@@ -1,22 +1,27 @@
-import React, { useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import { useT } from "../../i18n/react";
+import { interactionIsTouch } from "../../input/lastInput";
 import { FieldErrorMessage, hasErrorMessage } from "./FieldErrorMessage";
 import { FadeOverflow } from "../text/FadeOverflow";
 import { FieldClearButton } from "../controls/FieldClearButton";
 import { useHandoffAfterRemoval } from "../focus/HandoffOnUnmount";
 import { MarkLineBox } from "../status/MarkLineBox";
+import { NoMatchLine } from "../menus/MenuItems";
 import { MotionListBox } from "../motion/MotionListBox";
 import { ReasonText } from "../text/ReasonText";
 import type { Reason } from "../../format/reason";
 import { StatusBadge } from "../status/StatusBadge";
-import { useScrollFade } from "../scroll/scrollFade";
-import { Description, Label, ListBoxItem, ListBoxItemLabel, OutsideFieldParts, Select, SelectClearButton, SelectPopover, SelectTrigger } from "../../primitives";
+import { FADE_SIZE, useScrollFade } from "../scroll/scrollFade";
+import { containsText, Description, Label, ListBox, ListBoxItem, ListBoxItemLabel, ListBoxSection, MenuFilter, OutsideFieldParts, Select, SelectClearButton, SelectPopover, SelectTrigger } from "../../primitives";
 
 /** One choice of an `OptionSelect`. */
 export type Option<T extends string> = {
   value: T;
   label: string;
+  /** The option's whole name, where its group's heading says a part of it that `label` leaves out: the trigger shows it
+   * while the option is chosen, and matching, a search included, and the hidden native option read it. */
+  fullLabel?: string;
   /** Visible whole-label presentation; matching and hidden native options retain the raw label. */
   labelContent?: React.ReactNode;
   /** Technical names keep their reading direction and may preserve the end when clipped. */
@@ -44,6 +49,23 @@ export type Option<T extends string> = {
     reason?: Reason;
   }
 );
+
+/** Options under a heading of their own in the list, which names them as a group. */
+export interface OptionGroup<T extends string> {
+  /** The heading, unlike any other group's. */
+  label: string;
+  /** For a technical name, as an option's `labelDir`. */
+  labelDir?: "ltr";
+  options: Option<T>[];
+}
+
+/** A field on top of a select's list that narrows its options to those whose text contains what is typed. */
+export interface OptionSearch {
+  /** The field's accessible name. */
+  label: string;
+  /** What the list says while no option matches. */
+  emptyMessage: string;
+}
 
 /** The fade of a disabled option's icon. Its name is not faded, as text must stay readable: it takes the secondary
  * text colour instead; that departs from HeroUI's disabled look by the user's decision. */
@@ -82,6 +104,94 @@ function FadeLabel({ label, badge, lang, dir = "auto", clip, className, as }: {
     <FadeOverflow as={as} lang={lang} dir={dir} clip={clip} className={className} titleWhenClipped={badge ? <OptionText label={label} badge={badge} inTooltip /> : label}>
       <OptionText label={label} badge={badge} />
     </FadeOverflow>
+  );
+}
+
+/** What an option is matched by, and what the hidden native option reads. */
+function optionText({ label, fullLabel = label, badge }: Option<string>): string {
+  return badge ? `${fullLabel}, ${badge}` : fullLabel;
+}
+
+/** One option's row in the list. */
+function optionItem<T extends string>(option: Option<T>): React.ReactElement {
+  return (
+    <ListBoxItem
+      data-list-motion={option.value}
+      data-marquee-scope={option.endContent === undefined ? true : undefined}
+      // A disabled option is dimmed by its name taking the secondary text colour and its icon fading;
+      // react-aria marks no option disabled under `disabledBehavior="selection"`, so nothing fades the row.
+      className="pe-7"
+      key={option.value}
+      id={option.value}
+      // Type-to-select matches on, and the hidden native option reads, "label, badge";
+      // the option's own accessible name comes from its content, where the badge's hidden comma separates them.
+      textValue={optionText(option)}
+      disabled={option.isDisabled}
+      indicator
+    >
+      {option.icon && (
+        <span aria-hidden="true" className={`flex shrink-0 ${option.isDisabled ? FADED : ""}`}>
+          {option.icon}
+        </span>
+      )}
+      {option.detail ? (
+        <span className="flex min-w-0 flex-1 flex-col">
+          {/* The option's name is its label and badge alone: the `label` slot keeps the description
+            (and the note under the label) out of it, so a screen reader does not say it twice. */}
+          <ListBoxItemLabel className="flex min-w-0 items-center gap-2">
+            <FadeLabel as="span" lang={option.lang} dir={option.labelDir} clip={option.labelClip} className={option.isDisabled ? `min-w-0 ${DISABLED_NAME}` : "min-w-0"} label={option.labelContent ?? option.label} badge={option.badgeInLabel ? option.badge : undefined} />
+            {option.badge && !option.badgeInLabel && <StatusBadge>{option.badge}</StatusBadge>}
+          </ListBoxItemLabel>
+          <Description className="sr-only">{option.detail}</Description>
+          {option.reason && <span aria-hidden="true" className="text-xs text-app-muted"><ReasonText reason={option.reason} /></span>}
+        </span>
+      ) : (
+        <FadeLabel lang={option.lang} dir={option.labelDir} clip={option.labelClip} className={`${option.badge && !option.badgeInLabel ? "min-w-0" : "min-w-0 flex-1"}${option.isDisabled ? ` ${DISABLED_NAME}` : ""}`} label={option.labelContent ?? option.label} badge={option.badgeInLabel ? option.badge : undefined} />
+      )}
+      {option.badge && !option.badgeInLabel && !option.detail && <StatusBadge>{option.badge}</StatusBadge>}
+      {option.endContent}
+    </ListBoxItem>
+  );
+}
+
+/** Brings the chosen option of `list` to its middle where it is out of view: under a search field react-aria marks it as
+ * the one Enter chooses, but does not scroll to it. */
+function revealChosen(list: HTMLElement | null): void {
+  const chosen = list?.querySelector("[aria-selected=true]")?.getBoundingClientRect();
+  if (!list || !chosen) return;
+  const box = list.getBoundingClientRect();
+  if (chosen.bottom > box.bottom - FADE_SIZE) list.scrollTop += chosen.top - box.top - (box.height - chosen.height) / 2;
+}
+
+/** The list of a select with a search field, under that field, whose text lives as long as the open popover, so that each
+ * opening starts empty. The rows do not move as the text changes ("Motion" in `docs/standards/ui.md`). */
+function SearchableOptions<T extends string>({ search, options, groups }: { search: OptionSearch; options: Option<T>[]; groups: OptionGroup<T>[] }): React.ReactElement {
+  const t = useT();
+  const [query, setQuery] = useState("");
+  // For browsing after a tap: the field's on-screen keyboard would cover the list ("Focus" in
+  // `docs/standards/ui-accessibility.md`).
+  const [fieldMode] = useState(() => (interactionIsTouch() ? "browsing" as const : "typing" as const));
+  const { ref: list, ...fade } = useScrollFade({ className: "relative max-h-80 overflow-y-auto" });
+  useEffect(() => revealChosen(list.current), []);
+  const nothingMatches = ![...options, ...groups.flatMap((group) => group.options)].some((option) => containsText(optionText(option), query));
+  return (
+    <MenuFilter query={query} onQueryChange={setQuery} label={search.label} placeholder={t("common.search")} clearButton={<FieldClearButton />} fieldMode={fieldMode}>
+      <ListBox ref={list} {...fade}>
+        {options.map(optionItem)}
+        {groups.map((group) => (
+          <ListBoxSection
+            key={group.label}
+            // The rows of a group stand as far apart as the list's own.
+            className="gap-1"
+            heading={<span dir={group.labelDir ?? "auto"}>{group.label}</span>}
+            headingClassName="px-2.5 pt-2 text-xs font-medium text-app-muted [overflow-wrap:anywhere]"
+          >
+            {group.options.map(optionItem)}
+          </ListBoxSection>
+        ))}
+      </ListBox>
+      <NoMatchLine className="px-4" message={search.emptyMessage} nothingMatches={nothingMatches} />
+    </MenuFilter>
   );
 }
 
@@ -126,10 +236,15 @@ function FadeLabel({ label, badge, lang, dir = "auto", clip, className, as }: {
  * With `placeholder` the choice is optional: `value` may be `null`, which shows the placeholder
  * instead of an option and stands for "nothing chosen", and once something is chosen a clear
  * button (and Backspace or Delete on the focused control) puts it back to `null`, passed to
- * `onChange`. */
+ * `onChange`.
+ *
+ * With `search` a field on top of the list narrows the options by what is typed, for a list too long to look through;
+ * `groups`, such a list's options that belong under headings, follow `options`. */
 export function OptionSelect<T extends string>({
   label,
   options,
+  search,
+  groups,
   value,
   onChange,
   placeholder,
@@ -200,9 +315,21 @@ export function OptionSelect<T extends string>({
   besideLabel?: boolean;
   /** A domain-specific value, including a held value no longer present among the choices. */
   valueContent?: React.ReactNode;
-  /** Virtualizes single-line choices using the same row height, gap and inset as the ordinary list. */
-  virtualized?: boolean;
 } & (
+  | {
+    search?: undefined;
+    groups?: undefined;
+    /** Virtualizes single-line choices using the same row height, gap and inset as the ordinary list. */
+    virtualized?: boolean;
+  }
+  | {
+    /** A field on top of the list that narrows it. */
+    search: OptionSearch;
+    /** Options under headings, after `options`. */
+    groups?: OptionGroup<T>[];
+    virtualized?: undefined;
+  }
+) & (
   | { value: T; onChange: (value: T) => void; placeholder?: undefined }
   | { value: T | null; onChange: (value: T | null) => void; placeholder: string }
 )): React.ReactElement {
@@ -213,12 +340,13 @@ export function OptionSelect<T extends string>({
   const markId = useId();
   const labelMarkId = useId();
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const current = options.find((option) => option.value === value);
+  const offered = groups ? [...options, ...groups.flatMap((group) => group.options)] : options;
+  const current = offered.find((option) => option.value === value);
   const badge = current ? current.badge : isLoading ? undefined : placeholderBadge;
   const badgeInLabel = current ? current.badgeInLabel : true;
   const invalid = isInvalid === true || hasErrorMessage(errorMessage);
   const textProps = textDir === undefined ? {} : { dir: textDir, className: "align-match-parent" };
-  const hasReason = options.some((option) => option.reason);
+  const hasReason = offered.some((option) => option.reason);
   const widePopover = hasReason || ghost;
   const virtual = virtualized && !hasReason;
   const listFade = useScrollFade({ className: "relative max-h-80 overflow-y-auto p-0" });
@@ -288,7 +416,7 @@ export function OptionSelect<T extends string>({
           valueClassName="flex min-w-0 flex-1 items-center gap-2 text-clip"
           value={valueContent ?? <>
             {current?.icon && <span aria-hidden="true" className="flex shrink-0">{current.icon}</span>}
-            <FadeLabel as="span" lang={current?.lang} dir={current?.labelDir} clip={current?.labelClip} className={!badge || badgeInLabel ? "min-w-0 flex-1" : "min-w-0"} label={current?.labelContent ?? current?.label ?? shownPlaceholder} badge={badgeInLabel ? badge : undefined} />
+            <FadeLabel as="span" lang={current?.lang} dir={current?.labelDir} clip={current?.labelClip} className={!badge || badgeInLabel ? "min-w-0 flex-1" : "min-w-0"} label={current?.labelContent ?? current?.fullLabel ?? current?.label ?? shownPlaceholder} badge={badgeInLabel ? badge : undefined} />
             {badge && !badgeInLabel && <StatusBadge>{badge}</StatusBadge>}
           </>}
         >
@@ -319,52 +447,15 @@ export function OptionSelect<T extends string>({
         placement={widePopover ? "bottom start" : undefined}
         className={widePopover ? "w-max min-w-(--trigger-width) max-w-[min(20rem,calc(100vw-2rem))]" : "w-(--trigger-width) max-w-[calc(100vw-2rem)]"}
       >
-        <MotionListBox
+        {search ? <SearchableOptions search={search} options={options} groups={groups ?? []} /> : <MotionListBox
           items={options}
           rowHeight={virtual ? 36 : undefined}
           rowGap={virtual ? 4 : undefined}
           rowPadding={virtual ? 6 : undefined}
           {...(virtual ? listFade : { className: "relative" })}
         >
-          {(option) => (
-            <ListBoxItem
-              data-list-motion={option.value}
-              data-marquee-scope={option.endContent === undefined ? true : undefined}
-              // A disabled option is dimmed by its name taking the secondary text colour and its icon fading;
-              // react-aria marks no option disabled under `disabledBehavior="selection"`, so nothing fades the row.
-              className="pe-7"
-              key={option.value}
-              id={option.value}
-              // Type-to-select matches on, and the hidden native option reads, "label, badge";
-              // the option's own accessible name comes from its content, where the badge's hidden comma separates them.
-              textValue={option.badge ? `${option.label}, ${option.badge}` : option.label}
-              disabled={option.isDisabled}
-              indicator
-            >
-              {option.icon && (
-                <span aria-hidden="true" className={`flex shrink-0 ${option.isDisabled ? FADED : ""}`}>
-                  {option.icon}
-                </span>
-              )}
-              {option.detail ? (
-                <span className="flex min-w-0 flex-1 flex-col">
-                  {/* The option's name is its label and badge alone: the `label` slot keeps the description
-                      (and the note under the label) out of it, so a screen reader does not say it twice. */}
-                  <ListBoxItemLabel className="flex min-w-0 items-center gap-2">
-                    <FadeLabel as="span" lang={option.lang} dir={option.labelDir} clip={option.labelClip} className={option.isDisabled ? `min-w-0 ${DISABLED_NAME}` : "min-w-0"} label={option.labelContent ?? option.label} badge={option.badgeInLabel ? option.badge : undefined} />
-                    {option.badge && !option.badgeInLabel && <StatusBadge>{option.badge}</StatusBadge>}
-                  </ListBoxItemLabel>
-                  <Description className="sr-only">{option.detail}</Description>
-                  {option.reason && <span aria-hidden="true" className="text-xs text-app-muted"><ReasonText reason={option.reason} /></span>}
-                </span>
-              ) : (
-                <FadeLabel lang={option.lang} dir={option.labelDir} clip={option.labelClip} className={`${option.badge && !option.badgeInLabel ? "min-w-0" : "min-w-0 flex-1"}${option.isDisabled ? ` ${DISABLED_NAME}` : ""}`} label={option.labelContent ?? option.label} badge={option.badgeInLabel ? option.badge : undefined} />
-              )}
-              {option.badge && !option.badgeInLabel && !option.detail && <StatusBadge>{option.badge}</StatusBadge>}
-              {option.endContent}
-            </ListBoxItem>
-          )}
-        </MotionListBox>
+          {optionItem}
+        </MotionListBox>}
       </SelectPopover>
       {description && <Description id={descriptionId} {...textProps}>{description}</Description>}
       {errorMessage !== undefined && (

@@ -65,6 +65,27 @@ const degraded = sessionOf("s-degraded", console_.id, project.id, "Resume the pa
   standing_notices: degradedNotices,
 });
 
+// A session whose launch left out skills, an agent and a command, one for each reason and one with the agent's own words,
+// and whose agents that could not be matched to a model run on their starter's: the two notices a launch raises for these,
+// in the order the daemon raises them, so the second is the one the banner shows.
+const skippedItems = sessionOf("s-skipped-items", console_.id, project.id, "Tidy the release scripts", "idle", {
+  agent: "codex",
+  standing_notices: [
+    standingNoticeOf("agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus), kit:security (claude-fable-5)" }, "Codex has no model matching the one these agents ask for: reviewer (opus), kit:security (claude-fable-5). They run on the model of the agent that starts them.", 1_767_225_600_000),
+    standingNoticeOf("items_skipped", { agent: "Codex" }, "This session runs without some of what it was to be given.", 1_767_225_601_000, [
+      { kind: "skill", name: "release-notes", reason: "name_taken" },
+      { kind: "skill", name: "lint", reason: "name_repeated" },
+      { kind: "skill", name: "deploy-preview", reason: "turned_off" },
+      { kind: "skill", name: "a-skill-with-a-name-as-long-as-codex-refuses-it-so-that-it-wraps-in-the-list", reason: "not_accepted", detail: "invalid name: exceeds maximum length of 64 characters" },
+      { kind: "skill", name: "changelog", reason: "runs_commands" },
+      { kind: "skill", name: "guarded-deploy", reason: "own_hooks" },
+      { kind: "skill", name: "team-notes", reason: "outside_project" },
+      { kind: "agent", name: "explorer", reason: "name_taken" },
+      { kind: "command", name: "web:release-check", reason: "runs_commands" },
+    ]),
+  ],
+});
+
 /** What the path link scenarios share: the sample output naming files, and which of them the fixture
  * daemon finds (and, for a file the viewer shows, where it reads it from). They are the desktop app's own window: only
  * there is a folder without a README a link, and the file manager and default application are offered. */
@@ -357,6 +378,15 @@ export const connectionScenarios: Scenario[] = [
     description: "Four standing notices stand on the session, so the bar's button reads All notices, and it has been pressed: the list opens under it, newest first, each entry laid out as its notice needs. The newest is of a code this window has no words for, shown by the daemon's English text alone; then an account read as logged out, its sentence followed by the account's own advice on what to do; then the resume that went ahead on a record not found, a sentence alone; last the launch whose additions could not be prepared, with the agent's own failure as its reason (the file's path set as code) and that failure's remedy under it. The bar itself shows the newest notice's sentence.",
     state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, degraded] }),
     steps: [pickSessionTitled("Resume the parser rewrite"), (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
+  },
+  {
+    id: "terminal-standing-notice-skipped",
+    group: TERMINAL,
+    category: "normal",
+    title: "Standing notices of items left out and of agent models not matched",
+    description: "Codex's launch left out some of the skills, agents and commands the session was to have, and could not match the model two agents ask for. The bar shows the newer notice's summary, \"Some items were left out of this session.\"; All notices has been pressed. In the list, newest first: that summary and each item's name as plain text with its kind in a bordered badge (Skill, Agent or Command) and the reason under it in grey, one of them with a long name that wraps and Codex's own words in a diagnostic block, then \"Some agents run on the model of the agent that starts them.\" with the two agents named and the reason under it. The list is long, so it scrolls inside the popover with a fade; choose a short Height to check that its end can still be reached. The × dismisses the notice the bar shows, in this window only; the other then takes its place with a Details button instead of All notices.",
+    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, skippedItems] }),
+    steps: [pickSessionTitled("Tidy the release scripts"), (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
   },
   {
     id: "terminal-standing-notice-beside-uploads",

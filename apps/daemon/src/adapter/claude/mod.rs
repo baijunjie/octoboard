@@ -45,7 +45,11 @@
 pub(crate) mod accounts;
 mod background_sessions;
 mod compatibility;
+mod compatibility_agents;
+mod compatibility_commands;
 mod compatibility_consumer;
+mod compatibility_files;
+mod compatibility_skills;
 mod conversation;
 mod feed;
 mod hooks;
@@ -56,6 +60,7 @@ mod mcp_inventory;
 pub(crate) mod models;
 mod native_app;
 mod native_binary;
+mod places;
 pub(crate) mod quota;
 pub(crate) mod records;
 pub(crate) mod screen;
@@ -78,6 +83,7 @@ use super::{
     add_guard_group, guard_command, hook_command, hook_url, AgentProvider, AgentVersion,
     LaunchPlan, LaunchSpec, NamedTitle, COMMAND_HOOK_TIMEOUT_SECS, HTTP_HOOK_TIMEOUT_SECS,
 };
+use crate::extensions::outcome::GivenExtensions;
 use crate::hostfs::replace::{replace_beside, Permissions};
 use crate::platform::shell::{self, Arg, ResolvedBinary, Stderr};
 use crate::protocol::{AgentId, BackgroundTask};
@@ -539,7 +545,7 @@ impl AgentProvider for ClaudeProvider {
         args.push("--settings".to_string());
         args.push(settings_file.to_string_lossy().into_owned());
         // What the compatibility source (Codex's) gives: its servers beside Octoboard's own, its
-        // skills and prompts as a plugin directory built afresh for every launch, and its
+        // skills, prompts and agents as a plugin directory built afresh for every launch, and its
         // instructions after the role text.
         let source = spec.compatibility_source(AgentId::CODEX);
         let mut source_servers = source
@@ -554,9 +560,10 @@ impl AgentProvider for ClaudeProvider {
         source_servers.env.extend(library.env);
         args.push("--mcp-config".to_string());
         args.push(Self::mcp_config_json(spec, source_servers.servers));
-        if let Some(dir) =
-            source.and_then(|source| compatibility_consumer::plugin_dir(source, spec))
-        {
+        let plugin = source
+            .map(|source| compatibility_consumer::plugin(source, spec))
+            .unwrap_or_default();
+        if let Some(dir) = plugin.dir {
             args.push("--plugin-dir".to_string());
             args.push(dir.to_string_lossy().into_owned());
         }
@@ -581,7 +588,14 @@ impl AgentProvider for ClaudeProvider {
         );
         if let Some(source) = source {
             role.push_str("\n\n");
-            role.push_str(&source.instructions(AgentId::CLAUDE.label(), spec.shell_env));
+            role.push_str(&source.instructions_beside(
+                AgentId::CLAUDE.label(),
+                spec.shell_env,
+                super::GivenNatively {
+                    agents: plugin.agents_given,
+                    ..Default::default()
+                },
+            ));
         }
         if spec.settings.switch("simple_shell_commands") {
             role.push_str("\n\n");
@@ -668,6 +682,7 @@ impl AgentProvider for ClaudeProvider {
             notice: untrusted_workspace_notice(spec, pinned),
             shaped_prompt,
             first_message,
+            given: (plugin.outcome != GivenExtensions::default()).then_some(plugin.outcome),
             ..LaunchPlan::default()
         })
     }
@@ -2514,6 +2529,188 @@ command = "x"
             .contains("Codex"));
         assert!(env_besides_the_account_dialog_switch(&plan).is_empty());
         assert!(!fixture.scratch.join("codex-compat").exists());
+    }
+
+    /// Codex's agents join the plugin in Claude Code's format, with the model set for theirs, an effort
+    /// Claude Code has, and their limits in words; what of them it cannot take as asked is told. The
+    /// instructions then send Claude Code to look for none, and nothing of Codex's is changed.
+    #[test]
+    fn codexs_agents_join_the_plugin_and_what_does_not_fit_is_told() {
+        use crate::protocol::{SkipReason, SkippedItemKind};
+        let mut fixture = codex_world();
+        fixture.settings = claude_settings(&[]);
+        let agents = fixture.scratch.join("home/.codex/agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        let long = "x".repeat(257);
+        let role = |file: &str, name: &str, more: &str| {
+            let text = format!(
+                "name={name:?}\ndescription=\"Use: \\\"it\\\"\\n- now\"\n\
+                 developer_instructions=\"---\\nBe {file}.\"\n{more}"
+            );
+            std::fs::write(agents.join(format!("{file}.toml")), &text).unwrap();
+            text
+        };
+        let first = role(
+            "a",
+            "re view: 日本",
+            "model=\"gpt-6-luna\"\nmodel_reasoning_effort=\"high\"\nsandbox_mode=\"read-only\"\n",
+        );
+        role("b", "s", "model=\"o9\"\nmodel_reasoning_effort=\"ultra\"\n");
+        role("c", &long, "");
+        std::fs::write(agents.join("d.toml"), b"\xff\xfe").unwrap();
+        let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+
+        let plugin = fixture.scratch.join("codex-compat");
+        let mut files: Vec<String> = std::fs::read_dir(plugin.join("agents"))
+            .unwrap()
+            .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+            .collect();
+        files.sort();
+        assert_eq!(files.len(), 2);
+        assert!(files[0].starts_with(
+            "---\nname: \"re view: 日本\"\ndescription: \"Use: \\\"it\\\"\\n- now\"\n\
+             model: \"haiku\"\neffort: \"high\"\n---\n\n---\nBe a.\n\nOnly read and plan"
+        ));
+        assert!(files[0].contains("You were started by another agent"));
+        assert!(files[1].starts_with(
+            "---\nname: \"s\"\ndescription: \"Use: \\\"it\\\"\\n- now\"\n---\n\n---\nBe b.\n\nYou were"
+        ));
+        let given = plan.given.expect("something to tell");
+        let skipped: Vec<_> = given
+            .skipped
+            .iter()
+            .map(|item| (item.kind, item.name.as_str(), item.reason))
+            .collect();
+        assert_eq!(
+            skipped,
+            [
+                (SkippedItemKind::Agent, &*long, SkipReason::NameUnusable),
+                (SkippedItemKind::Agent, "d", SkipReason::Unreadable),
+            ]
+        );
+        let unmatched = &given.on_starters_model;
+        assert_eq!(unmatched.len(), 1);
+        assert_eq!((&*unmatched[0].agent, &*unmatched[0].model), ("s", "o9"));
+        let prompt = value_after(&plan.args, "--append-system-prompt").unwrap();
+        assert!(prompt.contains("have been added to the kinds of agent you can start"));
+        assert!(!prompt.contains("only when a rule asks for delegation"));
+        assert!(!prompt.contains("{AGENT"));
+        assert_eq!(
+            std::fs::read_to_string(agents.join("a.toml")).unwrap(),
+            first
+        );
+
+        // Without any, Claude Code is told where they would be, and there is nothing to tell of.
+        std::fs::remove_dir_all(&agents).unwrap();
+        let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+        assert!(plan.given.is_none());
+        assert!(!plugin.join("agents").exists());
+        assert!(value_after(&plan.args, "--append-system-prompt")
+            .unwrap()
+            .contains("any depth of `C/agents`"));
+    }
+
+    /// Claude Code's settings in effect once the user has made `choices`.
+    fn claude_settings(choices: &[(&str, &str)]) -> ProviderSettings {
+        let settings = AgentId::CLAUDE.descriptor().settings.iter();
+        ProviderSettings::new(settings.map(|setting| {
+            let chosen = choices.iter().find(|(id, _)| *id == setting.id);
+            let chosen = chosen.map(|(_, choice)| SettingValue::Choice(choice.to_string()));
+            (setting.id.to_string(), setting.in_effect(chosen.as_ref()))
+        }))
+    }
+
+    /// Each family of Codex's runs on the alias Claude Code's own setting for it names, whatever the
+    /// version; one set to the starter's model has no model written and is not told of.
+    #[test]
+    fn a_codex_family_runs_on_the_model_set_for_it() {
+        use crate::providers::claude;
+        let mut fixture = codex_world();
+        let agents = fixture.scratch.join("home/.codex/agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        for family in ["luna", "terra", "sol", "astra"] {
+            let text = format!(
+                "name=\"{family}\"\ndescription=\"D\"\ndeveloper_instructions=\"Do.\"\n\
+                 model=\"gpt-6.1-{family}\"\n"
+            );
+            std::fs::write(agents.join(format!("{family}.toml")), text).unwrap();
+        }
+        let written = fixture.scratch.join("codex-compat/agents");
+        for (choices, expected) in [
+            (
+                &[][..],
+                [
+                    ("luna", Some("haiku")),
+                    ("terra", Some("sonnet")),
+                    ("sol", Some("sonnet")),
+                    ("astra", Some("opus")),
+                ],
+            ),
+            (
+                &[
+                    (claude::AGENT_MODEL_LUNA, "fable"),
+                    (claude::AGENT_MODEL_TERRA, "opus"),
+                    (claude::AGENT_MODEL_SOL, "parent"),
+                    (claude::AGENT_MODEL_ASTRA, "haiku"),
+                ][..],
+                [
+                    ("luna", Some("fable")),
+                    ("terra", Some("opus")),
+                    ("sol", None),
+                    ("astra", Some("haiku")),
+                ],
+            ),
+        ] {
+            fixture.settings = claude_settings(choices);
+            let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+            assert!(plan.given.is_none());
+            let files: Vec<String> = std::fs::read_dir(&written)
+                .unwrap()
+                .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+                .collect();
+            assert_eq!(files.len(), expected.len());
+            for (family, model) in expected {
+                let named = format!("name: \"{family}\"\n");
+                let file = files.iter().find(|text| text.contains(&named)).unwrap();
+                let line = file.lines().find(|line| line.starts_with("model:"));
+                let expected = model.map(|model| format!("model: \"{model}\""));
+                assert_eq!(line, expected.as_deref(), "{family}");
+            }
+        }
+    }
+
+    /// An agent of the project's `.codex` that a link leads out of the project to is not given, and
+    /// is told of.
+    #[cfg(unix)]
+    #[test]
+    fn a_codex_agent_leading_out_of_the_project_is_left_out_and_told() {
+        use crate::protocol::{SkipReason, SkippedItemKind};
+        let fixture = codex_world();
+        std::fs::create_dir_all(fixture.cwd.join(".git")).unwrap();
+        let project = crate::hostfs::canonical(&fixture.cwd).unwrap();
+        let config = fixture.scratch.join("home/.codex/config.toml");
+        let mut text = std::fs::read_to_string(&config).unwrap();
+        text.push_str(&format!(
+            "\n[projects.{:?}]\ntrust_level = \"trusted\"\n",
+            project.to_string_lossy()
+        ));
+        std::fs::write(&config, text).unwrap();
+        let outside = fixture.scratch.join("elsewhere.toml");
+        std::fs::write(
+            &outside,
+            "name=\"a\"\ndescription=\"D\"\ndeveloper_instructions=\"Secret.\"\n",
+        )
+        .unwrap();
+        let agents = fixture.cwd.join(".codex/agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        std::os::unix::fs::symlink(&outside, agents.join("linked.toml")).unwrap();
+        let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+        assert!(!fixture.scratch.join("codex-compat/agents").exists());
+        let skipped = plan.given.expect("told of").skipped;
+        assert_eq!(skipped.len(), 1);
+        assert_eq!(skipped[0].kind, SkippedItemKind::Agent);
+        assert_eq!(skipped[0].name, "linked");
+        assert_eq!(skipped[0].reason, SkipReason::OutsideProject);
     }
 
     /// Claude Code's own definitions are replaced by a same-named `--mcp-config` server, so with

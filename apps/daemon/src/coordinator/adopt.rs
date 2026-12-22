@@ -120,6 +120,10 @@ struct SessionMeta {
     /// The standing notices the launch had at its spawn. Absent from builds that predate them.
     #[serde(default)]
     standing_notices: Vec<crate::protocol::StandingNotice>,
+    /// The skills given to the launch that its agent took. Absent from builds that predate giving any
+    /// so.
+    #[serde(default)]
+    given_skills: Vec<crate::protocol::SessionSkill>,
     /// The tier the launch was started at. Absent from builds that predate tiers, whose every
     /// launch was enhanced.
     #[serde(default)]
@@ -463,6 +467,7 @@ fn adopt_session(
             first_hook: meta.first_hook.unwrap_or_default(),
         },
         config_dir: meta.config_dir.map(PathBuf::from),
+        given_skills: meta.given_skills,
     }));
     // Its agent ran its start hook, if it ever did, before this daemon was there to see it.
     live.trust.note_adopted();

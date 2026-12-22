@@ -55,6 +55,11 @@ Codex both read `SKILL.md`, yet Claude Code (2.1.335) names a skill by its direc
 `installed_plugins.json` entry says. All three were first implemented as assumed, the Codex one against a measurement
 already in the reference, and corrected only after review.
 
+The same goes for a brief and for a review finding: state how a CLI behaves only from the reference or a run, and mark
+anything else as still to be measured. Check such a claim on the real CLI before changing code for it, also when it
+quotes the agent's own guide: that a project's `.grok/config.toml` can only turn the user's plugins off, not on, came
+out only when measured.
+
 ## A reading of an account is done only once it has run against a real account
 
 Applies to any daemon reading that runs an agent's CLI or app server against an account (a quota, an MCP inventory).

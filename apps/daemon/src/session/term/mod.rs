@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use crate::adapter::{self, AgentVersion, EarlyExit, LaunchSpec, LaunchTier};
 use crate::env_shell;
+use crate::extensions::outcome::GivenExtensions;
 use crate::paths;
 use crate::platform::shell::ResolvedBinary;
 use crate::platform::term::{self as host_term, Input, PartialWrite};
@@ -107,6 +108,8 @@ pub struct LaunchRequest {
     /// The default account's directory, fully resolved, when the session's account shares it;
     /// see `LaunchSpec::shared_default_dir`.
     pub shared_default_dir: Option<PathBuf>,
+    /// See `LaunchSpec::run_homes`.
+    pub run_homes: PathBuf,
     /// The model to launch with; see `LaunchSpec::model`.
     pub model: Option<String>,
     /// The reasoning effort to launch with; see `LaunchSpec::effort`.
@@ -319,6 +322,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         config_dir,
         settings,
         shared_default_dir,
+        run_homes,
         model,
         effort,
         terminal_appearance,
@@ -472,6 +476,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         settings: &settings,
         compatibility_sources: adapter::compatibility_sources_of(agent, &settings),
         shared_default_dir: shared_default_dir.as_deref(),
+        run_homes: &run_homes,
         model: model.as_deref(),
         effort: effort.as_deref(),
         terminal_appearance,
@@ -515,7 +520,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
     };
     let PlannedLaunch {
         tier,
-        plan,
+        mut plan,
         notice: tier_notice,
         checked: checked_notices,
     } = plan_launch(
@@ -583,6 +588,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         process_tag.instance_id(),
         process_tag.launch_id(),
     );
+    let mut taken = None;
     let (args, transport, companion) = match (&plan.private_server, &host) {
         (Some(server), Some(host)) => {
             match server.start(&binary, &environment, cwd, &**host, process_tag.launch_id()) {
@@ -595,6 +601,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
                         &started.env,
                         command_environment,
                     );
+                    taken = started.given;
                     (started.args, Some(started.transport), host.companion())
                 }
                 // The ordinary launch stands on its own: a server that does not come up costs the
@@ -606,6 +613,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
                         "the agent's own server could not be started; launching its terminal on its own"
                     );
                     host.end();
+                    taken = server.learned();
                     (plan.args.clone(), None, false)
                 }
             }
@@ -657,6 +665,8 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         )
         .is_some(),
     );
+    let given = GivenExtensions::of_launch(plan.given.take(), taken);
+    given.log(session_id);
     // Stamped once, so the meta and the record give a notice the same time and a daemon that
     // adopts the launch restores the very notice a client may have dismissed.
     let notices: Vec<Notice> = caller_notices
@@ -667,6 +677,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         .chain(tier_notice)
         .chain(plan.notice)
         .chain(further_notices)
+        .chain(given.notices(agent.label()))
         .chain(id_unknown)
         .collect();
     let notices_at = crate::time::now_millis();
@@ -675,6 +686,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         .filter(|notice| notice.standing)
         .map(|notice| notice.kept_at(notices_at))
         .collect();
+    let given_skills = given.skills;
     let meta = serde_json::json!({
         "kind": "session",
         "session_id": session_id,
@@ -700,6 +712,8 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         "config_dir": config_dir.as_ref().map(|dir| dir.to_string_lossy()),
         // What a daemon that adopts the launch keeps on the session's record again.
         "standing_notices": standing_notices,
+        // What a daemon that adopts the launch lists among the session's skills.
+        "given_skills": given_skills,
     });
     let spawned = backend::start(Launching {
         command: cmd,
@@ -736,6 +750,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         display,
         integration,
         config_dir,
+        given_skills,
     }));
     if live.integration().runs_no_hook() {
         // Given no hooks, or planned to run none, its agent runs no start hook: its input box
@@ -1000,6 +1015,10 @@ pub struct StartedServer {
     /// Added to the terminal's environment.
     pub env: Vec<(String, String)>,
     pub transport: Arc<dyn MessageTransport>,
+    /// What came of giving the session its skills through the server; `None` where the
+    /// server is not how they are given, or it refused them all and the arguments give them another
+    /// way.
+    pub given: Option<GivenExtensions>,
 }
 
 /// How a launch starts such a server, when its plan has one.
@@ -1014,6 +1033,12 @@ pub trait PrivateServer: Send + Sync {
         host: &dyn crate::terminal::server_host::ServerHost,
         launch_id: &str,
     ) -> Result<StartedServer>;
+
+    /// What [`Self::start`] learned, before it failed, of what the ordinary launch gives the session
+    /// just the same.
+    fn learned(&self) -> Option<GivenExtensions> {
+        None
+    }
 
     /// The plan itself, for the tests of the provider that made it.
     #[cfg(test)]

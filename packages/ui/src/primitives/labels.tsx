@@ -11,6 +11,8 @@ export interface PrimitiveLabels {
   tooltip: string;
   /** The calendar of a `DatePicker`: its button that opens it, and its buttons to the previous and the next month. */
   calendar: { open: string; previous: string; next: string };
+  /** What a list narrowed by typing (`MenuFilter`) is called besides its trigger's name. */
+  suggestions: string;
 }
 
 const PrimitiveLabelsContext = createContext<PrimitiveLabels | undefined>(undefined);

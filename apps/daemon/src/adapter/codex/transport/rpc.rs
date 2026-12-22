@@ -214,7 +214,17 @@ impl Rpc {
     }
 
     pub(super) fn request(&mut self, method: &str, params: Value) -> Result<Value, RpcFailure> {
-        self.deadline = Instant::now() + RPC_TIMEOUT;
+        self.request_by(method, params, Instant::now() + RPC_TIMEOUT)
+    }
+
+    /// [`Self::request`], answered by `limit` too, the end of the work it is a part of.
+    pub(super) fn request_by(
+        &mut self,
+        method: &str,
+        params: Value,
+        limit: Instant,
+    ) -> Result<Value, RpcFailure> {
+        self.deadline = limit.min(Instant::now() + RPC_TIMEOUT);
         self.next_id += 1;
         let id = self.next_id;
         self.write(json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))?;

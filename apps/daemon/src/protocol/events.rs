@@ -35,7 +35,9 @@ use super::history::{ConversationLocation, HistoryMessage, SessionRecordPresence
 use super::host::HostInfo;
 use super::mcp_inventory::{AccountMcpInventory, McpServerAuthOutcome};
 use super::memory::{MemoryEntry, MemoryIndexEntry, MemoryScope, OrphanedMemory};
-use super::models::{AgentModel, DefaultModelSource, ModelChangeOutcome, ModelsUnavailable};
+use super::models::{
+    AgentModel, DefaultModelSource, ModelChangeOutcome, ModelProviderFamilies, ModelsUnavailable,
+};
 use super::page_content::Submission;
 #[cfg(test)]
 use super::page_content::SubmittedValue;
@@ -550,6 +552,15 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         default_model_source: Option<DefaultModelSource>,
+        unavailable: Option<ModelsUnavailable>,
+    },
+    /// The reply to `list_model_families`: `agent` echoes the request, and `providers` holds the
+    /// model providers in alphabetical order, empty where the account offers none or `unavailable`
+    /// says why they could not be read.
+    ModelFamilies {
+        id: Option<String>,
+        agent: AgentId,
+        providers: Vec<ModelProviderFamilies>,
         unavailable: Option<ModelsUnavailable>,
     },
     /// The reply to `locate_conversation_to_resume`: where the conversation is held.
@@ -1274,7 +1285,12 @@ pub struct Notice {
     /// session's record while the condition holds (`crate::state::AppState::raise_standing_notice`)
     /// rather than only broadcast.
     pub standing: bool,
+    /// What the launch left out, which the record's notice carries (`StandingNotice::skipped`).
+    pub skipped: Vec<super::SkippedItem>,
 }
+
+/// How many items left out one notice lists.
+const SKIPPED_LISTED: usize = 50;
 
 impl Notice {
     pub fn new(code: Code, message: impl Into<String>, pairs: &[(&str, &str)]) -> Self {
@@ -1283,7 +1299,88 @@ impl Notice {
             message: message.into(),
             params: params(pairs),
             standing: false,
+            skipped: Vec::new(),
         }
+    }
+
+    /// The standing notice that a launch of the agent named `agent` left `skipped` out. It lists the
+    /// first [`SKIPPED_LISTED`] and says how many more there are, as every record of the session
+    /// carries it.
+    pub fn items_skipped(agent: &str, mut skipped: Vec<super::SkippedItem>) -> Self {
+        let more = skipped.len().saturating_sub(SKIPPED_LISTED).to_string();
+        skipped.truncate(SKIPPED_LISTED);
+        let items: Vec<String> = skipped
+            .iter()
+            .map(|item| {
+                let why = match item.reason {
+                    super::SkipReason::NameTaken => "the agent or the project has one of that name",
+                    super::SkipReason::NameRepeated => "another given to the session has the name",
+                    super::SkipReason::TurnedOff => "the agent's configuration turns it off",
+                    super::SkipReason::NotAccepted => "the agent did not accept it",
+                    super::SkipReason::RunsCommands => {
+                        "it holds commands to run as it loads, which the agent does not do"
+                    }
+                    super::SkipReason::OwnHooks => {
+                        "it sets hooks of its own, which the agent does not run"
+                    }
+                    super::SkipReason::OutsideProject => "it leads out of the project",
+                    super::SkipReason::NameUnusable => "the agent cannot use its name",
+                    super::SkipReason::Unreadable => {
+                        "its file is too large or could not be read as text"
+                    }
+                    super::SkipReason::NotPrepared => {
+                        "the files the agent needs for it could not be created"
+                    }
+                    super::SkipReason::HoldsNameTaken => {
+                        "it holds another skill whose name is in use"
+                    }
+                    super::SkipReason::NoRoom => {
+                        "the command line that starts the agent has no room for it"
+                    }
+                    super::SkipReason::NotConfirmed => {
+                        "the agent had not loaded it when the session started, so it may be missing"
+                    }
+                };
+                let detail = item
+                    .detail
+                    .as_deref()
+                    .or(item.other.as_deref())
+                    .map(|detail| format!(": {detail}"))
+                    .unwrap_or_default();
+                format!("{} ({why}{detail})", item.name)
+            })
+            .collect();
+        let mut pairs = vec![("agent", agent)];
+        let mut rest = String::new();
+        if more != "0" {
+            pairs.push(("more", &more));
+            rest = format!(", and {more} more");
+        }
+        let mut notice = Self::new(
+            super::notice_code::ITEMS_SKIPPED,
+            format!(
+                "This session runs without some of what it was to be given: {}{rest}.",
+                items.join(", ")
+            ),
+            &pairs,
+        )
+        .standing();
+        notice.skipped = skipped;
+        notice
+    }
+
+    /// The standing notice that `agents`, each with the model it asks for, run on the model of the
+    /// agent that starts them, none of the agent named `agent` matching it.
+    pub fn agent_models_unmatched(agent: &str, agents: &str) -> Self {
+        Self::new(
+            super::notice_code::AGENT_MODELS_UNMATCHED,
+            format!(
+                "{agent} has no model matching the one these agents ask for: {agents}. They run on \
+                 the model of the agent that starts them."
+            ),
+            &[("agent", agent), ("agents", agents)],
+        )
+        .standing()
     }
 
     /// This notice as a standing one: kept on the session's record for as long as its condition
@@ -1326,6 +1423,7 @@ impl Notice {
             params: self.params.clone(),
             message: self.message.clone(),
             at,
+            skipped: self.skipped.clone(),
         }
     }
 }

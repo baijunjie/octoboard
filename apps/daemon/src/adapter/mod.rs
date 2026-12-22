@@ -41,6 +41,8 @@
 //! adapter has to generate beyond the event name itself.
 
 pub(crate) mod account_cli;
+mod agent_choice;
+mod agent_definition;
 pub mod antigravity;
 pub mod claude;
 pub mod codex;
@@ -73,6 +75,7 @@ pub use hooks::{
     write_hook_script, COMMAND_HOOK_TIMEOUT_SECS, GUARD_HOOK_TIMEOUT_SECS, HOOK_ROUND_TRIP_TIMEOUT,
     HTTP_HOOK_TIMEOUT_SECS,
 };
+pub(crate) use skills::is_user_only;
 pub use skills::SkillScope;
 
 use std::collections::{BTreeMap, HashMap};
@@ -81,6 +84,10 @@ use std::time::Duration;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
+
+pub use agent_definition::{
+    AgentDefinition, ModelTier, NamedTool, RequestedModel, ToolKind, Upheld,
+};
 
 use crate::agents::models::{ModelCatalogue, NoCatalogue};
 use crate::hooks::{HookInterpreter, NoHooks};
@@ -166,6 +173,9 @@ pub struct LaunchSpec<'a> {
     /// adapter whose agent keeps per-project memory in its conversation directory points that
     /// memory here, so it lands where the default account keeps it.
     pub shared_default_dir: Option<&'a Path>,
+    /// Where the providers' background runs keep the directories they run against
+    /// (`AppState::agent_query_homes`), for an adapter to read what such a run left of the account.
+    pub run_homes: &'a Path,
     /// The model to launch with, in the agent's own spelling; `None` leaves it to the agent. Read
     /// from the setting for this agent of the session's console (a console session) or of its
     /// project (a project session), and `None` when that setting is unset.
@@ -385,6 +395,14 @@ pub fn fits_command_line(args: &[String]) -> bool {
     crate::platform::term::argument_length(args) <= crate::platform::proc::ARGUMENT_BYTES
 }
 
+/// Whether `args` fit the longest command line the host starts a program with
+/// ([`crate::platform::proc::COMMAND_LINE_LIMIT`]) and leave `room` on it: for what a launch can do
+/// without, where [`fits_command_line`] keeps a far wider margin.
+pub fn fits_beside(args: &[String], room: usize) -> bool {
+    crate::platform::term::argument_length(args).saturating_add(room)
+        <= crate::platform::proc::COMMAND_LINE_LIMIT
+}
+
 /// Where a plan for `spec` gives a launch's first task `task`, for a provider that takes it on its
 /// command line as `task_args`, its last arguments: after `args` where the whole still fits the
 /// command line ([`fits_command_line`]), and `None`; else `task` itself, which the plan gives as
@@ -512,6 +530,10 @@ pub struct LaunchPlan {
     /// a permission hook alone does not establish a user interaction. Visible action prompts are
     /// observed separately.
     pub resolves_approvals_itself: bool,
+    /// What came of the agents the plan gives the session's own agent, where it gives any one by one:
+    /// those left out, and those given on another model. Told of with what the agent's own server
+    /// took of the skills (`crate::session::term::StartedServer::given`).
+    pub given: Option<crate::extensions::outcome::GivenExtensions>,
     /// Something about this launch the user has to be told, because the agent will not tell them
     /// in a way they can act on. Surfaced once, when the session starts. A launch with more to
     /// tell gives the rest through [`AgentProvider::further_launch_notices`].
@@ -603,6 +625,97 @@ pub struct SkillDir {
     pub project_owned: bool,
 }
 
+/// Where in an agent's configuration a thing it loads was found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigLevel {
+    /// The user's own configuration.
+    User,
+    /// The project's.
+    Project,
+    /// The plugin of this name, which the user enabled in the agent, or which the extension library
+    /// gives.
+    Plugin(String),
+}
+
+/// What of the source's own agent a skill, a command or an agent relies on, or where or how it lies,
+/// that may keep another agent from taking it: which of these do is the consumer's to say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hindrance {
+    /// Its text holds shell commands the source's agent runs as it loads it.
+    RunsCommands,
+    /// It sets hooks that hold while it is in use.
+    OwnHooks,
+    /// It is the project's, and leads out of the project, through a link or by a path.
+    OutsideProject,
+    /// Its file is too large, is no text or cannot be read.
+    Unreadable,
+}
+
+/// The reason a consumer that does not take the item gives.
+impl From<Hindrance> for crate::protocol::SkipReason {
+    fn from(hindrance: Hindrance) -> Self {
+        match hindrance {
+            Hindrance::RunsCommands => Self::RunsCommands,
+            Hindrance::OwnHooks => Self::OwnHooks,
+            Hindrance::OutsideProject => Self::OutsideProject,
+            Hindrance::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// A skill found in the configuration of a [`CompatibilitySource`], for a consumer whose agent takes
+/// skill directories.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundSkill {
+    /// Named as its `SKILL.md` states, else after its directory.
+    pub skill: crate::extensions::launch::LaunchSkill,
+    pub level: ConfigLevel,
+    pub hindrance: Option<Hindrance>,
+    /// Only the user may invoke it, never the model by itself.
+    pub user_only: bool,
+}
+
+/// A command found in the configuration of a [`CompatibilitySource`]: a text the user sends by naming
+/// it, with arguments. Only the user runs one, never the model by itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundCommand {
+    /// As the source's agent shows it, without the sign it is called with.
+    pub name: String,
+    pub description: Option<String>,
+    /// As written, but for the directories the source's agent writes into it.
+    pub text: String,
+    /// What the source's agent does to the text once it has the arguments, as steps told to a model
+    /// that is to do the same: where the arguments go, and which files the text names to be read.
+    pub reading: String,
+    pub level: ConfigLevel,
+    /// Where one is told, the text and its reading may be missing.
+    pub hindrance: Option<Hindrance>,
+}
+
+/// What of a [`CompatibilitySource`]'s configuration a consumer can give its agent, of each kind those
+/// the source's agent would prefer first; two may have one name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FoundExtensions {
+    /// For a consumer that gives its agent skill directories.
+    pub skills: Vec<FoundSkill>,
+    /// For one whose agent takes agent definitions.
+    pub agents: Vec<AgentDefinition>,
+    /// For one that can give its agent a command. Where a skill has a command's name, the source's
+    /// agent takes the skill, but in a plugin holding both, the command.
+    pub commands: Vec<FoundCommand>,
+}
+
+/// What of a [`CompatibilitySource`]'s configuration a consumer's agent was given as its own.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GivenNatively {
+    /// [`FoundExtensions::skills`].
+    pub skills: bool,
+    /// [`FoundExtensions::agents`].
+    pub agents: bool,
+    /// [`FoundExtensions::commands`].
+    pub commands: bool,
+}
+
 /// What a provider offers the providers made compatible with it (`ProviderDescriptor::
 /// compatibility_source`): its configuration, read the way it reads it. A consuming provider
 /// takes these through this interface and knows nothing of the source's files.
@@ -624,6 +737,57 @@ pub trait CompatibilitySource: Send + Sync {
     /// The guidance a consuming agent, named `consumer_label` in it, is given to read the source's
     /// instruction files, skills, rules and settings, in the source's own layout.
     fn instructions(&self, consumer_label: &str, shell_env: &HashMap<String, String>) -> String;
+
+    /// [`Self::instructions`] for a consumer whose agent was given what `given` names as its own,
+    /// which it is then not sent to look for, but for those it does not have.
+    fn instructions_beside(
+        &self,
+        consumer_label: &str,
+        shell_env: &HashMap<String, String>,
+        _given: GivenNatively,
+    ) -> String {
+        self.instructions(consumer_label, shell_env)
+    }
+
+    /// What of the source's configuration binds an agent the session's own agent starts, which is
+    /// given none of [`Self::instructions`]; `None` for a source that has nothing to say of it.
+    fn child_instructions(&self, _shell_env: &HashMap<String, String>) -> Option<String> {
+        None
+    }
+
+    /// The skills, agents and commands the source's agent would have in `cwd`, found in one search with
+    /// one bound. Empty of what the source does not describe. Read afresh at every call.
+    /// **Blocks.**
+    fn extensions(&self, _shell_env: &HashMap<String, String>, _cwd: &Path) -> FoundExtensions {
+        FoundExtensions::default()
+    }
+
+    /// What the tool `name` does, one that a definition of the source's agent allows or forbids
+    /// ([`AgentDefinition::allowed_tools`]); `None` for one of no kind the agents have in common.
+    fn tool(&self, _name: &str) -> Option<NamedTool> {
+        None
+    }
+
+    /// The agents of `plugin`, a plugin of the extension library, where they are written in the format
+    /// of the source's agent; whether the consumer reads the source otherwise does not matter.
+    /// **Blocks.**
+    fn plugin_agents(
+        &self,
+        _plugin: &crate::extensions::launch::PluginDir,
+    ) -> Vec<AgentDefinition> {
+        Vec::new()
+    }
+
+    /// The commands of `plugin`, a plugin of the extension library, for a session in `cwd`, where they
+    /// are written in the format of the source's agent; whether the consumer reads the source otherwise
+    /// does not matter. **Blocks.**
+    fn plugin_commands(
+        &self,
+        _plugin: &crate::extensions::launch::PluginDir,
+        _cwd: &Path,
+    ) -> Vec<FoundCommand> {
+        Vec::new()
+    }
 
     /// The directories of the source's skills in effect for `cwd`, each holding a `SKILL.md`, a
     /// skill named once at its nearest place. Empty for a source that leaves skills to the consumer
@@ -1446,6 +1610,7 @@ pub mod tests {
             &'static dyn super::CompatibilitySource,
         )>,
         pub shared_default_dir: Option<PathBuf>,
+        pub run_homes: PathBuf,
         pub model: Option<String>,
         pub effort: Option<String>,
         pub terminal_appearance: Option<TerminalAppearance>,
@@ -1479,6 +1644,7 @@ pub mod tests {
                 settings: &self.settings,
                 compatibility_sources: self.compatibility_sources.clone(),
                 shared_default_dir: self.shared_default_dir.as_deref(),
+                run_homes: &self.run_homes,
                 model: self.model.as_deref(),
                 effort: self.effort.as_deref(),
                 terminal_appearance: self.terminal_appearance,
@@ -1542,6 +1708,7 @@ pub mod tests {
             user_language: None,
             new_agent_session_id: format!("agent-{}", std::process::id()),
             cwd,
+            run_homes: root.join("agent-query-homes"),
             scratch: root,
             hook_script,
             key_file,
@@ -2130,6 +2297,8 @@ pub mod tests {
         .unwrap();
         let skill_file = skill_dir.join("SKILL.md");
         let gathered = crate::extensions::launch::LaunchExtensions {
+            agent_plugins: Vec::new(),
+            command_plugins: Vec::new(),
             skills: vec![crate::extensions::launch::LaunchSkill {
                 name: "probe-skill".to_string(),
                 description: Some("Probes the launch.".to_string()),

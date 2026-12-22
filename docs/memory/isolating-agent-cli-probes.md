@@ -127,6 +127,33 @@ per-model `[model.<name>]` entry in the scratch `config.toml` carrying a `base_u
 the terminal: its `auth method selection` record should name the API key with `has_cached_token` false, and no
 `auth: inline auth flow` or `cached_token` record should appear.
 
+## Confine to this machine every run of a real CLI that is not meant to use an account
+
+Applies to any run of a real agent CLI, by hand or from a test, that a stand-in model service can answer. A scratch
+home alone does not keep such a run off the user's account (the Grok Build sign-in above), so let the system hold it,
+and check before the start, not only in the logs afterwards:
+
+- On macOS, start the CLI under `sandbox-exec -f <profile>` with a profile that lets it, and everything it starts,
+  reach only this machine:
+
+  ```
+  (version 1)
+  (allow default)
+  (deny network*)
+  (allow network-outbound (remote ip "localhost:*"))
+  (allow network-bind network-inbound (local ip "localhost:*"))
+  ```
+
+  Do not shorten the last two lines to `(allow network* (local ip "localhost:*"))`: that lets outside connections
+  through. Unix sockets are refused too, so allow by path one the run needs.
+- Before each start, with the same profile, see a request to an outside IP address fail and one to the stand-in
+  succeed. Use an address, not a name: a name can fail to resolve under a profile that still lets connections out.
+- Right before the start, check that the home and config variables the CLI will get name the scratch directories, that
+  no login is in them, and that the configuration there points the model at the stand-in with a fake key.
+
+The profile confines the CLI's own connections only, not files, the system credential store or a page it has the
+browser open. A sandbox cannot be started inside it, so what an agent's own sandbox does cannot be measured there.
+
 ## A probe never spends or changes anything on a real account
 
 Applies to probing any agent request that acts on the account rather than reading it — using a Codex rate limit reset

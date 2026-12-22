@@ -26,7 +26,7 @@ export const served: ProviderInfo = {
     message_images: true,
     slash_commands: true,
     skill_mention: null,
-    extensions: { skills: "native", plugin_mcp_servers: "native", plugins: "unsupported" },
+    extensions: { skills: "native", plugin_mcp_servers: "native", plugin_agents: "unsupported", plugin_commands: "unsupported", plugins: "unsupported" },
     overrides_account_mcp_servers: false,
     connector_cwd: true,
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },

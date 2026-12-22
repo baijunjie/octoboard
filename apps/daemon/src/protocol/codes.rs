@@ -1263,4 +1263,12 @@ pub mod notice_code {
     /// withdrawn. `params` carries a `cause`: `git_too_old`, `user_configuration` or `other`, and
     /// the installed git's `version` where it is known.
     pub const SESSION_GIT_HOOKS_UNAVAILABLE: Code = Code("session_git_hooks_unavailable");
+    /// The launch left out some of what it was to give the session, listed with the reasons in the
+    /// record's `StandingNotice::skipped`. A standing notice, never withdrawn. `params` names the
+    /// `agent`.
+    pub const ITEMS_SKIPPED: Code = Code("items_skipped");
+    /// Agents the launch gave the session run on the model of the agent that starts them, since none
+    /// could be matched to the one they ask for. A standing notice, never withdrawn. `params` names the `agent` whose
+    /// session it is, and the given `agents`, each with the model it asks for.
+    pub const AGENT_MODELS_UNMATCHED: Code = Code("agent_models_unmatched");
 }

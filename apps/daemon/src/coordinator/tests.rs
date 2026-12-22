@@ -186,6 +186,32 @@ async fn listing_agent_models_echoes_the_request_and_refuses_a_foreign_account()
     }
 }
 
+/// `list_model_families` answers with the agent echoed; an agent whose provider reads no families has
+/// none, and no reason.
+#[tokio::test]
+async fn listing_model_families_echoes_the_agent() {
+    let (state, _dir) = crate::test_support::app_state("coordinator-list-model-families");
+    let request = RequestBody::ListModelFamilies {
+        agent: AgentId::CLAUDE,
+    };
+    match handle(&state, Some("req-1".to_string()), request)
+        .await
+        .expect("answered")
+    {
+        Some(Event::ModelFamilies {
+            id,
+            agent,
+            providers,
+            unavailable,
+        }) => {
+            assert_eq!(id.as_deref(), Some("req-1"));
+            assert_eq!(agent, AgentId::CLAUDE);
+            assert!(providers.is_empty() && unavailable.is_none());
+        }
+        other => panic!("expected model_families, got {other:?}"),
+    }
+}
+
 /// The reply carries the model an unset picker resolves to: the best model the account may use,
 /// or the one Claude Code's own configuration names.
 #[tokio::test]

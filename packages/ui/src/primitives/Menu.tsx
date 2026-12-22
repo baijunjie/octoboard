@@ -5,7 +5,7 @@ import { Header, MenuContext, OverlayTriggerStateContext, useSlottedContext } fr
 
 import { useDisabled, usePendingButton } from "./busy";
 import { setKeyboardModality } from "./focus";
-import { FILTER_SCROLL_PADDING_CLASS, FILTERED_ITEM_CLASS, UnfilteredMenu, useMenuFiltered } from "./MenuFilter";
+import { FILTER_SCROLL_PADDING_CLASS, FILTERED_ITEM_CLASS, UnfilteredMenu, useFilteredListLabel, useMenuFiltered } from "./MenuFilter";
 import { type DataAttributes, definedProps } from "./props";
 import { mergeRefs } from "./refs";
 import { Spinner } from "./Spinner";
@@ -123,6 +123,7 @@ export function MenuList({ label, onAction, autoFocus, className, children }: {
   className?: string;
   children: React.ReactNode;
 }): React.ReactElement {
+  const filteredLabel = useFilteredListLabel();
   const root = useRef<HTMLDivElement>(null);
   // A disabled item stays in the arrow-key walk (`KEEP_DISABLED`), so react-aria's "first" can be one that cannot be
   // chosen (a line saying there is nothing): focus goes to the first item that can.
@@ -138,7 +139,7 @@ export function MenuList({ label, onAction, autoFocus, className, children }: {
   }, [autoFocus]);
   return (
     <div ref={root} className="contents">
-      <Dropdown.Menu onAction={(key) => onAction(String(key))} {...definedProps({ "aria-label": label, className, autoFocus: autoFocus && (autoFocus === "menu" ? true : "first") })} {...KEEP_DISABLED}>
+      <Dropdown.Menu onAction={(key) => onAction(String(key))} {...definedProps({ "aria-label": label ?? filteredLabel, className, autoFocus: autoFocus && (autoFocus === "menu" ? true : "first") })} {...KEEP_DISABLED}>
         {children as React.ReactElement}
       </Dropdown.Menu>
     </div>

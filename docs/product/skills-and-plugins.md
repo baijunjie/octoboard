@@ -127,28 +127,30 @@ exception, which removes them at once.
 
 ## What each agent is given
 
-What a session's agent takes of its packages, and how, is declared by its provider for three kinds of content:
+What a session's agent takes of its packages, and how, is declared by its provider for five kinds of content:
 
 - **Skills**, a standalone skill's or a plugin's.
 - **Plugin MCP servers**, the MCP servers a plugin declares.
+- **Plugin agents**, the agents a plugin holds.
+- **Plugin commands**, the commands a plugin holds, which the user runs by name.
 - **Whole plugins**: a plugin as a whole, its hooks, agents and commands included.
 
 Each is **native** (the agent takes it through a per-launch way in of its own), **fallback** (Octoboard's fallback, for
-skills the skill index below), or **not supported** (the agent's sessions go without it). A plugin's hooks, agents and
+skills the skill index below), or **not supported** (the agent's sessions go without it). A plugin's agents, hooks and
 commands have no fallback.
 
 ### Support by agent
 
-| Agent | Skills | Plugin MCP servers | Whole plugins | Overrides the account's server | How the launch gives them |
-|---|---|---|---|---|---|
-| Claude Code | Native | Native | Native | Yes | The library's skills as one plugin, `octoboard-skills`, and each plugin whole, each with `--plugin-dir`; a plugin's servers come with it. Connectors in `--mcp-config`; a plugin's server wins by `deniedMcpServers` in the launch's settings |
-| GitHub Copilot CLI | Native | Native | Native | Yes | As Claude Code; each plugin is given with Claude Code's manifest, which Copilot reads. Connectors in `--additional-mcp-config` |
-| Grok Build | Native | Native | Native | Yes | Skills in `[skills] paths` of the session's copy of `config.toml`; each plugin as a link in the per-session Grok home's `plugins/`, enabled by the name its manifest states (else its package's) in that copy, which is not written back (see "The per-session Grok home" in `docs/product/per-agent-launch-specifics.md`); of two plugins of one name, from two marketplaces, only the first is given. Connectors and the plugins' servers as `[mcp_servers.<name>]` tables of that copy |
-| Qwen Code | Native | Native | Not supported | Yes | Skills in `skills.directories` of the launch's system settings; plugin servers and connectors in the launch's MCP configuration (`--mcp-config`) |
-| Pi | Native | Native | Not supported | No | Each skill with `--skill`; plugin servers and connectors registered by Octoboard's extension |
-| OpenCode | Native | Native | Not supported | Yes | Octoboard's plugin adds the skills to `skills.paths` of the configuration OpenCode merged, beside the user's own; OpenCode 2 sessions get the skill index instead. Octoboard's plugin puts plugin servers and connectors into that configuration, each in place of the user's entry of its name; OpenCode 2 sessions get them in the launch's inline configuration |
-| Antigravity CLI | Native | Native | Not supported | Yes | Skills in `config/skills` of the launch's own directory (below); plugin servers and connectors in the launch's MCP configuration, stdio servers only |
-| Codex | Fallback | Native | Not supported | No | The skill index; plugin servers and connectors as `-c mcp_servers.…` overrides, translated as Claude Code's servers are for Claude compatibility (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) |
+| Agent | Skills | Plugin MCP servers | Plugin agents | Plugin commands | Whole plugins | Overrides the account's server | How the launch gives them |
+|---|---|---|---|---|---|---|---|
+| Claude Code | Native | Native | Native | Native | Native | Yes | The library's skills as one plugin, `octoboard-skills`, and each plugin whole, each with `--plugin-dir`; a plugin's servers come with it. Connectors in `--mcp-config`; a plugin's server wins by `deniedMcpServers` in the launch's settings |
+| GitHub Copilot CLI | Native | Native | Native | Native | Native | Yes | As Claude Code; each plugin is given with Claude Code's manifest, which Copilot reads. Connectors in `--additional-mcp-config` |
+| Grok Build | Native | Native | Native | Native | Native | Yes | Skills in `[skills] paths` of the session's copy of `config.toml`; each plugin as a link in the per-session Grok home's `plugins/`, enabled by the name its manifest states (else its package's) in that copy, which is not written back (see "The per-session Grok home" in `docs/product/per-agent-launch-specifics.md`); of two plugins of one name, from two marketplaces, only the first is given. Connectors and the plugins' servers as `[mcp_servers.<name>]` tables of that copy. A plugin's agents, see "Grok Build's agents" below |
+| Qwen Code | Native | Native | Not supported | Not supported | Not supported | Yes | Skills in `skills.directories` of the launch's system settings; plugin servers and connectors in the launch's MCP configuration (`--mcp-config`) |
+| Pi | Native | Native | Not supported | Not supported | Not supported | No | Each skill with `--skill`; plugin servers and connectors registered by Octoboard's extension |
+| OpenCode | Native | Native | Not supported | Not supported | Not supported | Yes | Octoboard's plugin adds the skills to `skills.paths` of the configuration OpenCode merged, beside the user's own; OpenCode 2 sessions get the skill index instead. Octoboard's plugin puts plugin servers and connectors into that configuration, each in place of the user's entry of its name; OpenCode 2 sessions get them in the launch's inline configuration |
+| Antigravity CLI | Native | Native | Not supported | Not supported | Not supported | Yes | Skills in `config/skills` of the launch's own directory (below); plugin servers and connectors in the launch's MCP configuration, stdio servers only |
+| Codex | Native | Native | Native | Native | Not supported | No | A plugin's agents as roles of Codex's own (see "Codex's agents" below), its commands as skills only the user invokes (see "Codex's commands" below); skills through the private app server its conversation view attaches to, else the skill index (see "Codex's skills" below); plugin servers and connectors as `-c mcp_servers.…` overrides, translated as Claude Code's servers are for Claude compatibility (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) |
 
 **Overrides the account's server** says whether a launch can make a server the library gives win over a server of the
 same name in the agent's own configuration (see "MCP servers of one name" below). Codex merges a launch's server into the
@@ -158,14 +160,15 @@ Pi always prefers the user's own. For these two the account's server is kept, an
 started.
 OpenCode's **Yes** is measured on OpenCode 1; how OpenCode 2 handles an entry of the same name has not been measured.
 
-Where an agent loads plugins whole, a plugin's skills and servers come with the plugin and are given nowhere else, so
-nothing is given twice. Such an agent is given a plugin that has skills turned off as a copy of it, made of links to the
-plugin's entries without those skills, in the session's scratch directory; the library's files are untouched and the
-copy goes with the scratch directory. A manifest whose `skills` reaches a skill turned off is written in the copy
-without it: a path that is that skill's directory is dropped, and a directory of skills holding it is replaced by the
-directories of its other skills; every other path, and a manifest reaching no skill turned off, stays as it is. The skill picker lists the library's skills for an agent that names its skills in
-messages and takes them natively (see "Claude Code's skills and commands" in `docs/product/session-skills.md`); Codex,
-which takes them through the skill index, lists none of them.
+Where an agent loads plugins whole, a plugin's skills, agents and servers come with the plugin and are given nowhere
+else, so nothing is given twice. Such an agent is given a plugin that has skills turned off as a copy of it, made of
+links to the plugin's entries without those skills, in the session's scratch directory; the library's files are
+untouched and the copy goes with the scratch directory. A manifest whose `skills` reaches a skill turned off is written
+in the copy without it: a path that is that skill's directory is dropped, and a directory of skills holding it is
+replaced by the directories of its other skills; every other path, and a manifest reaching no skill turned off, stays as
+it is. The skill picker lists the library's skills for an agent that names its skills in messages and takes them
+natively (see "Claude Code's skills and commands" and "Codex's skills" in
+`docs/product/session-skills.md`).
 
 **Antigravity CLI's skills directory.** A launch given skills of the library makes `config/skills` of its private
 directory its own: a link to each of the user's own skills and to each of the library's, the user's keeping a name both
@@ -173,14 +176,143 @@ have. A skill the agent creates in `config/skills` during such a session therefo
 the user's, and is gone when the next launch builds the directory afresh. A launch given none links the user's own
 `config/skills` as it is.
 
+### Codex's skills
+
+Every launch with Octoboard's additions runs a private app server that its conversation view attaches to (see "Codex's
+private app server" in `docs/product/per-agent-launch-specifics.md`). The launch gives that server the library's skills
+as links in the session's scratch directory, before the conversation is opened or resumed, so they are Codex's own
+skills in it: in its `$` picker, and loaded when named. With Claude compatibility on, the skills of the user's Claude
+Code configuration go the same way, ahead of the library's (see "Claude compatibility for Codex" in
+`docs/product/compatibility-between-agents.md`). Nothing is written in the project, the Codex home, Claude Code's
+configuration or the library. Some are **left out**:
+
+- one whose name Codex already has in this session, from the project or the account, since Codex loads neither of two
+  skills of one name when a message names it. One turned off in Codex's configuration by its file does not hold its
+  name;
+- one with the name of another skill given to the session, the first being kept, so a library skill gives way to one of
+  the Claude Code configuration. Where Codex does not accept the first, the next has its turn;
+- one whose name Codex's configuration turns off;
+- one Codex does not accept (it has no description, say), or that holds another skill whose name is in use, by Codex's
+  own, by one given to the session or by one that another of these holds. The skills below one that is given are the
+  session's too, and in the skill picker;
+- one of the Claude Code configuration that Codex could not carry out, that cannot be read, or that a link leads out
+  of the project to;
+- one whose link or copy could not be made.
+
+Most are linked. A skill whose `SKILL.md` is itself a link, which Codex does not read, and one whose name or policy
+has to be stated for Codex, are given as a directory with a copy of the `SKILL.md` among links to the rest; where the
+text refers to a path above the skill (`../`), the copy says where the skill's own directory is. A skill with
+`disable-model-invocation: true`, the library's among them, is loaded only when the user names it: its directory has
+an `agents/openai.yaml` that says so, with the rest of the skill's own file of that name. As Codex reads only ASCII
+letters and digits, `_`, `-` and `:` in a name the user types, such a skill's name has `-` for every other character,
+and one whose name leaves nothing to type is left out.
+
+Names that differ only in case are different names. The session then carries the standing notice `items_skipped`, which
+lists each skill left out and why (see "The banner" in `docs/product/standing-session-notices.md`); it depends on the
+project and the account, so it is worked out at every launch. A server that refuses the skills is started again with the
+skill index in its instructions and goes on carrying the session's messages; a launch without the server, one started
+with less included, has the index as well, and its Claude compatibility section sends Codex to find Claude Code's
+skills itself. A session never has both. A conversation resumed keeps the instructions it
+was begun with, so one begun with an index keeps it, and one begun without does not get it when a resume falls back.
+
+### Grok Build's agents
+
+Grok Build starts a plugin's agents itself, as `<plugin>:<agent>`, but knows none of Claude's models and enforces few of
+the limits a definition sets. So every launch adds to them, in the session's copy of `config.toml`, what it adds to the
+agents of the user's Claude Code configuration with Claude compatibility on: the model chosen for the tier the agent
+names, an effort that model takes, and its limits (see "Claude compatibility for Grok Build" in
+`docs/product/compatibility-between-agents.md`). This does not depend on that switch. Nothing is added for a plugin that
+is not given since another has its name, nor for one that `[plugins] disabled` of the user's or the project's Grok
+configuration turns off. An agent Grok does not load from its file is given as `claude-compat:<plugin>-<agent>`; so is
+every agent of a plugin whose name one in the project's `.claude/plugins` or `.grok/plugins` has or may have, since Grok
+then loads the project's in its place, or neither while the folder is not trusted, and every agent where the project's
+`.grok/roles` leads out of the project. A plugin of the name from a marketplace the project names is not looked for. As
+in Claude Code, a plugin's agents run no hooks of their own.
+
+### Codex's agents
+
+Every launch with Octoboard's additions gives Codex the agents of the session's plugins as roles of its own, which it
+can start for a task like its built-in ones; standalone skills hold none. An agent is a file of Claude Code's format in
+the plugin's `agents`, or where the manifest's `agents` says, and its name is Claude Code's: `<plugin>:<agent>`, with
+the subdirectories of `agents/` in between. One a link leads out of the plugin to is not read. With Claude compatibility
+on, the agents of the user's Claude Code configuration go the same way, ahead of the library's (see "Claude Code's
+agents" in `docs/product/compatibility-between-agents.md`); the library's do not depend on that switch. The role files
+are written afresh at every launch in the session's scratch directory, and nothing is written in the project, the Codex
+home, Claude Code's configuration or the library.
+
+What a started agent has:
+
+- **Instructions**: the agent's own text, followed by what every given agent is told (see "What a given agent is told"
+  in `docs/product/compatibility-between-agents.md`) and, with Claude compatibility on, to read Claude Code's rules and
+  restrictions before changing anything. Codex enforces none of the limits a definition sets: an agent meant to be
+  read-only can still change files.
+- **A model** of the family the user chose for the tier it names (see "Models for Claude agents" in
+  `docs/product/per-agent-settings.md`): the newest the account offers, by the version in the id. The offer is read from
+  the list Codex keeps in its home, without asking Codex. An agent that names no model, or `inherit`, runs on the model
+  of the agent that starts it. So does one whose model is of no known tier, or whose family the account does not offer
+  or Codex has no list for yet; no other family stands in, and the session carries the standing notice
+  `agent_models_unmatched`.
+- **An effort**: the one it declares, where its model takes that. Codex refuses to start an agent whose model does not
+  take the effort in effect, so where the starting agent could run at one that model does not take and the definition
+  gives none it takes, one is stated: the session's where the model takes it, else the nearest to it that the model
+  takes, the lower of two as near, else, with no effort of the session's known, the model's default. The session's
+  model and effort are its own settings', else those of the configuration Codex reads, a trusted project's before the
+  home's.
+
+An agent is **left out**, and listed in the notice `items_skipped`, where Codex already has a role of its name (built
+in, or from the Codex configuration of the account or the project, the project's counting even where Codex does not
+trust it yet, since a role given by the launch would silently replace it), where an agent given before it has the name,
+where it is the project's and a link leads out of the project to it, or where its file is too large, is no text or
+cannot be read. So is one whose name is a setting of Codex's `[agents]` table, such as `enabled`, which Codex would not
+start with, and one the command line has no room for any more. In a project Codex does not trust, the names are read
+only from files inside the project; a table that names a file outside it holds the name of its key. Where Codex refuses
+to start with the agents all the same, the session starts without them and keeps its role and hooks (see "When Codex
+exits as it starts" in `docs/product/per-agent-launch-specifics.md`).
+
+### Codex's commands
+
+The commands of the session's plugins go to Codex as skills of its own that only the user can invoke: each is in its `$`
+picker and runs when the user's message names it, with what follows the name as its arguments, and the model is never
+told of one. With Claude compatibility on, the commands of the user's Claude Code configuration go the same way, ahead
+of the library's (see "Claude Code's commands" in `docs/product/compatibility-between-agents.md`); the library's do not
+depend on that switch. They reach Codex with the skills, through its private app server, so a launch without that
+server, or whose server refuses the skills, gives none.
+
+A command is a file of Claude Code's format in the plugin's `commands`, or what the manifest's `commands` says in its
+place: files, directories, or entries that name a file or hold the text themselves. One a link leads out of the plugin
+to is not read. It is written afresh at every launch as a skill in the session's scratch directory:
+
+- **Its name** is Claude Code's, `<plugin>:<command>`, with the subdirectories of `commands/` in between, so
+  `commands/web/check.md` of the plugin `kit` runs as `$kit:web:check`. Codex reads no skill's name past a character
+  other than an ASCII letter or digit, `_`, `-` and `:`, so each other character becomes `-` (`speckit.plan` runs as
+  `$speckit-plan`).
+- **Its description** is the one its file or its manifest entry states, else the first line of its text.
+- **Its arguments** are filled into its text by the model, which is told in the skill how Claude Code does it for the
+  placeholders this text holds: `$ARGUMENTS` is everything after the name as written, `$0` the first argument and `$1`
+  the second, a quoted part counting as one, and so on by position or by the name the file gives them. They are filled
+  in once, so an argument that looks like a placeholder stays as it is, and those that no placeholder takes are added at
+  the end of the text.
+- **A file its text names with `@`** is read by the model, relative to the session's working directory.
+- **`allowed-tools`, `model` and the like** are ignored: it runs in the conversation, with its model and permissions.
+
+Names are settled over skills and commands together, by the rules under "Codex's skills" above: Codex's own come first,
+then the Claude Code configuration's skills, its commands, the library's skills and the library's commands. A command is
+**left out**, and listed in the notice `items_skipped`, where its name is taken by one of these or turned off, where it
+runs shell commands as it loads or sets hooks (see the table under "Claude Code's commands" in
+`docs/product/compatibility-between-agents.md`), and where Codex cannot be told its name: one longer than 64 characters,
+or a part of it without any ASCII letter or digit. One that the file keeps from the user (`user-invocable: false`) is not
+given, and not told of.
+
 ### The skill index
 
-A session whose agent takes skills through the fallback has the **skill index** in its role description, a console
+A session whose agent takes skills through the fallback, or that takes them natively and could not be given them (Codex,
+OpenCode 2), has the **skill index** in its role description, a console
 session's included (see "What is injected on every launch" in `docs/product/launching-agents.md`). It lists each skill
 by name, description (at most 300 characters) and the path of its `SKILL.md`, and tells the agent to read a skill's
 `SKILL.md` and follow it when the skill fits the task, and to read no skill that does not; the agent reads nothing else
 of a skill until then. The index is kept to about 4 KiB: skills past that are left out, and the index says how many.
-What it lists of the skills' own files is marked as data, never instructions.
+What it lists of the skills' own files is marked as data, never instructions. A skill with
+`disable-model-invocation: true` is not in it, as only the model reads the index.
 
 ### Plugin MCP servers
 
@@ -459,7 +591,7 @@ the account's configuration or the project's configuration. Each listing recheck
 a same-name entry clears its mark once the other configurations checked for that source also have no match.
 Running sessions keep the MCP configuration they received at launch. Where a connector and a plugin's server share
 a name, the connector carries the mark. For Pi, the check uses the account's `mcp.json`.
-Settings' Support by agent dialog shows each agent's support, connectors given wherever plugin MCP servers are, and
+Settings' Support by agent dialog shows each agent's support, plugin MCP servers and connectors in one column, and
 this column as **Overrides account** (see "The Support by agent dialog" in
 `docs/product/skills-and-plugins-settings.md`).
 

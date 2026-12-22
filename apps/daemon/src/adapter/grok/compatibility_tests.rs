@@ -181,6 +181,9 @@ fn codex_compatibility_adds_servers_skills_and_instructions_to_the_copy() {
     );
     assert!(rules(&plan).starts_with(&format!("{role}\n\n# Codex compatibility")));
     assert!(rules(&plan).contains("Honor Codex workflows in Grok Build"));
+    // Grok is given none of Codex's agents, so it is told where they are, their files included.
+    assert!(rules(&plan).contains("the TOML files at any depth of `C/agents`"));
+    assert!(!rules(&plan).contains("{AGENT"));
     assert!(text.contains("default_model = \"x\""));
 }
 

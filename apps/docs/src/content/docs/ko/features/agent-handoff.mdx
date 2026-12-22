@@ -45,12 +45,13 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 다른 에이전트의 구성 사용하기
 
-일부 에이전트는 다른 에이전트의 구성도 불러올 수 있으므로, 세션을 인계한 뒤에도 처음 에이전트에 작성한 규칙을 따를 수 있습니다. <strong>호환성</strong> 설정은 Claude Code에서는 <strong>Codex 호환성</strong>, Codex에서는 <strong>Claude 호환성</strong>, Grok Build에서는 둘 다 제공됩니다. OpenCode는 Claude Code의 지침과 스킬을 사용할 수 있습니다. Qwen Code는 Claude Code의 지침 파일을 사용할 수 있습니다. Pi, Antigravity CLI, GitHub Copilot CLI는 각자의 구성 탐색 규칙을 따릅니다. 호환성 설정은 기본적으로 꺼져 있습니다.
+일부 에이전트는 다른 에이전트의 구성도 불러올 수 있으므로, 세션을 인계한 뒤에도 처음 에이전트에 작성한 규칙을 따를 수 있습니다. <strong>호환성</strong> 설정은 Claude Code에서는 <strong>Codex 호환성</strong>, Codex와 OpenCode에서는 <strong>Claude 호환성</strong>, Grok Build에서는 둘 다 제공됩니다. OpenCode의 호환성은 Claude Code의 지침, 스킬, 하위 에이전트를 포함합니다. Qwen Code는 Claude Code의 지침 파일을 사용할 수 있습니다. Pi, Antigravity CLI, GitHub Copilot CLI는 각자의 구성 탐색 규칙을 따릅니다. 호환성 설정은 기본적으로 꺼져 있습니다.
 
-- Claude Code, Codex, Grok Build는 호환성을 켜고 시작하면 다른 에이전트의 지침과 규칙(<code dir="ltr">CLAUDE.md</code> 또는 <code dir="ltr">AGENTS.md</code> 및 규칙), 스킬, 명령 또는 사용자 지정 프롬프트, MCP 서버를 받습니다. 해당 에이전트의 훅과 권한도 따르라는 지시를 받습니다. 에이전트가 이 지침을 따르는 방식까지 {productName}이 확인하지는 않습니다. 재개한 Grok Build 세션은 처음 시작할 때의 지침을 유지하므로 MCP 서버와 스킬만 새로 불러옵니다.
+- Claude Code, Codex, Grok Build는 호환성을 켜고 시작하면 다른 에이전트의 지침과 규칙(<code dir="ltr">CLAUDE.md</code> 또는 <code dir="ltr">AGENTS.md</code> 및 규칙), 스킬, 하위 에이전트, 명령 또는 사용자 지정 프롬프트, MCP 서버를 받습니다. 해당 에이전트의 훅과 권한도 따르라는 지시를 받습니다. Claude Code의 스킬, 하위 에이전트, 명령은 Codex가 직접 불러옵니다. 지침, 훅, 권한은 에이전트에게 안내로만 전달되며, {productName}은 따르는 방식까지 확인하지 않습니다. 하위 에이전트의 도구 제한 중 새 에이전트가 강제할 수 없는 것도 마찬가지입니다. 재개한 Grok Build 세션에는 MCP 서버, 스킬, 하위 에이전트의 변경 사항이 적용되지만 호환성 지침은 처음 시작할 때의 것을 유지합니다.
+- 원래 에이전트의 모델을 지정한 하위 에이전트는 새 에이전트의 해당 모델 계열로 실행됩니다. <strong>에이전트 설정</strong> 대화 상자에서 호환성 설정 왼쪽의 <strong>편집</strong>으로 이 대응 관계를 확인하고 바꿀 수 있습니다. 대응하는 모델이 없으면 시작한 에이전트의 모델로 실행됩니다. Grok Build에서는 다른 모델을 고르기 전까지 이것이 기본값입니다.
 - {productName}은 다른 에이전트의 파일을 읽기만 합니다. 실행할 때마다 새로 확인하므로 세션을 시작하거나 재개하거나 인계할 때 변경 사항이 적용됩니다.
-- {productName}이 안전하게 전달할 수 없는 서버는 제외되며, 어떤 서버가 제외됐는지는 창에 표시되지 않습니다. Codex의 프로젝트 구성은 Codex에서 신뢰하는 폴더에 있는 경우에만 적용됩니다.
-- Grok Build에는 자체 Claude Code 지원이 있으며, 구성에서 끄지 않는 한 켜져 있습니다. 따라서 호환성 설정을 꺼도 Claude Code 구성을 불러올 수 있습니다.
+- 불러오지 못한 스킬, 하위 에이전트, 명령은 세션의 알림에 나열됩니다. {productName}이 안전하게 전달할 수 없는 서버는 제외되며, 어떤 서버가 제외됐는지는 창에 표시되지 않습니다. Codex의 프로젝트 구성은 Codex에서 신뢰하는 폴더에 있는 경우에만 적용됩니다.
+- Grok Build에는 자체 Claude Code 지원이 있으며, 구성에서 끄지 않는 한 켜져 있습니다. 따라서 호환성 설정을 꺼도 Claude Code 구성을 불러올 수 있습니다. Claude Code의 하위 에이전트는 그 구성에서 꺼도 불러옵니다.
 
 한 에이전트의 모든 계정에 호환성을 설정하려면 <strong>설정 › 에이전트 계정</strong>을 열고 에이전트 메뉴에서 <strong>설정</strong>을 선택한 다음 <strong>에이전트 설정</strong> 대화 상자에서 해당 항목을 찾습니다. 콘솔, 프로젝트, 개별 세션에도 각각 값을 지정할 수 있습니다. <strong>고급</strong>에는 <strong>프로젝트와 동일</strong> 같은 선택지가 표시됩니다.
 

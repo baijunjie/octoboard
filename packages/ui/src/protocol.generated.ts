@@ -2845,6 +2845,13 @@ export type Event = {
   unavailable: ModelsUnavailable | null,
 }
 | {
+  "type": "model_families",
+  id: string | null,
+  agent: Agent,
+  providers: Array<ModelProviderFamilies>,
+  unavailable: ModelsUnavailable | null,
+}
+| {
   "type": "conversation_located",
   id: string | null,
   location: ConversationLocation,
@@ -3851,6 +3858,16 @@ export type ExtensionSupport = {
    * The MCP servers a plugin declares, merged into the MCP configuration the launch injects.
    */
   plugin_mcp_servers: Received<ExtensionDelivery>,
+  /**
+   * The agents a plugin defines, which the session's agent can start as agents of its own:
+   * loaded with the plugin, or given one by one per launch. There is no fallback for them.
+   */
+  plugin_agents: Received<ExtensionDelivery>,
+  /**
+   * The commands a plugin defines, which the user can run in the session: loaded with the plugin, or
+   * given one by one per launch. There is no fallback for them.
+   */
+  plugin_commands: Received<ExtensionDelivery>,
   /**
    * A plugin as a whole, its hooks, agents and commands included, loaded by the agent per
    * launch. There is no fallback for it.
@@ -4979,8 +4996,24 @@ export type ModelDisplay = {
 };
 
 /**
- * Why `list_agent_models` has no list, as a coded message of the same shape as an `error`. It
- * travels inside a reply because failing to ask the agent must never fail the form that asked.
+ * The families of models one model provider offers an agent's account, as `list_model_families`
+ * reports them. A value of a `model_family` setting is `<provider>/<family>`.
+ */
+export type ModelProviderFamilies = {
+  /**
+   * The model provider's id, as the agent spells it before a model's own.
+   */
+  provider: string,
+  /**
+   * The ids of its families, in alphabetical order; never empty.
+   */
+  families: Array<string>,
+};
+
+/**
+ * Why `list_agent_models` or `list_model_families` has no list, as a coded message of the same shape
+ * as an `error`. It travels inside a reply because failing to ask the agent must never fail the form
+ * that asked.
  */
 export type ModelsUnavailable = {
   code: string,
@@ -6342,6 +6375,10 @@ export type Request = {
   "type": "list_agent_models",
   agent: Agent,
   account?: string,
+}
+  | {
+  "type": "list_model_families",
+  agent: Agent,
 }
   | {
   "type": "locate_conversation_to_resume",
@@ -7838,6 +7875,10 @@ export type RequestBody = {
   "type": "list_agent_models",
   agent: Agent,
   account?: string,
+}
+| {
+  "type": "list_model_families",
+  agent: Agent,
 }
 | {
   "type": "locate_conversation_to_resume",
@@ -9935,10 +9976,23 @@ export type SettingDescriptor = {
 export type SettingKind = {
   "type": "choice",
   choices: Array<SettingChoice>,
+  /**
+   * The choice in effect while the user has made none. A client offers no way to leave such a
+   * setting unset.
+   */
+  default?: string,
 }
 | {
   "type": "switch",
   default: Received<SwitchDefault>,
+}
+| {
+  "type": "model_family",
+  choices: Array<SettingChoice>,
+  /**
+   * The fixed choice in effect while the user has made none.
+   */
+  default: string,
 };
 
 /**
@@ -10397,6 +10451,36 @@ export type SkillMention = {
 };
 
 /**
+ * Why a launch left an item out. More may be added within a generation: a client says of an item
+ * with a reason it does not know that it was left out, and no more.
+ */
+export type SkipReason = "name_taken" | "name_repeated" | "turned_off" | "not_accepted" | "runs_commands" | "own_hooks" | "outside_project" | "name_unusable" | "unreadable" | "not_prepared" | "holds_name_taken" | "no_room" | "not_confirmed";
+
+/**
+ * One item a launch left out.
+ */
+export type SkippedItem = {
+  kind: Received<SkippedItemKind>,
+  name: string,
+  reason: Received<SkipReason>,
+  /**
+   * The agent's or the system's own words on it, in its language, absent where it gave none. Never
+   * the daemon's, whose reasons a client words.
+   */
+  detail?: string,
+  /**
+   * The name of the other item the reason is about (`holds_name_taken`).
+   */
+  other?: string,
+};
+
+/**
+ * The kind of a thing a launch gives its session. More may be added within a generation: a client
+ * names an item of a kind it does not know by its name alone.
+ */
+export type SkippedItemKind = "skill" | "agent" | "command";
+
+/**
  * A `session_notice` that stands: a condition of the session's running launch the user is told
  * of for as long as it holds (an enhancement of Octoboard's the launch runs without, say). Kept
  * by the daemon in memory, never stored, and given on the record a client receives
@@ -10417,6 +10501,11 @@ export type StandingNotice = {
    * by a later launch say, from the one a client dismissed.
    */
   at: number,
+  /**
+   * What the launch left out, for a notice that tells of it (`items_skipped`); absent on any
+   * other.
+   */
+  skipped?: Array<SkippedItem>,
 };
 
 /**

@@ -2,10 +2,26 @@
 
 use super::layout::{AgentLayout, ConfigDirVarNames};
 use super::{
-    AgentId, Capabilities, DeliveryQuirks, DetectionMarkers, InteractionKinds, ModelDisplay,
-    NativeMemory, ProviderCode, ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming,
-    SessionWindowName, SettingChoice, SettingDescriptor, SettingKind, SwitchDefault,
+    agent_model_choice, agent_model_setting, AgentId, Capabilities, DeliveryQuirks,
+    DetectionMarkers, InteractionKinds, ModelDisplay, NativeMemory, ProviderCode,
+    ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming, SessionWindowName, SettingChoice,
+    SettingDescriptor, SettingKind, SwitchDefault, AGENT_MODEL_PARENT,
 };
+
+/// The settings that say which of Claude's models an agent written for Codex runs on, one for each of
+/// Codex's model families. A choice is the alias of a tier's newest model, never a version.
+pub(crate) const AGENT_MODEL_LUNA: &str = "agent_model_luna";
+pub(crate) const AGENT_MODEL_TERRA: &str = "agent_model_terra";
+pub(crate) const AGENT_MODEL_SOL: &str = "agent_model_sol";
+pub(crate) const AGENT_MODEL_ASTRA: &str = "agent_model_astra";
+
+const AGENT_MODEL_CHOICES: &[SettingChoice] = &[
+    agent_model_choice("haiku"),
+    agent_model_choice("sonnet"),
+    agent_model_choice("opus"),
+    agent_model_choice("fable"),
+    agent_model_choice(AGENT_MODEL_PARENT),
+];
 
 /// Claude Code is not yet trusted with the session's directory, so the project's own `allow`
 /// rules are ignored until its trust prompt is answered. No `params`.
@@ -206,6 +222,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
                         confirm: true,
                     },
                 ],
+                default: None,
             },
             // The choice only becomes a launch flag, and no file is written to enable it, so it travels
             // like any other setting; an agent never reads or changes it.
@@ -233,6 +250,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             shown_to_agents: true,
             compatibility_with: None,
         },
+        agent_model_setting(AGENT_MODEL_LUNA, AGENT_MODEL_CHOICES, "haiku"),
+        agent_model_setting(AGENT_MODEL_TERRA, AGENT_MODEL_CHOICES, "sonnet"),
+        agent_model_setting(AGENT_MODEL_SOL, AGENT_MODEL_CHOICES, "sonnet"),
+        agent_model_setting(AGENT_MODEL_ASTRA, AGENT_MODEL_CHOICES, "opus"),
     ],
     codes: &[WORKSPACE_UNTRUSTED],
     extension_formats: super::ExtensionFormats {

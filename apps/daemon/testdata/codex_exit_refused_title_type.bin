@@ -1,0 +1,3 @@
+Error: invalid type: integer `5`, expected a sequence
+in `tui.terminal_title`
+

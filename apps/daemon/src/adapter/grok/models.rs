@@ -65,7 +65,7 @@ impl ModelCatalogue for GrokCatalogue {
 
 /// What Grok Build's `--reasoning-effort` parser accepts, measured on 1.0.50: the levels offered
 /// for a model whose catalogue entry gives none.
-const GROK_EFFORTS: [&str; 4] = ["low", "medium", "high", "xhigh"];
+pub(super) const GROK_EFFORTS: [&str; 4] = ["low", "medium", "high", "xhigh"];
 
 /// The ids in `grok models`' output: the run of bullet lines (`  * id (default)`, `  - id`) right
 /// under its `Available models:` heading, in the order printed. The run ends at the first line
@@ -89,6 +89,20 @@ fn bullet_id(line: &str) -> Option<&str> {
     let rest = line.trim_start().strip_prefix(['*', '-'])?;
     let id = rest.split_whitespace().next()?;
     (!id.starts_with('-')).then_some(id)
+}
+
+/// The models in the `models_cache.json` of the Grok home `home`, without the hidden ones, in no order
+/// that means anything; empty where there is no such file or it cannot be read.
+pub(super) fn cached(home: &Path) -> Vec<AgentModel> {
+    let Ok(text) = crate::hostfs::read_regular_text(&home.join(GROK_MODELS_CACHE), OUTPUT_LIMIT)
+    else {
+        return Vec::new();
+    };
+    let ids: Vec<String> = serde_json::from_str::<Value>(&text)
+        .ok()
+        .and_then(|cache| Some(cache.get("models")?.as_object()?.keys().cloned().collect()))
+        .unwrap_or_default();
+    decorate(&ids, Some(&text))
 }
 
 /// Turns the ids `grok models` printed into models, using `models_cache.json` (`cache`, when it

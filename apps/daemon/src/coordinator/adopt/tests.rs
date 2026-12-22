@@ -185,8 +185,8 @@ async fn a_running_sessions_terminal_is_adopted_with_its_token_scratch_directory
 }
 
 /// The standing notices a launch had at its spawn, as its meta keeps them, are on the record of
-/// the session the adopting daemon serves, with the time they were raised; a meta from a build that
-/// predates them gives none.
+/// the session the adopting daemon serves, with the time they were raised and what they say was left
+/// out, and so are the skills its agent took; a meta from a build that predates them gives none.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_adopted_launch_keeps_the_standing_notices_its_meta_names() {
     let (state, dir) = console_with_project_and_accounts("adopt-standing-notices");
@@ -199,7 +199,9 @@ async fn an_adopted_launch_keeps_the_standing_notices_its_meta_names() {
         "params": { "agent": "test" },
         "message": "No hooks came.",
         "at": 42,
+        "skipped": [{ "kind": "skill", "name": "taken", "reason": "name_taken" }],
     }]);
+    meta["given_skills"] = json!([{ "name": "lint" }]);
     let pids = left_behind(
         &dir,
         vec![
@@ -224,6 +226,10 @@ async fn an_adopted_launch_keeps_the_standing_notices_its_meta_names() {
         (kept[0].code.as_str(), kept[0].at),
         ("hooks_not_received", 42)
     );
+    assert_eq!(kept[0].skipped[0].name, "taken");
+    let given = |id: &str| state.live_session(id).unwrap().given_skills.clone();
+    assert_eq!(given("s1")[0].name, "lint");
+    assert!(given("s2").is_empty());
     assert!(state
         .wire_session(state.session_record("s2").unwrap())
         .standing_notices

@@ -2,7 +2,8 @@
 // has added, the approval choices and the trusted folders.
 import { FIXTURE_AGENTS, servedLabel } from "./fixtureProviders";
 import { type Agent, type ClientRequestBody } from "../protocol";
-import { defaultClaudeModel, SAMPLE_MODELS } from "./agentModels";
+import { modelFamilyOf } from "../agents/providers";
+import { defaultClaudeModel, SAMPLE_MODEL_FAMILIES, SAMPLE_MODELS } from "./agentModels";
 import { effectiveProviderSettings } from "./builders";
 import { HOME, neverReplied, normalizedPath, normalizeTags, type Ack, type FixtureContext, type Handlers } from "./fixtureContext";
 
@@ -80,7 +81,7 @@ export function createSettingsReplies({ scenario, store, fail, providerSettingCh
       const descriptor = store.getState().providers.find(({ id }) => id === body.agent)?.settings.find(({ id }) => id === body.setting);
       const unreadable = (detail: string) => fail({ code: "unreadable_request", params: { detail }, message: `unreadable request: ${detail}` });
       if (!descriptor) return unreadable(`${body.agent} has no setting \`${body.setting}\``);
-      const takes = body.value === null || (descriptor.kind.type === "switch" ? typeof body.value === "boolean" : descriptor.kind.choices.some(({ value }) => value === body.value));
+      const takes = body.value === null || (descriptor.kind.type === "switch" ? typeof body.value === "boolean" : descriptor.kind.choices.some(({ value }) => value === body.value) || (descriptor.kind.type === "model_family" && typeof body.value === "string" && modelFamilyOf(body.value) !== undefined));
       if (!takes) return unreadable(`${body.agent}'s setting \`${body.setting}\` does not take ${JSON.stringify(body.value)}`);
       if (scenario.accountApprovalError) return fail(scenario.accountApprovalError);
       const kept = Object.entries(providerSettingChoices.current[body.agent] ?? {}).filter(([setting]) => setting !== body.setting);
@@ -114,6 +115,11 @@ export function createSettingsReplies({ scenario, store, fail, providerSettingCh
       const { models, unavailable = null } = listed ?? { models: SAMPLE_MODELS[body.agent] };
       const defaultModel = body.agent === "claude" ? defaultClaudeModel(models) : undefined;
       return { type: "agent_models", id: null, agent: body.agent, account: body.account ?? null, models, ...(defaultModel && { default_model: defaultModel, default_model_source: "best_available" as const }), unavailable };
+    },
+    list_model_families: (body) => {
+      const listed = scenario.modelFamilies?.[body.agent] ?? { providers: SAMPLE_MODEL_FAMILIES };
+      if (listed === "pending") return neverReplied();
+      return { type: "model_families", id: null, agent: body.agent, providers: listed.providers, unavailable: listed.unavailable ?? null };
     },
   };
 }

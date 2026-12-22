@@ -2,7 +2,7 @@ import type { ProviderInfo } from "../protocol";
 
 /** What the daemon serves for Codex (`apps/daemon/src/providers/codex.rs`), for the fixture daemon and the tests. The
  * permission approval is a choice an export carries and no agent reads; Claude compatibility is a switch, off until
- * chosen. */
+ * chosen; the model family of each tier of Claude's agents is a choice with a default. */
 export const served: ProviderInfo = {
   id: "codex",
   label: "Codex",
@@ -26,7 +26,7 @@ export const served: ProviderInfo = {
     message_images: true,
     slash_commands: true,
     skill_mention: { prefix: "$", anywhere: true },
-    extensions: { skills: "fallback", plugin_mcp_servers: "native", plugins: "unsupported" },
+    extensions: { skills: "native", plugin_mcp_servers: "native", plugin_agents: "native", plugin_commands: "native", plugins: "unsupported" },
     overrides_account_mcp_servers: false,
     connector_cwd: true,
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
@@ -38,5 +38,12 @@ export const served: ProviderInfo = {
   settings: [
     { id: "approval_reviewer", kind: { type: "choice", choices: [{ value: "user", confirm: false }, { value: "auto_review", confirm: false }, { value: "full_access", confirm: true }] }, exported: true, shown_to_agents: false, compatibility_with: null },
     { id: "claude_compatibility", kind: { type: "switch", default: "off" }, exported: true, shown_to_agents: true, compatibility_with: "claude" },
+    ...(["haiku", "sonnet", "opus", "fable"] as const).map((tier) => ({
+      id: `agent_model_${tier}`,
+      kind: { type: "choice" as const, choices: ["luna", "terra", "sol", "astra", "parent"].map((value) => ({ value, confirm: false })), default: { haiku: "luna", sonnet: "sol", opus: "astra", fable: "astra" }[tier] },
+      exported: true,
+      shown_to_agents: false,
+      compatibility_with: null,
+    })),
   ],
 };

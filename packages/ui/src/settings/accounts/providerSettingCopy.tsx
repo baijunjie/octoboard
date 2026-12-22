@@ -1,6 +1,6 @@
 import React from "react";
 
-import { providerLabel, settingMessageKey } from "../../agents/providers";
+import { idWords, providerLabel, settingMessageKey } from "../../agents/providers";
 import { HelpTip } from "../../components/hint/HelpTip";
 import { ProviderName } from "../../components/text/ProviderName";
 import type { MessageKey, Translate } from "../../i18n/catalog";
@@ -8,7 +8,7 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { isolate } from "../../i18n/isolate";
 import { Message, useT } from "../../i18n/react";
 import type { Agent, ProviderInfo } from "../../protocol";
-import { settingReferences } from "../../providers/registry";
+import { settingChoiceReferences, settingReferences } from "../../providers/registry";
 import { useProviders } from "../../store";
 
 /** A provider setting's plain copy, substituting the agent name where its message asks for it. */
@@ -18,16 +18,22 @@ export function settingText(t: Translate, providers: readonly ProviderInfo[], ag
 }
 
 /** What a setting's copy words it with: the provider's own messages for it (see `settingMessageKey`), and the provider's
- * name as `{agent}` in each, with the literals its description names set apart as references. */
+ * name as `{agent}` in each, with the literals and the choices its description names set apart as references. */
 export function useSettingCopy(agent: Agent, setting: string) {
   const t = useT();
   const providers = useProviders();
   const key = (name: string) => settingMessageKey(agent, setting, name);
   const agentName = <ProviderName agent={agent} />;
-  const references = Object.fromEntries(Object.entries(settingReferences(agent, setting)).map(([placeholder, text]) => [
-    placeholder,
-    <InlineReference key={placeholder} dir="ltr" monospace wrap>{text}</InlineReference>,
-  ]));
+  const references = Object.fromEntries([
+    ...Object.entries(settingReferences(agent, setting)).map(([placeholder, text]) => [
+      placeholder,
+      <InlineReference key={placeholder} dir="ltr" monospace wrap>{text}</InlineReference>,
+    ]),
+    ...Object.entries(settingChoiceReferences(agent, setting)).map(([placeholder, { setting: chosenFor, choice }]) => [
+      placeholder,
+      <InlineReference key={placeholder} dir="auto" wrap>{settingText(t, providers, agent, chosenFor, `choice.${choice}`) ?? idWords(choice)}</InlineReference>,
+    ]),
+  ]);
   return {
     key,
     text: (name: string) => settingText(t, providers, agent, setting, name),

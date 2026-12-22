@@ -489,6 +489,19 @@ const openAgentVersion = (agent: Agent, update = false): Step => async (ui) => {
 /** Settings → Agent accounts with the Agent settings of `agent` in front. */
 const agentSettings = (agent: Agent): Step[] => [...openAccounts, openAgentSettings(agent)];
 
+/** Opens the models of another agent's subagents from the Agent settings, by the messages of the group they are edited as. */
+const openAgentModels = (mapping: "claude.setting.agent_models" | "codex.setting.agent_models" | "grok.setting.claude_agent_models" | "opencode.setting.agent_models" | "grok.setting.codex_agent_models"): Step => (ui) =>
+  ui.press(describing("the model mapping's Edit button", (name) => name.startsWith(ui.t("common.edit")) && name.endsWith(ui.t(`provider.${mapping}.heading`))));
+
+/** OpenCode's settings with the models of Claude's subagents `chosen`. */
+const openCodeModels = (chosen: Record<string, string>): Scenario["state"] => ({
+  ...defaultAccountOnlyState,
+  settings: { ...quotaState.settings!, provider_settings: { ...quotaState.settings!.provider_settings, opencode: { claude_compatibility: true, ...chosen } } },
+});
+
+/** Opens the first select of the model mapping in front. */
+const openFamilies: Step = (ui) => ui.press(describing("Haiku's select", (name) => name.startsWith("openai/gpt-luna")));
+
 /** Settings → Agent accounts with the Agent version dialog of `agent` in front. */
 const agentVersion = (agent: Agent, update = false): Step[] => [...openAccounts, openAgentVersion(agent, update)];
 
@@ -2089,27 +2102,129 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Settings: accounts, Claude Code's agent settings",
-    description: "The Settings entry of the ⋮ button on Claude Code's tab opens a modal titled \"Agent settings\" with a close button in its header and no footer button; the tab behind it holds only the accounts table. The body's first line is Claude Code's icon and its name in bold, with one muted line directly under it, \"These settings apply to every Claude Code account.\", which is the only place the dialog says so: the rows below carry no such line of their own. Then the Tags row comes first: its label with a help button and the tag field below, empty here, showing the \"No tags\" placeholder and the suggestions button at its end. Then one Permission approval row for the whole agent: its label with a help button and the selector at the end, on Auto; its menu also offers Manual, Accept edits, Plan and Bypass permissions. Open it to see the native summary under each permission mode and an explanation under Follow account configuration; these notes wrap within the menu while the closed selector shows only its chosen label. Open the separate help to see two spaced paragraphs: the first explains when changes take effect and which computer the permissions apply to; the second explains native configuration and resume rules when no mode is specified, and that choosing a mode takes precedence over a saved mode. Then the Codex compatibility row, with its \"?\" after the name and its switch at the end, off; the dialog has no Claude compatibility row, which only the other agents' settings have. Last comes the Simple shell commands row, with its \"?\" after the name and its switch at the end, off; its help explains that it keeps Claude Code sessions from stopping to wait for approval of shell commands Claude Code cannot fully read, such as one with a heredoc, by asking sessions to keep their commands simple. Choose Phone (390px) to see the Permission approval select stretch across its row beneath the label, while the two switches stay beside their text.",
+    description: "The Settings entry of the ⋮ button on Claude Code's tab opens a modal titled \"Agent settings\" with a close button in its header and no footer button; the tab behind it holds only the accounts table. The body's first line is Claude Code's icon and its name in bold, with one muted line directly under it, \"These settings apply to every Claude Code account.\", which is the only place the dialog says so: the rows below carry no such line of their own. Then the Tags row comes first: its label with a help button and the tag field below, empty here, showing the \"No tags\" placeholder and the suggestions button at its end. Then one Permission approval row for the whole agent: its label with a help button and the selector at the end, on Auto; its menu also offers Manual, Accept edits, Plan and Bypass permissions. Open it to see the native summary under each permission mode and an explanation under Follow account configuration; these notes wrap within the menu while the closed selector shows only its chosen label. Open the separate help to see two spaced paragraphs: the first explains when changes take effect and which computer the permissions apply to; the second explains native configuration and resume rules when no mode is specified, and that choosing a mode takes precedence over a saved mode. Then the Codex compatibility row, with its \"?\" after the name and, at its end, an Edit button and then the switch, off; Edit opens the models for Codex subagents in a dialog of its own, whether the switch is on or off; the dialog has no Claude compatibility row, which only the other agents' settings have. Last comes the Simple shell commands row, with its \"?\" after the name and its switch at the end, off; its help explains that it keeps Claude Code sessions from stopping to wait for approval of shell commands Claude Code cannot fully read, such as one with a heredoc, by asking sessions to keep their commands simple. Choose Phone (390px) to see the Permission approval select stretch across its row beneath the label, while the Edit button and the two switches stay beside their text.",
     state: quotaState,
     steps: agentSettings("claude"),
+  },
+  {
+    id: "settings-accounts-agent-settings-claude-models",
+    group: GROUP,
+    category: "normal",
+    title: "Settings: accounts, Claude Code's models for Codex subagents",
+    description: "The dialog the Edit button on Claude Code's Codex compatibility row opens, over the Agent settings dialog, laid out as the one of Codex's settings: the title, one grey sentence of explanation, then two columns headed Codex model and Claude model, with Luna, Terra, Sol and Astra as plain labels and a select each. Sol is on Same as the starting agent, the longest choice; the others are on their defaults (Haiku, Sonnet, Opus). A choice is saved when picked. Restore defaults in the footer puts Sol back to Sonnet and is then unavailable, its tooltip saying every value is the default. The × or Escape closes this dialog alone, with focus back on Edit.",
+    state: { ...quotaState, settings: { ...quotaState.settings!, provider_settings: { ...quotaState.settings!.provider_settings, claude: { ...quotaState.settings!.provider_settings.claude, agent_model_sol: "parent" } } } },
+    steps: [...agentSettings("claude"), openAgentModels("claude.setting.agent_models")],
   },
   {
     id: "settings-accounts-agent-settings-codex",
     group: GROUP,
     category: "normal",
     title: "Settings: accounts, Codex's agent settings",
-    description: "Codex's Agent settings, laid out as Claude Code's, with the line \"These settings apply to every Codex account.\" under the agent's icon and name at the top. The empty Tags row is first, then its own Permission approval row, on Approve for me; the menu also offers Ask for approval and Full access, with Custom (config.toml) using each account's configuration for new sessions and retaining saved native permissions for resumed sessions. Open the selector to see the native summary under every option, including Custom; the closed selector keeps only the chosen label. Open the separate help to see two paragraphs with spacing between them: the first explains when changes take effect and which computer the permissions apply to; the second explains Custom for new and resumed sessions and how choosing another mode replaces saved permissions. Last comes the Claude compatibility row, with its \"?\" after the name and its switch at the end, off. Choose Phone (390px) to see the Permission approval select stretch across its row beneath the label, while the Claude compatibility switch stays beside its text.",
-    state: quotaState,
+    description: "Codex's Agent settings, laid out as Claude Code's, with the line \"These settings apply to every Codex account.\" under the agent's icon and name at the top. The empty Tags row is first, then its own Permission approval row, on Approve for me; the menu also offers Ask for approval and Full access, with Custom (config.toml) using each account's configuration for new sessions and retaining saved native permissions for resumed sessions. Open the selector to see the native summary under every option, including Custom; the closed selector keeps only the chosen label. Open the separate help to see two paragraphs with spacing between them: the first explains when changes take effect and which computer the permissions apply to; the second explains Custom for new and resumed sessions and how choosing another mode replaces saved permissions. Last comes the Claude compatibility row, with its \"?\" after the name and, at its end, an Edit button and then the switch, off. Edit opens the models for Claude subagents in a dialog of its own, whether the switch is on or off. Choose Phone (390px) to see the Permission approval select stretch across its row beneath the label, while the Edit button and the switch stay beside their text.",
+    state: { ...quotaState, settings: { ...quotaState.settings!, provider_settings: { ...quotaState.settings!.provider_settings, codex: { approval_reviewer: "auto_review", agent_model_haiku: "parent" } } } },
     steps: agentSettings("codex"),
+  },
+  {
+    id: "settings-accounts-agent-settings-codex-models",
+    group: GROUP,
+    category: "normal",
+    title: "Settings: accounts, Codex's models for Claude subagents",
+    description: "The dialog the Edit button on Codex's Claude compatibility row opens, over the Agent settings dialog. It reads as one mapping: the title, one grey sentence of explanation, then two columns headed Claude model and Codex model family, with Haiku, Sonnet, Opus and Fable as plain labels and a select each, with no dividers and no help buttons. Haiku is on Same as the starting agent, the longest choice; the others are on their defaults (Sol, Astra, Astra). A choice is saved when picked. Restore defaults in the footer puts Haiku back to Luna and is then unavailable, its tooltip saying every value is the default. The × or Escape closes this dialog alone, with focus back on Edit.",
+    state: { ...quotaState, settings: { ...quotaState.settings!, provider_settings: { ...quotaState.settings!.provider_settings, codex: { approval_reviewer: "auto_review", agent_model_haiku: "parent" } } } },
+    steps: [...agentSettings("codex"), openAgentModels("codex.setting.agent_models")],
+  },
+  {
+    id: "settings-accounts-agent-settings-opencode",
+    group: GROUP,
+    category: "normal",
+    title: "Settings: accounts, OpenCode's agent settings",
+    description: "OpenCode's Agent settings, laid out as Codex's: the empty Tags row, the Permission approval row, and last the Claude compatibility row, on, with its \"?\" after the name and, at its end, an Edit button and then the switch. Edit opens the models for Claude subagents in a dialog of its own, whether the switch is on or off.",
+    state: openCodeModels({}),
+    steps: agentSettings("opencode"),
+  },
+  {
+    id: "settings-accounts-agent-settings-opencode-models",
+    group: GROUP,
+    category: "normal",
+    title: "Settings: accounts, OpenCode's models for Claude subagents",
+    description: "The dialog the Edit button on OpenCode's Claude compatibility row opens, over the Agent settings dialog, laid out as the one of Codex's settings: the title, one grey paragraph of explanation, then two columns headed Claude model and Model family, with Haiku, Sonnet, Opus and Fable as plain labels and a select each. Haiku is on openai/gpt-luna, a family of another model provider; Sonnet and Opus are on Same Claude family, the default, and Fable is on Same as the starting agent. Open a select: a search field on top, then the two fixed choices, then the families under a small grey heading for each model provider (anthropic, openai, openrouter), the chosen one with a check mark. Typing \"anthropic\" leaves that provider's families, \"opus\" those of that name under every provider, and nonsense leaves \"No matching model families\". A choice is saved when picked. Restore defaults puts Haiku and Fable back to Same Claude family.",
+    state: openCodeModels({ agent_model_haiku: "openai/gpt-luna", agent_model_fable: "parent" }),
+    steps: [...agentSettings("opencode"), openAgentModels("opencode.setting.agent_models")],
+  },
+  {
+    id: "settings-accounts-agent-settings-opencode-models-open",
+    group: GROUP,
+    category: "normal",
+    title: "Settings: accounts, choosing a model family for Claude subagents",
+    description: "The same dialog with Haiku's select open: focus is in the search field, the list opens at the chosen family, openai/gpt-luna, which has the check mark, and scrolls under the field, which stays in place.",
+    state: openCodeModels({ agent_model_haiku: "openai/gpt-luna", agent_model_fable: "parent" }),
+    steps: [...agentSettings("opencode"), openAgentModels("opencode.setting.agent_models"), openFamilies],
+  },
+  {
+    id: "settings-accounts-agent-settings-opencode-models-loading",
+    group: GROUP,
+    category: "exceptional",
+    title: "Settings: accounts, model families for Claude subagents, loading",
+    description: "The same dialog while OpenCode is asked for the families: every select is locked and shows its value in effect, with a spinner in place of its chevron. Restore defaults and closing the dialog still work.",
+    state: openCodeModels({ agent_model_haiku: "openai/gpt-luna" }),
+    modelFamilies: { opencode: "pending" },
+    steps: [...agentSettings("opencode"), openAgentModels("opencode.setting.agent_models")],
+  },
+  {
+    id: "settings-accounts-agent-settings-opencode-models-empty",
+    group: GROUP,
+    category: "exceptional",
+    title: "Settings: accounts, model families for Claude subagents, none offered",
+    description: "The same dialog for an account that offers no families: a grey line under the four selects says so, and each select offers its two fixed choices alone.",
+    state: openCodeModels({}),
+    modelFamilies: { opencode: { providers: [] } },
+    steps: [...agentSettings("opencode"), openAgentModels("opencode.setting.agent_models")],
+  },
+  {
+    id: "settings-accounts-agent-settings-opencode-models-failed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Settings: accounts, model families for Claude subagents, not read",
+    description: "The same dialog where OpenCode did not answer in time: a warning mark after the Model family heading says why in its popover, with Try again. Haiku keeps openai/gpt-luna with no badge, since what the account offers is not known, and each select offers its fixed choices and the value in effect.",
+    state: openCodeModels({ agent_model_haiku: "openai/gpt-luna" }),
+    modelFamilies: { opencode: { providers: [], unavailable: { code: "models_timed_out", params: { agent: "OpenCode" }, message: "OpenCode did not list its models in time" } } },
+    steps: [...agentSettings("opencode"), openAgentModels("opencode.setting.agent_models")],
+  },
+  {
+    id: "settings-accounts-agent-settings-opencode-models-unavailable",
+    group: GROUP,
+    category: "exceptional",
+    title: "Settings: accounts, a chosen model family no longer offered",
+    description: "The same dialog where the family chosen for Opus, google/gemini-pro, is one the account no longer offers: the select still shows it, with an Unavailable badge, and its list keeps it, chosen and with the badge, after the two fixed choices.",
+    state: openCodeModels({ agent_model_opus: "google/gemini-pro" }),
+    steps: [...agentSettings("opencode"), openAgentModels("opencode.setting.agent_models")],
   },
   {
     id: "settings-accounts-agent-settings-grok",
     group: GROUP,
     category: "normal",
     title: "Settings: accounts, Grok Build's agent settings",
-    description: "Grok Build's Agent settings hold the rows of Codex's with one more, under the same single \"These settings apply to every Grok Build account.\" line below the agent's name: the empty Tags row, its own Permission approval row, on Ask, Auto and Always-approve for the choices, and then two switch rows under it, Claude compatibility and Codex compatibility, each with its \"?\" after the name and its switch at the end, both off. The two switch rows sit directly one under the other, spaced as the rows above them. Choose Phone (390px) to see the switches stay beside their text.",
+    description: "Grok Build's Agent settings, under the single \"These settings apply to every Grok Build account.\" line below the agent's name: the empty Tags row, its own Permission approval row, on Ask, Auto and Always-approve for the choices, and then two switch rows under it, Claude compatibility and Codex compatibility, each with its \"?\" after the name and, at its end, an Edit button and then the switch, both off. Each Edit opens the models for that agent's subagents in a dialog of its own, whether the switch is on or off. The two switch rows sit directly one under the other, spaced as the rows above them. Choose Phone (390px) to see the Edit buttons and the switches stay beside their text.",
     state: quotaState,
     steps: agentSettings("grok"),
+  },
+  {
+    id: "settings-accounts-agent-settings-grok-claude-models",
+    group: GROUP,
+    category: "normal",
+    title: "Settings: accounts, Grok Build's models for Claude subagents",
+    description: "The dialog the Edit button on Grok Build's Claude compatibility row opens, over the Agent settings dialog, laid out as the one of Codex's settings: the title, one grey sentence of explanation, then two columns headed Claude model and Grok model, with Haiku, Sonnet, Opus and Fable as plain labels and a select each, offering Grok, Grok Fast and Same as the starting agent. Haiku is on Grok Fast and Opus on Grok; the others are on their default, Same as the starting agent. Restore defaults in the footer puts both back to it and is then unavailable, its tooltip saying every value is the default. The × or Escape closes this dialog alone, with focus back on that row's Edit.",
+    state: { ...quotaState, settings: { ...quotaState.settings!, provider_settings: { ...quotaState.settings!.provider_settings, grok: { ...quotaState.settings!.provider_settings.grok, agent_model_haiku: "fast", agent_model_opus: "newest" } } } },
+    steps: [...agentSettings("grok"), openAgentModels("grok.setting.claude_agent_models")],
+  },
+  {
+    id: "settings-accounts-agent-settings-grok-codex-models",
+    group: GROUP,
+    category: "normal",
+    title: "Settings: accounts, Grok Build's models for Codex subagents",
+    description: "The dialog the Edit button on Grok Build's Codex compatibility row opens, the same as the one for Claude subagents but for its first column, headed Codex model, with Luna, Terra, Sol and Astra. All four are on their default, Same as the starting agent, so Restore defaults is unavailable, its tooltip saying every value is the default.",
+    state: quotaState,
+    steps: [...agentSettings("grok"), openAgentModels("grok.setting.codex_agent_models")],
   },
   {
     id: "settings-accounts-agent-remove",

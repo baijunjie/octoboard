@@ -367,6 +367,7 @@ The terminal socket has no heartbeat of its own.
 | `detect_directory_agent` | `path` | Answered with `agent_detected`: the agent the directory at `path` is set up for (marker rules as for `add_project`), or null for none, several, or one known not to be installed. The reply also includes `directory_exists`: true for an existing directory, false for a missing one, so a client can explain that submitting will create an empty project. A missing directory answers with null without creating anything, so a client can submit it to `add_project`; its existing ancestors must be directories. A `path` that is not absolute or is not a directory is refused with `path_not_absolute` or `path_not_a_directory`, and one that cannot be looked at for another reason (a denied look, say) with `directory_unreadable`; dangling or looping symbolic links are refused rather than treated as new directories |
 | `probe_git_remote` | `remote_url`, `asked_by_person?` | Answered with `agent_detected` for the remote's top-level names, or refused with `git_remote_unreachable`. Does a shallow, blobless, checkout-less `git clone` into a scratch directory and lists its top level, so it proves the remote can be read with the user's credentials. Runs in the same non-interactive environment as a clone; the fetch is bounded by a 60 second deadline and the scratch directory is removed when the probe ends. An empty repository is reachable and answers null. `asked_by_person` is set by a client when a person pressed Try again, not as the user types: a `git` the cached shell snapshot does not find is then looked for once more in a fresh one (see "Git environment") |
 | `list_agent_models` | `agent`, `account?` | Answered with `agent_models`: the models `agent` currently offers, read from the catalogue of the account `account` names (an account id; absent is the default account). An `account` that does not exist or belongs to another agent is refused with `unknown_account`. Nothing else is a refusal: a missing binary, no network, a non-zero exit or output past 8 MiB, output that cannot be read or a command that runs past 15 seconds, or an account whose configuration directory does not exist are an empty list with a reason (see "Agent models" below). Never touches a session or the stored accounts |
+| `list_model_families` | `agent` | Answered with `model_families`: the families of models the account of `agent` offers, by model provider, for its settings of kind `model_family` (see "Agent models" below). It takes no account: only an agent with one account declares such a setting. As for `list_agent_models`, what goes wrong is an empty answer with a reason. Reading can take seconds, so a client asks when it shows the choices, not with the settings |
 | `locate_conversation_to_resume` | `project`, `agent_session_id` | Answered with `conversation_located`: where a conversation is held, for the new-session dialog of `project`'s Resume tab. A session that records the id comes first, whatever its agent: an archived session of `project`, another session of `project` (not archived), or a session outside `project` (another project's, or a console session, in any state). Otherwise the agents' own records are searched in the default account and every stored account of each agent that is available and added, in the directory a launch of that account would use (the default account's from the launch's shell environment, as `open_session` takes it, a fallback environment where the login shell's cannot be read); when several hold it, the one whose record was written to last wins. An `agent_session_id` that is not a UUID is refused with `resume_id_invalid`, a `project` that does not exist with `unknown_project`. Reads the disk only |
 | `start_account_login` | `agent`, `account?` (an account id; absent or null is the agent's default account), `confirm_browser_open?` | Signs the account in with its agent's own CLI, run in the background (no terminal, no window) against the account's config directory; see "Account login" below. Answered with `ack` once the CLI is running; progress and outcome follow as `account_login_updated`. Refused: `unknown_account`, `agent_not_available`, `shell_environment_timeout`, `binary_not_found`, `provider_unsupported` (`operation` `sign_in`: the agent's provider declares no `capabilities.login_flow`), `login_already_running` (this account has a login running), the code the agent's provider declares for a sign-in while another of its accounts is being signed in, for a provider whose sign-in takes one account at a time (`provider.codex.login_busy`: a Codex login runs for any account), `account_being_removed` (a `delete_account` with `trash_directory` is running for the account) |
 | `sign_in_account_mcp_server` | `agent`, `account?` (an account id; absent or null is the agent's default account), `server` (the server's name as `read_account_mcp_inventory` lists it) | Signs the account in to a locally configured MCP server that uses OAuth, through the agent's own login command (for Codex, `codex mcp login`), run in the background under the account's home as the account's other CLI runs are, with the CLI opening the browser itself; offered for a server whose `oauth_sign_in` is true. Answered with `account_mcp_server_auth_ended` once the CLI has ended, which can take up to ten minutes (the run is given up on as `timed_out` then). A second request for the same server of the same account while one runs joins it and gets the same outcome. The daemon does not read the inventory again; the client does once it has the answer. Refused before anything runs: `unknown_account`, `provider_unsupported` (`operation` `mcp_sign_in`: the agent's provider has no such command), `agent_not_available`, `shell_environment_timeout`, `binary_not_found`, `account_being_removed`, `mcp_server_auth_busy` (a sign-out of the same server is running). See "Account MCP inventory" below |
@@ -434,7 +435,7 @@ The terminal socket has no heartbeat of its own.
 | `send_message` | `session`, `segments` | Writes a message into a running session; `segments` are the message in order (`MessageSegment`, see "The composer queue"): its image segments are images placed in its text, any number of them (see "Slash commands and images" below; a path that is not one saved for the session is refused with `unreadable_request`, `field`: `segments`), with which its text may be empty, and its file segments are written as their paths where they stand. Refused while the session's own agent is waiting for the user: the message would be discarded and its trailing Enter would answer whatever dialog is up. A session that reads `waiting_user` only because a screen its agent raised is recognised on its terminal (the `agent_dialog` hold in "Messages held until a session can take them" in `docs/product/message-delivery.md`) takes the message into its queue and is answered with success; it is written once the screen is gone. A session that reads `dormant` holds its messages in the same way. A session whose writes are held because its last turn stopped on its account's usage limit (the `usage_limit` hold) is written this message all the same, ahead of the messages held for it, and is answered as written (see `docs/product/messages-held-after-a-usage-limit.md`). A session that reads `waiting_user` only because a `request_session` call of its own is waiting takes a message as usual — that request is answered in its dialog, not at the terminal (see "Waiting for the answer" in `docs/product/session-requests.md`). The console session's own `instruct_session` tool holds such a message instead of refusing it — the user can be told to answer the prompt first, the console session cannot. Refused too, with `session_trust_pending`, while the session's agent is showing, or may still show, its folder-trust confirmation, since the trailing Enter would answer it: for Grok Build from launch until its first hook, and for Claude Code until both its first hook has arrived and its terminal has bracketed paste on at that hook or after it, either of which may be after another startup screen; for Codex, which runs none until its first prompt, until Octoboard's press of the confirmation, a hook, the person's answer in the terminal being seen to replace the confirmation, or its first terminal title with none shown; and for any session running without hooks (a plain launch, a launch whose plan leaves the hooks out, or one whose hooks were found absent), until its input box is drawn with no confirmation shown; the console session's tool, and every other message Octoboard writes, holds it until then instead. Refused with `field_required` (`field`: `segments`) when the message has no image and nothing but whitespace is left of its text once its control characters and the characters Claude Code treats as invisible are removed (see "Messages held until a session can take them" in `docs/product/message-delivery.md`). Answered once the message is written or queued and, for a Claude Code session at its prompt, once the few-second check that its agent sent it has ended; a message left unsent is not refused, but reported to every client as a `message_not_sent` notice. For a Codex session whose private app server takes messages into Codex's own queue, refused with `message_refused` (`agent`, `detail`: Codex's reason) when Codex refuses the message outright, which is then not sent by any route, and with `message_acceptance_unconfirmed` (`agent`) when Codex may have taken it without confirming it, which is then not sent again |
 | `save_pasted_image` | `session`, `data?`, `upload?` | Saves an image the user pasted into a running session's terminal as a file on the daemon's host, for the session's agent to read by path: the window pastes the path it is answered with, which an agent whose provider declares `capabilities.message_images` takes as an attached image whether or not the daemon runs on the machine the clipboard is on. `data` is the image as a PNG, JPEG, GIF or WebP file (judged by its signature, which gives the file's extension), base64-encoded, of at most 10 MiB decoded; or, in place of `data`, `upload` names an upload of this connection whose parts hold it (see "Uploading a pasted image in parts"), refused with `upload_unavailable` or `upload_parts_mismatch` and saved as `data` would be; exactly one of the two is given. Anything else, or a write that fails, is an `error` with no code the window knows. The file is written under the session's scratch directory (`~/.octoboard/run/<session>/pasted/`), readable by its owner alone and named `paste-<milliseconds>-<n>.<extension>`, with nothing in the name an agent's path detection splits on, and is removed with the scratch directory when the session's process ends; for an interrupted session it is written into the session's composer directory instead (see "The composer queue"). Answered with `pasted_image_saved`; refused with `unknown_session`, `session_not_running` for an archived session or one starting or ending, or `provider_unsupported` (`operation` `message_images`) for a session of a provider without `capabilities.message_images`, whose agent would read the path as text |
 | `send_command` | `session`, `command` | Writes `command`, one line beginning with `/` and its arguments, into a running session for its agent to run as one of its own slash commands, for a provider whose `capabilities.slash_commands` is true (see "Slash commands and images" below). Refused as `send_message` is, with `unreadable_request` (`field`: `command`) for a command that is not one line beginning with `/`, with `command_not_recognised` when the agent's completion offers another command in its place, with `command_not_found` when its list says it has no such command, and with `provider_unsupported` (`slash_commands`) otherwise. Answered with `ack` once written |
-| `list_session_skills` | `session` | Lists the skills the session's agent offers, and for an agent whose custom commands act as skills (Claude Code) those commands, as its launch would find them: from the session's own working directory and account directory, with the compatibility sources its launch settings turn on, and the skills of the extension library's packages its rules give the launch, where its agent takes them natively (as its launch names them; none for an agent given them through the skill index). Answered with `session_skills_listed`. An agent whose `capabilities.skill_mention` is null answers an empty list, which is no error. Read from the disk afresh on every request. Refused with `unknown_session`, with `session_skills_timed_out` when the scan did not finish in time (nothing is then listed), and for an account directory the agent's variable cannot name as the session's launch refuses it (an uncoded error, raised only for a layout whose variable names the parent of the directory, which no agent that declares a `skill_mention` has today). See "Session skills" below |
+| `list_session_skills` | `session` | Lists the skills the session's agent offers, and for an agent whose custom commands act as skills (Claude Code) those commands, as its launch would find them: from the session's own working directory and account directory, with the compatibility sources its launch settings turn on, and the skills of the extension library's packages its rules give the launch, where its agent takes them natively (as its launch names them; none for an agent given them through the skill index; for an agent that is asked at the launch and may leave some out, Codex, those its running launch gave it). Answered with `session_skills_listed`. An agent whose `capabilities.skill_mention` is null answers an empty list, which is no error. Read from the disk afresh on every request. Refused with `unknown_session`, with `session_skills_timed_out` when the scan did not finish in time (nothing is then listed), and for an account directory the agent's variable cannot name as the session's launch refuses it (an uncoded error, raised only for a layout whose variable names the parent of the directory, which no agent that declares a `skill_mention` has today). See "Session skills" below |
 | `create_queued_message` | `session`, `segments`, `command?`, `mode?` | Puts one of the user's messages at the end of the session's composer queue (see "The composer queue"), for any session that is not archived, running or not. `mode` is `now`, `when_idle` or `manual`, and defaults to the session's `send_mode`; `now` hands the message to delivery at once, as `send_queued_message` does. `segments` are the message in order: its images, any number, each a path `save_pasted_image` answered for this session, and its files, paths given to the agent, each where the user placed it; `command: true` marks the message as a slash command, sent as `send_command` sends one, whose text is stored as its one segment, normalised: its control characters and the characters Claude Code treats as invisible removed and surrounding whitespace trimmed. Answered with `queued_message_created`; every client is sent `session_message_queue`. Refused with `unknown_session`, `session_archived`, `field_required` (`field: segments`) for a message with no image and no file whose text is blank once its control and invisible characters are removed, or a command with images or files, `unreadable_request` (`field: command`) for a command that is not one line beginning with `/`, (`field: segments`) for an image that is not one of this session's, a path named more than once or a file another request moved away first, `provider_unsupported` for images to a provider without `message_images` or a command to one without `slash_commands` or to one that cannot clear its input box before a lone command, and `limit_exceeded` (`queued_messages`, `max` 100). A refused request moves no file |
 | `transfer_queued_message` | `session`, `message`, `to` | Moves a queued message to the end of another session's composer queue (see "The composer queue"): a project session's goes only to another session of the same project, and a console session's only to another console session of the same console; `to` is never the session itself or an archived session, running or not. The message becomes a new one in `to`'s queue, with an id of its own, its segments, the mode it had, `waiting`, no `failure` and the time of the transfer, and leaves this session's queue. Answered with `queued_message_created` (`message` the new id); both queues are sent as `session_message_queue`. Refused, with nothing changed, with `unknown_session` (for `session` or `to`), `session_archived` (either), `queued_message_not_found` (also for a message whose segments or command changed while it was copied), `queued_message_sending`, `unreadable_request` (`field: to`) for `to` being `session`, of the other level (project to console or the reverse), or outside its project or console, (`field: segments`) for a file gone meanwhile, and, as `create_queued_message` is for the agent of `to`, `field_required`, `provider_unsupported` and `limit_exceeded` (`queued_messages`, `max` 100) |
 | `update_queued_message` | `session`, `message`, `segments?`, `command?`, `base?` | With `base` (the original `{ segments, command }` from the queued message when editing began), the daemon compares both fields atomically with the update. A mismatch returns `write_conflict` without replacing the message or its files. Omitting `base` keeps the unconditional update. Changes a waiting queued message: a field left out is left alone, `segments` given replace the message's whole; clears its `failure`. A message the change leaves a command has its text stored normalised, as `create_queued_message` stores it. With `base`, answered with `queued_message_updated`. Without it, answered with `ack`. Every client is sent `session_message_queue`. Refused as `create_queued_message` is, and with `queued_message_not_found` and `queued_message_sending` |
@@ -597,6 +598,7 @@ The terminal socket has no heartbeat of its own.
 | `agent_detected` | `id`, `agent`, `directory_exists?` — the reply to `detect_directory_agent` and `probe_git_remote`; `agent` is an agent name or null. `directory_exists` is a boolean included only for `detect_directory_agent` |
 | `conversation_located` | `id`, `location` — the reply to `locate_conversation_to_resume`; `location` is tagged by `kind`: `archived_session` and `live_session` (with `session`, the id of the Octoboard session that records the conversation), `outside_project` (with `session`, the id of the session outside the project that records the conversation), `record` (with `agent` and `account`, an account id or null for the agent's default account) or `not_found` |
 | `agent_models` | `id`, `agent`, `account`, `models`, `default_model?`, `default_model_source?`, `unavailable` — the reply to `list_agent_models`; `agent` and `account` echo the request. `models` is `[{id, name, efforts, version?, available?}]`, `default_model` is the model a session of the account gets when no setting names one (left out when the agent's own default applies), `default_model_source` says where it came from (`configured` or `best_available`, left out with it) and `unavailable` is null or a coded reason (`{code, params, message}`, worded as an `error` is); see "Agent models" below |
+| `model_families` | `id`, `agent`, `providers`, `unavailable` — the reply to `list_model_families`; `agent` echoes the request. `providers` is `[{provider, families}]`, the model providers and the families of each in alphabetical order, none without a family, and `unavailable` is null or a coded reason as in `agent_models` |
 | `dir_listing` | `id`, `path`, `entries`: `[{name, path, is_git_repo}]` — only directories are listed |
 | `project_source` | `id`, `source` — the reply to `get_project_source`; `source` is a `ProjectSourceInfo` (see "Browsing a project") |
 | `project_dir` | `id`, `project`, `worktree`, `path`, `root_id`, `entries`, `complete` — the reply to `list_project_dir`. `project`, `worktree` and `path` echo the request; `root_id` is the identity of the directory the listing was scoped to; `entries` are `BrowseEntry` records in byte order of their names' wire forms; `complete` is false when the listing was cut at a budget or an entry could not be read |
@@ -1047,6 +1049,8 @@ the message.
 | `account_sign_in_unconfirmed` | `agent`, `agent_id`, `account`, `config_dir?` | A session was opened on an account last read as signed out. `account` is the account's name, `agent_id` the agent's wire id, and `config_dir` the account's directory, the default account's as the daemon resolves it (absent when that is not known yet), as in `account_not_signed_in`. Raised only on a session the user opened with `open_session` from a client. Standing; withdrawn when a reading finds the account signed in (a sign-in reading that cannot tell does not) |
 | `shell_environment_unavailable` | `detail`, `cause` | The launch ran on a fallback environment, since the login shell's could not be read; `detail` is the failure as text. `cause` is `earlier_capture` (the last capture of the login shell's environment, however old) or `daemon` (the daemon's own environment); a client words one it does not know as the code alone. Standing; never withdrawn |
 | `session_git_hooks_unavailable` | `cause`, `version?` | A project session could not be given its git hook dispatchers. `cause` is `git_too_old` (`version` is the installed git's), `user_configuration` or `other`; a client words one it does not know as `other`. Standing; never withdrawn |
+| `agent_models_unmatched` | `agent`, `agents` | The launch gave the session agents asking for a model that none of the agent's matches, so they run on the model of the agent that starts them. `agents` lists them, each with the model it asks for in parentheses. Standing; never withdrawn. `agent` names the agent |
+| `items_skipped` | `agent`, `more?` | The launch left out some of what it was to give the session. What, and why, is in the `skipped` of the record's notice (`Session.standing_notices`), which the event does not carry; `message` names each in English. `more`, absent where the list is whole, is how many items were left out beyond those listed. Standing; never withdrawn. `agent` names the agent |
 
 `reason_code` values of `trust_answer_failed`, which a client words in place of `reason` and shows `reason` for
 one it does not know:
@@ -1163,9 +1167,14 @@ SkillMention { prefix: string,                       // what goes before the ski
 ExtensionSupport { skills: ExtensionDelivery,        // skills, a skill package's or a plugin's
                    plugin_mcp_servers: ExtensionDelivery, // the MCP servers a plugin declares, merged into the
                                                      // MCP configuration the launch injects
+                   plugin_agents: ExtensionDelivery, // the agents a plugin holds; absent from an older daemon of
+                                                     // the generation
+                   plugin_commands: ExtensionDelivery, // the commands a plugin holds; absent from an older
+                                                     // daemon of the generation
                    plugins: ExtensionDelivery }      // a plugin as a whole, its hooks, agents and commands included
                                                      // (connectors are given wherever `plugin_mcp_servers` is)
 ExtensionDelivery = "native"                         // the agent takes it by a way in of its own, per launch
+                                                     // (a single launch that cannot may still use the fallback)
                   | "fallback"                       // through Octoboard's fallback: for skills, the skill index in
                                                      // the session's role description
                   | "unsupported"                    // the agent does not take it; its sessions go without
@@ -1190,7 +1199,9 @@ ModelDisplay { family_version: bool,                 // whether an id `<prefix><
                aliases: string[],                    // aliases shown capitalized (`opus` as "Opus")
                retired: string[] }                   // stored spellings that read as no model (a retired alias)
 SettingDescriptor { id, kind: SettingKind, exported: bool, shown_to_agents: bool, compatibility_with: string|null }
-SettingKind       { type: "choice", choices: { value, confirm: bool }[] } | { type: "switch", default: "on"|"off" }
+SettingKind       { type: "choice", choices: { value, confirm: bool }[], default?: string } | { type: "switch", default: "on"|"off" }
+                  | { type: "model_family", choices: { value, confirm: bool }[], default: string }
+                  // one of the fixed `choices`, or `<model provider>/<family>` (see "Agent models")
 GitWorkflowSettings { development: "in_place"|"branch"|"worktree", squash_before_delivery: bool, rebase_before_delivery: bool,
                       delivery: "ask"|"merge"|"merge_and_push"|"pull_request", revert_gate: bool }
                       // both preparation flags apply before delivering finished work by merge, push or pull request,
@@ -1208,7 +1219,8 @@ Session { id, agent, agent_session_id?, console_id, project_id?, host_id,
           prompt_on_launch?: true,    // while a launch that will hand the agent a prompt holds the session; absent otherwise
           screen_inexact?: true,      // while the first paint was rebuilt from a holder's raw tail after a restart; absent otherwise
           holder_link?: "pending",    // while the holder that runs its process cannot be linked to; absent otherwise
-          standing_notices?: [ { code, params, message, at } ],   // the running launch's standing notices, in the
+          standing_notices?: [ { code, params, message, at,
+                                 skipped?: SkippedItem[] } ],     // the running launch's standing notices, in the
                                               // order raised; absent when there are none
           interaction?: PendingInteraction,   // only with status "waiting_user": the prompt the agent shows, as the
                                               // daemon recognised it, to answer with `answer_interaction`
@@ -1648,15 +1660,29 @@ interrupted as every session is. The field is held in the daemon's memory only, 
 `session_upserted` and `snapshot` while it holds.
 
 `Session.standing_notices` lists the standing `session_notice`s of the session's running launch, in the order they were
-raised, each as `{ code, params, message, at }`: `code`, `params` and `message` as the event carried them (see "Coded
-messages"), and `at` the time it was raised, in milliseconds since the epoch. A notice raised again with the same `code`
-and `detail` param replaces the one kept, in its place, with its new `at`; a client that lets the user dismiss a notice
-tells a notice raised again from the one dismissed by `code`, `detail` and `at`. A notice leaves the list when it is
-withdrawn (`session_notice_withdrawn`) and every notice leaves it when the launch's process ends, so a session with no
-process has none and a later launch starts with only its own. The notices a launch has when its process starts are also
-kept with its terminal by the holder that runs it, so a daemon that adopts the launch after a restart or a planned stop
-lists them again, with the same `at`. The field is held in the daemon's memory only, never stored, and carried by every
-`session_upserted` and `snapshot` while it is not empty.
+raised, each as `{ code, params, message, at, skipped? }`: `code`, `params` and `message` as the event carried them (see
+"Coded messages"), and `at` the time it was raised, in milliseconds since the epoch. `skipped`, on `items_skipped` only,
+lists the first 50 items the launch left out (the param `more` says how many there are beyond them), each a
+`SkippedItem` `{ kind, name, reason, detail?, other? }`: `kind` is `skill`, `agent` or `command`; `reason` is
+`name_taken` (the agent has one of that name, built in or from the user's configuration, or the project states one,
+whether or not the agent trusts the project yet), `name_repeated` (another item given to the session has the name),
+`turned_off` (the agent's own configuration turns the name off), `not_accepted` (the agent did not take it),
+`runs_commands` (it holds commands to run as it loads, which the agent does not do), `own_hooks` (it sets hooks of its
+own, which the agent does not run), `outside_project` (it is the project's, and a link or a path leads out of the
+project to it), `name_unusable` (the agent cannot use the name it has), `unreadable` (its file is too large, is no text
+or cannot be read), `not_prepared` (what the agent was to read of it could not be written), `holds_name_taken` (it
+holds another skill, named by `other`, of a name that is in use), `no_room` (the command line the agent is started
+with has no room for it) or `not_confirmed` (the agent had not said that it has it when the session started, so it may
+be missing, at first or for good); `detail` is the agent's or the system's own words on it, in its language, never the
+daemon's. Kinds and reasons may be added within a generation: a client names an item of a kind it does not know by its
+name alone, and says of a reason it does not know only that the item was left out. A notice raised again with the same
+`code` and `detail` param replaces the one kept, in its place, with its new `at`; a client that lets the user dismiss
+a notice tells a notice raised again from the one dismissed by `code`, `detail` and `at`. A notice leaves the list
+when it is withdrawn (`session_notice_withdrawn`) and every notice leaves it when the launch's process ends, so a
+session with no process has none and a later launch starts with only its own. The notices a launch has when its
+process starts are also kept with its terminal by the holder that runs it, so a daemon that adopts the launch after a
+restart or a planned stop lists them again, with the same `at`. The field is held in the daemon's memory only, never
+stored, and carried by every `session_upserted` and `snapshot` while it is not empty.
 
 A launch starts the agent's CLI at one of three tiers, from the most of Octoboard's additions down: `enhanced` (the
 provider's own plan), `reduced` (what the provider knows a release of the CLI takes, started after the CLI exited as it
@@ -1714,18 +1740,19 @@ a list the user emptied stays empty. The list is not part of a configuration exp
 
 **Provider settings.** Each provider declares the settings the user can make for it, served in the snapshot as
 `ProviderInfo.settings` (`SettingDescriptor`: `id`, unique within the provider; `kind`; `exported`; `shown_to_agents`;
-`compatibility_with`). `kind` is `{"type": "choice", "choices": [{"value", "confirm"}]}`, one of the choices in the
-order a client lists them (`confirm` marks one a client asks the user to confirm before saving), or
+`compatibility_with`). `kind` is `{"type": "choice", "choices": [{"value", "confirm"}], "default"?}`, one of the choices
+in the order a client lists them (`confirm` marks one a client asks the user to confirm before saving; `default`, where
+there is one, is in effect until the user chooses, and a client then offers no unset choice), or
 `{"type": "switch", "default": "on" | "off"}`, a boolean with the default it has until the user chooses.
 `exported` says whether a configuration export carries the user's choice; `shown_to_agents` whether the agents'
 `get_settings` returns the value in effect; `compatibility_with` names the provider whose configuration (MCP servers,
 instructions) the provider reads while the switch is on. The daemon stores only the user's explicit choices, set by
-`set_provider_setting` (and by a configuration import for the exported ones), and `Settings.provider_settings` gives
-the value in effect of every setting of every registered provider, `provider_settings[provider][setting]`: a switch is
-its choice, else its default; a choice setting is its choice, else `null`, which leaves the setting to the agent's native launch and resume behavior. A
-stored value the setting no longer takes reads as unset, and one naming a provider or setting this build does not
-declare is kept and ignored. The values are read at every launch, resume and account switch, so a running process keeps
-what it started with.
+`set_provider_setting` (and by a configuration import for the exported ones), and `Settings.provider_settings` gives the
+value in effect of every setting of every registered provider, `provider_settings[provider][setting]`: a switch is its
+choice, else its default; a choice setting is its choice, else its default, else `null`, which leaves the setting to the
+agent's native launch and resume behavior. A stored value the setting no longer takes reads as unset, and one naming a
+provider or setting this build does not declare is kept and ignored. The values are read at every launch, resume and
+account switch, so a running process keeps what it started with.
 
 The declared settings are:
 
@@ -1756,6 +1783,21 @@ The declared settings are:
   shown to agents: whether the provider's sessions load Codex's instructions (AGENTS.md and rules), skills, custom
   prompts and MCP servers, and follow its hooks. For Grok Build the custom prompts are left to the instructions (see
   below).
+- `claude` `agent_model_luna`, `agent_model_terra`, `agent_model_sol` and `agent_model_astra`, each a choice `haiku`,
+  `sonnet`, `opus`, `fable` or `parent`, `haiku`, `sonnet`, `sonnet` and `opus` until chosen, exported, not shown to
+  agents: what an agent of Codex's whose model is of that family runs on when Claude Code is given it. A choice is the
+  alias written as the agent's `model`; `parent` writes none, so the agent runs on the model of the agent that starts it.
+- `grok` `agent_model_haiku`, `agent_model_sonnet`, `agent_model_opus`, `agent_model_fable`, `agent_model_luna`,
+  `agent_model_terra`, `agent_model_sol` and `agent_model_astra`, each a choice `newest`, `fast` or `parent`, `parent` until
+  chosen, exported, not shown to agents: what an agent of Claude Code's (the first four) or of Codex's (the others) whose
+  model is of that kind runs on in Grok Build. `newest` is the highest version of `grok-<version>` the account offers,
+  `fast` that of its faster variants; `parent` leaves the agent on the model of the agent that starts it.
+- `opencode` `agent_model_haiku`, `agent_model_sonnet`, `agent_model_opus` and `agent_model_fable`, each a `model_family`
+  whose fixed choices are `same_family`, the default, and `parent`, exported, not shown to agents: what an agent of Claude
+  Code's whose model is of that tier runs on when OpenCode is given it. A family is the newest model of it at that model
+  provider; `same_family` is Claude's family of the tier at the model provider of the agent that starts it, else that
+  agent's model, of which nothing is said; `parent` is that agent's model. A family the account does not offer when the
+  session starts leaves the agent on its starter's model, with `agent_models_unmatched`.
 - `claude` `simple_shell_commands`, a switch with `compatibility_with` null, off until chosen, exported and shown to
   agents. While on, every launch and resume appends one line to the `--append-system-prompt` role text, after the
   Codex-compatibility instructions when those are present, asking Claude to keep Bash commands simple enough for Claude
@@ -1810,7 +1852,7 @@ name both Claude Code and Codex give is Claude Code's too, since the Codex serve
 project's `.mcp.json` server can reach Grok from there as well as from the copy. With `claude_compatibility` off,
 Octoboard does not try to hide any of Grok's native Claude, Cursor or `.mcp.json` servers from the Codex ones.
 
-A Claude Code launch with `codex_compatibility` on takes three things from Codex's source, each built afresh at every
+A Claude Code launch with `codex_compatibility` on takes four things from Codex's source, each built afresh at every
 launch, resume and account switch:
 
 - Its MCP servers, read from `config.toml` in the Codex home (`CODEX_HOME` of the launch's shell snapshot, else
@@ -1848,7 +1890,22 @@ launch, resume and account switch:
   `commands/<name>.md`, links to (or, where the host makes no file links, copies of) the Markdown files of the Codex
   home's `prompts`. They are invoked as `codex-compat:<skill>` and `/codex-compat:<name>`; Codex's named `$KEY`
   placeholders are not substituted, and the instructions tell the agent to ask for or supply them.
+- Its agent roles, as `agents/<n>.md` of the same plugin, written for the launch and started as `codex-compat:<name>`:
+  those Codex would load, from the `[agents.<name>]` tables and the `agents` directories of the Codex home and of the
+  project's `.codex` directories Codex trusts, one of a name (see "Codex's agents" in
+  `docs/product/compatibility-between-agents.md`). What was left out or runs on its starter's model is in the session's
+  notices `items_skipped` and `agent_models_unmatched`.
 - Its instructions (`src/adapter/codex/compatibility.md`), appended to the `--append-system-prompt` role text.
+
+A Grok Build launch gives agents through the session's own `GROK_HOME`: those Grok reads itself (Claude Code's with
+`claude_compatibility` on, the library plugins' always) by `[subagents.models]` and `[subagents.roles]` entries of its
+`config.toml`, those it cannot start in a plugin `claude-compat`, and Codex's, with `codex_compatibility` on, in a plugin
+`codex-compat`. What was left out or runs on its starter's model is in the same two notices.
+
+An OpenCode launch with `claude_compatibility` on gives Claude Code's agents through Octoboard's plugin, which adds them in
+OpenCode's memory; no file of the user's is written. Before the session's conversation is made the launch waits, up to ten
+seconds, for the plugin to say which it added, and reports the rest in `items_skipped`, with `not_confirmed` for all of
+them where it said nothing in time. A server the user protects with a password of their own is not waited for.
 
 A Grok Build launch with `codex_compatibility` on edits the session's own copy of `config.toml` (never the user's file;
 what it adds is not written back by the shared-config writeback), as a TOML document replaced whole, and appends to
@@ -2425,6 +2482,16 @@ The answer of Codex and Grok Build is cached in the daemon per agent and configu
 share one: a list that was read for ten minutes, a failure for thirty seconds (long enough that reopening a dialog does
 not wait out a timeout again, short enough that a login completed meanwhile is seen at once). Claude Code's answer is
 two small file reads and is made afresh each time, so that `default_model` never lags behind the account's files.
+
+`list_model_families` reads the same accounts' catalogues for a setting of kind `model_family`, whose value is a fixed
+choice or `<model provider>/<family>`, both as the agent's catalogue spells them, and never a version. The daemon takes any
+value of that shape, offered or not, so a choice outlives an account that stops offering it; a client shows such a value
+as chosen and marks it unavailable once it has the list. A client that does not know the kind shows no row for the
+setting. For OpenCode 1 the list is `opencode models --verbose`; for OpenCode 2 it is read from a private server started
+for it on the loopback address, with every MCP server of the user's kept from starting, and stopped after the answer.
+Neither makes a request of a model. Only models that can call tools and are not deprecated count. A reading has 30 seconds,
+and one of a server that did not say it had loaded its plugins is a failure, as its list may lack some. A list read is kept
+for ten minutes and a failure is not kept; requests for one agent that come during a reading get its answer.
 
 When there is no list, `models` is empty and `unavailable` says why; the request still succeeds, so a form that asked
 stays usable. A client shows the reason and falls back to the agent's own default or a free-text field.
@@ -4617,8 +4684,10 @@ listed for each enabled plugin as `<plugin>:<name>`, the extension library's ski
 names it, its skills turned off left out) and, where the session's launch reads Codex as a compatibility source,
 Codex's skills and prompts as `codex-compat:<name>`; a skill with `user-invocable: false` is left out. Codex lists
 a project's skills whether or not Codex trusts the project, and names a skill by the `name` of its `SKILL.md` front
-matter, else by its directory; the extension library's skills reach a Codex session only through its skill index, so
-none is listed for it. The scan runs against the session's own account and working directory and is bounded
+matter, else by its directory; of the skills of the extension library and of the Claude Code configuration it lists
+those the session's running launch gave Codex, by the names Codex took them by, and none while no launch runs or where
+the launch gave them as instructions only. The scan runs against the session's own account and working directory and is
+bounded
 (an entry cap and a deadline): one that runs out of its entries answers what it found, and a directory that does not
 answer within five seconds refuses the request with `session_skills_timed_out`. An account directory the agent's variable
 cannot name is refused as the session's launch refuses it, never answered with the default account's skills.

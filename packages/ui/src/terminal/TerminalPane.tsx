@@ -32,7 +32,7 @@ import { TerminalSurface } from "./TerminalSurface";
 import { TerminalCover } from "./TerminalCover";
 import { dropUploads, useDropProgress } from "./dropUploads";
 import { TerminalNoticeBar, TerminalNoticeSlot } from "./TerminalNoticeBar";
-import { StandingNoticeBanner, useShownStandingNotices, useStandingNoticeText } from "./StandingNoticeBanner";
+import { StandingNoticeBanner, useShownStandingNotices, useStandingNoticeAnnouncement } from "./StandingNoticeBanner";
 import { useAnnouncedOnArrival } from "./useAnnouncedOnArrival";
 import { useAnnouncedOnRise } from "./useAnnouncedOnRise";
 import { useHeldWhileHidden } from "./useHeldWhileHidden";
@@ -514,7 +514,7 @@ export function TerminalPane({
   const noticeSaid = useAnnouncedOnArrival(
     session?.id,
     session ? standingNotices.map((notice) => standingNoticeKey(session.id, notice)) : [],
-    useStandingNoticeText(newestNotice),
+    useStandingNoticeAnnouncement(newestNotice),
     livePending || !exposed,
   );
   const pendingDelayedSaid = useHeldWhileHidden(pendingSaid.delayed, !exposed, { stillDue: notOnCover });

@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { press } from "../components/alerts/detailsTestSupport";
 import { sessionOf, standingNoticeOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
 import { dismissStandingNotice, useDaemonStore } from "../store";
 import { standingNoticeKey } from "../store/standingNotices";
-import { fakeTimers } from "../test/clock";
+import { fakeTimers, runOutTimers } from "../test/clock";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
-import { StandingNoticeBanner, useShownStandingNotices } from "./StandingNoticeBanner";
+import { StandingNoticeBanner, useShownStandingNotices, useStandingNoticeAnnouncement } from "./StandingNoticeBanner";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -40,6 +40,27 @@ const waiting = standingNoticeOf("message_waits_on_input", { agent: "Claude Code
 const saveUnconfirmed = standingNoticeOf("draft_save_unconfirmed", { agent: "Claude Code" }, "A draft save waits.", 10);
 const restoreUnconfirmed = standingNoticeOf("draft_restore_unconfirmed", { agent: "Claude Code" }, "A draft restore waits.", 11);
 const typingHeld = standingNoticeOf("typing_held", { agent: "Claude Code" }, "Typing waits.", 12);
+
+// A session given items its agent left some of out, one with the agent's own words and one of a kind and a reason
+// this window does not know.
+const skipped = standingNoticeOf("items_skipped", { agent: "Codex" }, "Left out.", 13, [
+  { kind: "skill", name: "lint", reason: "name_taken" },
+  { kind: "skill", name: "mute", reason: "not_accepted", detail: "missing field `description`" },
+  { kind: "from_the_future", name: "later", reason: "from_the_future" },
+]);
+
+// Agents that ask for models their agent has none of: which they are is in the list alone.
+const unmatched = standingNoticeOf("agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus), kit:security (sonnet)" }, "No match.", 15);
+
+/** Makes every element measure `scrollHeight` tall in a `clientHeight` box (jsdom has no layout), for the test. */
+function fakeOverflow(scrollHeight: number, clientHeight: number): void {
+  const sizes = { scrollHeight, clientHeight };
+  for (const key of ["scrollHeight", "clientHeight"] as const) {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+    Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => sizes[key] });
+    onTestFinished(() => void (original ? Object.defineProperty(HTMLElement.prototype, key, original) : delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key]));
+  }
+}
 
 /** The text without whitespace and the isolation marks around values, which only space and direct it. */
 const comparable = (text: string): string => text.replace(/[\s\u2066-\u2069]/g, "");
@@ -169,6 +190,118 @@ describe("the banner", () => {
     const { button, entries } = mountBanner([migrating, hooks]);
     press(button("All notices")!);
     expect(entries()).toHaveLength(2);
+  });
+
+  it("lists what was left out of the session under Details, each with its kind, its reason and the agent's own words", () => {
+    const { container, button, entries } = mountBanner([skipped]);
+    const bar = container.querySelector("span[aria-hidden=true]")!.textContent!;
+    expect(bar).toBe("Some items were left out of this session.");
+    press(button("Details")!);
+    const items = [...entries()[0]!.querySelectorAll("li")].map((item) => item.textContent);
+    expect(items).toEqual([
+      `lint, Skill${isolate("Codex")} or the project already has one with this name.`,
+      `mute, Skill${isolate("Codex")} did not accept it.missing field \`description\``,
+      "laterIt was left out of this session.",
+    ]);
+  });
+
+  it("names the block of the agent's own words by the item they are about", () => {
+    fakeOverflow(1000, 100);
+    const { button, entries } = mountBanner([standingNoticeOf("items_skipped", { agent: "Codex" }, "Left out.", 16, [
+      { kind: "skill", name: "one", reason: "not_accepted", detail: "missing field `name`" },
+      { kind: "agent", name: "two", reason: "not_accepted", detail: "missing field `description`" },
+    ])]);
+    press(button("Details")!);
+    runOutTimers();
+    const names = [...entries()[0]!.querySelectorAll("li [role=region]")].map((region) => document.getElementById(region.getAttribute("aria-labelledby")!)?.textContent);
+    expect(names).toEqual(["one, Skill", "two, Agent"]);
+  });
+
+  it("says on the bar that some agents run on their starter's model, and under Details which and why", () => {
+    const { container, button, entries } = mountBanner([unmatched]);
+    expect(container.querySelector("span[aria-hidden=true]")!.textContent).toBe("Some agents run on the model of the agent that starts them.");
+    press(button("Details")!);
+    const text = comparable(entries()[0]!.textContent!);
+    expect(text).toContain(comparable("Codex has no model matching the one these agents ask for: reviewer (opus), kit:security (sonnet)."));
+    expect(text.split(comparable("Some agents run on"))).toHaveLength(2);
+  });
+
+  it.each([[1000, true], [100, false]])("scrolls the list, a stop named like the popover only while it overflows (%i tall)", (scrollHeight, overflows) => {
+    fakeOverflow(scrollHeight, 100);
+    const { button, list } = mountBanner([hooks, signedOut]);
+    press(button("All notices")!);
+    runOutTimers();
+    const region = list()!.querySelector<HTMLElement>("[role=region]");
+    expect(region !== null).toBe(overflows);
+    if (!region) return;
+    expect(region.getAttribute("aria-label")).toBe("Notices about this session");
+    expect(region.tabIndex).toBe(0);
+    expect(region.querySelectorAll("section")).toHaveLength(2);
+  });
+
+  it("words each reason the daemon knows beforehand", () => {
+    const { button, entries } = mountBanner([standingNoticeOf("items_skipped", { agent: "Codex" }, "Left out.", 14, [
+      { kind: "skill", name: "a", reason: "name_repeated" },
+      { kind: "skill", name: "b", reason: "turned_off" },
+      { kind: "skill", name: "c", reason: "runs_commands" },
+      { kind: "skill", name: "d", reason: "own_hooks" },
+      { kind: "agent", name: "e", reason: "outside_project" },
+      { kind: "command", name: "f", reason: "name_taken" },
+      { kind: "command", name: "g", reason: "name_unusable" },
+      { kind: "skill", name: "h", reason: "unreadable" },
+      { kind: "skill", name: "i", reason: "not_prepared", detail: "No space left on device" },
+      { kind: "skill", name: "j", reason: "holds_name_taken", other: "lint" },
+      { kind: "agent", name: "k", reason: "no_room" },
+      { kind: "agent", name: "l", reason: "not_confirmed" },
+    ])]);
+    press(button("Details")!);
+    const items = [...entries()[0]!.querySelectorAll("li")].map((item) => item.textContent);
+    expect(items).toEqual([
+      "a, SkillAnother item given to this session has the same name.",
+      `b, SkillThe configuration of ${isolate("Codex")} turns off this name.`,
+      `c, SkillIt runs commands as it loads, which ${isolate("Codex")} does not do.`,
+      `d, SkillIt sets hooks of its own, which ${isolate("Codex")} does not run.`,
+      "e, AgentIt points outside the project.",
+      `f, Command${isolate("Codex")} or the project already has one with this name.`,
+      `g, Command${isolate("Codex")} cannot use this name.`,
+      "h, SkillIts file is too large, or could not be read as text.",
+      `i, SkillThe files ${isolate("Codex")} needs for it could not be created.No space left on device`,
+      "j, SkillIt contains the skill lint, whose name is already in use.",
+      `k, AgentThe command line that starts ${isolate("Codex")} has no room for it.`,
+      `l, Agent${isolate("Codex")} had not loaded it when the session started, so it may be missing.`,
+    ]);
+  });
+
+  it("says how many items were left out beyond those listed, on screen and spoken", () => {
+    const cut = { ...skipped, params: { ...skipped.params, more: "7" } };
+    const { button, entries } = mountBanner([cut]);
+    press(button("Details")!);
+    expect([...entries()[0]!.querySelectorAll("li")].at(-1)!.textContent).toBe("Others left out: 7");
+    const Said = () => <p id="said">{useStandingNoticeAnnouncement(cut)}</p>;
+    expect(mountHost(<Said />, { daemon: testDaemon() }).querySelector("#said")!.textContent).toMatch(/Others left out: 7$/);
+  });
+
+  it("speaks what was left out after the notice's sentence, and nothing more for a notice that left nothing out", () => {
+    const said = (notice: typeof skipped) => {
+      const Said = () => <p id="said">{useStandingNoticeAnnouncement(notice)}</p>;
+      return mountHost(<Said />, { daemon: testDaemon() }).querySelector("#said")!.textContent!;
+    };
+    expect(said(skipped)).toBe([
+      "Some items were left out of this session.",
+      `${isolate("lint")}: ${isolate("Codex")} or the project already has one with this name.`,
+      `${isolate("mute")}: ${isolate("Codex")} did not accept it.`,
+      `${isolate("later")}: It was left out of this session.`,
+    ].join(" "));
+    expect(said(hooks)).not.toContain("left out");
+    // Speech has no Details, so it takes the whole message: which agents, why, and what they run on.
+    expect(comparable(said(unmatched))).toBe(comparable("Codex has no model matching the one these agents ask for: reviewer (opus), kit:security (sonnet). They run on the model of the agent that starts them."));
+  });
+
+  it("names, both listed and spoken, the item whose name another item that was left out holds", () => {
+    const holding = standingNoticeOf("items_skipped", { agent: "Codex" }, "Left out.", 17, [{ kind: "skill", name: "kit", reason: "holds_name_taken", other: "lint" }]);
+    const Said = () => <p id="said">{useStandingNoticeAnnouncement(holding)}</p>;
+    const said = mountHost(<Said />, { daemon: testDaemon() }).querySelector("#said")!.textContent!;
+    expect(said).toContain(`${isolate("kit")}: It contains the skill ${isolate("lint")}, whose name is already in use.`);
   });
 
   it("describes the dismiss button by the bar's summary, so a screen reader reaching the bar hears it", () => {

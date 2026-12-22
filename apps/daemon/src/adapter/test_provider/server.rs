@@ -79,6 +79,7 @@ impl PrivateServer for TestServer {
                 server: Arc::from(server),
                 stopped: Arc::new(AtomicBool::new(false)),
             }),
+            given: None,
         })
     }
 

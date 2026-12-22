@@ -2,9 +2,10 @@
 
 use super::layout::{AgentLayout, ConfigDirVarNames};
 use super::{
-    AgentId, Capabilities, DeliveryQuirks, DetectionMarkers, InteractionKinds, ModelDisplay,
-    NativeMemory, ProviderCode, ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming,
-    SessionWindowName, SettingChoice, SettingDescriptor, SettingKind, SwitchDefault,
+    agent_model_choice, agent_model_setting, AgentId, Capabilities, DeliveryQuirks,
+    DetectionMarkers, InteractionKinds, ModelDisplay, NativeMemory, ProviderCode,
+    ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming, SessionWindowName, SettingChoice,
+    SettingDescriptor, SettingKind, SwitchDefault, AGENT_MODEL_PARENT,
 };
 
 /// A Grok Build account's directory exists but Grok has never been run against it, so it carries
@@ -22,6 +23,25 @@ pub const SANDBOX_UNSUPPORTED: ProviderCode =
 /// own shutdown. Standing, for the launch. No params.
 pub const LEADER_NOT_OVERRIDDEN: ProviderCode =
     ProviderCode::notice("provider.grok.leader_not_overridden");
+
+/// The settings of what an agent written for Claude Code runs on, one for each tier of Claude's models,
+/// and for one written for Codex, one for each family of Codex's.
+pub(crate) const AGENT_MODEL_HAIKU: &str = "agent_model_haiku";
+pub(crate) const AGENT_MODEL_SONNET: &str = "agent_model_sonnet";
+pub(crate) const AGENT_MODEL_OPUS: &str = "agent_model_opus";
+pub(crate) const AGENT_MODEL_FABLE: &str = "agent_model_fable";
+pub(crate) const AGENT_MODEL_LUNA: &str = "agent_model_luna";
+pub(crate) const AGENT_MODEL_TERRA: &str = "agent_model_terra";
+pub(crate) const AGENT_MODEL_SOL: &str = "agent_model_sol";
+pub(crate) const AGENT_MODEL_ASTRA: &str = "agent_model_astra";
+
+/// The newest of Grok's models, the newest of their faster variants, or the model of the agent that
+/// starts it. Grok's models are versions of one family, no tiers, so neither of the first is a default.
+const AGENT_MODEL_CHOICES: &[SettingChoice] = &[
+    agent_model_choice("newest"),
+    agent_model_choice("fast"),
+    agent_model_choice(AGENT_MODEL_PARENT),
+];
 
 impl AgentId {
     pub const GROK: AgentId = AgentId(DESCRIPTOR.id);
@@ -181,6 +201,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
                         confirm: true,
                     },
                 ],
+                default: None,
             },
             // A process-local permission flag travels with the settings, without changing the account's files.
             exported: true,
@@ -205,6 +226,14 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             shown_to_agents: true,
             compatibility_with: Some("codex"),
         },
+        agent_model_setting(AGENT_MODEL_HAIKU, AGENT_MODEL_CHOICES, "parent"),
+        agent_model_setting(AGENT_MODEL_SONNET, AGENT_MODEL_CHOICES, "parent"),
+        agent_model_setting(AGENT_MODEL_OPUS, AGENT_MODEL_CHOICES, "parent"),
+        agent_model_setting(AGENT_MODEL_FABLE, AGENT_MODEL_CHOICES, "parent"),
+        agent_model_setting(AGENT_MODEL_LUNA, AGENT_MODEL_CHOICES, "parent"),
+        agent_model_setting(AGENT_MODEL_TERRA, AGENT_MODEL_CHOICES, "parent"),
+        agent_model_setting(AGENT_MODEL_SOL, AGENT_MODEL_CHOICES, "parent"),
+        agent_model_setting(AGENT_MODEL_ASTRA, AGENT_MODEL_CHOICES, "parent"),
     ],
     codes: &[
         HOME_NOT_INITIALIZED,

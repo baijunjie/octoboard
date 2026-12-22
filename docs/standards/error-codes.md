@@ -75,6 +75,8 @@ What `packages/ui/src/daemonCodes.test.ts` cannot check:
   sentence is present (`isWordedFailure`).
 - **A code with a step of its own sets `recoveryLine: true`** and has `.summary`, `.recovery` and the combined
   `daemon.<code>` keys.
+- **A code whose plain message holds more than its one line can show, with no step to give, sets `detailsApart: true`**:
+  `.summary` is the line, `.details` the rest, and `daemon.<code>` says both for speech and native notifications.
 - **A word the sentence names that the daemon does not send is a fixed `uiParams` entry**; if it varies with where the
   code is shown (the agent), it is put into the params at every place that words the code (`daemonMessage` and the
   raised `CodedError`). Why: with it missing, `isWordedFailure` takes the error as unworded and no test fails.

@@ -128,26 +128,32 @@ impl LaunchPlugin {
 
 impl LaunchPlugin {
     /// The name the plugin's manifest states: the `name` of the first manifest file present
-    /// ([`Self::manifest_path`]), where it states one.
+    /// ([`manifest_path`]), where it states one.
     fn stated_name(&self) -> Option<String> {
-        stated_name(&self.dir, self.manifest_path()?)
-    }
-
-    /// The path below the plugin's top of the first manifest file present, in the order of
-    /// `crate::providers::plugin_manifests`.
-    fn manifest_path(&self) -> Option<&'static str> {
-        crate::providers::plugin_manifests()
-            .into_iter()
-            .find(|path| self.dir.join(path).is_file())
+        stated_name(&self.dir, manifest_path(&self.dir)?)
     }
 
     /// The plugin's own manifest: the first manifest file present, where it holds a JSON object;
     /// `None` where it does not, or none is present.
     pub fn manifest(&self) -> Option<Map<String, Value>> {
-        match read_json(&self.dir.join(self.manifest_path()?))? {
-            Value::Object(object) => Some(object),
-            _ => None,
-        }
+        plugin_manifest(&self.dir)
+    }
+}
+
+/// The path below the top of the plugin at `dir` of the first manifest file present, in the order of
+/// `crate::providers::plugin_manifests`.
+fn manifest_path(dir: &Path) -> Option<&'static str> {
+    crate::providers::plugin_manifests()
+        .into_iter()
+        .find(|path| dir.join(path).is_file())
+}
+
+/// The manifest of the plugin at `dir`: the first manifest file present, where it holds a JSON
+/// object.
+pub(crate) fn plugin_manifest(dir: &Path) -> Option<Map<String, Value>> {
+    match read_json(&dir.join(manifest_path(dir)?))? {
+        Value::Object(object) => Some(object),
+        _ => None,
     }
 }
 
@@ -162,6 +168,14 @@ pub(crate) fn stated_name(dir: &Path, manifest: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// One plugin whose agents or commands a launch gives, for an agent that takes them one by one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PluginDir {
+    /// The name an agent loading the plugin names it by ([`LaunchPlugin::plugin_name`]).
+    pub name: String,
+    pub dir: PathBuf,
+}
+
 /// What the packages resolved for a launch hold.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LaunchExtensions {
@@ -169,6 +183,12 @@ pub struct LaunchExtensions {
     pub skills: Vec<LaunchSkill>,
     /// Each plugin, for an agent that loads a plugin whole.
     pub plugins: Vec<LaunchPlugin>,
+    /// The plugins whose agents the launch gives by themselves: filled in for a provider that takes
+    /// them so and loads no plugin whole ([`Self::for_provider`]).
+    pub agent_plugins: Vec<PluginDir>,
+    /// The plugins whose commands the launch gives by themselves, as [`Self::agent_plugins`] has it of
+    /// agents.
+    pub command_plugins: Vec<PluginDir>,
     /// The MCP servers the plugins declare, by name, in the common format (see the module's text).
     /// Of two plugins declaring one name, the first's is kept.
     pub mcp_servers: BTreeMap<String, Value>,
@@ -464,7 +484,8 @@ impl LaunchExtensions {
     /// A provider that loads plugins whole is given each plugin with what it holds: the skills
     /// and the MCP servers the plugins hold come with the plugins its agent loads, so they are
     /// taken out of the skills and the servers it is given besides, and nothing is given twice.
-    /// The connectors are given beside whole plugins too, and only a provider that takes no
+    /// A provider that takes a plugin's agents but not whole plugins is told which plugins to read
+    /// them from. The connectors are given beside whole plugins too, and only a provider that takes no
     /// plugin's MCP server takes no connector either: both go through the MCP configuration its
     /// launch injects. Where the provider cannot start a server in a working directory
     /// (`connector_cwd`, its `Capabilities::connector_cwd`), a connector that names one is left
@@ -504,6 +525,20 @@ impl LaunchExtensions {
             }
         }
         if support.plugins != ExtensionDelivery::Native {
+            let dirs: Vec<PluginDir> = self
+                .plugins
+                .iter()
+                .map(|plugin| PluginDir {
+                    name: plugin.plugin_name.clone(),
+                    dir: plugin.dir.clone(),
+                })
+                .collect();
+            if support.plugin_agents == ExtensionDelivery::Native {
+                self.agent_plugins = dirs.clone();
+            }
+            if support.plugin_commands == ExtensionDelivery::Native {
+                self.command_plugins = dirs;
+            }
             self.plugins.clear();
         }
         if !connector_cwd {
@@ -748,7 +783,7 @@ fn servers_file(dir: &Path, relative: &str) -> Map<String, Value> {
 
 /// `relative` (a path a plugin's manifest gives, `./` or not) below `dir`, where it names a file
 /// inside it.
-fn file_inside(dir: &Path, relative: &str) -> Option<PathBuf> {
+pub(crate) fn file_inside(dir: &Path, relative: &str) -> Option<PathBuf> {
     let relative = PathBuf::from(relative.trim_start_matches("./"));
     match (
         crate::hostfs::canonical(dir.join(&relative)),
@@ -944,7 +979,7 @@ fn common_server(raw: &Value, dir: &Path) -> Option<Value> {
 }
 
 /// `text` with every `${<PREFIX>_PLUGIN_ROOT}` replaced by `root`.
-fn with_plugin_root(text: &str, root: &str) -> String {
+pub(crate) fn with_plugin_root(text: &str, root: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find("${") {

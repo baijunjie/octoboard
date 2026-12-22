@@ -26,12 +26,16 @@ that predates standing notices" below for one that does not).
   "Failures shown on the screen" in `docs/product/error-alerts.md`).
 - **Details**, or **All notices** while the session has more than one, opens a popover listing every notice of the
   session, newest first: each with its sentence, then, where it has them, its remedy, the failure it nests and that
-  failure's remedy, and its details (the agent's own output, a path), laid out as a failure's details are elsewhere
-  (see "Names and diagnostic details" in `docs/product/error-alerts.md`), with the link a remedy offers where it has
-  one. A notice whose sentence already carries its step (an account read as logged out says to log in in the
-  conversation view) gets no further remedy line. While the session has a single notice, **Details** is offered only
-  when that notice has a remedy or details; a lone notice with neither has no Details, the banner's line already
-  showing all it says.
+  failure's remedy, and its details (the agent's own output, a path, the agents a notice is about and why), laid out
+  as a failure's details are elsewhere (see "Names and diagnostic details" in `docs/product/error-alerts.md`), with
+  the link a remedy offers where it has one. A notice whose sentence already carries its step (an account read as
+  logged out says to log in in the conversation view) gets no further remedy line. A notice of things left out of the
+  session (`items_skipped`) lists them last: each by its name with a badge of its kind, the reason it was left out,
+  and the agent's or the system's own words on it where there are any; a reason the window does not know reads as left
+  out, and no more. It lists 50 at most and says how many more there are. While the session has a single notice,
+  **Details** is offered only when that notice has a remedy, details or such a list; a lone notice with none has no
+  Details, the banner's line already showing all it says. The list scrolls once it is taller than 24rem or 60% of the
+  window, and is then a stop for the keyboard.
 - **The close button** (named "Dismiss notice") hides the notice the banner shows, in this window only; the next newest
   then shows, and the banner goes with the last. Nothing is sent to the daemon: other windows keep showing it, and it
   shows again in this window after a reload. A notice raised again — by a later launch, or with a new reading — is a
@@ -48,12 +52,12 @@ has one, otherwise the close button; when the banner goes while one of its contr
 conversation view.
 
 **Assistive technology** hears each notice once, as it arrives for the session on screen, through a status
-announcement of its whole message, its remedy and details included. The banner's own line is hidden from it, so
-nothing is said twice; the close button is described by the summary the line shows, so a screen reader that reaches
-the button hears what it dismisses. Notices the session already has
-when it is selected, or when the window connects, are read with the conversation view and not announced apart. An arrival is
-held while the conversation view is out of reach (a maximized panel, or one floating over it at 768 px and below) or while its
-session's process cannot be reached, and said once it is back unless it was said already; one dismissed or withdrawn
+announcement of its whole message, its remedy and details included, and each thing it says was left out with the reason.
+The banner's own line is hidden from it, so nothing is said twice; the close button is described by the summary the line
+shows, so a screen reader that reaches the button hears what it dismisses. Notices the session already has when it is
+selected, or when the window connects, are read with the conversation view and not announced apart. An arrival is held
+while the conversation view is out of reach (a maximized panel, or one floating over it at 768 px and below) or while
+its session's process cannot be reached, and said once it is back unless it was said already; one dismissed or withdrawn
 before it is said is not said. Of several arriving before one is said, only the newest is.
 
 ## How long a notice stands
@@ -75,8 +79,8 @@ before it is said is not said. Of several arriving before one is said, only the 
 
 Each is a `session_notice` marked `standing`, with its `code` and `params`, and the daemon's English `message`. The
 session's record lists those that stand as `standing_notices`, each with its `code`, `params`, `message` and `at`, the
-time it was raised in milliseconds since the epoch; a withdrawal is a `session_notice_withdrawn` naming the code. These
-are Octoboard's own:
+time it was raised in milliseconds since the epoch, and `skipped`, what the launch left out, where it tells of that; a
+withdrawal is a `session_notice_withdrawn` naming the code. These are Octoboard's own:
 
 | Code | Raised when | Withdrawn |
 |---|---|---|
@@ -88,6 +92,8 @@ are Octoboard's own:
 | `account_sign_in_unconfirmed` | The user opened the session on an account last read as logged out; `agent`, `agent_id`, `account`, `config_dir` | when a reading finds the account logged in |
 | `shell_environment_unavailable` | The login shell's environment could not be read, so the launch ran on a fallback; `cause` is `earlier_capture` or `daemon`, `detail` the capture's failure | never |
 | `session_git_hooks_unavailable` | A project session could not be given Octoboard's git hooks; `cause` is `git_too_old` (with the git `version`), `user_configuration` or `other` | never |
+| `items_skipped` | The launch left out some of what it was to give the session, so far skills, agents and commands of the extension library and of the user's Claude Code configuration, and for Claude Code and Grok Build the agents of the user's Codex configuration; `agent`, and what was left out in `skipped`, or for OpenCode may be, where it had not loaded its agents in time (see "Codex's skills", "Codex's agents" and "Codex's commands" in `docs/product/skills-and-plugins.md`). Raised after `agent_models_unmatched`, so the banner shows this one of the two | never |
+| `agent_models_unmatched` | The launch gave the session agents that ask for a model none of this agent's could be matched to, so they run on the model of the agent that starts them, which is what the banner's line says, the agents and the reason being its details; `agent`, and `agents`, each agent with the model it asks for (see "Codex's agents" in `docs/product/skills-and-plugins.md` and "Codex compatibility for Claude Code", "Claude compatibility for Grok Build", "Codex compatibility for Grok Build" and "Claude Code's agents in OpenCode" in `docs/product/compatibility-between-agents.md`) | never |
 | `draft_save_unconfirmed` | The agent did not confirm setting the draft aside with its stash key before a message, or the confirmation window ran out before the stash was seen; `agent`. Once no message of the session waits in its delivery queue any more (written, withdrawn or transferred) while the stash is still unsettled, it is raised again in place with `message: "none"`, telling only of the draft the agent may still hold aside, unless the input box then shows text | when the agent reports a prompt sent after it; also, once no message waits, where the input box shows text |
 | `draft_restore_unconfirmed` | The agent did not confirm putting the draft back after the message, or the confirmation window ran out after the stash was seen; `agent`. Never beside `draft_save_unconfirmed` | when the agent reports a prompt sent after it |
 | `typing_held` | Keys typed while the draft was set aside, which the protection has let go of, have not all been typed in yet: a dialog is up or the terminal is not taking them; `agent` | when they are all typed in, dropped by the user's next key after a partly written message, or a prompt ends the hold |

@@ -410,6 +410,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
 | [OPEN-6 Composer mention picker's note while typing](#open-6-composer-mention-pickers-note-while-typing) | `StatusAnnouncer` mounted with each opening of a list beside a focused text area, then replaced in place; a delayed alert for a failed search | Unconfirmed |
 | [OPEN-7 Composer's waiting note on a rise](#open-7-composers-waiting-note-on-a-rise) | attended rise through `StatusAnnouncer` in the composer's live wrapper, held while it is inert, read-time clear | Unconfirmed |
 | [OPEN-8 Compact queue line coming up over the terminal](#open-8-compact-queue-line-coming-up-over-the-terminal) | attended rise through `StatusAnnouncer` in a live wrapper beside a terminal bar, held with the pane's announcements, read-time clear | Unconfirmed |
+| [OPEN-11 Model mapping dialog and its searchable list](#open-11-model-mapping-dialog-and-its-searchable-list) | attended status in an opening dialog, and an autocomplete list of headed groups in a select | Unconfirmed |
 
 ### NAME-1 Retained picker trigger
 
@@ -2729,6 +2730,28 @@ tree equal to main `505f1c2fc`, with the holder-runtime repair `30eb3e434`) and 
   says.
 - **Reuse scope.** None until confirmed.
 
+### OPEN-11 Model mapping dialog and its searchable list
+
+- **Location and state change.** Settings, Accounts, Agent settings of OpenCode, Edit on the Claude compatibility row: a
+  dialog over the Agent settings dialog. It reads the account's model families, during which its selects are disabled.
+  Opening a select moves focus into the search field on top of its list.
+- **Mechanism.** One `AttendedStatusAnnouncer` with `clearAfterRead` in the dialog
+  (`packages/ui/src/settings/accounts/SettingGroupButton.tsx`, `SettingGroupDialog`) says the loading, the failure or
+  that no families are offered. The mark of a failure stays while Try again is out; when it goes, focus moves to the
+  first select. The list is `OptionSelect`'s with `search` (`packages/ui/src/components/form/OptionSelect.tsx`):
+  react-aria's autocomplete, focus staying in the field with `aria-activedescendant` on the option, options in groups
+  named by their headings, and a `StatusAnnouncer` mounted with each opening for the no-match line.
+- **Matching.** SA-L is the nearest for the dialog's status (the attended wait), but its region is not in a dialog that
+  opens. OPEN-6 is the nearest for the list; here the focused control is a search field in a popover over a dialog.
+- **Steps.** Open the dialog with a slow reading, then with a failed one; press Try again in the mark's popover and let
+  it succeed. Open Haiku's select, move with the arrow keys across a heading, type `opus`, then text that matches nothing.
+- **Expected listening result.** The dialog's title, then about 1.5 s later the status once. After Try again, the mark,
+  then the first select with its name and value. In the list, the field's name, then each option with its group's name as
+  a group is entered; `No matching model families` once.
+- **Native ARIA, capture, environment, date and result.** Unconfirmed. DOM tests cover the status's wait and clearing,
+  the focus moves, the groups' names and the list's name. A packaged macOS VoiceOver listening pass is pending.
+- **Reuse scope.** None until confirmed.
+
 ## Existing `StatusAnnouncer` callers and the case each matches
 
 Compared strictly against the rules above, from the code and the recordings. Paths are relative to `packages/ui/src`.
@@ -2808,6 +2831,7 @@ Hand-built `role="status"` elements, which are not `StatusAnnouncer`:
 
 ## Open items
 
+- The model mapping dialog and its searchable list (OPEN-11) need a listening pass.
 - The composer's mention picker note (OPEN-6) needs a listening pass while the text area keeps focus and echoes typing.
 - The composer's chip beside the caret (OPEN-9) needs a listening pass for an attachment's and a mention's chip,
   reached by Tab into the editor and by arrow keys.

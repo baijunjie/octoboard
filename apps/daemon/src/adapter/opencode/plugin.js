@@ -4,9 +4,14 @@
 // them). It is written into the session's scratch directory at launch beside `octoboard.json`,
 // which holds what differs per session.
 //
-// It only forwards: no network call of its own, nothing awaited on the event path, nothing
-// drawn on the screen, and no error thrown into OpenCode but one. A daemon that cannot be reached
-// is silent.
+// On the event path it only forwards: no network call of its own, nothing awaited, nothing drawn on
+// the screen, and no error thrown into OpenCode but one. A daemon that cannot be reached is silent.
+//
+// As OpenCode 1 starts, it also changes the configuration OpenCode has merged, in memory: the
+// permission rules, and the launch's skill directories, MCP servers and agents (`agents.js` beside
+// this file). As such an agent starts, it asks OpenCode for its catalogue and
+// sets the model the agent runs on. On OpenCode 2 the module that loads this one does those
+// (`plugin-v2.js`).
 //
 // The one error it throws is the cross-project guard's refusal. Where the launch has a guard, it
 // runs the guard's script for every call of a tool that writes a file, before the call runs, and
@@ -30,6 +35,8 @@ import { readFileSync, writeSync } from "node:fs";
 import { request } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
+
+import { chosen, inTime, readAgents, reportAgents, unmatched, v1Models, v1Permission } from "./octoboard-agents.js";
 
 // The payload format, which the interpreter reads tolerantly; raised when a field changes meaning.
 const FORMAT = 1;
@@ -150,9 +157,10 @@ const holdsRules = (rule) => Boolean(rule) && typeof rule === "object" && !Array
 
 // `rules`, for a place after another rule, with no name of digits alone: an object puts such a name
 // before its others wherever it is written, so the rule would be overruled there. An `allow` under
-// one is left out, which leaves the default asking; an `ask` or a `deny` goes under a pattern that
-// takes in a little more, any character for the last digit (`12?` for `123`, `5*` for `5`: a lone
-// `?` would be the `*` most tools ask for).
+// one is left out, so what it allowed falls to the rules that still match: the default's `ask`, or a
+// `deny` or `ask` beside it under the same name. An `ask` or a `deny` goes under a pattern that takes
+// in more: any character for the last digit (`12?` for `123`), or whatever begins with a single one
+// (`5*` for `5`: a lone `?` would be the `*` most tools ask for).
 function withoutNumbers(rules) {
   const written = {};
   for (const [name, rule] of Object.entries(rules)) {
@@ -163,7 +171,7 @@ function withoutNumbers(rules) {
     const kept = holdsRules(rule) ? Object.fromEntries(Object.entries(rule).filter(([, action]) => action !== "allow")) : rule;
     if (kept === "allow" || (holdsRules(kept) && !Object.keys(kept).length)) continue;
     let wider = name.length > 1 ? `${name.slice(0, -1)}?` : `${name}*`;
-    // One more star makes it another name than one of the user's, for the same tools and more.
+    // One more star makes it another name than one of the user's, and `12?*` takes in longer names too.
     while (Object.hasOwn(rules, wider)) wider += "*";
     if (!Object.hasOwn(written, wider)) {
       written[wider] = kept;
@@ -283,6 +291,30 @@ function writeRules(config, data) {
     for (const [holder, before] of assigned.reverse()) holder.permission = before;
     throw error;
   }
+}
+
+// The agents OpenCode 1 has without configuration, which its `config` hook does not show.
+const BUILT_IN_AGENTS = ["build", "plan", "general", "explore", "title", "summary", "compaction"];
+
+// Adds the launch's agents to the configuration OpenCode has merged, in memory only, and returns
+// those added by name: one whose name the user's configuration or OpenCode itself has is left out.
+// Called after `writeRules`, so that an agent limited to some tools takes over the approval mode's
+// default for them.
+function addAgents(config, given) {
+  const own = config.agent && typeof config.agent === "object" ? config.agent : {};
+  const taken = new Set([...BUILT_IN_AGENTS, ...Object.keys(own), ...Object.keys(config.mode ?? {})]);
+  const added = given.agents.filter((agent) => !taken.has(agent.name));
+  const agents = { ...own };
+  for (const agent of added) {
+    agents[agent.name] = {
+      description: agent.description,
+      mode: "subagent",
+      prompt: agent.prompt,
+      permission: v1Permission(agent, config.permission),
+    };
+  }
+  config.agent = agents;
+  return new Map(added.map((agent) => [agent.name, agent]));
 }
 
 // Runs `script` with `body` on its standard input and resolves to what it printed, or to `null`
@@ -732,8 +764,43 @@ const setUp = async (context, v2) => {
     if (reason) throw new Error(reason);
   };
 
+  // The second generation's plugin gives the agents itself.
+  const given = v2 === true ? null : readAgents();
+  let agents = new Map();
+  const catalogue = async () => {
+    const answer = await inTime(context.client.provider.list());
+    const listed = answer?.data ?? answer;
+    return listed ? v1Models(listed) : undefined;
+  };
+  const giveAgents = (config) => {
+    agents = addAgents(config, given);
+    const taken = given.agents.filter((agent) => !agents.has(agent.name)).map((agent) => agent.name);
+    if (![...agents.values()].some((agent) => agent.model?.family)) {
+      reportAgents(given, { taken, unmatched: [], done: true });
+      return;
+    }
+    reportAgents(given, { taken });
+    // OpenCode answers no request until it has taken the configuration, so this is not awaited. A
+    // catalogue that could not be read says nothing of which families it has.
+    void catalogue().catch(() => {}).then((models) => {
+      reportAgents(given, { taken, unmatched: models && unmatched([...agents.values()], models), done: true });
+    }).catch(() => {});
+  };
+
   return {
     "tool.execute.before": checkEdit,
+    // The first message of an agent just started, on its starter's model until this changes it.
+    "chat.message": async (input, output) => {
+      try {
+        const agent = agents.get(input.agent);
+        const model = output.message.model;
+        if (!agent || !model || (!agent.model && !agent.effort)) return;
+        const models = await catalogue();
+        const starter = { provider: model.providerID, id: model.modelID, variant: model.variant ?? input.variant };
+        const choice = models && chosen(agent, starter, models);
+        if (choice) output.message.model = { providerID: choice.provider, modelID: choice.id, variant: choice.variant };
+      } catch {}
+    },
     event: async ({ event }) => {
       try {
         observe(event);
@@ -758,6 +825,9 @@ const setUp = async (context, v2) => {
       } catch {}
       try {
         assignServers(config, data);
+      } catch {}
+      try {
+        if (given) giveAgents(config);
       } catch {}
     },
     "shell.env": async (_input, output) => {

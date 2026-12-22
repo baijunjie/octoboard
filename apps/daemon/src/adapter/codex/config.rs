@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::adapter::files::{
-    is_agent_config_dir, project_dirs, read_bounded_text, read_regular_text, SMALL_FILE_LIMIT,
+    is_agent_config_dir, project_dirs, project_root, read_bounded_text, read_regular_text,
+    SMALL_FILE_LIMIT,
 };
 use crate::providers::codex;
 use crate::records::line_file::JSON_FILE_LIMIT;
@@ -44,6 +45,7 @@ pub(super) fn upgrade_table(cache: &str) -> Option<String> {
 
 /// What the user's `config.toml` in the Codex home in effect came to, for each reader to take its
 /// own safe side of.
+#[derive(Clone)]
 pub(super) enum ConfigFile {
     Absent,
     /// It exists but cannot be read within its size bound, or parsed.
@@ -78,10 +80,10 @@ pub(super) fn server_names(config: &toml::Table) -> BTreeSet<String> {
 
 /// The project's `.codex/config.toml` files that exist, parsed, from the repository root down to
 /// the working directory (the nearest last), those of the directories `include` accepts; a
-/// directory it refuses is not touched. `None` when a file it reads exists and cannot be read
-/// or parsed. `project` is the canonical working directory; a `.codex` that is `codex_home`, as in a
-/// home directory opened as the project, holds the user's own `config.toml` rather than the
-/// project's.
+/// directory it refuses is not touched. `None` when a file it reads exists and cannot be read or
+/// parsed, or a link leads out of the repository to it. `project` is the canonical working directory;
+/// a `.codex` that is `codex_home`, as in a home directory opened as the project, holds the user's own
+/// `config.toml` rather than the project's.
 pub(super) fn project_configs(
     project: &Path,
     codex_home: &Path,
@@ -96,7 +98,7 @@ pub(super) fn project_configs(
         let read = if is_agent_config_dir(&dir.join(".codex"), codex_home) {
             read_regular_text(&path, SMALL_FILE_LIMIT)
         } else {
-            read_bounded_text(&path, project, SMALL_FILE_LIMIT)
+            read_bounded_text(&path, project_root(project), SMALL_FILE_LIMIT)
         };
         let text = match read {
             Ok(text) => text,

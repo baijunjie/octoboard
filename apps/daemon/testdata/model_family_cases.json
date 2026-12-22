@@ -1,0 +1,29 @@
+{
+  "description": "Which texts name a family of a model provider (`<model provider>/<family>`), as a setting of the kind `model_family` holds one, and the two they name. A rule implemented in the daemon (`model_family_of`, providers/mod.rs) and in the UI (`modelFamilyOf`, packages/ui/src/agents/providers.ts); each side runs this table.",
+  "cases": [
+    {"value": "acme/tall", "family": {"provider": "acme", "family": "tall"}},
+    {"value": "router/acme/tall", "family": {"provider": "router", "family": "acme/tall"}},
+    {"value": "parent", "family": null},
+    {"value": "", "family": null},
+    {"value": "tall", "family": null},
+    {"value": "/", "family": null},
+    {"value": "/tall", "family": null},
+    {"value": "acme/", "family": null},
+    {"value": "/acme/tall", "family": null},
+    {"value": "acme//tall", "family": {"provider": "acme", "family": "/tall"}},
+    {"value": "acme/ta ll", "family": null},
+    {"value": "acme/ta\nll", "family": null},
+    {"value": "ac\tme/tall", "family": null},
+    {"value": "acme/tall\u0085", "family": null},
+    {"value": "acme/ta\u0007ll", "family": null},
+    {"value": "acme/tall\u007f", "family": null},
+    {"value": "acme/ta\u00a0ll", "family": null},
+    {"value": "acme/ta\u3000ll", "family": null},
+    {"value": "acme/ta\ufeffll", "family": {"provider": "acme", "family": "ta\ufeffll"}},
+    {"value": "acme/\u9ad8\u3044", "family": {"provider": "acme", "family": "\u9ad8\u3044"}},
+    {"value": "acme/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "family": {"provider": "acme", "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
+    {"value": "acme/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "family": null},
+    {"value": "acme/\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8", "family": {"provider": "acme", "family": "\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8"}},
+    {"value": "acme/\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8\u9ad8", "family": null}
+  ]
+}

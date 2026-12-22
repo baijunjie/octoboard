@@ -1,114 +1,64 @@
 //! The skills and custom commands a Claude Code session offers, for the picker a client shows when
 //! the user types `/` (`AgentProvider::skills`). Built-in commands are not listed. Found as the
 //! launch finds them, in the order that decides a name clash (the first of a name wins), which is
-//! the user level before the project level, as Claude Code decides it:
+//! the user level before the project level, and a skill before a command, but in a plugin, as Claude
+//! Code decides it:
 //!
-//! - the user-level configuration directory's `skills/<name>/SKILL.md` and `commands/**/*.md`;
-//! - the same under `.claude/` of the working directory and each directory above it up to the
-//!   repository root, nearest first; outside a repository, each directory above it up to, but
-//!   not including, the home directory;
-//! - the enabled plugins' `skills` and `commands`, as `<plugin>:<name>`: a plugin is enabled by the
-//!   first of the working directory's `settings.local.json`, the repository root's
-//!   `settings.local.json`, the working directory's `settings.json` and the user's `settings.json`
-//!   that names it, `true` enabling, and its directory is the `installPath` of its entry in
-//!   `plugins/installed_plugins.json`;
+//! - `skills/<name>/SKILL.md` and `commands/**/*.md` of the user's configuration and of the
+//!   project's, and those of the enabled plugins, as `<plugin>:<name>` ([`Places`]);
 //! - the extension library's skills, which the launch passes as the plugin `octoboard-skills`, and
 //!   its plugins, under the name each plugin's manifest gives it, less their skills turned off
 //!   (`SkillScope::extensions`, `crate::adapter::extension_dirs`);
 //! - when the launch reads Codex as a compatibility source, the skills and prompts it passes as the
 //!   plugin `codex-compat`.
 //!
-//! That the climb stops at a home directory spelt through a link, found by what the directory is
-//! on disk, is Octoboard's reading of that rule, not measured.
-//!
 //! A skill is named by its directory (its front matter `name` does not change the name it is
-//! invoked by), and one with `user-invocable: false` is left out. A command is named by its file's
-//! path below `commands` without `.md`, each subdirectory joined with `:`; a plugin's command or
-//! skill is named `<plugin>:<name>` the same way.
+//! invoked by), and one with `user-invocable: false` is left out. The commands are those that
+//! [`super::compatibility_commands`] finds, a plugin's and the project's among them, by the names it
+//! gives them.
 //!
 //! Measured on Claude Code 2.1.335 with its init message's `slash_commands`, in isolated
 //! configuration directories: a command in `commands/frontend/component.md` is `frontend:component`; a
 //! plugin's `commands/dir/c.md` is `<plugin>:dir:c`; a user skill and a user command each beat a
-//! project one of their name; project skills and commands are gathered from the working directory up
-//! to the repository root and not above it, and outside a repository up to the home directory
-//! (not including it); the project's `settings.json` is read in the working directory only (not
-//! the repository root's), its `settings.local.json` in the working directory and at the
-//! repository root; a project setting beats the user's either way round; a plugin of
-//! `installed_plugins.json` is loaded from its `installPath` whatever the `projectPath` of its entry
-//! says, so that field does not gate it here either (an entry for this project is taken before a
-//! user-level one).
+//! project one of their name.
 //!
 //! A walk is bounded by a number of entries and a time ([`Budget`]); one that runs out answers
-//! what it found. A directory that is a link is not walked into below `commands`.
+//! what it found. A directory of the project's that leads out of it is not walked into below
+//! `commands`, where Claude Code would enter it.
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::Path;
 
-use serde_json::Value;
-
+use super::compatibility_commands;
 use super::compatibility_consumer::PLUGIN_DIR;
+use super::places::{walk_budget, Place, Places};
 use crate::adapter::extension_dirs::{name_with_manifest, SKILLS_PLUGIN_NAME};
-use crate::adapter::files::{is_agent_config_dir, read_text_of_owner, SMALL_FILE_LIMIT};
-use crate::adapter::skills::{children, read_front_matter, Budget, Listing, SKILL_FILE};
-use crate::adapter::{snapshot_home, SkillScope};
-use crate::hostfs::identity::{DirectoryIdentities, Resolved};
+use crate::adapter::skills::{read_front_matter, Budget, Listing, SKILL_FILE};
+use crate::adapter::{ConfigLevel, FoundCommand, SkillScope};
+use crate::extensions::launch::PluginDir;
 use crate::protocol::{AgentId, SessionSkill};
-use crate::providers::claude::CLAUDE_SETTINGS_FILE;
-
-/// How deep below `commands` a command may lie.
-const COMMAND_DEPTH: usize = 8;
-
-/// What bounds the walk of one listing.
-const WALK_ENTRIES: usize = 20_000;
-#[cfg_attr(test, allow(dead_code))]
-const WALK_TIME: Duration = Duration::from_secs(3);
-
-#[cfg(test)]
-thread_local! {
-    /// The entries a test lets one walk visit, in place of [`WALK_ENTRIES`].
-    static WALK_ENTRIES_OVERRIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-}
-
-/// The budget of one listing's walk.
-fn walk_budget() -> Budget {
-    #[cfg(test)]
-    {
-        // A test's walk never runs out of time on a slow machine; it runs out of entries.
-        let entries = WALK_ENTRIES_OVERRIDE
-            .with(std::cell::Cell::get)
-            .unwrap_or(WALK_ENTRIES);
-        Budget::new(entries, crate::test_support::PATIENCE)
-    }
-    #[cfg(not(test))]
-    Budget::new(WALK_ENTRIES, WALK_TIME)
-}
 
 /// The session's skills and commands, each name once, sorted.
 pub(super) fn list(scope: &SkillScope<'_>) -> Vec<SessionSkill> {
     let config_dir = crate::adapter::account_dir(AgentId::CLAUDE, None, scope.shell_env);
     let project = scope.project.as_path();
-    let (dirs, root) = project_dirs(project, &snapshot_home(scope.shell_env));
-    let mut here = DirectoryIdentities::default();
-    for dir in &dirs {
-        here.insert(dir);
-    }
+    let places = Places::read(&config_dir, scope.shell_env, project);
     let mut walk = Walk {
         listing: Listing::default(),
         budget: walk_budget(),
     };
 
-    walk.root(&config_dir, "", None);
-    for dir in &dirs {
-        // A home directory opened as the project holds Claude Code's own directory, the agent's.
-        let claude = dir.join(".claude");
-        let owner = (!is_agent_config_dir(&claude, &config_dir)).then_some(project);
-        walk.root(&claude, "", owner);
+    // The user's and the project's skills win over commands, and a plugin's commands over its skills.
+    for place in &places.places {
+        if !matches!(place.level, ConfigLevel::Plugin(_)) {
+            walk.skills(place, "");
+        }
     }
-    for (plugin, root) in
-        enabled_plugins(&config_dir, project, &dirs, root, &here, &mut walk.budget)
-    {
-        walk.root(&root, &format!("{plugin}:"), None);
+    let commands = compatibility_commands::callable(&places, &mut walk.budget, scope.cwd);
+    walk.commands(commands);
+    for place in &places.places {
+        if let ConfigLevel::Plugin(plugin) = &place.level {
+            walk.skills(place, &format!("{plugin}:"));
+        }
     }
     library(&mut walk, scope);
     if let Some(source) = scope.compatibility_source(AgentId::CODEX) {
@@ -153,7 +103,14 @@ fn library(walk: &mut Walk, scope: &SkillScope<'_>) {
     }
     let manifest = crate::providers::claude::PLUGIN_FORMAT.manifest;
     for plugin in &scope.extensions.plugins {
-        let prefix = format!("{}:", name_with_manifest(plugin, manifest));
+        let named = PluginDir {
+            name: name_with_manifest(plugin, manifest),
+            dir: plugin.dir.clone(),
+        };
+        let commands =
+            compatibility_commands::of_plugin_within(&named, &mut walk.budget, scope.cwd);
+        walk.commands(commands);
+        let prefix = format!("{}:", named.name);
         for skill in crate::extensions::launch::plugin_skills(&plugin.dir) {
             if !walk.budget.visit() {
                 return;
@@ -162,26 +119,7 @@ fn library(walk: &mut Walk, scope: &SkillScope<'_>) {
                 walk.skill(&skill.dir, &prefix, None);
             }
         }
-        walk.commands(&plugin.dir.join("commands"), &prefix, "", 0, None);
     }
-}
-
-/// The directories whose `.claude` the session loads skills and commands from, nearest first, and
-/// the repository root among them when there is one: the working directory up to the repository
-/// root (the nearest directory holding `.git`), else up to, not including, `home`.
-fn project_dirs<'a>(project: &'a Path, home: &Path) -> (Vec<&'a Path>, Option<&'a Path>) {
-    let mut dirs = Vec::new();
-    let homes = DirectoryIdentities::from_paths([&*home.to_string_lossy()]);
-    for dir in project.ancestors() {
-        if homes.contains_resolved(&Resolved::of(dir)) {
-            break;
-        }
-        dirs.push(dir);
-        if dir.join(".git").exists() {
-            return (dirs, Some(dir));
-        }
-    }
-    (dirs, None)
 }
 
 /// One walk's findings and what bounds it.
@@ -191,17 +129,14 @@ struct Walk {
 }
 
 impl Walk {
-    /// The skills and commands under `root`, a user configuration directory, a project's `.claude`
-    /// or a plugin's directory, named after `prefix`; `owner` is the canonical project for files
-    /// the project keeps, `None` for the agent's own.
-    fn root(&mut self, root: &Path, prefix: &str, owner: Option<&Path>) {
-        for (_, dir) in children(&root.join("skills")) {
+    /// The skills of `place`, named after `prefix`.
+    fn skills(&mut self, place: &Place, prefix: &str) {
+        for dir in place.skill_dirs() {
             if !self.budget.visit() {
                 return;
             }
-            self.skill(&dir, prefix, owner);
+            self.skill(&dir, prefix, place.owner.as_deref());
         }
-        self.commands(&root.join("commands"), prefix, "", 0, owner);
     }
 
     /// The skill in `dir` if it holds a `SKILL.md` and is user-invocable, named after `dir`.
@@ -224,32 +159,10 @@ impl Walk {
         }
     }
 
-    /// The commands in `dir`, a directory below `commands` reached through `nested` (the names of
-    /// the directories between, each followed by `:`). A subdirectory that is a link is not
-    /// entered.
-    fn commands(
-        &mut self,
-        dir: &Path,
-        prefix: &str,
-        nested: &str,
-        depth: usize,
-        owner: Option<&Path>,
-    ) {
-        for (name, path) in children(dir) {
-            if !self.budget.visit() {
-                return;
-            }
-            let real_dir = std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir());
-            if real_dir {
-                if depth < COMMAND_DEPTH {
-                    let nested = format!("{nested}{name}:");
-                    self.commands(&path, prefix, &nested, depth + 1, owner);
-                }
-            } else if path.metadata().is_ok_and(|meta| meta.is_file()) {
-                if let Some(stem) = name.strip_suffix(".md").filter(|stem| !stem.is_empty()) {
-                    self.command(&path, &format!("{prefix}{nested}{stem}"), owner);
-                }
-            }
+    /// The commands `found`, each under the name the user calls it by.
+    fn commands(&mut self, found: Vec<FoundCommand>) {
+        for command in found {
+            self.listing.add(command.name, command.description);
         }
     }
 
@@ -259,103 +172,14 @@ impl Walk {
     }
 }
 
-/// A JSON file read as the adapter reads settings, by its owner; `None` while it is absent or
-/// unreadable.
-fn read_json(path: &Path, owner: Option<&Path>) -> Option<Value> {
-    serde_json::from_str(&read_text_of_owner(path, owner, SMALL_FILE_LIMIT).ok()?).ok()
-}
-
-/// The enabled plugins as `(name, install directory)`, by key (see the module's text). The
-/// project's settings files are the project's (`project` is the owner of a file read), the user's
-/// are the agent's.
-fn enabled_plugins(
-    config_dir: &Path,
-    project: &Path,
-    dirs: &[&Path],
-    root: Option<&Path>,
-    here: &DirectoryIdentities,
-    budget: &mut Budget,
-) -> Vec<(String, PathBuf)> {
-    let claude_of = |dir: &Path| dir.join(".claude");
-    // Whose file it is: a project's, unless the directory is the agent's own configuration one.
-    let owner_of = |claude: &Path| (!is_agent_config_dir(claude, config_dir)).then_some(project);
-    let mut sources = Vec::new();
-    if let Some(cwd) = dirs.first() {
-        sources.push((claude_of(cwd).join("settings.local.json"), claude_of(cwd)));
-    }
-    if let Some(root) = root.filter(|root| dirs.first() != Some(root)) {
-        sources.push((claude_of(root).join("settings.local.json"), claude_of(root)));
-    }
-    if let Some(cwd) = dirs.first() {
-        sources.push((claude_of(cwd).join(CLAUDE_SETTINGS_FILE), claude_of(cwd)));
-    }
-    // The first file naming a plugin decides it.
-    let mut decided: BTreeMap<String, bool> = BTreeMap::new();
-    let user = (config_dir.join(CLAUDE_SETTINGS_FILE), None);
-    let files = sources
-        .into_iter()
-        .map(|(file, claude)| (file, owner_of(&claude)))
-        .chain([user]);
-    for (file, owner) in files {
-        if !budget.visit() {
-            break;
-        }
-        let Some(Value::Object(plugins)) = read_json(&file, owner)
-            .as_ref()
-            .and_then(|settings| settings.get("enabledPlugins").cloned())
-        else {
-            continue;
-        };
-        for (key, value) in plugins {
-            decided.entry(key).or_insert(value == Value::Bool(true));
-        }
-    }
-    let Some(installed) = read_json(&config_dir.join("plugins/installed_plugins.json"), None)
-    else {
-        return Vec::new();
-    };
-    decided
-        .into_iter()
-        .filter(|(_, enabled)| *enabled)
-        .filter_map(|(key, _)| {
-            let entries = installed.get("plugins")?.get(&key)?;
-            let path = install_path(entries, here)?;
-            let name = key.split('@').next().filter(|name| !name.is_empty())?;
-            Some((name.to_string(), path))
-        })
-        .collect()
-}
-
-/// The `installPath` of the entry of a plugin to load: one made for this project (its `projectPath`
-/// is one of the directories in `here`, told apart by what they are on disk), else a user-level one, else the first. Claude Code gates none of them on the
-/// entry's `projectPath` (see the module's text).
-fn install_path(entries: &Value, here: &DirectoryIdentities) -> Option<PathBuf> {
-    // A version 1 file holds the entry itself.
-    let entries: Vec<&Value> = match entries {
-        Value::Array(list) => list.iter().collect(),
-        entry => vec![entry],
-    };
-    let for_here = |entry: &&Value| {
-        entry
-            .get("projectPath")
-            .and_then(Value::as_str)
-            .is_some_and(|path| here.contains_resolved(&Resolved::of(path)))
-    };
-    let at_user_level = |entry: &&Value| entry.get("projectPath").is_none();
-    let path = |entry: &Value| entry.get("installPath")?.as_str().map(PathBuf::from);
-    entries
-        .iter()
-        .copied()
-        .find(for_here)
-        .or_else(|| entries.iter().copied().find(at_user_level))
-        .or_else(|| entries.first().copied())
-        .and_then(path)
-}
-
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
+    use std::path::PathBuf;
 
+    use serde_json::Value;
+
+    use super::super::places::WALK_ENTRIES_OVERRIDE;
     use super::*;
     use crate::adapter::files::canonical_project;
     use crate::adapter::{CompatibilitySource, SkillDir};
@@ -441,7 +265,8 @@ mod tests {
                 ("dirname", None),
                 ("frontend:component", Some("Makes one")),
                 ("review", Some("Reviews")),
-                ("top", None),
+                // As Claude Code describes one that states nothing: by its first line.
+                ("top", Some("body")),
             ]
         );
     }
@@ -498,7 +323,7 @@ mod tests {
             [
                 ("octoboard-skills:lint", Some("Lints")),
                 ("tool-kit:review", None),
-                ("tool-kit:run", None),
+                ("tool-kit:run", Some("run")),
             ]
         );
     }
@@ -980,18 +805,54 @@ mod tests {
         assert_eq!(listed(&w, &[]), ["here", "p:mine"]);
     }
 
-    /// A linked directory below `commands` is not entered; a linked file is still read.
+    /// A linked directory below the user's `commands` is entered, as Claude Code 2.1.354 does; one of
+    /// the project's that leads out of it is not, nor listed, where a file that does is, unread.
     #[cfg(unix)]
     #[test]
-    fn a_linked_command_directory_is_not_walked_into() {
+    fn a_linked_command_directory_is_walked_into_unless_it_leads_out_of_the_project() {
+        use std::os::unix::fs::symlink;
         let w = world();
-        write(&w.config.join("commands/real/inside.md"), "x");
         let outside = w.config.parent().unwrap().join("outside");
-        write(&outside.join("secret.md"), "x");
-        std::os::unix::fs::symlink(&outside, w.config.join("commands/linked")).unwrap();
-        std::os::unix::fs::symlink(outside.join("secret.md"), w.config.join("commands/file.md"))
-            .unwrap();
-        assert_eq!(listed(&w, &[]), ["file", "real:inside"]);
+        write(&outside.join("theirs.md"), "x");
+        write(&w.config.join("commands/real/inside.md"), "x");
+        symlink(&outside, w.config.join("commands/linked")).unwrap();
+        let project = w.repo.join(".claude/commands");
+        std::fs::create_dir_all(&project).unwrap();
+        symlink(&outside, project.join("out")).unwrap();
+        symlink(outside.join("theirs.md"), project.join("file.md")).unwrap();
+        assert_eq!(listed(&w, &[]), ["file", "linked:theirs", "real:inside"]);
+    }
+
+    /// A directory with a `SKILL.md` below `commands` is one command of its name, its other files none.
+    #[test]
+    fn a_command_directory_with_a_skill_file_is_one_command() {
+        let w = world();
+        write_description(&w.config.join("commands/kit/SKILL.md"), "one");
+        write(&w.config.join("commands/kit/more.md"), "part of it");
+        assert_eq!(listed(&w, &[]), ["kit"]);
+    }
+
+    /// A skill wins over a command wherever either lies, but in a plugin holding both.
+    #[test]
+    fn a_projects_skill_beats_the_users_command_and_a_plugins_command_its_skill() {
+        let w = world();
+        write_description(&w.config.join("commands/x.md"), "command");
+        write_description(&w.repo.join(".claude/skills/x/SKILL.md"), "skill");
+        let plugin = w.config.parent().unwrap().join("kit");
+        write_description(&plugin.join("commands/y.md"), "command");
+        write_description(&plugin.join("skills/y/SKILL.md"), "skill");
+        install(&w, &[("kit@m", &plugin)]);
+        write(
+            &w.config.join("settings.json"),
+            r#"{"enabledPlugins": {"kit@m": true}}"#,
+        );
+        assert_eq!(
+            described(&w, &[]),
+            BTreeMap::from([
+                ("kit:y".to_string(), Some("command".to_string())),
+                ("x".to_string(), Some("skill".to_string())),
+            ])
+        );
     }
 
     /// Runs `work` with one walk allowed `entries` visits.

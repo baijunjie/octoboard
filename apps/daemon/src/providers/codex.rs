@@ -4,9 +4,10 @@ use std::time::Duration;
 
 use super::layout::{AgentLayout, ConfigDirVarNames};
 use super::{
-    AgentId, Capabilities, DeliveryQuirks, DetectionMarkers, InteractionKinds, ModelDisplay,
-    NativeMemory, ProviderCode, ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming,
-    SessionWindowName, SettingChoice, SettingDescriptor, SettingKind, SwitchDefault,
+    agent_model_choice, agent_model_setting, AgentId, Capabilities, DeliveryQuirks,
+    DetectionMarkers, InteractionKinds, ModelDisplay, NativeMemory, ProviderCode,
+    ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming, SessionWindowName, SettingChoice,
+    SettingDescriptor, SettingKind, SwitchDefault, AGENT_MODEL_PARENT,
 };
 use crate::platform::term::{Input, QuitKeys};
 
@@ -109,6 +110,23 @@ pub(crate) const CODEX_CONFIG_FILE: &str = "config.toml";
 /// Codex's cached model catalogue.
 pub(crate) const CODEX_MODELS_CACHE: &str = "models_cache.json";
 
+/// The settings that say which of Codex's model families an agent written for Claude Code runs on,
+/// one for each tier of Claude's models. A family is what the last part of a model's id says
+/// (`gpt-6-sol`); which of its versions is meant is for each launch to say (`crate::adapter::codex`),
+/// so none is written here.
+pub(crate) const AGENT_MODEL_HAIKU: &str = "agent_model_haiku";
+pub(crate) const AGENT_MODEL_SONNET: &str = "agent_model_sonnet";
+pub(crate) const AGENT_MODEL_OPUS: &str = "agent_model_opus";
+pub(crate) const AGENT_MODEL_FABLE: &str = "agent_model_fable";
+
+const AGENT_MODEL_CHOICES: &[SettingChoice] = &[
+    agent_model_choice("luna"),
+    agent_model_choice("terra"),
+    agent_model_choice("sol"),
+    agent_model_choice("astra"),
+    agent_model_choice(AGENT_MODEL_PARENT),
+];
+
 pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
     id: "codex",
     label: "Codex",
@@ -190,7 +208,15 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             prefix: "$",
             anywhere: true,
         }),
-        extensions: super::ExtensionSupport::FALLBACK,
+        // Skills through the private app server's runtime skill roots; a session without that server,
+        // or whose server refuses them, has the skill index instead (`crate::adapter::codex`).
+        // A plugin's agents as roles of the launch's configuration (`agents`), its commands as skills
+        // only the user invokes (`commands`), its hooks not at all.
+        extensions: super::ExtensionSupport {
+            plugin_agents: super::ExtensionDelivery::Native,
+            plugin_commands: super::ExtensionDelivery::Native,
+            ..super::ExtensionSupport::NATIVE_SKILLS
+        },
         // `-c mcp_servers.<name>` is merged into the account's entry key by key, so the account's
         // `env`, `cwd` and `enabled_tools` would stay (0.167.1, measured): the account's is kept.
         overrides_account_mcp_servers: false,
@@ -223,6 +249,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
                         confirm: true,
                     },
                 ],
+                default: None,
             },
             // Only a launch flag, like Claude Code's `approval_mode`: it travels, and an agent
             // never reads or changes it.
@@ -239,6 +266,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             shown_to_agents: true,
             compatibility_with: Some("claude"),
         },
+        agent_model_setting(AGENT_MODEL_HAIKU, AGENT_MODEL_CHOICES, "luna"),
+        agent_model_setting(AGENT_MODEL_SONNET, AGENT_MODEL_CHOICES, "sol"),
+        agent_model_setting(AGENT_MODEL_OPUS, AGENT_MODEL_CHOICES, "astra"),
+        agent_model_setting(AGENT_MODEL_FABLE, AGENT_MODEL_CHOICES, "astra"),
     ],
     codes: &[
         RELOCATION_CONFIG_UNREADABLE,

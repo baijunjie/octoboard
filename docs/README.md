@@ -560,8 +560,9 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   focus and key defects (modal presses, session selection, handoffs, viewer copy), which press to test a dialog under,
   and reading Escape and top-layer symptoms.
 - [Isolating agent CLI probes](memory/isolating-agent-cli-probes.md) — keeping a probe of an agent CLI or a live session
-  off the user's configuration, accounts and data, where each CLI keeps its login, what a CLI's own migration can do
-  through a link into the user's home, and what a scratch daemon on Windows does not keep apart.
+  off the user's configuration, accounts and data, confining a run to this machine, where each CLI keeps its login, what
+  a CLI's own migration can do through a link into the user's home, and what a scratch daemon on Windows does not keep
+  apart.
 - [Keeping the UI responsive in WebKit](memory/keeping-the-ui-responsive-in-webkit.md) — judging cost as restyle times
   forced passes, counting bare rightmost compounds, the specificity trap in unwrapping `:where()`, keeping scroll-tied
   decorations off a large grid's rows, and measuring latency only in WKWebView with `bench:wkwebview`, judging scrolling

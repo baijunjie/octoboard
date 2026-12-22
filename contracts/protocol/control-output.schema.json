@@ -5817,6 +5817,48 @@
                 "null"
               ]
             },
+            "agent": {
+              "$ref": "#/$defs/Agent"
+            },
+            "providers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ModelProviderFamilies"
+              }
+            },
+            "unavailable": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ModelsUnavailable"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "model_families"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "agent",
+            "providers",
+            "unavailable"
+          ],
+          "description": "The reply to `list_model_families`: `agent` echoes the request, and `providers` holds the\nmodel providers in alphabetical order, empty where the account offers none or `unavailable`\nsays why they could not be read."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "location": {
               "$ref": "#/$defs/ConversationLocation"
             },
@@ -8832,6 +8874,14 @@
           "$ref": "#/$defs/ExtensionDelivery",
           "description": "The MCP servers a plugin declares, merged into the MCP configuration the launch injects."
         },
+        "plugin_agents": {
+          "$ref": "#/$defs/ExtensionDelivery",
+          "description": "The agents a plugin defines, which the session's agent can start as agents of its own:\nloaded with the plugin, or given one by one per launch. There is no fallback for them."
+        },
+        "plugin_commands": {
+          "$ref": "#/$defs/ExtensionDelivery",
+          "description": "The commands a plugin defines, which the user can run in the session: loaded with the plugin, or\ngiven one by one per launch. There is no fallback for them."
+        },
         "plugins": {
           "$ref": "#/$defs/ExtensionDelivery",
           "description": "A plugin as a whole, its hooks, agents and commands included, loaded by the agent per\nlaunch. There is no fallback for it."
@@ -8840,6 +8890,8 @@
       "required": [
         "skills",
         "plugin_mcp_servers",
+        "plugin_agents",
+        "plugin_commands",
         "plugins"
       ],
       "description": "How a provider takes each kind of content of the extension library's packages\n(`crate::extensions`) that a launch resolves for its session."
@@ -11343,6 +11395,27 @@
       ],
       "description": "How a model id of the provider is shown."
     },
+    "ModelProviderFamilies": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "description": "The model provider's id, as the agent spells it before a model's own."
+        },
+        "families": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of its families, in alphabetical order; never empty."
+        }
+      },
+      "required": [
+        "provider",
+        "families"
+      ],
+      "description": "The families of models one model provider offers an agent's account, as `list_model_families`\nreports them. A value of a `model_family` setting is `<provider>/<family>`."
+    },
     "ModelsUnavailable": {
       "type": "object",
       "properties": {
@@ -11364,7 +11437,7 @@
         "params",
         "message"
       ],
-      "description": "Why `list_agent_models` has no list, as a coded message of the same shape as an `error`. It\ntravels inside a reply because failing to ask the agent must never fail the form that asked."
+      "description": "Why `list_agent_models` or `list_model_families` has no list, as a coded message of the same shape\nas an `error`. It travels inside a reply because failing to ask the agent must never fail the form\nthat asked."
     },
     "NativeMemory": {
       "oneOf": [
@@ -14585,6 +14658,10 @@
                 "$ref": "#/$defs/SettingChoice"
               }
             },
+            "default": {
+              "type": "string",
+              "description": "The choice in effect while the user has made none. A client offers no way to leave such a\nsetting unset."
+            },
             "type": {
               "type": "string",
               "const": "choice"
@@ -14594,7 +14671,7 @@
             "type",
             "choices"
           ],
-          "description": "One of the choices; unset leaves configuration and resume behavior to the native agent."
+          "description": "One of the choices: the user's, or else `default`; where there is none, unset leaves\nconfiguration and resume behavior to the native agent."
         },
         {
           "type": "object",
@@ -14612,6 +14689,31 @@
             "default"
           ],
           "description": "On or off, by the user's choice or else by its default."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "choices": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SettingChoice"
+              }
+            },
+            "default": {
+              "type": "string",
+              "description": "The fixed choice in effect while the user has made none."
+            },
+            "type": {
+              "type": "string",
+              "const": "model_family"
+            }
+          },
+          "required": [
+            "type",
+            "choices",
+            "default"
+          ],
+          "description": "A family of models: one of the fixed `choices`, or a family of any model provider the\nagent's account offers, held as `<model provider>/<family>` and never naming a version. The\nfamilies are the account's and are asked for (`list_model_families`), so a value of that\nshape is taken whether or not the account offers it now, and one it no longer offers stays\nthe user's choice."
         }
       ],
       "description": "What values a setting takes."
@@ -15252,6 +15354,125 @@
       ],
       "description": "How a message names a skill: `prefix` and then the skill's name."
     },
+    "SkipReason": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "name_taken",
+          "description": "The agent has one of that name, built in or from the user's own configuration, or the project\nstates one, whether or not the agent trusts the project yet."
+        },
+        {
+          "type": "string",
+          "const": "name_repeated",
+          "description": "Another item the launch gives has the name, and comes first."
+        },
+        {
+          "type": "string",
+          "const": "turned_off",
+          "description": "The agent's own configuration turns the name off."
+        },
+        {
+          "type": "string",
+          "const": "not_accepted",
+          "description": "The agent did not take it; `detail` says why where the agent told."
+        },
+        {
+          "type": "string",
+          "const": "runs_commands",
+          "description": "It holds shell commands to be run as it loads, which the agent does not do."
+        },
+        {
+          "type": "string",
+          "const": "own_hooks",
+          "description": "It sets hooks of its own, which the agent does not run."
+        },
+        {
+          "type": "string",
+          "const": "outside_project",
+          "description": "It is the project's, and a link or a path leads out of the project to it."
+        },
+        {
+          "type": "string",
+          "const": "name_unusable",
+          "description": "The agent cannot use the name it has."
+        },
+        {
+          "type": "string",
+          "const": "unreadable",
+          "description": "Its file is too large, is no text or cannot be read."
+        },
+        {
+          "type": "string",
+          "const": "not_prepared",
+          "description": "What the agent was to read of it could not be written; `detail` is the system's word on it."
+        },
+        {
+          "type": "string",
+          "const": "holds_name_taken",
+          "description": "It holds another skill, `other`, of a name that is in use, which the agent would load with it."
+        },
+        {
+          "type": "string",
+          "const": "no_room",
+          "description": "The command line the agent is started with has no room left for it."
+        },
+        {
+          "type": "string",
+          "const": "not_confirmed",
+          "description": "The agent had not said that it has it by the time the session started; it may have it later."
+        }
+      ],
+      "description": "Why a launch left an item out. More may be added within a generation: a client says of an item\nwith a reason it does not know that it was left out, and no more."
+    },
+    "SkippedItem": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/SkippedItemKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/SkipReason"
+        },
+        "detail": {
+          "type": "string",
+          "description": "The agent's or the system's own words on it, in its language, absent where it gave none. Never\nthe daemon's, whose reasons a client words."
+        },
+        "other": {
+          "type": "string",
+          "description": "The name of the other item the reason is about (`holds_name_taken`)."
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "reason"
+      ],
+      "description": "One item a launch left out."
+    },
+    "SkippedItemKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "skill"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "agent",
+          "description": "An agent the session's own could have started."
+        },
+        {
+          "type": "string",
+          "const": "command",
+          "description": "A command the user could have run in the session."
+        }
+      ],
+      "description": "The kind of a thing a launch gives its session. More may be added within a generation: a client\nnames an item of a kind it does not know by its name alone."
+    },
     "StandingNotice": {
       "type": "object",
       "properties": {
@@ -15272,6 +15493,13 @@
           "type": "integer",
           "format": "int64",
           "description": "When it was raised, in milliseconds since the epoch: what tells a notice raised again,\nby a later launch say, from the one a client dismissed."
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkippedItem"
+          },
+          "description": "What the launch left out, for a notice that tells of it (`items_skipped`); absent on any\nother."
         }
       },
       "required": [

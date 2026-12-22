@@ -45,12 +45,13 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 使用另一個代理程式的設定
 
-部分代理程式可以載入另一個代理程式的組態，因此移交後的工作階段仍能遵循你為原代理程式撰寫的規則。Claude Code 有<strong>相容 Codex</strong>選項、Codex 有<strong>相容 Claude</strong>選項，Grok Build 兩種都有。OpenCode 可使用 Claude Code 的指令和技能，Qwen Code 可使用它的指令檔。Pi、Antigravity CLI 和 GitHub Copilot CLI 依照各自的規則尋找組態。相容性開關預設關閉。
+部分代理程式可以載入另一個代理程式的組態，因此移交後的工作階段仍能遵循你為原代理程式撰寫的規則。Claude Code 有<strong>相容 Codex</strong>選項、Codex 和 OpenCode 有<strong>相容 Claude</strong>選項，Grok Build 兩種都有。OpenCode 的選項涵蓋 Claude Code 的指令、技能和子代理程式。Qwen Code 可使用 Claude Code 的指令檔。Pi、Antigravity CLI 和 GitHub Copilot CLI 依照各自的規則尋找組態。相容性開關預設關閉。
 
-- Claude Code、Codex 和 Grok Build 在開啟相容性選項後啟動時，會收到另一個代理程式的指令（<code dir="ltr">CLAUDE.md</code> 和規則，或 <code dir="ltr">AGENTS.md</code> 和規則）、技能、命令或自訂提示詞，以及 MCP 伺服器。工作階段也會收到指示，尊重另一個代理程式的掛鉤和權限。代理程式會將這些內容當作指令，{productName} 不會檢查其遵循方式。恢復 Grok Build 工作階段時，只會取得 MCP 伺服器和技能，因為它會保留最初啟動時收到的指令。
+- Claude Code、Codex 和 Grok Build 在開啟相容性選項後啟動時，會收到另一個代理程式的指令（<code dir="ltr">CLAUDE.md</code> 和規則，或 <code dir="ltr">AGENTS.md</code> 和規則）、技能、子代理程式、命令或自訂提示詞，以及 MCP 伺服器。工作階段也會收到指示，尊重另一個代理程式的掛鉤和權限。Claude Code 的技能、子代理程式和命令由 Codex 自行載入。指令、掛鉤和權限只是告知代理程式，是否照做全由它決定，{productName} 不會檢查。子代理程式的工具限制中，新代理程式無法強制執行的部分也是如此。恢復的 Grok Build 工作階段會套用 MCP 伺服器、技能和子代理程式的變更，但保留最初啟動時收到的相容性指令。
+- 指定了原代理程式模型的子代理程式，會改用新代理程式中對應的模型系列。在<strong>代理程式設定</strong>對話框中，按相容性開關左側的<strong>編輯</strong>即可查看和變更對應關係。沒有對應項目時，使用啟動它的代理程式的模型；在 Grok Build 中，這也是你另行選擇前的預設值。
 - {productName} 只讀取另一個代理程式的檔案。每次啟動都會重新判斷要載入的內容，因此變更會在啟動、恢復或移交工作階段時生效。
-- {productName} 無法安全傳入的伺服器會略過，視窗不會列出哪些伺服器被略過。Codex 只會採用它信任的資料夾內的專案組態。
-- Grok Build 本身支援 Claude Code，除非在其組態中關閉，否則預設啟用。因此，即使關閉此處的相容性開關，它仍可能載入 Claude Code 組態。
+- 無法載入的技能、子代理程式和命令會列在工作階段的通知中。{productName} 無法安全傳入的伺服器會略過，視窗不會列出哪些伺服器被略過。Codex 只會採用它信任的資料夾內的專案組態。
+- Grok Build 本身支援 Claude Code，除非在其組態中關閉，否則預設啟用。因此，即使關閉此處的相容性開關，它仍可能載入 Claude Code 組態。即使該組態關閉了子代理程式，它仍會載入 Claude Code 的子代理程式。
 
 若要為某個代理程式的所有帳號設定相容性，請開啟<strong>設定 › 代理程式帳號</strong>，從代理程式選單選擇<strong>設定</strong>，再到<strong>代理程式設定</strong>對話框找對應的開關。主控台、專案或個別工作階段都能各自指定設定。在<strong>進階選項</strong>中會看到<strong>同專案</strong>等選項。
 

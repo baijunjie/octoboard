@@ -439,17 +439,19 @@ marketplace was removed says it can no longer be updated. An imported package ha
 
 ## The Support by agent dialog
 
-A table of what each agent Settings lists, in Settings' order, takes of the library: **Skills**, **Plugin MCP servers**,
-**Connectors** (given wherever a plugin's MCP servers are) and **Whole plugins**, each a badge, **Native**, **Fallback**
-or **Not supported**, as each agent's provider declares it (see "Support by agent" in
-`docs/product/skills-and-plugins.md`); and **Overrides account**, a badge **Yes** or **No** (**Unknown**, as plain text,
-with a daemon that does not say), whether a connector or a plugin's server takes the place of the account's own server
-of the same name; where it is **No**, a confirmed same-name entry in the agent's own configuration is shown on the
-library server's row (see "Connection and override marks" above). The table scrolls sideways only in a dialog narrower
-than 40rem.
+A table of what each agent Settings lists, in Settings' order, takes of the library: **Skills**, **MCP servers and
+connectors** (a plugin's MCP servers and connectors, which are given the same way), **Plugin agents**, **Plugin
+commands** and **Whole plugins**, each **Native**, **Fallback** or **Not supported**, as each agent's provider declares
+it (see "Support by agent" in `docs/product/skills-and-plugins.md`); and **Overrides account**, **Yes** or **No**,
+whether a connector or a plugin's server takes the place of the account's own server of the same name; where it is
+**No**, a confirmed same-name entry in the agent's own configuration is shown on the library server's row (see
+"Connection and override marks" above). Each state is a glyph with its words as its accessible name and its tooltip, a
+tap opening them on a touch screen; what the daemon does not say, being older, is the plain word **Unknown**. The table
+fits the dialog at its full width in every language, and scrolls sideways where the window makes the dialog too narrow
+for it, or where several columns read **Unknown** in a language with a long word for it.
 
-Under the table, a legend of the states, one line each, led by the badge the table shows for it: native means the agent
-loads it itself; the fallback, that the session is given a list of the skills and reads one when it needs it, a whole
+Under the table, a legend of the states that occur in it, one line each, led by the state's glyph and a badge of its
+words: native means the agent loads it itself; the fallback, that the session is given a list of the skills and reads one when it needs it, a whole
 plugin's hooks, agents and commands having no fallback; not supported, that the agent does not take that kind of
 content. Then, under the label **Overrides account**, a line for **Yes** (the connector's or plugin's server takes the
 place of the account's own server of the same name) and one for **No** (the account's server is kept and the other is

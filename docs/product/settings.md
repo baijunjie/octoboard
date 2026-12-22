@@ -29,15 +29,16 @@ client keeps for itself is that window's own (see `docs/product/settings-the-cli
 application's own is left out (see "The remote window" in `docs/product/remote-daemons.md`). The search field narrows the sections and their rows to
 the settings that match what is typed (see `docs/product/searching-settings.md`).
 
-A console session can read and change the default clone directory, the automatic pulling of repositories, the
-automatic deletion of archived sessions whose conversation is gone, resuming sessions on start, Prevent sleep and when
-it holds, closing idle shell terminals with their panel, the application-wide git workflow settings, the language the
-daemon holds for the user (see "The language the daemon holds" in `docs/product/language.md`), whether Octoboard's
-memory is on, and the daemon's own automatic update check and update channel. It can read, but not change, automatic account
-selection, Claude compatibility, Codex compatibility, Claude Code's Simple shell commands, the agent tags, the agent accounts (without their directories) and the trusted
-folders. The switches of Agent behavior, the approval modes, and the switches that switch accounts at the usage limit
-and start usage windows, it can neither read nor change (see "Who reads and changes what" and "Application settings:
-`get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`).
+A console session can read and change the default clone directory, the automatic pulling of repositories, the automatic
+deletion of archived sessions whose conversation is gone, resuming sessions on start, Prevent sleep and when it holds,
+closing idle shell terminals with their panel, the application-wide git workflow settings, the language the daemon holds
+for the user (see "The language the daemon holds" in `docs/product/language.md`), whether Octoboard's memory is on, and
+the daemon's own automatic update check and update channel. It can read, but not change, automatic account selection,
+Claude compatibility, Codex compatibility, Claude Code's Simple shell commands, the agent tags, the agent accounts
+(without their directories) and the trusted folders. The switches of Agent behavior, the approval modes, the models
+another agent's agents run on, and the switches that switch accounts at the usage limit and start usage windows, it can
+neither read nor change (see "Who reads and changes what" and "Application settings: `get_settings` and
+`update_settings`" in `docs/product/agent-settings-tools.md`).
 
 ## In a narrow window
 
@@ -276,15 +277,15 @@ requests automatically, then **Ask in the Questions card** and **Keep sessions t
 
 The agents the user has added and every account of each, grouped by agent, with the means to add, reorder and remove
 agents, to add, edit, rename and remove accounts, to turn an account off and on, to sign an account in, each agent's
-tags, permission approval, Claude compatibility, Codex compatibility and Claude Code's Simple shell commands, the version of each agent's CLI and its update, each account's
-plan quota and each account's details, and the three
-switches **Automatically select an account**, **Automatically switch accounts at the usage limit** and **Start usage
-windows automatically**. Where those switches sit, and what the rest of the section shows and offers, are in
-`docs/product/agent-accounts.md`. Each switch's row, default and storage are in "Automatically select an account" in
-`docs/product/opening-sessions.md`, "Automatically switch accounts at the usage limit" in
+tags, permission approval, Claude compatibility, Codex compatibility, the models another agent's agents run on and
+Claude Code's Simple shell commands, the version of each agent's CLI and its update, each account's plan quota and each
+account's details, and the three switches **Automatically select an account**, **Automatically switch accounts at the
+usage limit** and **Start usage windows automatically**. Where those switches sit, and what the rest of the section
+shows and offers, are in `docs/product/agent-accounts.md`. Each switch's row, default and storage are in "Automatically
+select an account" in `docs/product/opening-sessions.md`, "Automatically switch accounts at the usage limit" in
 `docs/product/automatic-account-switch.md` and "Start usage windows automatically" in
-`docs/product/starting-usage-windows.md`. Every setting of the section is the user's alone: no agent changes one through the
-settings tools, though a console session reads some of them (see "Who reads and changes what" in
+`docs/product/starting-usage-windows.md`. Every setting of the section is the user's alone: no agent changes one through
+the settings tools, though a console session reads some of them (see "Who reads and changes what" in
 `docs/product/agent-settings-tools.md`).
 
 ## Memory

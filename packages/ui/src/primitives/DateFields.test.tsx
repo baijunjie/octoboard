@@ -18,6 +18,7 @@ const LABELS = {
   scrollTabs: { up: "", down: "", left: "", right: "" },
   tooltip: "",
   calendar: { open: "Choose a day", previous: "Earlier", next: "Later" },
+  suggestions: "",
 };
 
 const segments = (container: ParentNode) => [...container.querySelectorAll("[role=spinbutton]")].map((segment) => segment.textContent).join(" ");

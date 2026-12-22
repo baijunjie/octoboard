@@ -2,7 +2,8 @@
 //! (`AgentProvider::skills`): the directories the compatibility source offers other agents,
 //! found as Codex finds them for its own session (`compatibility::own_skill_dirs`), each named by
 //! the `name` of its `SKILL.md` front matter, else by its directory, as Codex names a skill (measured
-//! on 0.166), with the `description` of that file. Codex's custom prompts are not listed.
+//! on 0.166), with the `description` of that file, and the skills given to the launch that its server took
+//! ([`SkillScope::given`]). Codex's custom prompts are not listed.
 //!
 //! Codex 0.166 differs in two ways that stay as they are: it finds a `SKILL.md` at any depth under a
 //! root, where only a root's direct children count here; and it lists two skills of one name
@@ -29,6 +30,11 @@ pub(super) fn list(scope: &SkillScope<'_>) -> Vec<SessionSkill> {
         if let Some(name) = named {
             listing.add(name, front.description);
         }
+    }
+    // Only what the running launch's server took: the rest was skipped, or is in the skill index,
+    // whose names `$` does not know.
+    for skill in scope.given {
+        listing.add(skill.name.clone(), skill.description.clone());
     }
     listing.finish()
 }

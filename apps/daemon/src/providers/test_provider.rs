@@ -369,6 +369,7 @@ const fn descriptor(
                         confirm: true,
                     },
                 ],
+                default: None,
             },
             exported: false,
             shown_to_agents: false,

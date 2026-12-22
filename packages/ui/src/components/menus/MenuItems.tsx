@@ -244,12 +244,13 @@ export function MenuItems({ entries: source, autoFocus, noMatch }: { entries: Ac
 /** What a filtered menu says while no item matches: quiet text on the column of the items' labels, with no glyph,
  * drawn after the menu rather than as its empty state, which react-aria would wrap in a menu item with no name. Focus
  * stays in the filter field, so a status region speaks the sentence, which lives as long as the menu so that it exists
- * before the list empties, and the text itself is hidden from assistive technology. */
-function NoMatchLine({ message, nothingMatches }: { message: string; nothingMatches: boolean }): React.ReactElement {
+ * before the list empties, and the text itself is hidden from assistive technology. `className` is the line's inset,
+ * for a list whose labels stand elsewhere than a menu's. */
+export function NoMatchLine({ message, nothingMatches, className = "ps-11 pe-2.5" }: { message: string; nothingMatches: boolean; className?: string }): React.ReactElement {
   return (
     <>
       <StatusAnnouncer text={nothingMatches ? message : undefined} />
-      {nothingMatches && <p aria-hidden="true" className="ps-11 pe-2.5 py-2 text-sm text-app-muted">{message}</p>}
+      {nothingMatches && <p aria-hidden="true" className={`${className} py-2 text-sm text-app-muted`}>{message}</p>}
     </>
   );
 }

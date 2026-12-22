@@ -237,6 +237,7 @@ impl AgentProvider for TestProvider {
             after_exit: None,
             adoption: None,
             server_override_check: None,
+            given: None,
         })
     }
 

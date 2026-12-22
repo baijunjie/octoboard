@@ -516,6 +516,14 @@ impl StandIn {
         self
     }
 
+    /// The stand-in of a launch whose agent took the skills `given`.
+    pub(crate) fn with_given_skills(mut self, given: Vec<crate::protocol::SessionSkill>) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("configure before registering the stand-in")
+            .given_skills = given;
+        self
+    }
+
     pub(crate) fn with_transport(
         mut self,
         transport: Arc<dyn crate::session::term::MessageTransport>,
@@ -1029,6 +1037,7 @@ fn stand_in_launched(
             agent_version: super::test_provider::declared_launch_version(),
         },
         config_dir: None,
+        given_skills: Vec::new(),
     }));
     // As the launch does with what the provider answers for it.
     if let Some(bound) = super::test_provider::declared_tool_listing_wait() {

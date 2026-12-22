@@ -69,7 +69,7 @@ const CLAUDE_MODELS: [(&str, &str); 4] = [
 /// What `--effort` takes. Claude Code lowers a level the chosen model does not support to `high`
 /// rather than refusing it, so it is offered for every alias whose catalogue row gives none.
 /// Measured on 2.1.296.
-const CLAUDE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+pub(super) const CLAUDE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 /// The aliases of [`CLAUDE_MODELS`] with what the account's cached catalogue says about each (see
 /// [`read_catalogue`]); every alias is listed whatever it says, and one it cannot answer for has

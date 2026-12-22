@@ -200,6 +200,17 @@ real model turn. `opencode_db_rows_1.19.6.json` is the stdout of the provider's 
 one completed turn. `opencode_mcp_list_1.19.6.txt` is the stdout of `opencode mcp list` with two local stand-ins
 using `/usr/bin/false`, one disabled and one that fails the MCP connection. The final blank line is omitted.
 
+## The catalogue with its families
+
+Taken on 2026-12-22 on macOS in scratch `HOME` and XDG directories, with made-up keys for Anthropic, OpenAI and OpenRouter
+in the environment and no request made of a model. Both are cut to
+some of their models. The tests of `adapter/opencode/families.rs` read them.
+
+| File | From |
+|---|---|
+| `opencode_models_verbose_1.19.6.txt` | `opencode models --verbose`: an id on a line, then the model as an object |
+| `opencode_api_model_2.4.1.json` | the answer of `GET /api/model` of `opencode serve`, once `plugin.updated` had been sent |
+
 ## An option it does not know
 
 Taken on 2026-11-26 with OpenCode 1.19.6 on macOS, in a scratch `HOME`, scratch XDG directories and an empty working

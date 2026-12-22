@@ -530,6 +530,8 @@ changed.
   trees or a parent), one half-width space between Chinese and Latin text,
   numbers or placeholders, and full-width punctuation in Chinese sentences, parentheses included (`（{detail}）`).
   (`packages/ui/src/i18n/messages/zh-CN.ts`, the catalog's doc comment)
+  - An agent that another agent starts (a subagent) is 子智能体 in zh-CN and 子代理程式 in zh-TW; 智能体 and 代理程式 alone
+    name only the agents the application runs. (the user's decision)
   - A Codex account's usage limit resets follow Codex's own wording rather than terms of our own: "usage limit
     reset(s)" for the credit, "Redeem reset" for the command and the confirmation's title, "Use reset" for its Confirm,
     "Usage reset" once used; zh-CN 用量限额重置, 兑换重置, 使用重置, 用量已重置. The title and Confirm deliberately use

@@ -446,6 +446,10 @@ pub struct StandingNotice {
     /// When it was raised, in milliseconds since the epoch: what tells a notice raised again,
     /// by a later launch say, from the one a client dismissed.
     pub at: i64,
+    /// What the launch left out, for a notice that tells of it (`items_skipped`); absent on any
+    /// other.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skipped: Vec<super::SkippedItem>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]

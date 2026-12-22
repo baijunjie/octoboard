@@ -58,49 +58,71 @@ for the sessions they cover, by a console, a project or a session, whose value w
 |---|---|---|---|---|---|
 | Claude Code | **Permission approval** (see "Approval modes" below) | `approval_mode` | Choice of `auto`, `manual`, `accept_edits`, `plan` or `bypass` | Yes | No |
 | Claude Code | **Codex compatibility** (see "Codex compatibility" below) | `codex_compatibility` | Switch, off until chosen | Yes | Yes |
+| Claude Code | **Codex compatibility** > **Edit**, **Luna** (see "Models for Codex agents" below) | `agent_model_luna` | Choice of `haiku`, `sonnet`, `opus`, `fable` or `parent`, `haiku` until chosen | Yes | No |
+| Claude Code | The same dialog, **Terra** | `agent_model_terra` | The same choice, `sonnet` until chosen | Yes | No |
+| Claude Code | The same dialog, **Sol** | `agent_model_sol` | The same choice, `sonnet` until chosen | Yes | No |
+| Claude Code | The same dialog, **Astra** | `agent_model_astra` | The same choice, `opus` until chosen | Yes | No |
 | Claude Code | **Simple shell commands** (see "Simple shell commands" below) | `simple_shell_commands` | Switch, off until chosen | Yes | Yes |
 | Codex | **Permission approval** (see "Approval modes" below) | `approval_reviewer` | Choice of `user`, `auto_review` or `full_access` | Yes | No |
 | Codex | **Claude compatibility** (see "Claude compatibility" below) | `claude_compatibility` | Switch, off until chosen | Yes | Yes |
+| Codex | **Claude compatibility** > **Edit**, **Haiku** (see "Models for Claude agents" below) | `agent_model_haiku` | Choice of `luna`, `terra`, `sol`, `astra` or `parent`, `luna` until chosen | Yes | No |
+| Codex | The same dialog, **Sonnet** | `agent_model_sonnet` | The same choice, `sol` until chosen | Yes | No |
+| Codex | The same dialog, **Opus** | `agent_model_opus` | The same choice, `astra` until chosen | Yes | No |
+| Codex | The same dialog, **Fable** | `agent_model_fable` | The same choice, `astra` until chosen | Yes | No |
 | Grok Build | **Permission approval** (see "Approval modes" below) | `approval_mode` | Choice of `ask`, `auto` or `always_approve` | Yes | No |
 | Grok Build | **Claude compatibility** (see "Claude compatibility" below) | `claude_compatibility` | Switch, off until chosen | Yes | Yes |
+| Grok Build | **Claude compatibility** > **Edit**, **Haiku** (see "Models for agents in Grok Build" below) | `agent_model_haiku` | Choice of `newest`, `fast` or `parent`, `parent` until chosen | Yes | No |
+| Grok Build | The same dialog, **Sonnet**, **Opus** and **Fable** | `agent_model_sonnet`, `agent_model_opus`, `agent_model_fable` | The same choice, `parent` until chosen | Yes | No |
 | Grok Build | **Codex compatibility** (see "Codex compatibility" below) | `codex_compatibility` | Switch, off until chosen | Yes | Yes |
+| Grok Build | **Codex compatibility** > **Edit**, **Luna**, **Terra**, **Sol** and **Astra** (see "Models for agents in Grok Build" below) | `agent_model_luna`, `agent_model_terra`, `agent_model_sol`, `agent_model_astra` | The same choice, `parent` until chosen | Yes | No |
 | Antigravity CLI | **Permission approval** | `approval_mode` | Choice of `accept_edits`, `auto` or `skip_permissions` | Yes | No |
 | GitHub Copilot CLI | **Permission approval** | `approval_mode` | Choice of `allow_all` | Yes | No |
 | OpenCode | **Permission approval** | `approval_mode` | Choice of `ask` or `auto` | Yes | No |
 | OpenCode | **Claude compatibility** | `claude_compatibility` | Switch, off until chosen | Yes | Yes |
+| OpenCode | **Claude compatibility** > **Edit**, **Haiku** (see "Models for Claude agents in OpenCode" below) | `agent_model_haiku` | Model family: `same_family`, `parent`, or any family of a model provider the account offers; `same_family` until chosen | Yes | No |
+| OpenCode | The same dialog, **Sonnet**, **Opus** and **Fable** | `agent_model_sonnet`, `agent_model_opus`, `agent_model_fable` | The same | Yes | No |
 | Qwen Code | **Permission approval** | `approval_mode` | Choice of `plan`, `default`, `auto_edit`, `auto` or `yolo` | Yes | No |
-| Qwen Code | **Claude instructions** | `claude_instructions` | Switch, off until chosen | Yes | Yes |
+| Qwen Code | **Claude Code instructions** | `claude_instructions` | Switch, off until chosen | Yes | Yes |
 | Pi | Only the common Tags row | — | — | — | — |
 
-A setting is one of two kinds:
+A setting is one of three kinds:
 
-- **A choice** takes one of the values its provider declares, or none. With none, which is where every choice setting
-  starts, Octoboard passes no override and the agent applies its native configuration and resume behavior. The first
-  option is the provider's own inheritance label where it has one, otherwise **Follow account configuration**. Codex's
-  permission setting uses **Custom (config.toml)** (see "Approval modes" below). A declared choice may need the user's
-  confirmation before it is saved.
+- **A choice** takes one of the values its provider declares, or none. With none, which is where a choice setting whose
+  provider declares no default starts, Octoboard passes no override and the agent applies its native configuration and
+  resume behavior. The first option is the provider's own inheritance label where it has one, otherwise **Follow account
+  configuration**. Codex's permission setting uses **Custom (config.toml)** (see "Approval modes" below). A declared
+  choice may need the user's confirmation before it is saved. A choice setting with a default starts at it and offers no
+  such first option: one of its values is always in effect.
+- **A model family** is a choice with a default whose values are a few fixed ones and, besides them, the families of
+  models the agent's account offers, by model provider. Those are read when the choices are shown, never with the
+  settings. What is kept names the model provider and the family, never a version, and stays the user's choice when the
+  account stops offering it.
 - **A switch** is on or off. Until the user turns it, it follows the default its provider declares, on or off,
   whatever agents are added; every switch today is off until chosen. Once the user has turned the switch, that choice
   holds.
 
 Octoboard keeps only the user's explicit choices, in the daemon, so every window shows the same and they survive a
-restart; every window is given the **value in effect** of every setting of every agent: a switch's choice or else its
-default, a choice setting's choice or else none. A stored choice the setting no longer takes is read as no choice.
+restart; every window is given the **value in effect** of every setting of every agent: the user's choice or else the
+setting's default, none for a choice setting without one. A stored choice the setting no longer takes is read as no
+choice.
 
-The agent's settings dialog has one row per setting, in the order the provider declares them, under the Tags row:
-Claude Code's shows Permission approval, Codex compatibility, then Simple shell commands; Codex's shows Permission
-approval then Claude compatibility; Grok Build's shows Permission approval, Claude compatibility, then Codex compatibility. A setting the
-window has no wording for is not shown; a choice the window has no name for is offered by its value in words (a value
-`read_only` as "Read only"). Each row holds only the setting's name with a "?" help tip saying what it does and, at
-the row's end, a selector for a choice or a switch for a switch, named for the setting and the agent ("Permission
-approval for Codex"); no row carries a line of its own saying that it applies to every account of the agent, which the
-dialog says once for all its rows (see "The agent settings dialog" in `docs/product/agent-accounts.md`). A provider can
-add a general note about its sessions that applies whatever its settings are. The dialog shows it as a second line
-of secondary text below the scope line. A choice is saved when selected, and its options are unavailable while the
-save is unanswered. A switch is saved when turned and is unavailable while the save is unanswered — it
-looks disabled but stays focusable — and keeps its position when the save fails. The switch always shows the value in
-effect. A failed save is shown in an error alert titled for the setting ("Could not save the permission approval",
-"Could not save Claude compatibility").
+The agent's settings dialog has one row per setting, in the order the provider declares them, under the Tags row, except
+that the settings of the models agents of another program run on have no rows: an **Edit** button on the row of the
+compatibility switch they belong to, before the switch, opens the four of them in a dialog of their own (see "Models for
+Claude agents" below). So Claude Code's dialog shows Permission approval, Codex compatibility, then Simple shell
+commands; Codex's and OpenCode's show Permission approval, then Claude compatibility; Grok Build's shows Permission
+approval, Claude compatibility, then Codex compatibility. A setting the window has no wording for is not shown; a choice
+the window has no name for is offered by its value in words (a value `read_only` as "Read only"). Each row holds only
+the setting's name with a "?" help tip saying what it does and, at the row's end, a selector for a choice or a switch
+for a switch, named for the setting and the agent ("Permission approval for Codex"), after the Edit button where there
+is one; no row carries a line of its own saying that it applies to every account of the agent, which the dialog
+says once for all its rows (see "The agent settings dialog" in `docs/product/agent-accounts.md`). A provider can add a
+general note about its sessions that applies whatever its settings are. The dialog shows it as a second line of
+secondary text below the scope line. A choice is saved when selected, and its options are unavailable while the save is
+unanswered. A switch is saved when turned and is unavailable while the save is unanswered — it looks disabled but stays
+focusable — and keeps its position when the save fails. The switch always shows the value in effect. A failed save is
+shown in an error alert titled for the setting ("Could not save the permission approval", "Could not save Claude
+compatibility").
 
 A value is read when a session of any account of the agent starts or resumes, including an account switch, and a legacy
 pinned directory with no account reference included; a running process keeps what it was started with. Octoboard
@@ -117,10 +139,102 @@ and changes what" and "Application settings: `get_settings` and `update_settings
 
 A program on the daemon's host sets a choice with the control request `set_provider_setting`, naming the agent, the
 setting id and the value — `true` or `false` for a switch, the choice's text for a choice setting, or `null` to clear
-the choice, a switch going back to its default and a choice setting to the agent's native configuration and resume
-behavior. A setting the agent's provider does not declare, a value of the other kind, or a choice the setting does not
-offer is refused as an unreadable request (`unreadable_request`). The confirmation a choice needs is asked for by the
-window, not by the daemon, so this request saves such a choice at once.
+the choice, a setting with a default going back to it and any other choice setting to the agent's native configuration
+and resume behavior. A setting the agent's provider does not declare, a value of the other kind, or a choice the setting
+does not offer is refused as an unreadable request (`unreadable_request`). The confirmation a choice needs is asked for
+by the window, not by the daemon, so this request saves such a choice at once.
+
+## Models for Claude agents
+
+An agent written for Claude Code names its model by tier (Haiku, Sonnet, Opus or Fable), which says what it may cost.
+Codex's four settings say which **family** of Codex's models an agent of each tier runs on when Codex is given it: an agent
+of an extension library plugin, or, with Claude compatibility on, one of the user's Claude Code configuration (see
+"Codex's agents" in `docs/product/skills-and-plugins.md`). The choices are **Luna**, **Terra**, **Sol**, **Astra** and
+**Same as the starting agent**, which keeps the model of the agent that starts it.
+
+The four have no rows in Codex's settings dialog: an **Edit** button on the **Claude compatibility** row, before its
+switch, opens them, read out as "Edit Models for Claude subagents". It is available whether the switch is on or off,
+since the mapping also applies to the agents of plugins and to projects and sessions that turn the compatibility on for
+themselves. A daemon that does not serve the switch has the button on a row of its own, named **Models for Claude
+subagents**. Edit opens a dialog of its own over the settings: a short explanation, then the mapping in two columns,
+**Claude model** (Haiku, Sonnet, Opus, Fable) and **Codex model family**, a select each. A choice is saved when picked,
+as in a row; a failed save is shown in an error alert ("Could not save the model for Haiku subagents"). **Restore
+defaults** clears every choice that differs from its default, each a save of its own: where one fails, the others are
+restored all the same and one alert says so. It is unavailable, saying why, while every value is the default. Closing
+the dialog leaves the settings dialog open, with focus on Edit.
+
+A family is chosen, never a version: each launch takes the newest model of the family that the account offers, so a new
+release needs no change here. Where the account offers none, the agent runs on the model of the agent that starts it and
+the session says so (`agent_models_unmatched` in `docs/product/standing-session-notices.md`); choosing **Same as the
+starting agent** says nothing.
+
+They apply to these agents alone: what Codex's own agents run on in Claude Code is Claude Code's to say, below.
+
+## Models for Codex agents
+
+Claude Code's four settings say what an agent written for Codex runs on when Claude Code is given it with Codex
+compatibility on (see "Codex's agents" under "Codex compatibility for Claude Code" in
+`docs/product/compatibility-between-agents.md`), one for each family of Codex's models: **Luna**, **Terra**, **Sol** and
+**Astra**, whatever the version the agent names. The choices are **Haiku**, **Sonnet**, **Opus**, **Fable** and **Same as
+the starting agent**. A tier is chosen, never a version: Claude Code itself takes the newest model of it.
+
+They are edited as Codex's are, from an **Edit** button on the **Codex compatibility** row, read out as "Edit Models for
+Codex subagents", in a dialog of the same layout with the columns **Codex model** and **Claude model**. The button is
+available whether the switch is on or off, since projects and sessions can turn the compatibility on for themselves.
+
+An agent whose model is of none of the four families runs on the model of the agent that starts it and the session says
+so (`agent_models_unmatched`); choosing **Same as the starting agent** says nothing. The two agents' settings are
+independent: neither is derived from the other.
+
+## Models for Claude agents in OpenCode
+
+OpenCode's four settings say what an agent written for Claude Code runs on when OpenCode is given it with Claude
+compatibility on (see "Compatibility for Pi, Qwen Code, GitHub Copilot CLI, Antigravity CLI and OpenCode" in
+`docs/product/compatibility-between-agents.md`), one for each of **Haiku**, **Sonnet**, **Opus** and **Fable**. They are
+edited as Codex's are, from an **Edit** button on the **Claude compatibility** row, read out as "Edit Models for Claude
+subagents", in a dialog of the same layout with the columns **Claude model** and **Model family**. The choices are:
+
+- **Same Claude family**, the default: the newest model of the family asked for at the model provider of the agent that
+  starts it, or that agent's own model where its provider does not offer the family. Falling back is not told of.
+- **Same as the starting agent**.
+- **A family of any model provider the account offers**, under the provider's name, as `openai/gpt-luna`: the newest model
+  of it when the agent is started. The names are the ids OpenCode itself uses. The list has a search field.
+
+The newest model is the one with the highest version in its id. A special edition, such as a preview, a faster one or one
+for images, is taken only where the family has no plain model, whatever its version: `gemini-2.5-pro` comes before
+`gemini-3.1-pro-preview`.
+
+Only families with a model that can call tools and is not deprecated are listed. They are read when the dialog opens,
+never with the settings, and a list read is used again for ten minutes. Reading asks no model anything, but with
+OpenCode 2 it starts a server of OpenCode's own for a moment, reachable from the daemon's machine alone, which loads the
+user's OpenCode plugins; their MCP servers are not started. While the families are read, which may take up to 30
+seconds, the four selects are locked and show the values in effect. Where they could not be read, a warning mark after
+**Model family** says why and offers **Try again**; where the account offers none, a line under the mapping says so. In
+both cases the two fixed choices can be picked. A family chosen earlier that the account no longer offers stays chosen,
+marked **Unavailable** once the families are known, until the user picks another; an agent then runs on the model of the
+agent that starts it and the session says so (`agent_models_unmatched` in `docs/product/standing-session-notices.md`).
+
+OpenCode has one account in Octoboard, which holds the sign-ins to all of its model providers, so the families are those
+of that account.
+
+## Models for agents in Grok Build
+
+Grok Build can be given the agents of both, so it has eight such settings: four for the tiers an agent written for Claude
+Code names (an extension library plugin's agent included) and four for the families one written for Codex names. The
+choices are the same for all: **Grok**, the newest version of Grok's model that the account offers; **Grok Fast**, the
+newest of its faster variants; and **Same as the starting agent**. Grok's models are versions of one family rather than
+tiers, so none of the eight has a match of its own, and all are **Same as the starting agent** until chosen.
+
+Each four are edited as the other agents' are, from an **Edit** button on the row of their compatibility switch, read out
+as "Edit Models for Claude subagents" and "Edit Models for Codex subagents", in a dialog of the same layout whose second
+column is **Grok model**. The buttons are available whether the switches are on or off.
+
+What the account offers is read from the list Grok Build cached when Octoboard last read the account's models, else
+from the cache in the account's own directory. Where neither is there, as for an account never signed in, or the list has
+no model of the choice, the agent runs on the model of the agent that starts it and the session says so
+(`agent_models_unmatched`); choosing **Same as the starting agent** says nothing. An agent that names a model of Grok's
+itself runs on that model, and a model the user's own Grok configuration gives an agent by name comes before the
+settings.
 
 ## Approval modes
 
@@ -217,29 +331,35 @@ review names the choice beforehand (see "The agent account settings are applied 
 
 ## Claude compatibility
 
-Qwen Code offers a **Claude instructions** switch. It includes Claude instructions among its launch’s context files. OpenCode controls Claude instruction and skill discovery for the launch. For the limits of native compatibility in Antigravity CLI, GitHub Copilot CLI and Pi, see “Compatibility for Pi, Qwen Code, GitHub Copilot CLI, Antigravity CLI and OpenCode” in `docs/product/compatibility-between-agents.md`.
+Whether an agent other than Claude Code — Codex, Grok Build and OpenCode — has its sessions load Claude Code's
+configuration as well as its own. For Codex and Grok Build that is Claude Code's instructions (`CLAUDE.md` and rules),
+skills, agents, commands and MCP servers, and following Claude Code's hooks and permissions; for OpenCode, Claude Code's
+instructions, skills and agents. Qwen Code has a **Claude Code instructions** switch of its own instead, which adds
+Claude Code's instruction file to those its launch reads. What Antigravity CLI, GitHub Copilot CLI and Pi, which have no
+switch, read of Claude Code's by themselves is in "Compatibility for Pi, Qwen Code, GitHub Copilot CLI, Antigravity CLI
+and OpenCode" in `docs/product/compatibility-between-agents.md`. It is the **Claude compatibility** row of each one's
+settings dialog, a provider setting of the switch kind (see "Provider settings" above): under the Permission approval
+row, and never in Claude Code's dialog, which has no such setting. The row is there whether or not Claude Code is an
+added agent. Its help tip ("About Claude compatibility") says what the setting does whatever the switch's position: when
+on, the agent's sessions load Claude Code's instructions, skills, agents, commands and MCP servers and follow its hooks
+and permissions; when off, they follow only their own configuration. For Codex it adds that Octoboard passes these in
+when a session starts or resumes, so a change takes effect then; for Grok Build, that Octoboard turns on the Claude
+support built into Grok Build, and that a change takes effect when a session next starts or resumes. For OpenCode it
+says that its sessions load Claude Code's instructions, skills and agents when on, and that a change takes effect when a
+session next starts or resumes.
 
-Whether an agent other than Claude Code — Codex and Grok Build — has its sessions load Claude Code's configuration as
-well as its own: Claude Code's instructions (`CLAUDE.md` and rules), skills, agents, commands and MCP servers, and
-following Claude Code's hooks and permissions. It is the **Claude compatibility** row of each one's settings dialog, a
-provider setting of the switch kind (see "Provider settings" above): under the Permission approval row for Codex and
-Grok Build, and never in Claude Code's dialog, which has no such setting. The row is there whether
-or not Claude Code is an added agent. Its help tip ("About Claude compatibility") says what the setting does whatever
-the switch's position: when on, the agent's sessions load Claude Code's instructions, skills, agents, commands and MCP
-servers and follow its hooks and permissions; when off, they follow only their own configuration. For Codex it adds
-that Octoboard passes these in when a session starts or resumes, so a change takes effect then; for Grok Build, that
-Octoboard turns on the Claude support built into Grok Build, and that a change takes effect when a session next starts
-or resumes.
+**Until the user chooses** for an agent, it is **off**, for every agent that has it, whichever agents are added. Off,
+Octoboard passes Codex nothing for it, and OpenCode is kept from reading Claude Code's instructions and skills. For Grok
+Build, off means Octoboard sets nothing either way and Grok follows its own configuration, whose own Claude Code support
+is on unless the user turns it off there; so a Grok Build session may load Claude Code's configuration with the switch
+off, and turning the switch on makes sure it does. Agents are the one part Grok's configuration does not turn off: Grok
+Build starts those in Claude Code's `agents` directories whatever its own setting for them says, and with the switch off
+they run on the model of the agent that starts them.
 
-**Until the user chooses** for an agent, it is **off**, for Codex and Grok Build alike, whichever agents are added.
-Off, Octoboard passes Codex nothing for it. For Grok Build, off means Octoboard sets nothing either way and Grok follows
-its own configuration, whose own Claude Code support is on unless the user turns it off there; so a Grok Build session
-may load Claude Code's configuration with the switch off, and turning the switch on makes sure it does.
-
-This row is the agent-level value: a console, a project or a session can hold its own value for the switch, which
-wins over this one for the sessions it covers (see `docs/product/compatibility-switches-in-launch-settings.md`). What a
-launch is given for it is in "Claude compatibility for Codex" and "Claude compatibility for Grok Build" in
-`docs/product/compatibility-between-agents.md`.
+This row is the agent-level value: a console, a project or a session can hold its own value for the switch, which wins
+over this one for the sessions it covers (see `docs/product/compatibility-switches-in-launch-settings.md`). What a
+launch is given for it is in "Claude compatibility for Codex", "Claude compatibility for Grok Build" and "Claude Code's
+agents in OpenCode" in `docs/product/compatibility-between-agents.md`.
 
 A console session may read the agent-level value in effect, unlike the approval modes, but not change it (see
 "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`), and a
@@ -249,18 +369,18 @@ carries" in `docs/product/settings-in-a-configuration.md`).
 ## Codex compatibility
 
 Whether Claude Code and Grok Build have their sessions load Codex's configuration as well as their own: Codex's
-instructions (`AGENTS.md` and rules), skills, custom prompts and MCP servers, and following Codex's hooks. It is the
-**Codex compatibility** row of each one's settings dialog, a provider setting of the switch kind (see "Provider
+instructions (`AGENTS.md` and rules), skills, agents, custom prompts and MCP servers, and following Codex's hooks. It is
+the **Codex compatibility** row of each one's settings dialog, a provider setting of the switch kind (see "Provider
 settings" above): under the Permission approval row for Claude Code, under the Claude compatibility row for Grok Build,
 and never in Codex's dialog, which has no such setting. The row is there whether or not Codex is an added agent.
 
 Its help tip ("About Codex compatibility") says what the setting does whatever the switch's position. For Claude Code:
-when on, its sessions load Codex's instructions, skills, custom prompts and MCP servers and follow Codex's hooks; when
-off, they follow only their own configuration; Octoboard passes these in when a session starts or resumes, so a change
-takes effect then. For Grok Build: when on, its sessions load Codex's instructions, skills and MCP servers, use Codex's
-custom prompts when asked for one by name and follow Codex's hooks; when off, they follow only their own configuration;
-Octoboard passes these in when a session starts, and a resumed session picks up a change to the MCP servers and skills
-only.
+when on, its sessions load Codex's instructions, skills, agents, custom prompts and MCP servers and follow Codex's
+hooks; when off, they follow only their own configuration; Octoboard passes these in when a session starts or resumes,
+so a change takes effect then. For Grok Build: when on, its sessions load Codex's instructions, skills, agents and MCP
+servers, use Codex's custom prompts when asked for one by name and follow Codex's hooks; when off, they follow only
+their own configuration; Octoboard passes these in when a session starts, and a resumed session picks up a change to the
+MCP servers, skills and agents only.
 
 **Until the user chooses** for an agent, it is **off**, for Claude Code and Grok Build alike, whichever agents are
 added. Off, Octoboard passes nothing for it.

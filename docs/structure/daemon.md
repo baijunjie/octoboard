@@ -240,7 +240,7 @@ holds the captured agent screens and records tests replay, `testdata/restart_imp
 restart would interrupt that the restart check's test and the UI's `useAppExit.test.ts` both run, `testdata/quit_holders_cases.json`, the quit-holder
 rule that the stop check (`coordinator/stop_check.rs`) and the UI's quit confirmation both run the same way, `testdata/transfer_scope_cases.json`, the level rule for transferring a queued message that `in_transfer_scope` (`coordinator/composer.rs`, run by `coordinator/composer/tests.rs`) and the UI's `transferableBetween` (`src/sessions/order.test.ts`) both run,
 `testdata/session_title_cases.json`, the cases for displaying session names shared by the tests of `AppState::display_title` (`state/titles.rs`) and the UI's `sessionTitleParts` (`src/sessions/sessionLabel.test.ts`),
-`testdata/connector_field_cases.json`, which texts a connector's name, an environment variable's or header's name and a remote server's URL are accepted as, which `coordinator/extensions/connectors/tests.rs` and the connector editor's `connectorFieldCases.test.ts` both run (and `scripts/verify` registers as an input of that UI test),
+`testdata/model_family_cases.json`, which texts name a family of a model provider, which `model_family_of` (`providers/mod.rs`) and the UI's `modelFamilyCases.test.ts` both run (and `scripts/verify` registers as an input of that UI test), `testdata/connector_field_cases.json`, which texts a connector's name, an environment variable's or header's name and a remote server's URL are accepted as, which `coordinator/extensions/connectors/tests.rs` and the connector editor's `connectorFieldCases.test.ts` both run (and `scripts/verify` registers as an input of that UI test),
 `testdata/system_changes_wire.json`, the bodies of the clean-up's two local routes that the daemon's `coordinator/system_changes/wire.rs` serializes into and the desktop shell's `system_changes/daemon.rs` reads, `testdata/shell_contract.json`, the clean-up run's option and the instance lock's exit status that the desktop shell's `sidecar/mod.rs` holds to the daemon's, `testdata/docs_uninstall_command.json`, the `octoboardd uninstall` options and confirmation word that `apps/docs/src/commands.test.ts` holds the documentation site to, `testdata/docs_short_options.json`, the one-letter options (and their long forms) that the same docs test holds the site's `shortOptions` to and the daemon's `cli/mod.rs` holds to the CLI, `testdata/session_account_cases.json`, how a session's account is named in a restart check's answer, which `ImpactSession::of` (`coordinator/handover_check.rs`) and the UI's `sessionLabel.test.ts` both run (and `scripts/verify` registers as an input of that UI test), and
 `testdata/self_update/`, a signed test archive and its test key for the self-update's tests. `apps/daemon/dist/` holds hand-written distribution files, not build output
 (`dist/systemd/octoboardd.service`, an example systemd user unit for running the daemon in the background on Linux,
@@ -279,7 +279,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   its declaration), `errors.rs` the one mapping from a failure to an `error` reply (with `CodedError::require_offered`,
   which refuses an operation a provider does not offer as `provider_unsupported`), `version.rs` the protocol generation
   and the daemon's version the `hello` frame states, `daemon_update.rs` the daemon's own update status
-  (`DaemonUpdateStatus`) and its channel, `skills.rs` `SessionSkill`, one entry of the `list_session_skills` reply, `host.rs` `HostInfo`, the snapshot's `host` (os, path style, file links,
+  (`DaemonUpdateStatus`) and its channel, `skills.rs` `SessionSkill`, one entry of the `list_session_skills` reply, `skipped_items.rs` what a launch left out and why (`SkippedItem`), `host.rs` `HostInfo`, the snapshot's `host` (os, path style, file links,
   whether the host can be held awake, `export_projects`, the capability that `export_configuration` reads `projects`, and how the host names its Trash and settings app, built from
   `platform::HostFacts`, and `application`, whether the daemon is a desktop application's own, which the snapshot fills
   from `AppState::follows_application`), `bindings/` the test that renders the types (and the generation) into
@@ -528,8 +528,8 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   `AppState::agent_clis`; runtime state, never stored, with statuses and running claims held in `PerAgent`) and the
   check orchestration, `update.rs` runs an update with its output in a file under `paths::agent_cli_updates_dir`, so
   that an update still running when the daemon ends is not broken by it, and words the failure), `models.rs` (the
-  `ModelCatalogue` interface a provider lists its models through, with the cache, the command runner and the checks
-  around the lists), launch settings (`launch_settings.rs`: the model, effort and compatibility values a launch level
+  `ModelCatalogue` interface a provider lists its models, and the families of a `model_family` setting, through, with
+  the cache, the command runner and the checks around the lists), launch settings (`launch_settings.rs`: the model, effort and compatibility values a launch level
   holds, and their checks and normalization), `json_rpc.rs` (reading JSON-RPC replies, shared by Codex's app server,
   Grok's ACP stdio and GitHub Copilot CLI's SDK server), `detect.rs` (which agent a project is set up for, from the marker files at its top level).
 
@@ -620,7 +620,11 @@ and deadline in `adapter/copilot/models.rs`.
   where each plugin is fetched from (the providers' `MarketplaceFormat` says per agent whether an entry stands in for a manifest, `entry_manifest`, and which entry keys belong to the catalogue alone, `catalogue_only_keys`), `files.rs` the read-only file tree and file reads, `launch.rs` what a launch is given of
   the library (`LaunchExtensions::gather` reads the resolved packages; `for_provider` keeps what a provider's
   `Capabilities::extensions` takes and moves the skills it takes by the fallback into the skill index; it carries the launch's
-  connectors, which have no files, beside the packages), and `built_in/` the packages shipped with the
+  connectors, which have no files, beside the packages, and, for a provider that takes a plugin's agents or commands
+  without loading plugins whole, the directories to read them from, `PluginDir`), `outcome.rs` what an agent that is asked made of them
+  (`GivenExtensions`: the skills it took, what was left out and why, and the agents given on another model than theirs,
+  from which come the session's skill listing and the `items_skipped` and `agent_models_unmatched` notices), and
+  `built_in/` the packages shipped with the
   application (the orchestration plugin), installed at start by `coordinator/extensions/built_in.rs`. The connectors
   have their own parts here: `secrets.rs` the one interface (`Secrets`) to the connectors' secret values, one item each in the
   system's credential store (`platform::secret_store`) with only a reference in `octoboard.db`, or, where the host has no
@@ -1021,11 +1025,11 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   in `src/accounts/ops.rs` holds it to the provider handing out a `LoginFlow`, and an empty `quota_windows.kinds`,
   which means no plan quota, to it handing out no quota source), the URL scheme of its desktop application
   `native_app_scheme`, whether it ends its running commands' process groups as it exits
-  `ends_command_groups_on_exit`, `helper_process_markers` (what marks an agent's own helper processes among its direct children, which the process ledger treats as the agent's internals; not sent to a client), the delivery quirks, which prompts it publishes and answers `interactions`, `message_images`, `slash_commands`, `extensions` (`ExtensionSupport`: per content kind, skills, a plugin's MCP servers and whole plugins, whether the provider takes it natively per launch, through the fallback (for skills, the skill index in the role description) or not at all), `skill_mention` (`SkillMention`: the prefix with which a message names one of the agent's skills, and whether it may do so mid-message, which a client reads to offer the skills `list_session_skills` returns; none for an agent without any)), `quota_windows` (`QuotaWindowNaming`, which windows the provider has and
+  `ends_command_groups_on_exit`, `helper_process_markers` (what marks an agent's own helper processes among its direct children, which the process ledger treats as the agent's internals; not sent to a client), the delivery quirks, which prompts it publishes and answers `interactions`, `message_images`, `slash_commands`, `extensions` (`ExtensionSupport`: per content kind, skills, a plugin's MCP servers, agents and commands, and whole plugins, whether the provider takes it natively per launch, through the fallback (for skills, the skill index in the role description) or not at all), `skill_mention` (`SkillMention`: the prefix with which a message names one of the agent's skills, and whether it may do so mid-message, which a client reads to offer the skills `list_session_skills` returns; none for an agent without any)), `quota_windows` (`QuotaWindowNaming`, which windows the provider has and
   what its own interface calls them), `model_display` (`ModelDisplay`, how its model ids are shown), whether other
   providers can be made compatible with it, its `settings` schema and its error and notice `codes`, and `extension_formats`: `ExtensionFormats`, the plugin manifest path and the marketplace catalogue path its agent defines, which the extension library reads whichever agent a package or marketplace is given to; `plugin_manifests()` and `marketplace_formats()` list them) and `descriptors()`
   in the registry's order. A `SettingDescriptor` declares one user setting of the provider: a choice (some choices
-  needing confirmation; unset follows the account's own configuration) or a switch (on or off by default), whether a
+  needing confirmation; unset takes its `default`, and without one follows the account's own configuration), a switch (on or off by default) or a model family (a fixed choice or a `<model provider>/<family>` of the account's, a shape `model_family_of` checks), whether a
   configuration export carries it (`exported`), whether the agents' `get_settings` shows it (`shown_to_agents`), and
   which provider's configuration it makes the provider read (`compatibility_with`, which also makes the setting
   overridable: `SettingDescriptor::overridable`, asked through `ProviderDescriptor::is_overridable` and
@@ -1144,24 +1148,55 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   `NativeApp`, defined in `mod.rs`, with `native_app_unavailable`, the refusal it raises; implemented by
   `claude/native_app.rs` and `codex/native_app.rs`) and what it offers a provider made compatible with it
   (`compatibility_source()`, `CompatibilitySource`, defined in `mod.rs`: the MCP servers, skill directories and prompt
-  files it has and the instructions to read the rest of its configuration; `LaunchSpec::compatibility_sources` holds one
+  files it has, what it describes of its configuration for a consumer, found in one search (`extensions()`, a
+  `FoundExtensions`): skills, a `FoundSkill` each (where it was found, a `ConfigLevel`, and what of its own agent it
+  relies on or why it was not read, a `Hindrance`, which the consumer judges), commands, a `FoundCommand` each (its
+  text, and what is to be done to it once the arguments are known, in words for a model), and agents, those of a
+  library plugin apart (`plugin_commands()`, `plugin_agents()`), each agent an `AgentDefinition` of
+  `agent_definition.rs` (what it is and is limited to, its model by tier of its own agent's, in neither agent's format), and the
+  instructions to read the rest of its configuration, with or without what the agent was given of it
+  (`GivenNatively`), or for an agent it starts (`child_instructions()`); `LaunchSpec::compatibility_sources` holds one
   source per compatibility switch that is on, looked up with `LaunchSpec::compatibility_source(agent)` and resolved by
-  `compatibility_sources_of`; each skill directory it offers is a `SkillDir`, which says whether the project keeps it), and the skills its
-  agent offers a session, which a client's skill picker lists (`skills()`, empty for a provider that declares no
-  `Capabilities::skill_mention`, called off the async runtime with a `SkillScope`)), registered by `adapter::provider(agent)` and implemented by `ClaudeProvider`,
-  `CodexProvider` and `GrokProvider` in `claude/`, `codex/` and `grok/`, followed in registry order by `AntigravityProvider`, `CopilotProvider`, `OpenCodeProvider`, `QwenProvider` and `PiProvider` in
-  `antigravity/`, `copilot/`, `opencode/`, `qwen/` and `pi/` (each provider's `hooks.rs` there is its
-  `HookInterpreter`, and `records.rs` its `RecordStore`, with `conversation.rs` and `switch_continue.rs` its readings of
-  a conversation and of how its last turn ended, `feed.rs` its `FeedReader` for the live conversation feed (Grok's
-  companion file is its `updates.jsonl`; its fixtures are `testdata/feed_*.jsonl`), and `screen.rs` its `ScreenReader`, and `interaction.rs` its `InteractionReader` (reading its permission prompts and ask-the-user questions off the screen, matched to the calls its hooks reported, and choosing the keys that answer them; `grok/interaction_tests.rs` are Grok's tests); `claude/stash.rs` is Claude Code's
+  `compatibility_sources_of`; each skill directory it offers is a `SkillDir`, which says whether the project
+  keeps it), and the skills its agent offers a session, which a client's skill picker lists (`skills()`, empty for a
+  provider that declares no `Capabilities::skill_mention`, called off the async runtime with a `SkillScope`)),
+  registered by `adapter::provider(agent)` and implemented by `ClaudeProvider`, `CodexProvider` and `GrokProvider` in
+  `claude/`, `codex/` and `grok/`, followed in registry order by `AntigravityProvider`, `CopilotProvider`,
+  `OpenCodeProvider`, `QwenProvider` and `PiProvider` in `antigravity/`, `copilot/`, `opencode/`, `qwen/` and `pi/`
+  (each provider's `hooks.rs` there is its `HookInterpreter`, and `records.rs` its `RecordStore`, with `conversation.rs`
+  and `switch_continue.rs` its readings of a conversation and of how its last turn ended, `feed.rs` its `FeedReader` for
+  the live conversation feed (Grok's companion file is its `updates.jsonl`; its fixtures are `testdata/feed_*.jsonl`),
+  and `screen.rs` its `ScreenReader`, and `interaction.rs` its `InteractionReader` (reading its permission prompts and
+  ask-the-user questions off the screen, matched to the calls its hooks reported, and choosing the keys that answer
+  them; `grok/interaction_tests.rs` are Grok's tests); `claude/stash.rs` is Claude Code's
   stash keybinding gate; `claude/compatibility.rs` and `codex/compatibility.rs` (each with `compatibility.md`, the
-  instruction text) are Claude Code's and Codex's `CompatibilitySource`; `claude/skills.rs` and `codex/skills.rs` are
-  their `skills()` listings (Claude Code's skills, custom commands and enabled plugins' as `/name`, Codex's skill
-  directories as `$name`; built-in commands and Codex's custom prompts are not listed); `claude/compatibility_consumer.rs` and
-  `grok/compatibility_consumer.rs` are Claude Code and Grok Build taking a source's servers, skills and prompts into
-  their own launch (Claude Code's through the launch's `--mcp-config` and a plugin directory, Grok's by editing its
-  per-session copy of `config.toml`; `grok/compatibility_tests.rs` is the latter's tests); `compatibility_offer.rs` is
-  what those consumers share (translating a source's MCP servers, keeping literal secrets in environment variables,
+  instruction text) are Claude Code's and Codex's `CompatibilitySource`; `claude/places.rs` finds where Claude Code
+  loads skills, agents and commands from for a session (`Places`: the user's directory, the project's, the enabled
+  plugins', in the order that decides a name clash, and what the settings say of its skills), for its own listing and
+  for `claude/compatibility_skills.rs`, `claude/compatibility_agents.rs` and `claude/compatibility_commands.rs`, the
+  skills, agents and commands its `CompatibilitySource` describes (`claude/compatibility_files.rs` is the search for
+  Markdown files the last two share); `codex/commands.rs` is Codex being given commands, each a skill written in the
+  session's scratch directory that joins the launch's others; `codex/given_skills.rs` puts those together, in the
+  order that decides a name; `codex/agents.rs` is Codex being given agents (the role files in the session's scratch
+  directory, and which are left out), with `codex/role_models.rs`, the model of a tier's family and its effort;
+  `codex/compatibility_agents.rs` is the agents Codex's own `CompatibilitySource` describes; both read Codex's own
+  roles through `codex/role_sources.rs`, the layers of its configuration that hold any, their tables and files and
+  what of an untrusted project may be read, and `codex/role_fields.rs` says which fields a role file may hold;
+  `claude/skills.rs` and `codex/skills.rs` are their `skills()` listings (Claude Code's skills, custom commands and
+  enabled plugins' as `/name`, Codex's skill directories as `$name`; built-in commands and Codex's custom prompts are
+  not listed); `claude/compatibility_consumer.rs` and `grok/compatibility_consumer.rs` are Claude Code and Grok Build
+  taking a source's servers, skills and prompts, and Claude Code its agents, into their own launch (Claude Code's
+  through the launch's `--mcp-config` and a plugin directory, Grok's by editing its per-session copy of `config.toml`;
+  `grok/compatibility_tests.rs` is the latter's tests); `grok/agents.rs` is Grok Build being given the agents of Claude
+  Code, of Codex and of the library's plugins (what the session's `config.toml` says of those Grok reads itself, and the
+  plugins `claude-compat` and `codex-compat` written for the others), with `grok/agent_files.rs`, which of Claude Code's
+  agent files Grok loads, `grok/agent_places.rs` and `grok/agent_plugins.rs`, which file Grok has a name from and
+  which of Claude Code's plugins it loads, `grok/plugin_rules.rs`, which plugins the user or the project turns off in
+  Grok or replaces, `grok/agent_decision.rs`, what follows from these for each agent,
+  `grok/agent_tools.rs`, how far Grok holds an agent to its tools, and `grok/agent_models.rs`, the
+  model of a tier or family and its effort; `agent_choice.rs` is what Codex and
+  Grok Build share in choosing an agent's model and effort; `compatibility_offer.rs` is what those consumers share
+  (translating a source's MCP servers, keeping literal secrets in environment variables,
   linking offered skill and prompt files); `claude/transcript_watch.rs` is the Claude Code rejection and interrupt
   watch, `claude/status_line.rs` its `StatusLine`, `claude/native_binary.rs` the program of a package-manager-installed Claude Code that a shim launches (the `.exe` its package names as its `claude` command, started in place of a package manager's shim on Windows), `codex/reduced.rs` what a reduced Codex launch leaves out, read from what Codex wrote as it exited, `codex/native_binary.rs` the native program of a
   package-manager-installed Codex that a shim launches (the one built for the machine's native architecture when it
@@ -1174,11 +1209,16 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   `CODEX_INVENTORY_APP_SERVER_ARGS`, Apps and plugins left on; a session's private server reuses only its handshake
   messages, `initialize_params` and `initialized`), `private_server.rs` (the `PrivateServerPlan` every Codex launch
   with Octoboard's additions carries as its `PrivateServer`, whatever the version: the server's overrides, the arguments of the terminal that attaches
-  to it with `--remote`, the permission preset a resume applies) and `transport/` (its `CodexTransport`, the session's
-  `MessageTransport`, in `mod.rs`: identifying the session's conversation, delivering a message, steered into the turn the thread runs (`turn/steer`) where the write was told a turn was running (`mid_turn`), Octoboard's hooks and Codex both see it running and nothing waits in Codex's queue, otherwise added to Codex's own queue (with local images, `send_with_images`, which builds the items in the order of the message's pieces),
-  loading the conversation again when Codex unloaded it, starting the queue after a cancel, and the notice that messages
-  are held, `held_notice`, coded `provider.codex.messages_held`; `rpc.rs` the JSON-RPC stream, the endpoint a client and
-  the terminal connect to, and `Rpc` (its stream is a `platform::ipc::Connection`); `server.rs` starting the server
+  to it with `--remote`, the permission preset a resume applies, the skills to give, `NativeSkills`: the compatibility
+  source's then the library's, with the instructions for a server that refuses them) and `transport/` (its
+  `CodexTransport`, the session's `MessageTransport`, in `mod.rs`: identifying the session's conversation, delivering a
+  message, steered into the turn the thread runs (`turn/steer`) where the write was told a turn was running
+  (`mid_turn`), Octoboard's hooks and Codex both see it running and nothing waits in Codex's queue, otherwise added to
+  Codex's own queue (with local images, `send_with_images`, which builds the items in the order of the message's
+  pieces), loading the conversation again when Codex unloaded it, starting the queue after a cancel, and the notice that
+  messages are held, `held_notice`, coded `provider.codex.messages_held`; `rpc.rs` the JSON-RPC stream, the endpoint a
+  client and the terminal connect to, and `Rpc` (its stream is a `platform::ipc::Connection`); `skills.rs` giving the
+  server those skills before the terminal attaches, and what Codex took of them; `server.rs` starting the server
   through the launch's `ServerHost` (the endpoint it listens on, the arguments and readiness it asks), and watching it
   exit; `CodexTransport::adopt` links to the server a holder kept running with an adopted terminal; the transport names
   no OS; `resume.rs` what a remote resume needs of the server, the trust of the generated hooks and the `thread/resume`
@@ -1194,7 +1234,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   `accounts.rs` files wire up account operations. Qwen Code's `login.rs` launches the Web Shell and asks Subscription or Provider key, with `subscription.rs` driving the subscription sign-in on that server and having Qwen Code select it for the account; Pi's, OpenCode's and
   Antigravity's `login.rs` use the background PTY (Pi's and OpenCode's first ask which provider to sign in to, as a choice question), and Copilot's and Antigravity's `quota.rs` supply their account
   quota probes, OpenCode's its `DirectQuota`. The [OpenCode adapter README](../../apps/daemon/src/adapter/opencode/README.md) maps the
-  versioned launch, record reader and private server. The shared `mod.rs` holds the launch/resume flow,
+  versioned launch, record reader, private server and the agents it is given. The shared `mod.rs` holds the launch/resume flow,
   where `LaunchPlan::first_message` is a first task the launch writes as the session's first message instead of passing it
   on the command line, and `place_first_task`, which every provider that passes the task there goes through, puts it
   there only where the launch starts no script shim (`LaunchSpec::script_launcher`, set by `session::term::launch` from
@@ -1212,7 +1252,17 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   working directory, shell environment and compatibility sources a listing is made for, which `coordinator/skills.rs`
   builds; `read_front_matter`, the tolerant reading of a skill file's front matter; `children`, a directory's entries
   within a bound; `Budget`, the entries and time one walk may spend; `Listing`, each name once at its first place, sorted;
-  `SKILL_FILE`), `extension_dirs.rs` what the providers that take the extension library's skills and plugins natively share (`skill_links`, a directory of links to the skills; `skills_plugin`, those as the `skills/` of a plugin whose manifest lies where the provider's agent reads one; `plugins_with_manifest`; `trim_plugins`, a copy of a plugin with some skills or MCP servers turned off), built afresh in the session's scratch space for every launch and never in the library, `launch_servers.rs` the settling of the library's MCP servers a launch is given, the connectors and the plugins' (every value settled against the launch's environment, a connector's by its kind, plain, an environment reference or a secret as the credential store gave it), for a provider that writes them into a configuration of its own, with `claude/library_servers.rs` and `grok/library_servers.rs` where those two agents' own ways make the launch's servers win over the account's of the same name.
+  `SKILL_FILE`), `extension_dirs.rs` what the providers that take the extension library's skills and plugins natively
+  share (`skill_links`, a directory of links to the skills; `numbered_skill_links`, one for an agent that names a
+  skill by its `SKILL.md` or resolved directory, with a file set in it, or another name stated, where the agent is to
+  find one, a skill's own directory never written into; `skills_plugin`, those as the `skills/` of a plugin whose
+  manifest lies where the provider's agent reads one; `plugins_with_manifest`; `trim_plugins`, a copy of a plugin with
+  some skills or MCP servers turned off), built afresh in the session's scratch space for every launch and never in
+  the library, `launch_servers.rs` the settling of the library's MCP servers a launch is given, the connectors and the
+  plugins' (every value settled against the launch's environment, a connector's by its kind, plain, an environment
+  reference or a secret as the credential store gave it), for a provider that writes them into a configuration of its
+  own, with `claude/library_servers.rs` and `grok/library_servers.rs` where those two agents' own ways make the
+  launch's servers win over the account's of the same name.
   For providers that keep their own same-name servers, `Launch::server_override_check` in `src/session/term/mod.rs`
   carries the configuration paths and offered library server names. `coordinator/extensions.rs` refreshes the results
   for the library listing through `AgentProvider::overridden_servers` and bounded blocking work. `grok/extensions.rs`
@@ -1544,8 +1594,12 @@ helpers' doc comments.
 | Which settings a console, a project or a session may hold its own value for | `SettingDescriptor::overridable` is the rule; `ProviderDescriptor::is_overridable`, `overridable_settings` and `known_compatibility` (`src/providers/mod.rs`) query it or filter held values; requests are checked by `check_compatibility` (`src/agents/launch_settings.rs`) |
 | The provider settings a launch reads (the application-wide values with the switches some launch level holds on top) | `coordinator::launch::launch_provider_settings` for a session, `provider_settings_with_compatibility` for a chain not yet a session (`src/coordinator/launch.rs`) |
 | Refuse an operation a provider does not offer (sign-in, MCP server sign-in, kick, reset credits, configuration sharing) | `CodedError::require_offered` (`src/protocol/errors.rs`), giving `provider_unsupported` |
-| What a provider offers one made compatible with it (MCP servers, skills, prompts, instructions) | `CompatibilitySource` (`src/adapter/mod.rs`), reached through `LaunchSpec::compatibility_source` (the sources are set by `adapter::compatibility_sources_of`); Claude Code's is `src/adapter/claude/compatibility.rs`, Codex's `src/adapter/codex/compatibility.rs` |
-| A consumer's use of a compatibility source (translating its MCP servers, keeping secrets off argv, linking skills and prompts) | `src/adapter/compatibility_offer.rs`; each consumer's own part is its `compatibility_consumer.rs` |
+| What a provider offers one made compatible with it (MCP servers, skills, prompts, commands, agents, instructions) | `CompatibilitySource` (`src/adapter/mod.rs`), reached through `LaunchSpec::compatibility_source` (the sources are set by `adapter::compatibility_sources_of`); Claude Code's is `src/adapter/claude/compatibility.rs`, Codex's `src/adapter/codex/compatibility.rs` |
+| A consumer's use of a compatibility source (translating its MCP servers, keeping secrets off argv, linking skills and prompts) | `src/adapter/compatibility_offer.rs`; each consumer's own part is in its provider's directory ("Agent records, hooks, adapters and MCP", above) |
+| Describe one program's agent for another to start; choose the effort it runs with | `AgentDefinition` (`src/adapter/agent_definition.rs`); `Chosen` and `nearest_effort` (`src/adapter/agent_choice.rs`, shared by Codex's and Grok's choosing) |
+| Tell an agent that a session's own agent starts what of the session binds it | `session_tools::role::spawned_agent_description` |
+| Tell the user what of a session's skills, agents and commands a launch left out | `GivenExtensions` (`src/extensions/outcome.rs`) of `SkippedItem`s (`src/protocol/skipped_items.rs`) |
+| Read a plugin's manifest; a file it names, inside the plugin; its root written into a text | `plugin_manifest`, `file_inside` and `with_plugin_root` (`src/extensions/launch.rs`) |
 | A value for every provider (a setting per provider, a model and effort per provider) | `protocol::PerAgent<T>` (`src/protocol/agents.rs`), indexed by `AgentId` and serialised in registry order |
 | A provider's behavior (launch plan, work before the terminal starts, installed version, titles, terminal screens and dialogs, accounts, model catalogue, status line, what marks a background task's processes: `task_process_marker`) | `adapter::provider(agent)` giving the `AgentProvider` (`src/adapter/mod.rs`); its accounts through `AccountOps` (`src/accounts/ops.rs`), its models through `ModelCatalogue` (`src/agents/models.rs`) |
 | Open a session's conversation in its agent's desktop application | `coordinator::native_app::open_session_in_app` (`src/coordinator/native_app.rs`) checks the session and the host, archives a session that is not archived first (`lifecycle::archive_keeping_branches`, which removes no branch or worktree, after `lifecycle::ensure_group_unlocked`) and keeps the trees the user chose (`processes::keep_chosen`, shared with `lifecycle::archive_requested`); what each agent's application is asked is `AgentProvider::native_app` giving a `NativeApp` (`src/adapter/mod.rs`), which an agent declares through `Capabilities::native_app_scheme` (`src/providers/mod.rs`), and a refusal is `adapter::native_app_unavailable`; whether the application is installed comes from `platform::open::native_app`, the URL is opened by `host_open::native_app::open_url` |
