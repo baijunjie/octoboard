@@ -1,0 +1,26 @@
+---
+title: "Votre première tâche entre deux projets"
+description: "Comparez les états de commande affichés et ceux que renvoie l’API avant de demander une modification."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Comparez les états de commande affichés et ceux que renvoie l’API avant de demander une modification.
+
+Après votre [première session](../), choisissez deux projets liés. Adaptez les noms et le champ de l’exemple.
+
+<Steps>
+
+1. Choisissez <strong>Nouvelle console</strong> ou une console existante. Utilisez <strong>Ajouter un projet</strong> pour ajouter chaque dossier à la même console.
+2. Sélectionnez <strong>Nouvelle session de console</strong> au-dessus des projets, puis l’agent et le compte. Envoyez cette demande dans le terminal.
+
+   > Ouvre une session par projet. Demande au frontend de relever les états de commande affichés et à l’API de lister les valeurs renvoyées. Ne modifie aucun fichier. Interroge-moi en cas de doute, puis compare les listes dans un rapport avec les chemins des fichiers.
+
+3. Suivez les [sessions](../features/session-intervention/) dans la barre latérale. Si l’agent demande comment afficher une valeur inconnue, répondez sur la [carte de questions](../features/questions/). Vérifiez les demandes d’autorisation dans le terminal concerné.
+
+   <Screenshot id="console-sessions-sidebar" alt="La barre latérale affiche les sessions de console en haut et les sessions qu’elles ont lancées sous leurs projets respectifs, avec une icône d’état pour chacune." />
+
+4. Revenez à la session de console. Si le panneau des rapports est fermé, sélectionnez <strong>Afficher le panneau des rapports</strong>. Dans le [rapport](../features/reports/), vérifiez que chaque valeur a un libellé. Si l’un manque, demandez à la session de console d’ajouter le libellé et un test uniquement au frontend. [Examinez les modifications](../features/review-changes/) avant de choisir [le mode de livraison](../features/parallel/).
+
+</Steps>

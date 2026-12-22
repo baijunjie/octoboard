@@ -1,0 +1,36 @@
+---
+title: "Rapor paneli"
+description: "Projelerin sonuçlarını ve rapor sürümlerini karşılaştırın, soru sorarken bir bölümü alıntılayın."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Bir konsol oturumundan veya proje koordinatöründen sonuçları konuşmanın yanında göstermesini isteyin. Her oturumun kendi rapor geçmişi vardır.
+
+[Nasıl kullanılır](#nasıl-kullanılır)
+
+<Screenshot id="report-panel" alt="Yığılmış sütunlar günlük derleme sayılarını sonuçlarına göre gösterir." />
+
+## Nasıl çalışır
+
+Başlık aynı olsa bile her güncelleme bir sayfa ekler. Etkin oturuma sayfa geldiğinde panel ekranı kaplar. Eski bir sayfayı okuyorsanız o sayfada kalırsınız. Rozet okunmamış sayfa sayısını gösterir.
+
+Raporlar salt okunurdur. Karar vermeniz gerektiğinde soru kartından yanıtlayın. Çalışan oturumlar sayfa yayımlayamaz. Koordinatör çalışan rolüne geçerse sayfaları kalıcı olarak silinir.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. “Rapor panelinde geçen haftanın günlük derleme sonuçlarını grafikte göster ve başarısız derlemeleri bir tabloda listele” diye isteyin.
+2. Son sayfayı yeniden açmak için oturumu seçip üst çubukta <strong>Rapor panelini göster</strong> seçeneğine basın. Projelerde düğme genellikle ilk rapordan sonra görünür. Başlıktaki oklarla sürümleri karşılaştırın.
+3. Sayıları görmek için imleci sütunun üzerine getirin. Tablo destekliyorsa sıralamak için sütun başlığına basın veya satırları filtrelemek için arama alanına yazın.
+4. Metni seçip sağ tıklayın. <strong>Kopyala</strong> metni panoya kopyalar, <strong>Alıntıla</strong> ise oturumun giriş alanına ekler. Göndermeden önce sorunuzu yazın.
+
+</Steps>
+
+## Sonraki adım
+
+- [Soru kartı](../questions/)
+- [Projeler arası koordinasyon](../cross-project-work/)
+- [Mesaj düzenleyici](../message-composer/)

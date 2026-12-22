@@ -1,0 +1,35 @@
+---
+title: "Sviluppo parallelo e flusso di lavoro Git"
+description: "Usa un worktree Git per sessione. Verifica le modifiche per ramo e scegli se eseguire il merge locale, il push o aprire una pull request."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Per impostazione predefinita, le sessioni ricevono istruzioni di usare worktree Git separati. Puoi scegliere il ramo corrente o rami separati per progetto. Verifica i conflitti prima del merge.
+
+<Screenshot id="git-workflow" alt="Le opzioni del flusso di lavoro Git nelle impostazioni del progetto." />
+
+## Come funziona
+
+- Con <strong>In un worktree proprio</strong> ogni sessione crea un ramo e una cartella prima di modificare i file. Con <strong>Su un branch proprio</strong> le sessioni condividono la cartella del progetto. In questo caso lavora con una sessione alla volta.
+- Con <strong>Sul branch attuale</strong> gestisci tu i rami. Le opzioni di raggruppamento dei commit, rebase e consegna sono nascoste e non hanno effetto.
+- L’agente esegue Git e dà la precedenza alle regole del progetto sui rami. Per la sola lettura non serve un nuovo ramo.
+
+## Come si usa
+
+<Steps>
+
+1. Imposta i valori predefiniti in <strong>Impostazioni › Git</strong>. Per un solo progetto, apri <strong>Impostazioni del progetto › Avanzate › Flusso di lavoro Git</strong>. Mantieni <strong>Come l’impostazione globale</strong> per ogni opzione da ereditare.
+2. In <strong>Dove sviluppano le sessioni</strong> scegli <strong>In un worktree proprio</strong>. Per impostazione predefinita <strong>Unisci i commit prima della consegna</strong> è disattivato e <strong>Esegui il rebase prima della consegna</strong> è attivo. <strong>Controllo dei revert</strong> è disattivato. Se lo attivi, blocca subito gli aggiornamenti che annullano modifiche al ramo di destinazione senza dichiararlo.
+3. In <strong>Consegna</strong> mantieni <strong>Chiedi ogni volta</strong> oppure scegli <strong>Unisci localmente</strong>, <strong>Unisci localmente e invia</strong> o <strong>Apri una pull request</strong>. Le istruzioni esplicite hanno la precedenza.
+4. Apri due nuove sessioni del progetto. Chiedi a una di aggiungere un filtro e all’altra di aggiornare la documentazione. Controlla entrambi i rami prima del merge. Se trasferisci un ramo, ne diventa responsabile la sessione che lo riceve.
+
+</Steps>
+
+Le istruzioni valgono per le nuove sessioni. Per impostazione predefinita l’agente chiede ogni volta come consegnare. Verifica i lavori in sospeso prima di archiviare la sessione, perché l’archiviazione può rimuoverne i rami locali e i worktree.
+
+## Passaggi successivi
+
+- [Revisione delle modifiche](../review-changes/)
+- [Passaggio di consegne tra agenti](../agent-handoff/)

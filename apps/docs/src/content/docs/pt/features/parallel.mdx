@@ -1,0 +1,35 @@
+---
+title: "Desenvolvimento em paralelo e fluxo de trabalho do Git"
+description: "Use uma árvore de trabalho do Git por sessão. Revise as alterações por branch e escolha entre mesclar localmente, enviar ou abrir um pull request."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Por padrão, as sessões recebem instruções para usar árvores de trabalho separadas do Git. Você pode escolher a branch atual ou branches individuais por projeto. Confira possíveis conflitos antes de mesclar.
+
+<Screenshot id="git-workflow" alt="Opções do fluxo de trabalho do Git nas configurações do projeto." />
+
+## O que faz
+
+- Com <strong>Em um worktree próprio</strong>, cada sessão cria uma branch e uma pasta antes de editar arquivos. Com <strong>Em uma branch própria</strong>, as sessões compartilham a pasta do projeto. Nesse caso, trabalhe com uma sessão por vez.
+- Com <strong>Na branch atual</strong>, você gerencia as branches. As opções de agrupamento de commits, rebase e entrega ficam ocultas e sem efeito.
+- O agente executa o Git e dá prioridade às regras do projeto para branches. Tarefas somente de leitura dispensam uma nova branch.
+
+## Como usar
+
+<Steps>
+
+1. Defina os padrões em <strong>Ajustes › Git</strong>. Para um projeto específico, abra <strong>Ajustes do projeto › Avançado › Fluxo de trabalho Git</strong>. Mantenha <strong>Igual ao ajuste global</strong> nas opções que devem seguir o padrão.
+2. Em <strong>Onde as sessões desenvolvem</strong>, escolha <strong>Em um worktree próprio</strong>. Por padrão, <strong>Unificar commits antes da entrega</strong> fica desativado e <strong>Fazer rebase antes da entrega</strong> fica ativado. <strong>Proteção contra reversões</strong> vem desativado. Ao ativá-lo, você bloqueia de imediato atualizações que desfaçam alterações na branch de destino sem declarar a reversão.
+3. Em <strong>Entrega</strong>, mantenha <strong>Perguntar sempre</strong> ou escolha <strong>Mesclar localmente</strong>, <strong>Mesclar localmente e enviar</strong> ou <strong>Abrir um pull request</strong>. Instruções explícitas têm prioridade.
+4. Abra duas novas sessões do projeto. Peça a uma que adicione um filtro e à outra que atualize a documentação. Revise as duas branches antes da mesclagem. Ao transferir uma branch, a sessão que a recebe passa a responder por ela.
+
+</Steps>
+
+Essas instruções valem para novas sessões. Por padrão, o agente pergunta a cada entrega. Verifique se há trabalho pendente antes de arquivar a sessão, pois o arquivamento pode remover as branches locais e as árvores de trabalho dela.
+
+## Próximos passos
+
+- [Revisão de alterações](../review-changes/)
+- [Passagem de trabalho entre agentes](../agent-handoff/)

@@ -1,0 +1,36 @@
+---
+title: "Informes"
+description: "Compara los resultados de varios proyectos y las versiones de un informe, y cita un fragmento para hacer una pregunta."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Pide a una sesión de consola o al coordinador de un proyecto que muestre los resultados junto a la conversación. Cada sesión guarda su propio historial de informes.
+
+[Cómo usarlo](#cómo-usarlo)
+
+<Screenshot id="report-panel" alt="Las barras apiladas muestran el número de compilaciones diarias por resultado." />
+
+## Qué hace
+
+Cada revisión añade una página, aunque tenga el mismo título. Al llegar una página a la sesión activa, el panel se maximiza. Si estás leyendo una página anterior, seguirá a la vista. El indicador cuenta las páginas sin leer.
+
+Los informes son de solo lectura. Responde en la tarjeta de preguntas cuando tengas que decidir algo. Las sesiones de ejecución no pueden publicar páginas. Si un coordinador pasa a ser una sesión de ejecución, sus páginas se eliminan para siempre.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Prueba a pedir «Muestra en el panel de informes un gráfico con los resultados diarios de las compilaciones de la semana pasada y una tabla con las que fallaron».
+2. Selecciona la sesión y elige <strong>Mostrar panel de informes</strong> en la barra superior para volver a abrir la última página. En un proyecto, el botón suele aparecer tras el primer informe. Usa las flechas del encabezado para comparar versiones.
+3. Pasa el puntero sobre una barra para ver las cifras. Si la tabla lo permite, pulsa el encabezado de una columna para ordenar o usa el buscador para filtrar las filas.
+4. Selecciona texto y haz clic con el botón derecho. <strong>Copiar</strong> lo guarda en el portapapeles y <strong>Citar</strong> lo inserta en el campo de entrada de la sesión. Añade tu pregunta antes de enviarlo.
+
+</Steps>
+
+## Siguiente
+
+- [Preguntas](../questions/)
+- [Coordinación entre proyectos](../cross-project-work/)
+- [Editor de mensajes](../message-composer/)

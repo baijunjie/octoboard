@@ -1,0 +1,35 @@
+---
+title: "Paralel geliştirme ve Git iş akışı"
+description: "Her oturum için ayrı bir Git çalışma ağacı kullanın. Dal bazında değişiklikleri inceleyip yerel birleştirme, gönderme veya çekme isteği seçeneklerinden birini seçin."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Varsayılan olarak oturumlardan ayrı Git çalışma ağaçları kullanmaları istenir. Her proje için geçerli dalı veya ayrı dalları seçebilirsiniz. Birleştirmeden önce çakışmaları kontrol edin.
+
+<Screenshot id="git-workflow" alt="Proje ayarlarındaki Git iş akışı seçenekleri." />
+
+## Nasıl çalışır
+
+- <strong>Kendine ait çalışma ağacında</strong> seçildiğinde her oturum dosyaları düzenlemeden önce kendi dalını ve klasörünü oluşturur. <strong>Kendine ait dalda</strong> seçildiğinde proje klasörü ortak kullanılır. Bu durumda aynı anda tek oturumla çalışın.
+- <strong>Mevcut dalda</strong> seçeneğinde dalları siz yönetirsiniz. Commit birleştirme, rebase ve teslim seçenekleri gizlenir ve uygulanmaz.
+- Git işlemlerini ajan yürütür. Projenin dal kuralları önceliklidir. Salt okunur işler için yeni dal gerekmez.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Varsayılanları <strong>Ayarlar › Git</strong> altında ayarlayın. Tek bir proje için <strong>Proje ayarları › İleri düzey › Git iş akışı</strong> yolunu açın. Genel ayarı izleyecek seçeneklerde <strong>Genel ayarla aynı</strong> değerini koruyun.
+2. <strong>Oturumların geliştirme yaptığı yer</strong> alanında <strong>Kendine ait çalışma ağacında</strong> seçeneğini seçin. Varsayılan olarak <strong>Teslimden önce işlemeleri birleştir</strong> kapalı, <strong>Teslimden önce yeniden temellendir</strong> açıktır. <strong>Geri alma koruması</strong> başlangıçta kapalıdır. Açtığınız anda hedef daldaki değişiklikleri belirtmeden geri alan güncellemeleri engeller.
+3. <strong>Teslim</strong> alanında <strong>Her seferinde sor</strong> değerini koruyun veya <strong>Yerel olarak birleştir</strong>, <strong>Yerel olarak birleştir ve gönder</strong> ya da <strong>Çekme isteği aç</strong> seçeneğini seçin. Açık talimatlar önceliklidir.
+4. İki yeni proje oturumu açın. Birinden filtre eklemesini, diğerinden belgeleri güncellemesini isteyin. Birleştirmeden önce her iki dalı da inceleyin. Dalı başka bir oturuma devrettiğinizde sorumluluk da o oturuma geçer.
+
+</Steps>
+
+Bu talimatlar yeni oturumlar için geçerlidir. Varsayılan olarak her teslimde size sorulur. Arşivleme oturumun yerel dallarını ve çalışma ağaçlarını silebilir. Önce yarım kalan işleri kontrol edin.
+
+## Sonraki adım
+
+- [Değişiklikleri inceleme](../review-changes/)
+- [Ajan devri](../agent-handoff/)

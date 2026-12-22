@@ -1,0 +1,35 @@
+---
+title: "平行開發與 Git 工作流程"
+description: "讓各工作階段使用獨立的 Git 工作樹。依分支檢視變更，再決定要在本機合併、推送或建立提取要求。"
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+預設會要求各工作階段使用獨立的 Git 工作樹。可依專案改用目前分支或獨立分支。若修改同一檔案，合併前仍須檢查衝突。
+
+<Screenshot id="git-workflow" alt="專案設定中的 Git 工作流程選項。" />
+
+## 功能說明
+
+- 選擇<strong>獨立分支 + 工作樹</strong>後，代理程式會在修改檔案前為工作階段建立分支和工作目錄。選擇<strong>獨立分支</strong>時，工作階段共用專案目錄，適合一次只讓一個工作階段開發。
+- 選擇<strong>直接在目前分支</strong>時，分支由你管理，壓縮提交、重定基底和交付選項會隱藏，也不會生效。
+- Git 操作由代理程式執行，專案本身的分支和工作樹規則優先。唯讀工作不需要新分支。
+
+## 使用方式
+
+<Steps>
+
+1. 在<strong>設定 › Git</strong>設定預設值。如要調整單一專案，開啟<strong>專案設定 › 進階選項 › Git 工作流程</strong>。要沿用全域設定的項目請保留<strong>同全域設定</strong>。
+2. 將<strong>開發方式</strong>設為<strong>獨立分支 + 工作樹</strong>。預設關閉<strong>交付前壓縮提交</strong>，開啟<strong>交付前重定基底</strong>。<strong>回退攔截</strong>預設關閉，開啟後立即生效，可攔截未事先聲明就撤銷目標分支現有變更的更新。
+3. 在<strong>交付方式</strong>保留<strong>每次詢問</strong>，或選擇<strong>本機合併</strong>、<strong>本機合併並推送</strong>或<strong>建立提取要求</strong>。明確指定的交付方式優先。
+4. 開啟兩個新的專案工作階段，請一個新增篩選功能，另一個更新文件。合併前分別檢查兩個分支。移交分支後，接手的工作階段會負責該分支。
+
+</Steps>
+
+這些指示適用於新工作階段，預設每次詢問如何交付。封存時可能會清理工作階段負責的本機分支和工作樹，請先確認是否還有未完成的工作。
+
+## 下一步
+
+- [審閱更改](../review-changes/)
+- [代理程式移交](../agent-handoff/)

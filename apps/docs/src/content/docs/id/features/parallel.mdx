@@ -1,0 +1,35 @@
+---
+title: "Pengembangan paralel dan alur kerja Git"
+description: "Gunakan worktree Git terpisah untuk setiap sesi. Tinjau perubahan per cabang, lalu pilih penggabungan lokal, push, atau pull request."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Secara default, setiap sesi diminta menggunakan worktree Git terpisah. Anda dapat memilih cabang saat ini atau cabang terpisah per proyek. Periksa konflik sebelum menggabungkan perubahan.
+
+<Screenshot id="git-workflow" alt="Opsi alur kerja Git di pengaturan proyek." />
+
+## Cara kerja
+
+- Dengan <strong>Di worktree tersendiri</strong>, setiap sesi membuat cabang dan folder sendiri sebelum mengedit file. Dengan <strong>Di cabang tersendiri</strong>, semua sesi berbagi folder proyek. Gunakan satu sesi saja dalam satu waktu.
+- Dengan <strong>Di cabang saat ini</strong>, Anda mengelola cabang sendiri. Opsi penggabungan commit, rebase, dan penyerahan disembunyikan dan tidak berlaku.
+- Agen menjalankan Git dan mengutamakan aturan cabang proyek. Tugas baca saja tidak memerlukan cabang baru.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Atur nilai default di <strong>Pengaturan › Git</strong>. Untuk satu proyek, buka <strong>Pengaturan proyek › Lanjutan › Alur kerja Git</strong>. Pertahankan <strong>Sama dengan pengaturan global</strong> untuk setiap opsi yang mengikuti pengaturan global.
+2. Di <strong>Lokasi pengembangan sesi</strong>, pilih <strong>Di worktree tersendiri</strong>. Secara default, <strong>Squash commit sebelum penyerahan hasil</strong> nonaktif dan <strong>Rebase sebelum penyerahan hasil</strong> aktif. <strong>Gerbang revert</strong> awalnya nonaktif. Begitu diaktifkan, fitur ini memblokir pembaruan yang membatalkan perubahan di cabang tujuan tanpa menyatakannya.
+3. Di <strong>Penyerahan hasil</strong>, pertahankan <strong>Tanyakan setiap kali</strong> atau pilih <strong>Gabungkan secara lokal</strong>, <strong>Gabungkan secara lokal lalu push</strong>, atau <strong>Buka pull request</strong>. Instruksi eksplisit diutamakan.
+4. Buka dua sesi proyek baru. Minta satu sesi menambahkan filter dan sesi lain memperbarui dokumentasi. Tinjau kedua cabang sebelum menggabungkannya. Saat cabang dialihkan, sesi penerima bertanggung jawab atas cabang itu.
+
+</Steps>
+
+Petunjuk ini berlaku untuk sesi baru. Secara default, agen bertanya setiap kali hendak menyerahkan hasil. Periksa pekerjaan yang belum selesai sebelum mengarsipkan sesi karena cabang lokal dan worktree sesi dapat terhapus.
+
+## Selanjutnya
+
+- [Meninjau perubahan](../review-changes/)
+- [Penyerahan ke agen lain](../agent-handoff/)

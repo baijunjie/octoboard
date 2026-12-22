@@ -1,0 +1,35 @@
+---
+title: "Parallele Entwicklung und Git-Workflow"
+description: "Nutze pro Sitzung einen eigenen Git-Worktree. Prüfe die Änderungen je Branch und entscheide über lokalen Merge, Push oder Pull Request."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Standardmäßig sollen Sitzungen eigene Git-Worktrees verwenden. Pro Projekt kannst du auch den aktuellen oder einen eigenen Branch wählen. Prüfe vor dem Merge mögliche Konflikte in gemeinsam bearbeiteten Dateien.
+
+<Screenshot id="git-workflow" alt="Die Optionen für den Git-Workflow in den Projekteinstellungen." />
+
+## Funktionen
+
+- Mit <strong>In einem eigenen Worktree</strong> erhält jede Sitzung vor dem Bearbeiten einen eigenen Branch und Ordner. Bei <strong>Auf einem eigenen Branch</strong> teilen sich die Sitzungen den Projektordner. Arbeite dann mit einer Sitzung zur Zeit.
+- Mit <strong>Auf dem aktuellen Branch</strong> verwaltest du Branches selbst. Die Optionen für Squash, Rebase und Übergabe sind ausgeblendet und wirkungslos.
+- Der Agent führt Git aus. Die Branch-Regeln des Projekts haben Vorrang. Zum Lesen braucht er keinen neuen Branch.
+
+## So geht’s
+
+<Steps>
+
+1. Lege unter <strong>Einstellungen › Git</strong> die Vorgaben fest. Öffne für ein einzelnes Projekt <strong>Projekteinstellungen › Erweitert › Git-Arbeitsablauf</strong>. Lass <strong>Wie globale Einstellung</strong> bei allen Optionen stehen, die du übernehmen willst.
+2. Wähle unter <strong>Wo Sitzungen entwickeln</strong> die Option <strong>In einem eigenen Worktree</strong>. Standardmäßig ist <strong>Commits vor der Bereitstellung zusammenfassen</strong> aus und <strong>Rebase vor der Bereitstellung</strong> an. <strong>Revert-Sperre</strong> ist zunächst aus und blockiert ab dem Einschalten Updates, die Änderungen am Zielbranch ohne Hinweis rückgängig machen.
+3. Behalte unter <strong>Bereitstellung</strong> die Option <strong>Jedes Mal fragen</strong> oder wähle <strong>Lokal zusammenführen</strong>, <strong>Lokal zusammenführen und pushen</strong> oder <strong>Pull Request öffnen</strong>. Ausdrückliche Anweisungen gehen vor.
+4. Öffne zwei neue Projektsitzungen. Lass eine einen Filter hinzufügen und die andere die Dokumentation aktualisieren. Prüfe beide Branches vor dem Merge. Übergibst du einen Branch, übernimmt die andere Sitzung die Verantwortung dafür.
+
+</Steps>
+
+Diese Anweisungen gelten für neue Sitzungen. Standardmäßig wirst du jedes Mal gefragt. Prüfe vor dem Archivieren, ob noch Arbeit offen ist. Lokale Branches und Worktrees der Sitzung können dabei gelöscht werden.
+
+## Als Nächstes
+
+- [Änderungen prüfen](../review-changes/)
+- [Übergabe an einen anderen Agenten](../agent-handoff/)

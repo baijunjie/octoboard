@@ -31,7 +31,7 @@
 // a scenario a screenshot uses hovers such a control instead. Only this command loads frames that way: the gallery's
 // sweep and quick check do not catch such a step.
 /** The manifest modules, one per feature group. */
-export const GROUPS = ["accounts", "context", "collaboration"];
+export const GROUPS = ["collaboration", "decisions", "projects", "context", "accounts", "automation"];
 
 export const DEFAULT_WIDTH = 1440;
 export const DEFAULT_HEIGHT = 900;

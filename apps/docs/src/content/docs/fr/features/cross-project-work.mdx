@@ -17,8 +17,9 @@ Pour modifier à la fois le front-end, le back-end et la documentation, par exem
 
 - <strong>La session de console détermine les projets concernés.</strong> Elle choisit parmi les projets regroupés dans sa console. Une même console peut exécuter plusieurs sessions de console à la fois.
 - <strong>Les sessions qu’elle lance sont des sessions de projet ordinaires.</strong> Elles apparaissent sous leurs projets dans la barre latérale, avec un petit point de la couleur de la session de console. Vous pouvez ouvrir chacune d’entre elles et lui écrire (voir [État des sessions et intervention](../session-intervention/)).
+- Une session de projet ouverte par la session de console peut répartir le travail dans son projet. Elle peut par exemple confier les tests de l’API à une session enfant et transmettre les résultats à la session de console.
 - <strong>Les sessions rendent compte de leur travail.</strong> Une session lancée par une session de console lui envoie un rapport indiquant si le travail est terminé, s’il a échoué ou s’il nécessite une décision. La session de console affiche le résultat dans son terminal et dans le panneau des rapports, qui peut contenir des tableaux et des graphiques. Quand elle a besoin d’une décision, elle la demande dans la carte des questions.
-- <strong>Les sessions peuvent échanger des informations.</strong> Toute session peut voir les autres sessions en cours et leur transmettre des informations. Le responsable de la session destinataire reçoit également une copie.
+- <strong>Les sessions peuvent échanger des informations.</strong> Toute session peut voir les autres sessions en cours et leur transmettre des informations. Le responsable de la session destinataire reçoit également une copie. Par exemple, la session du backend peut transmettre directement les noms des nouveaux champs de l’API à celle du frontend.
 
 <Aside type="caution" title="Limites">
 - Une session de console travaille sur les projets de sa propre console. Pour travailler sur un projet d’une autre console, elle vous demande d’y démarrer une session.
@@ -41,14 +42,12 @@ Pour modifier à la fois le front-end, le back-end et la documentation, par exem
 2. Décrivez votre demande en langage courant dans le terminal de la session de console. Nommez les projets si vous les connaissez. Sinon, elle détermine lesquels sont concernés.
 3. Suivez la répartition du travail. Les sessions lancées apparaissent sous leurs projets. Tant qu’un travail délégué est en cours, la session de console affiche <strong>Sessions enfants au travail</strong>.
 4. Dans la barre supérieure, sélectionnez <strong>Afficher le panneau des rapports</strong>. La session de console y publie ses synthèses.
-5. Quand la session de console a besoin d’une décision, la carte <strong>Questions</strong> apparaît en haut de la vue de conversation de la session, flottant au-dessus sans prendre le focus, et la session indique <strong>Vous attend</strong> jusqu’à votre réponse. Sélectionnez <strong>Réduire les questions</strong> pour replier la carte en une bannière qui indique combien de questions restent sans réponse, avec un bouton <strong>Afficher les questions</strong> ; chaque série de questions garde son propre état réduit. Les questions arrivent une par page : choisissez une option, ou choisissez <strong>Autre</strong> et écrivez votre propre réponse, ajoutez une note ou joignez des fichiers si vous le souhaitez, puis sélectionnez <strong>Suivant</strong> (<strong>Retour</strong> revient en arrière). Une question peut aussi demander une valeur à saisir ou à choisir, comme un texte, un nombre, une date ou une sélection, et certaines questions n’apparaissent que selon vos réponses précédentes. Sur la dernière page, sélectionnez <strong>Envoyer</strong>. Vos réponses parviennent à la session de console en un seul message et la carte disparaît.
+5. Si la [carte de questions](../questions/) apparaît, répondez sur la carte. Traitez les invites et les demandes d’autorisation de l’agent dans le terminal.
 6. Pour travailler directement sur un projet, sélectionnez sa session dans la barre latérale et écrivez-lui. Pour lancer votre propre session en parallèle, choisissez <strong>Nouvelle session</strong> sous un projet. Dans la boîte de dialogue, indiquez sous <strong>Rendre compte à</strong> la session de console à laquelle elle doit rendre compte.
 
 </Steps>
 
 La synthèse apparaît dans le terminal de la session de console ou dans le panneau des rapports. La session revient à un état de repos dès que ses sessions enfants ont terminé.
-
-<Screenshot id="questions-panel" alt="La carte des questions d’une session de console affiche une question avec ses options et un champ de note." />
 
 ### Réglages associés
 
@@ -57,6 +56,7 @@ La synthèse apparaît dans le terminal de la session de console ou dans le pann
 
 ## Et ensuite
 
+- [Panneau des rapports](../reports/)
 - [Sessions natives de projet](../native-project-sessions/) détaille ce que charge une session lancée dans un projet.
 - [État des sessions et intervention](../session-intervention/) explique comment retrouver une session qui vous attend et intervenir.
 - [Suivi des processus](../process-monitoring/) montre les processus que les sessions démarrent.

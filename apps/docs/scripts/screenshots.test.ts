@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
+import { GROUPS } from "../screenshots/entries.mjs";
 
 // `screenshots.mjs` is run as a process, as the package script runs it, with its browser, dev server and heavy-step slot
 // replaced (`screenshotsTestSupport.mjs`). It runs from a copy of itself and of the manifest module, so what it writes
@@ -22,12 +23,12 @@ after(() => {
 
 type Entry = Record<string, unknown>;
 const MANIFEST: Record<string, Entry[] | string> = {
-  accounts: [
+  collaboration: [
     { id: "plain", scenario: "scn-plain", width: 800, height: 600 },
     { id: "wide", scenario: "scn-wide", width: 700, height: 500, scale: 1 },
   ],
   context: [{ id: "clipped", scenario: "scn-clip", width: 1000, height: 700, clip: { selector: "[role=dialog]", padding: 16 } }],
-  collaboration: [{ id: "second", scenario: "scn-second" }],
+  accounts: [{ id: "second", scenario: "scn-second" }],
 };
 const SCENARIOS: { id: string; width?: number; minWidth?: number }[] = [{ id: "scn-plain" }, { id: "scn-wide" }, { id: "scn-clip" }, { id: "scn-second" }];
 
@@ -51,7 +52,8 @@ function prepare(args: string[], options: Options) {
   mkdirSync(path.join(root, "screenshots"), { recursive: true });
   cpSync(fileURLToPath(here("./screenshots.mjs")), path.join(root, "scripts", "screenshots.mjs"));
   for (const module of ["manifest", "entries"]) cpSync(fileURLToPath(here(`../screenshots/${module}.mjs`)), path.join(root, "screenshots", `${module}.mjs`));
-  for (const [group, entries] of Object.entries(options.manifest ?? MANIFEST)) {
+  for (const group of GROUPS) {
+    const entries = (options.manifest ?? MANIFEST)[group] ?? [];
     writeFileSync(path.join(root, "screenshots", `${group}.mjs`), typeof entries === "string" ? entries : `export default ${JSON.stringify(entries)};`);
   }
   const outDir = path.join(root, "src", "assets", "features");
@@ -124,7 +126,7 @@ test("a run that cannot start exits 2 with the refuser's message, and captures n
     ["a Playwright directory that does not exist", ["--only", "plain", "--playwright", missing], {}, new RegExp(`names ${missing}, which does not exist`)],
     ["a Playwright directory that does not exist, from the environment", ["--only", "plain"], { env: { OCTOBOARD_PLAYWRIGHT: missing } }, new RegExp(`names ${missing}, which does not exist`)],
     ["a gallery that cannot be read", ["--only", "plain"], { mode: "gallery-unreadable" }, /^Could not load the gallery from http:\/\/localhost:1234: import of the fixtures failed$/m],
-    ["a scenario the gallery does not have", [], { scenarios: SCENARIOS.filter((scenario) => !["scn-clip", "scn-second"].includes(scenario.id)) }, /The gallery has no scenario for: clipped \(scn-clip, in context\), second \(scn-second, in collaboration\)/],
+    ["a scenario the gallery does not have", [], { scenarios: SCENARIOS.filter((scenario) => !["scn-clip", "scn-second"].includes(scenario.id)) }, /The gallery has no scenario for: clipped \(scn-clip, in context\), second \(scn-second, in accounts\)/],
     ["a window that the scenario's width does not allow", [], { scenarios: SCENARIOS.map((scenario) => (scenario.id === "scn-plain" ? { ...scenario, width: 900 } : scenario)) }, /plain: scn-plain is fixed at 900px wide, not 800px/],
     ["a window narrower than the scenario exists in", [], { scenarios: SCENARIOS.map((scenario) => (scenario.id === "scn-wide" ? { ...scenario, minWidth: 720 } : scenario)) }, /wide: scn-wide exists only from 720px wide, not 700px/],
   ];
@@ -198,7 +200,7 @@ test("a clip is the element's box grown by the padding and kept inside the viewp
   }
 });
 
-const HOVER_MANIFEST = { accounts: [{ id: "hovered", scenario: "scn-plain", width: 800, height: 600, hover: "[data-hover]" }], context: [], collaboration: [] };
+const HOVER_MANIFEST = { accounts: [{ id: "hovered", scenario: "scn-plain", width: 800, height: 600, hover: "[data-hover]" }] };
 
 test("an entry with a hover moves the mouse to the centre of its element after the page has settled, and waits before the capture", () => {
   const result = run([], { manifest: HOVER_MANIFEST, box: { x: 100, y: 80, width: 300, height: 200 } });
@@ -234,7 +236,7 @@ test("a hover selector that matches no element, several, or an invisible one fai
   }
 });
 
-const KEEP_MANIFEST = { accounts: [{ id: "kept", scenario: "scn-plain", clip: { selector: "[role=dialog]", padding: 8 }, keep: [".tip", "[role=menu]"] }], context: [], collaboration: [] };
+const KEEP_MANIFEST = { accounts: [{ id: "kept", scenario: "scn-plain", clip: { selector: "[role=dialog]", padding: 8 }, keep: [".tip", "[role=menu]"] }] };
 
 test("the layers an entry keeps are found, each by its selector, before the clipped element is isolated", () => {
   const result = run([], { manifest: KEEP_MANIFEST });

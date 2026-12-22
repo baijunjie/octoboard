@@ -37,6 +37,8 @@ Want another agent to take over? The new session receives the conversation and a
 
 </Steps>
 
+After the handoff, check the new session’s branches and running processes before restarting a development server.
+
 You know it worked when the dialog closes, the new session is selected and the original is archived. If something fails after the work has moved, the alert titled <strong>Could not finish the handoff</strong> tells you which session to archive or check.
 
 A session that owns other sessions, such as a console session or a coordinator, can also hand off its own sessions. You're asked first, in a dialog titled <strong>Hand off a session?</strong>, where you can change the agent, account and settings or press <strong>Refuse</strong>. To skip the question, turn on <strong>Automatically approve handoffs</strong> in <strong>Settings › Agent behavior</strong>.
@@ -56,3 +58,5 @@ To set a switch for all of an agent's accounts, open <strong>Settings › Agent 
 
 - [Account continuity](../account-continuity/): keep going on the same agent with another account.
 - [Context usage and fresh sessions](../fresh-session/): start the next stage in a new session of the same agent.
+- [Parallel work](../parallel/)
+- [Process monitoring](../process-monitoring/)

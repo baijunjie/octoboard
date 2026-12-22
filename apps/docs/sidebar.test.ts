@@ -4,10 +4,6 @@ import test from "node:test";
 import { LANGUAGES } from "@octoboard/ui/languages";
 import { sidebar } from "./sidebar.ts";
 
-// The Features group is the one part of the sidebar whose pages are not in every language yet: each page exists in
-// English and Simplified Chinese, and a reader of another language is served the English one. The names the group and its
-// subgroups carry are held to the website's in `webParity.test.ts`.
-
 interface Group {
   label: string;
   translations: Record<string, string>;
@@ -29,35 +25,29 @@ const pagesIn = (directory: string) =>
     .map((file) => `features/${file.replace(/\.mdx?$/, "")}`)
     .sort();
 
-test("the sidebar has a Features group of three subgroups, and no page appears in it twice", () => {
+test("the sidebar has a Features group of six subgroups, and no page appears in it twice", () => {
   assert.ok(featuresGroup, "a top-level group labelled Features");
-  assert.equal(subgroups.length, 3);
-  assert.equal(featuresGroup.items.length, 3, "the group holds only its subgroups");
+  assert.equal(subgroups.length, 6);
+  assert.equal(featuresGroup.items.length, 6, "the group holds only its subgroups");
+  assert.equal(featureSlugs.length, 22);
   assert.equal(new Set(featureSlugs).size, featureSlugs.length);
   const all = topGroups.flatMap(slugsOf);
   assert.equal(new Set(all).size, all.length, "a page is listed once in the whole sidebar");
 });
 
-test("the message composer has its own guide after session intervention in Agents and projects", () => {
-  const group = subgroups.find(({ label }) => label === "Agents and projects");
-  assert.ok(group);
-  const intervention = group.items.indexOf("features/session-intervention");
-  assert.ok(intervention >= 0);
-  assert.equal(group.items[intervention + 1], "features/message-composer");
+test("Start here introduces collaboration immediately after the introduction, and Features precedes remote setup", () => {
+  assert.deepEqual(topGroups.map(({ label }) => label), ["Start here", "Installation", "Features", "Remote connections"]);
+  assert.deepEqual(topGroups[0]?.items, ["index", "first-collaboration", "your-system"]);
 });
 
-test("every page the sidebar lists exists in English", () => {
-  for (const slug of topGroups.flatMap(slugsOf)) assert.ok(pageExists("", slug), `${slug} has no English page`);
-});
-
-test("every Features page exists in Simplified Chinese too", () => {
-  for (const slug of featureSlugs) assert.ok(pageExists("zh-CN/", slug), `${slug} has no zh-CN page`);
-});
-
-test("the Features pages on disk are exactly the ones the sidebar lists, in both languages", () => {
+test("every sidebar page is translated and every feature guide is listed in each language", () => {
   const listed = [...featureSlugs].sort();
-  assert.deepEqual(pagesIn("features/"), listed, "English");
-  assert.deepEqual(pagesIn("zh-CN/features/"), listed, "zh-CN");
+  const all = topGroups.flatMap(slugsOf);
+  for (const language of LANGUAGES) {
+    const directory = language === "en" ? "" : `${language}/`;
+    for (const slug of all) assert.ok(pageExists(directory, slug), `${slug} has no ${language} page`);
+    assert.deepEqual(pagesIn(`${directory}features/`), listed, language);
+  }
 });
 
 test("every group is labelled in every language of the application, with English as its own label", () => {

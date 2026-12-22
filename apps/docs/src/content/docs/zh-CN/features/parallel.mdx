@@ -1,0 +1,35 @@
+---
+title: "并行开发与 Git 工作流"
+description: "让各会话在独立的 Git 工作目录中开发。按分支检查改动，再决定本地合并、合并并推送，或发起拉取请求。"
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+默认情况下，系统会要求各会话在独立的 Git 工作目录（Worktree）中开发。你可以按项目改为在当前分支或独立分支上工作。多个会话改动同一文件时仍可能发生冲突，合并前请检查差异。
+
+<Screenshot id="git-workflow" alt="项目设置中的 Git 工作流选项。" />
+
+## 功能说明
+
+- 选择<strong>独立分支 + 工作树</strong>时，智能体会在改动文件前为会话新建分支和工作目录。选择<strong>独立分支</strong>时，多个会话共用项目目录，适合一次只让一个会话开发。
+- 选择<strong>直接在当前分支</strong>时，分支由你管理，压平提交、变基和交付方式会隐藏，也不再生效。
+- Git 操作由智能体执行，项目自己的分支和工作树规则优先。只读任务不需要新建分支。
+
+## 如何使用
+
+<Steps>
+
+1. 在<strong>设置 › Git</strong>中设置默认值。要单独调整某个项目，打开<strong>项目设置 › 高级选项 › Git 工作流</strong>。希望跟随全局设置的选项保留<strong>同全局设置</strong>即可。
+2. 将<strong>开发方式</strong>设为<strong>独立分支 + 工作树</strong>。默认关闭<strong>交付前压平提交</strong>，开启<strong>交付前变基</strong>。<strong>回退拦截</strong>默认关闭，开启后立即生效，可拦截未声明就撤销目标分支已有改动的更新。
+3. 在<strong>交付方式</strong>中保留<strong>每次询问</strong>，或选择<strong>本地合并</strong>、<strong>本地合并并推送</strong>或<strong>创建拉取请求</strong>。明确指定的交付要求优先。
+4. 新开两个项目会话，让一个添加筛选功能，另一个更新文档。合并前分别检查两个分支。如果把分支交给另一个会话，接收方会接手该分支。
+
+</Steps>
+
+这些指令适用于新会话，默认每次询问如何交付。归档可能会清理会话负责的本地分支和工作树，请先检查是否还有未完成的工作。
+
+## 下一步
+
+- [审阅改动](../review-changes/)
+- [智能体移交](../agent-handoff/)

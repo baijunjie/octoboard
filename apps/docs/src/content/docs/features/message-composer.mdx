@@ -22,6 +22,10 @@ Use <strong>When to send</strong> to choose one of three default send modes for 
 | <strong>When idle</strong> | Press <strong>Add to queue</strong>. Each time the agent is idle, it receives the next message waiting in this mode. |
 | <strong>Manual</strong> | Press <strong>Add to queue</strong>. The message stays there until you choose <strong>Send now</strong> in the queue. |
 
+A question in the card alone doesn’t hold up delivery. The agent’s own terminal prompt can.
+
+Use <strong>Send now</strong> to correct an instruction while the agent works. Codex can apply it to the current turn. Other agents may wait until the next turn.
+
 <strong>Limits.</strong> The composer appears for unarchived sessions when it is enabled in this client and the connected daemon supports message queues.
 
 ## Why it works this way
@@ -38,9 +42,13 @@ This window keeps a separate draft for each session, so you can switch sessions 
 2. Write your instruction. By default, Shift+Enter starts a new line and Enter sends. To use Enter for a new line, change the <strong>Send key</strong> in the same settings.
 3. Choose <strong>Attach files</strong>, or paste or drop a file into the editor. To reference another session, type <code dir="ltr">@</code> at the start of the message or after whitespace and choose its title. In a project session you can also choose a file or folder to insert its path.
 4. Choose the send mode and press <strong>Send</strong> or <strong>Add to queue</strong>. Once there are queued messages, select the count beside the send controls to review them. You can edit, reorder, withdraw or send a queued message immediately.
+5. In a queued message’s menu, choose <strong>Transfer to</strong> and a session in the same project, or another console session in the same console. The message moves immediately to the end of its new queue with its send mode unchanged.
 
 </Steps>
+
+Before confirming an archive, check the list of unsent messages. Archiving discards them.
 
 ## Next
 
 - [Session status and intervention](../session-intervention/): see which sessions need you and respond to questions and permission prompts in the terminal.
+- [Questions](../questions/)

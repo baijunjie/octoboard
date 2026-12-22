@@ -1,0 +1,26 @@
+---
+title: "La prima attività tra progetti"
+description: "Confronta gli stati degli ordini nel frontend e nell’API prima di chiedere modifiche."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Confronta gli stati degli ordini nel frontend e nell’API prima di chiedere modifiche.
+
+Dopo la [prima sessione](../), scegli due progetti collegati. Adatta i nomi e il campo dell’esempio.
+
+<Steps>
+
+1. Scegli <strong>Nuova console</strong> o una console esistente. Aggiungi le due cartelle alla stessa console con <strong>Aggiungi progetto</strong>, una alla volta.
+2. Seleziona <strong>Nuova sessione di console</strong> sopra i progetti, scegli agente e account e invia questa richiesta nel terminale.
+
+   > Apri una sessione per progetto. Chiedi al frontend di individuare gli stati degli ordini che mostra e all’API di elencare i valori che restituisce. Non modificare file. In caso di dubbi chiedi a me, poi confronta le liste in un report con i percorsi dei file.
+
+3. Segui le [sessioni](../features/session-intervention/) nella barra laterale. Se l’agente chiede come mostrare un valore sconosciuto, rispondi nella [scheda delle domande](../features/questions/). Controlla le richieste di autorizzazione nel relativo terminale.
+
+   <Screenshot id="console-sessions-sidebar" alt="La barra laterale con le sessioni di console in alto e le sessioni di progetto che hanno avviato sotto i rispettivi progetti, ciascuna con il proprio simbolo di stato." />
+
+4. Torna alla sessione di console. Se il pannello dei report è chiuso, seleziona <strong>Mostra pannello dei report</strong>. Nel [report](../features/reports/), verifica che ogni valore abbia un’etichetta. Se ne manca una, chiedi alla sessione di console di aggiungerla insieme a un test solo nel frontend. [Esamina le modifiche](../features/review-changes/) prima di scegliere [come consegnarle](../features/parallel/).
+
+</Steps>

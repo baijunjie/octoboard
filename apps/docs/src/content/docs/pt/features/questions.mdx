@@ -1,0 +1,37 @@
+---
+title: "Cartão de perguntas"
+description: "Responda às perguntas do agente uma página por vez e envie todas as respostas em uma mensagem."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Qualquer sessão pode fazer perguntas. Abra a sessão com o status <strong>Esperando por você</strong> para ver o cartão <strong>Perguntas</strong> no topo da conversa. O agente pode continuar trabalhando enquanto você decide.
+
+[Como usar](#como-usar)
+
+<Screenshot id="questions-panel" alt="O cartão de perguntas de uma sessão de console mostrando uma pergunta com suas opções e um campo de nota." />
+
+## O que faz
+
+- Dependendo da pergunta, você pode escolher uma ou várias opções. As opções pré-selecionadas só são enviadas quando você envia as respostas.
+- Atenda aos avisos e pedidos de permissão do próprio agente no terminal.
+- Cada sessão tem no máximo um conjunto de perguntas em aberto. Se o agente alterar o conjunto, campos de mesmo nome e tipo mantêm as respostas válidas. Se retirar as perguntas, o rascunho será apagado.
+- Arraste a borda inferior para ajustar a altura ou clique duas vezes para restaurar a altura automática. Use <strong>Recolher perguntas</strong> para consultar o terminal e <strong>Mostrar perguntas</strong> para continuar respondendo.
+
+## Como usar
+
+<Steps>
+
+1. Confira a recomendação pré-selecionada, mesmo quando puder marcar várias opções. Você pode incluir uma nota ou anexar arquivos. Escolha <strong>Outra opção</strong> para limpar a seleção e escrever sua resposta.
+2. Preencha o texto, o número ou a data pedidos. Use <strong>Avançar</strong> e <strong>Voltar</strong> para mudar de página. Suas respostas determinam quais perguntas aparecem em seguida. Campos ocultos ficam de fora do envio.
+3. Selecione um trecho da pergunta, clique com o botão direito e escolha <strong>Citar</strong> para incluí-lo na resposta. A opção só aparece se a página tiver um campo de texto editável para a resposta.
+4. Na última página, escolha <strong>Enviar</strong>. O cartão se fecha quando a sessão recebe as respostas em uma única mensagem.
+
+</Steps>
+
+## Próximos passos
+
+- [Status da sessão e intervenção](../session-intervention/)
+- [Painel de relatório](../reports/)
+- [Coordenação entre projetos](../cross-project-work/)

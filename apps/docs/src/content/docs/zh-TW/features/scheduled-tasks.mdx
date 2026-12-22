@@ -28,6 +28,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - <strong>可自行選擇要接收哪些結果的通知。</strong>在<strong>設定 › 通知</strong>的<strong>排程工作</strong>下，有三個適用於所有工作的開關。<strong>排程工作執行失敗時通知</strong>預設開啟，<strong>指令碼條件未滿足時通知</strong>和<strong>執行啟動工作階段時通知</strong>則預設關閉。通知會列出工作名稱，如果執行失敗也會附上原因。選取通知即可開啟工作。
 
 <Aside type="caution" title="使用限制">
+- 如果第一輪結束時仍有未回答的問題，系統會保留該工作階段，之後答完也不會自動封存。
 - 指令碼會在執行背景服務的電腦上，以你的使用者權限執行。請像撰寫自己要執行的程式一樣撰寫指令碼。在 Windows 上，指令碼文字會交給 PowerShell（<code dir="ltr">pwsh</code>，找不到則使用 Windows PowerShell）。兩者都找不到時，會交給 Git for Windows 的 <code dir="ltr">bash</code> 或 <code dir="ltr">cmd</code>。選擇檔案時會直接執行，因此 <code dir="ltr">.ps1</code> 必須透過指令碼文字啟動。
 - 只有背景服務執行時，工作才會執行。電腦關機或睡眠時不會執行，但之後可依前述規則補跑。請參閱[防止睡眠](../keep-awake/)。
 - 排程時間到時，若先前一次啟動的工作階段仍在工作，仍會啟動另一個工作階段。時間重疊的執行不會略過。

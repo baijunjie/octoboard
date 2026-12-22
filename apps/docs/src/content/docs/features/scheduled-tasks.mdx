@@ -28,6 +28,7 @@ For example, ask the agent to summarize the previous week's project changes ever
 - <strong>Which outcomes notify is your choice.</strong> Under <strong>Scheduled tasks</strong> in <strong>Settings › Notifications</strong>, three switches apply to every task: <strong>Notify when a scheduled task run fails</strong> (on by default), <strong>Notify when a script's condition is not met</strong> and <strong>Notify when a run starts a session</strong> (both off by default). A notification names the task and, for a failure, the reason; choosing it opens the task.
 
 <Aside type="caution" title="Limits">
+- If the first turn ends with unanswered questions, the session stays open even after you answer them.
 - A script runs with your user's rights on the computer that runs the daemon, so write it as you would anything you run yourself. On Windows, script text goes to PowerShell (<code dir="ltr">pwsh</code>, else Windows PowerShell), and to Git for Windows' <code dir="ltr">bash</code> or <code dir="ltr">cmd</code> where neither is found; a file runs directly, so a <code dir="ltr">.ps1</code> must be started through script text instead.
 - Tasks run only while the daemon runs, so a computer that is off or asleep runs nothing then, though what it missed is caught up afterwards as described above; see [Prevent sleep](../keep-awake/).
 - A run that comes due while the session an earlier run started is still working starts another session: overlapping runs are not skipped.

@@ -1,0 +1,26 @@
+---
+title: "第一次讓多個代理程式協同工作"
+description: "請前端和後端的代理程式一起核對訂單狀態。先檢查，再決定要改哪些程式碼。"
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+請前端和後端的代理程式一起核對訂單狀態。先檢查，再決定要改哪些程式碼。
+
+完成[第一次工作階段](../)後，找兩個相關的專案。把下方範例的專案名稱和欄位換成自己的。
+
+<Steps>
+
+1. 按一下<strong>新增主控台</strong>或選取現有的主控台。用<strong>加入專案</strong>分別選取前端與後端資料夾，確認兩個專案都在同一個主控台。
+2. 選取專案清單上方的<strong>新增主控台工作階段</strong>，選好代理程式和帳戶，在終端機送出以下要求。
+
+   > 請在前端和後端專案各開一個工作階段。前端查訂單頁面能顯示哪些狀態，後端列出 API 會傳回哪些狀態。先別修改檔案。遇到不明確的地方先問我，再用報告面板逐項比對，列出對應的檔案路徑。
+
+3. 在側邊欄查看[專案工作階段的進度](../features/session-intervention/)。如果代理程式問未知狀態該怎麼顯示，在[提問卡片](../features/questions/)回答。請到提出權限要求的終端機確認。
+
+   <Screenshot id="console-sessions-sidebar" alt="側邊欄頂端列出主控台工作階段。由它們啟動的專案工作階段列在各自的專案下，每個工作階段都有狀態圖示。" />
+
+4. 回到主控台工作階段。如果報告面板尚未開啟，選取<strong>顯示報告面板</strong>。在[報告](../features/reports/)中檢查每個狀態是否都有對應的文字。若有遺漏，請主控台工作階段只安排前端補上文字和測試。[檢閱變更](../features/review-changes/)後再決定[如何交付](../features/parallel/)。
+
+</Steps>

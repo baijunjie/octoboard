@@ -1,0 +1,36 @@
+---
+title: "Bảng báo cáo"
+description: "So sánh kết quả giữa các dự án và các phiên bản báo cáo, rồi trích dẫn một đoạn để hỏi thêm."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Yêu cầu phiên bảng điều khiển hoặc điều phối viên dự án hiển thị kết quả bên cạnh cuộc trò chuyện. Mỗi phiên có lịch sử báo cáo riêng.
+
+[Cách sử dụng](#cách-sử-dụng)
+
+<Screenshot id="report-panel" alt="Biểu đồ cột chồng thể hiện số bản dựng mỗi ngày theo kết quả." />
+
+## Cách hoạt động
+
+Mỗi lần cập nhật sẽ thêm một trang dù tiêu đề không đổi. Khi phiên đang chọn nhận trang mới, bảng sẽ phóng to. Nếu đang đọc trang cũ, bạn vẫn ở trang đó. Huy hiệu cho biết số trang chưa đọc.
+
+Báo cáo chỉ cho phép đọc. Khi cần quyết định, hãy trả lời trên thẻ câu hỏi. Phiên thực thi không thể đăng trang. Nếu chuyển sang vai trò thực thi, điều phối viên sẽ mất vĩnh viễn các trang đã đăng.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Thử yêu cầu “Trong bảng báo cáo, hãy vẽ biểu đồ kết quả bản dựng theo ngày của tuần trước và lập bảng các bản dựng thất bại.”
+2. Chọn phiên đó rồi nhấn <strong>Hiển thị bảng báo cáo</strong> trên thanh trên cùng để mở lại trang mới nhất. Trong dự án, nút thường xuất hiện sau báo cáo đầu tiên. Dùng các mũi tên trên thanh tiêu đề để so sánh các phiên bản.
+3. Di con trỏ lên cột để xem số liệu. Nếu bảng hỗ trợ, nhấn tiêu đề cột để sắp xếp hoặc nhập vào ô tìm kiếm để lọc hàng.
+4. Chọn văn bản rồi nhấp chuột phải. <strong>Sao chép</strong> đưa văn bản vào bộ nhớ tạm, còn <strong>Trích dẫn</strong> chèn văn bản vào ô nhập của phiên. Viết thêm câu hỏi trước khi gửi.
+
+</Steps>
+
+## Bước tiếp theo
+
+- [Thẻ câu hỏi](../questions/)
+- [Điều phối giữa các dự án](../cross-project-work/)
+- [Trình soạn tin nhắn](../message-composer/)

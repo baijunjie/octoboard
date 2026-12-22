@@ -1,0 +1,35 @@
+---
+title: "Phát triển song song và quy trình Git"
+description: "Dùng một Git worktree riêng cho mỗi phiên. Xem thay đổi theo nhánh rồi chọn hợp nhất cục bộ, đẩy lên hoặc tạo pull request."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Theo mặc định, mỗi phiên được hướng dẫn dùng một Git worktree riêng. Bạn có thể chọn nhánh hiện tại hoặc nhánh riêng cho từng dự án. Kiểm tra xung đột trước khi hợp nhất.
+
+<Screenshot id="git-workflow" alt="Các tùy chọn quy trình Git trong phần cài đặt dự án." />
+
+## Cách hoạt động
+
+- Với <strong>Trong cây làm việc riêng</strong>, mỗi phiên tạo nhánh và thư mục riêng trước khi sửa tệp. Với <strong>Trên nhánh riêng</strong>, các phiên dùng chung thư mục dự án nên chỉ chạy từng phiên một.
+- Với <strong>Trên nhánh hiện tại</strong>, bạn tự quản lý nhánh. Các tùy chọn gộp commit, rebase và bàn giao bị ẩn và không có hiệu lực.
+- Tác nhân chạy Git và ưu tiên quy tắc về nhánh của dự án. Tác vụ chỉ đọc không cần nhánh mới.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Đặt giá trị mặc định trong <strong>Cài đặt › Git</strong>. Để chỉnh riêng cho một dự án, mở <strong>Cài đặt dự án › Nâng cao › Quy trình Git</strong>. Giữ <strong>Giống cài đặt toàn cục</strong> cho những mục cần theo cài đặt chung.
+2. Trong <strong>Nơi phiên phát triển</strong>, chọn <strong>Trong cây làm việc riêng</strong>. Theo mặc định, <strong>Gộp commit trước khi bàn giao kết quả</strong> tắt và <strong>Rebase trước khi bàn giao kết quả</strong> bật. <strong>Cổng chặn hoàn nguyên</strong> mặc định tắt. Ngay khi bật, tính năng này chặn các bản cập nhật âm thầm hoàn tác thay đổi trên nhánh đích.
+3. Trong <strong>Bàn giao kết quả</strong>, giữ <strong>Hỏi mỗi lần</strong> hoặc chọn <strong>Hợp nhất cục bộ</strong>, <strong>Hợp nhất cục bộ rồi đẩy</strong> hoặc <strong>Mở pull request</strong>. Chỉ dẫn cụ thể được ưu tiên.
+4. Mở hai phiên dự án mới. Yêu cầu một phiên thêm bộ lọc và phiên kia cập nhật tài liệu. Kiểm tra cả hai nhánh trước khi hợp nhất. Khi chuyển giao nhánh, phiên nhận sẽ chịu trách nhiệm về nhánh đó.
+
+</Steps>
+
+Các chỉ dẫn này áp dụng cho phiên mới. Theo mặc định, tác nhân sẽ hỏi mỗi lần bàn giao. Kiểm tra việc còn dang dở trước khi lưu trữ phiên vì thao tác này có thể xóa các nhánh cục bộ và cây làm việc của phiên.
+
+## Bước tiếp theo
+
+- [Xem xét thay đổi](../review-changes/)
+- [Bàn giao phiên cho tác tử khác](../agent-handoff/)

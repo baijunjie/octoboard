@@ -1,0 +1,26 @@
+---
+title: "Die erste projektübergreifende Aufgabe"
+description: "Vergleiche Bestellstatus in Frontend und API, bevor du Änderungen beauftragst."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Vergleiche Bestellstatus in Frontend und API, bevor du Änderungen beauftragst.
+
+Wähle nach der [ersten Sitzung](../) zwei zusammengehörige Projekte. Passe Namen und Feld im Beispiel an.
+
+<Steps>
+
+1. Wähle <strong>Neue Konsole</strong> oder eine vorhandene Konsole. Füge ihr über <strong>Projekt hinzufügen</strong> beide Ordner einzeln hinzu.
+2. Wähle über der Projektliste <strong>Neue Konsolensitzung</strong> und dann Agent und Konto. Sende im Terminal folgende Anfrage.
+
+   > Öffne pro Projekt eine Sitzung. Lass im Frontend die angezeigten Bestellstatus und in der API die zurückgegebenen Werte ermitteln. Ändere keine Dateien. Frag bei Unklarheiten nach und stelle beide Listen mit Dateipfaden in einem Bericht gegenüber.
+
+3. Verfolge die [Sitzungen](../features/session-intervention/) in der Seitenleiste. Antworte auf der [Fragekarte](../features/questions/), wenn unklar ist, wie ein unbekannter Wert erscheinen soll. Prüfe Berechtigungsanfragen im jeweiligen Terminal.
+
+   <Screenshot id="console-sessions-sidebar" alt="Die Seitenleiste zeigt oben die Konsolensitzungen und darunter in den jeweiligen Projekten die von ihnen gestarteten Projektsitzungen, jeweils mit einem Statussymbol." />
+
+4. Kehre zur Konsolensitzung zurück. Ist der Berichtsbereich geschlossen, wähle <strong>Berichtsbereich einblenden</strong>. Prüfe im [Bericht](../features/reports/), ob jeder Wert einen Anzeigetext hat. Lass die Konsolensitzung fehlende Texte und Tests nur im Frontend ergänzen. [Prüfe die Änderungen](../features/review-changes/) vor der [Auslieferung](../features/parallel/).
+
+</Steps>

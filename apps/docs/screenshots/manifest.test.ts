@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
+import { LANGUAGES } from "@octoboard/ui/languages";
 import { DEFAULT_CLIP_PADDING, DEFAULT_HEIGHT, DEFAULT_WIDTH, frameUrl, loadManifest, normalizeEntry, normalizeManifest, selectEntries, viewportProblem } from "./manifest.mjs";
 
 const entry = (fields: object = {}) => ({ id: "a", scenario: "s", ...fields });
@@ -146,18 +147,23 @@ const manifestDir = (files: Record<string, string>) => {
 };
 const group = (...entries: object[]) => `export default ${JSON.stringify(entries)};`;
 
-test("a manifest directory is read from one module per group, in the order accounts, context, collaboration", async () => {
-  const entries = await loadManifest(manifestDir({ collaboration: group(entry({ id: "d" })), accounts: group(entry()), context: group(entry({ id: "c", clip: "main" })) }));
-  assert.deepEqual(entries.map(({ id, group }) => [id, group]), [["a", "accounts"], ["c", "context"], ["d", "collaboration"]]);
+const featureGroups = ["collaboration", "decisions", "projects", "context", "accounts", "automation"];
+
+test("a manifest directory is read from one module per feature group, in sidebar order", async () => {
+  const files = Object.fromEntries(featureGroups.map((name) => [name, group(entry({ id: name, clip: "main" }))]).reverse());
+  const entries = await loadManifest(manifestDir(files));
+  assert.deepEqual(entries.map(({ id, group }) => [id, group]), featureGroups.map((name) => [name, name]));
   assert.deepEqual(entries[1]?.clip, { selector: "main", padding: DEFAULT_CLIP_PADDING });
 });
 
 test("a manifest directory is refused for a group module that is missing, not an array, or holds a bad or repeated entry", async () => {
-  const [accounts, context, collaboration] = [group(), group(), group()];
-  await assert.rejects(loadManifest(manifestDir({ accounts, context })), /collaboration\.mjs/);
-  await assert.rejects(loadManifest(manifestDir({ accounts, context: "export default { id: 'a' };", collaboration })), /context: the manifest default-exports an array/);
-  await assert.rejects(loadManifest(manifestDir({ accounts, context, collaboration: group(entry({ id: "BAD" })) })), /collaboration\[0\] \(BAD\): `id` is the output file name/);
-  await assert.rejects(loadManifest(manifestDir({ accounts: group(entry()), context, collaboration: group(entry()) })), /collaboration: the id a is also used in accounts/);
+  const files = Object.fromEntries(featureGroups.map((name) => [name, group()]));
+  const missing = { ...files };
+  delete missing.decisions;
+  await assert.rejects(loadManifest(manifestDir(missing)), /decisions\.mjs/);
+  await assert.rejects(loadManifest(manifestDir({ ...files, context: "export default { id: 'a' };" })), /context: the manifest default-exports an array/);
+  await assert.rejects(loadManifest(manifestDir({ ...files, collaboration: group(entry({ id: "BAD" })) })), /collaboration\[0\] \(BAD\): `id` is the output file name/);
+  await assert.rejects(loadManifest(manifestDir({ ...files, accounts: group(entry()), collaboration: group(entry()) })), /accounts: the id a is also used in collaboration/);
 });
 
 // The images of the Features pages: the manifest is what the capture script writes into `src/assets/features/`, and the
@@ -171,7 +177,8 @@ const pagesOf = (directory: string) =>
 // A page shows a capture with `<Screenshot id="…" alt="…" />` (`src/components/Screenshot.astro`), quoted attributes only.
 const TAG = /<Screenshot((?:\s+\w+="[^"]*")*)\s*\/>/g;
 const attribute = (attributes: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attributes)?.[1];
-const pages = [...pagesOf("features/"), ...pagesOf("zh-CN/features/")];
+const directories = LANGUAGES.map((language) => language === "en" ? "features/" : `${language}/features/`);
+const pages = directories.flatMap(pagesOf);
 const images = pages.flatMap(({ file, source }) => [...source.matchAll(TAG)].map((match) => ({ file, id: attribute(match[1] ?? "", "id") ?? "", alt: attribute(match[1] ?? "", "alt") ?? "" })));
 
 test("every screenshot a Features page shows is written as the component, names a capture in src/assets/features, and has a description", () => {
@@ -191,7 +198,7 @@ test("the committed manifest is valid, every entry is shown by a page in each la
   const entries = await loadManifest();
   assert.ok(entries.length > 0);
   const manifestIds = ids(entries);
-  for (const directory of ["features/", "zh-CN/features/"]) {
+  for (const directory of directories) {
     const shown = new Set(images.filter(({ file }) => file.startsWith(directory)).map(({ id }) => id));
     for (const id of manifestIds) assert.ok(shown.has(id), `${id} is captured but no page under ${directory} shows it`);
     for (const id of shown) assert.ok(manifestIds.includes(id), `${directory} shows ${id}, which the manifest does not capture`);

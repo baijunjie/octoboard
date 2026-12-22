@@ -18,6 +18,7 @@ Ouvrez le panneau des fichiers à côté de la session pour parcourir les fichie
 - <strong>Le panneau présente l’état sur le disque.</strong> L’onglet <strong>Fichiers</strong> lit le dossier du projet en temps réel, y compris les modifications que l’agent n’a pas encore commitées. L’onglet <strong>Modifications</strong> liste les changements sans commit (<strong>En conflit</strong>, <strong>Indexées</strong>, <strong>Non indexées</strong> et <strong>Non suivi</strong>) et les modifications <strong>Commitées</strong> depuis que la branche a divergé de celle extraite dans la copie de travail du projet. Pour cette dernière branche, il liste les changements qu’elle n’a pas poussés vers sa branche distante.
 - <strong>Le panneau suit la session.</strong> Sélectionner une session du projet règle le sélecteur <strong>Branche</strong> sur la branche dont la session a la charge. Vous voyez ainsi les modifications qu’elle a apportées. Vous pouvez aussi sélectionner vous-même n’importe quelle autre branche locale.
 - <strong>Les différences sont mises en forme pour faciliter la lecture.</strong> Une modification de texte s’ouvre en vue unifiée ou côte à côte. Les longues séries de lignes inchangées sont repliées jusqu’à ce que vous les développiez. Une image modifiée s’affiche en <strong>Avant</strong> et <strong>Après</strong>. Un fichier Markdown s’ouvre sous forme de document mis en page.
+- Utilisez <strong>Rechercher dans les fichiers</strong> pour rechercher du texte dans le projet. Dans un grand diff, dépliez les lignes avant d’utiliser <strong>Rechercher dans le fichier</strong> pour les inclure. Le zoom et le défilement des deux images sont synchronisés.
 
 <Aside type="caution" title="Limites">
 - La liste est tronquée au-delà de 10 000 modifications. Lorsque <strong>Grouper par commit</strong> est activé, seuls les 100 derniers commits de la branche sont listés. Un symbole d’avertissement le signale. Un patch de plus de 1 000 000 de caractères ou de 10 000 lignes s’affiche en texte brut. Un fichier de plus de 4 Mio ne peut pas s’ouvrir dans la visionneuse.
@@ -55,3 +56,4 @@ La visionneuse s’ouvre à côté de la session et indique précisément les li
 
 - [Sessions natives de projet](../native-project-sessions/) explique pourquoi une session travaille dans le dossier du projet.
 - [Coordination entre projets](../cross-project-work/) décrit comment une session de console peut consulter les mêmes modifications pour voir ce que ses sessions ont changé.
+- [Développement en parallèle et flux de travail Git](../parallel/)

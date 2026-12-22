@@ -16,7 +16,7 @@ Paths below are relative to the website's deployment root. Every page address en
   languages" in `docs/product/language.md`, the same 17 languages as the application and the website. Simplified Chinese
   is `/docs/zh-CN/`, Traditional Chinese `/docs/zh-TW/`.
 
-All 34 pages across Start here, Installation, Remote connections and Features are available in all 17 languages.
+All 38 pages across Start here, Installation, Features and Remote connections are available in all 17 languages.
 If a future page is missing a translation, its address in that language shows the English page with a notice that
 the translation is pending. The page still appears in that language's sidebar and in the sitemap. Arabic pages are
 laid out right to left. Commands and code read left to right in every language.
@@ -38,11 +38,34 @@ uses to connect. Features groups its pages by task.
 | Group | Page | Path |
 |---|---|---|
 | Start here | Introduction | `/docs/` |
+| Start here | Your first cross-project task | `first-collaboration/` |
 | Start here | Your system stays as it was | `your-system/` |
 | Installation | macOS | `install/macos/` |
 | Installation | Windows | `install/windows/` |
 | Installation | Linux server | `install/linux/` |
 | Installation | Command line | `command-line/` |
+| Features › Agents and projects | Cross-project coordination | `features/cross-project-work/` |
+| Features › Agents and projects | Native project sessions | `features/native-project-sessions/` |
+| Features › Agents and projects | Session status and intervention | `features/session-intervention/` |
+| Features › Decisions and feedback | Questions card | `features/questions/` |
+| Features › Decisions and feedback | Reports | `features/reports/` |
+| Features › Decisions and feedback | Message composer | `features/message-composer/` |
+| Features › Projects and Git | Parallel development and Git workflow | `features/parallel/` |
+| Features › Projects and Git | Reviewing changes | `features/review-changes/` |
+| Features › Projects and Git | Process monitoring | `features/process-monitoring/` |
+| Features › Context and continuity | Shared memory | `features/shared-memory/` |
+| Features › Context and continuity | Context usage and fresh sessions | `features/fresh-session/` |
+| Features › Context and continuity | Agent handoff | `features/agent-handoff/` |
+| Features › Context and continuity | Open in the agent's app | `features/open-in-agent-app/` |
+| Features › Accounts and usage | Managed accounts | `features/managed-accounts/` |
+| Features › Accounts and usage | Account continuity | `features/account-continuity/` |
+| Features › Accounts and usage | Quota scheduling | `features/quota-scheduling/` |
+| Features › Accounts and usage | Usage monitor | `features/usage-monitor/` |
+| Features › Accounts and usage | Start usage windows automatically | `features/start-usage-windows/` |
+| Features › Accounts and usage | Shared configuration | `features/shared-configuration/` |
+| Features › Extensions and automation | Extensions | `features/console-extensions/` |
+| Features › Extensions and automation | Scheduled tasks | `features/scheduled-tasks/` |
+| Features › Extensions and automation | Prevent sleep | `features/keep-awake/` |
 | Remote connections | Choose how to connect | `choose-how-to-connect/` |
 | Remote connections › Desktop app | Connect directly over SSH | `remote-connections/` |
 | Remote connections › Desktop app | Connect over Tailscale | `app-over-tailscale/` |
@@ -52,34 +75,18 @@ uses to connect. Features groups its pages by task.
 | Remote connections › Browser | Browser over UU Remote | `browser-over-uu-remote/` |
 | Remote connections | Security settings | `remote-security/` |
 | Remote connections | Troubleshooting | `remote-faq/` |
-| Features › Accounts and usage | Managed accounts | `features/managed-accounts/` |
-| Features › Accounts and usage | Account continuity | `features/account-continuity/` |
-| Features › Accounts and usage | Quota scheduling | `features/quota-scheduling/` |
-| Features › Accounts and usage | Usage monitor | `features/usage-monitor/` |
-| Features › Accounts and usage | Start usage windows automatically | `features/start-usage-windows/` |
-| Features › Accounts and usage | Shared configuration | `features/shared-configuration/` |
-| Features › Context and continuity | Context usage and fresh sessions | `features/fresh-session/` |
-| Features › Context and continuity | Agent handoff | `features/agent-handoff/` |
-| Features › Context and continuity | Open in the agent's app | `features/open-in-agent-app/` |
-| Features › Context and continuity | Shared memory | `features/shared-memory/` |
-| Features › Agents and projects | Cross-project coordination | `features/cross-project-work/` |
-| Features › Agents and projects | Native project sessions | `features/native-project-sessions/` |
-| Features › Agents and projects | Extensions | `features/console-extensions/` |
-| Features › Agents and projects | Session status and intervention | `features/session-intervention/` |
-| Features › Agents and projects | Message composer | `features/message-composer/` |
-| Features › Agents and projects | Scheduled tasks | `features/scheduled-tasks/` |
-| Features › Agents and projects | Process monitoring | `features/process-monitoring/` |
-| Features › Agents and projects | Prevent sleep | `features/keep-awake/` |
-| Features › Agents and projects | Reviewing changes | `features/review-changes/` |
 
-Each page's sidebar entry uses its title in the language being read. The Features group and its three subgroups use
-the website's translated group labels. Its 19 pages follow the website's feature card order (see "Homepage and
+Each page's sidebar entry uses its title in the language being read. The Features group and its six subgroups use
+the website's translated group labels. Its 22 pages follow the website's feature card order (see "Homepage and
 navigation" in `docs/product/website.md`). The pages cover:
 
 - **Introduction** directs readers to local installation, Linux server setup or remote connections. It walks them
   through checking for an installed agent, creating a console, adding a project and opening a first session. A sample
   prompt asks the agent to explain the project without changing files. The page links to practical tasks, system
   cleanup and the official installation instructions for all eight supported agents.
+- **Your first cross-project task** walks through adding a frontend and an API to one console and asking a console
+  session to compare their order statuses without editing files. Readers follow both project sessions, answer questions,
+  return to the console session to check the report, then request a scoped change and review it before delivery.
 - **Your system stays as it was** explains what each feature writes outside Octoboard's folders, how to undo it and
   what remains after uninstalling on each system. It separates conversation records from changes to agent settings.
   A table covers all eight agents, distinguishing lasting console folder trust records from session-only trust and
@@ -99,6 +106,71 @@ navigation" in `docs/product/website.md`). The pages cover:
   covers starting and stopping the daemon, checking its status, managing browser access and keys, getting connection
   details and checking the version. It identifies Linux-only operations such as restarting, upgrading, rolling back
   and uninstalling. It also explains how commands interact with the desktop app and where to find further help.
+- **Features** pages, one per feature:
+  - **Cross-project coordination**: giving one request to a console session, which starts a session in each project it
+    touches, follows them and brings their reports together.
+    Project sessions can delegate work within their project and exchange information with peers.
+  - **Native project sessions**: each session being the agent's own command-line program in one project, so the
+    project's instructions, skills, hooks and MCP servers load as usual.
+    The guide shows how to set launch options per agent and Git rules for the whole project.
+  - **Session status and intervention**: telling which sessions are working, waiting or at rest, being called to the
+    ones waiting for the user, with the switch that turns the notification of a waiting session off, and typing
+    straight into their conversation view.
+    It distinguishes the Questions card from native terminal prompts and permissions.
+  - **Questions card** covers answering one page at a time, choosing options, writing a custom answer, adding notes
+    or attachments, filling conditional fields and quoting question text. It explains how to resize or collapse the card,
+    what happens to drafts when a session updates or withdraws questions and how answers reach the session.
+  - **Reports** covers requesting a read-only report from a console session or project coordinator, tracking unseen
+    pages, comparing revisions, inspecting charts, sorting and filtering tables and quoting a finding in a follow-up.
+    The guide explains what happens to a coordinator's pages when it becomes a worker.
+  - **Message composer**: editing multiline instructions below the terminal so a message from another session can arrive
+    without mixing with the user's unfinished text. The guide covers enabling the editor, keeping drafts while switching
+    sessions, attaching files and mentioning files or sessions with `@`. It explains the three send modes (immediate,
+    when idle and manual) and how to manage the session's shared queue. A screenshot shows the editor and its send controls.
+    It also covers steering a running agent, transferring queued messages and checking what archiving discards.
+  - **Parallel development and Git workflow** explains how to give sessions separate worktrees, share a project
+    folder or work on the current branch. It covers global and project settings, branch responsibility, squashing,
+    rebasing, the revert gate, delivery choices and cleanup on archive.
+  - **Reviewing changes**: browsing a project's files and the Git changes of any local branch beside the session, read
+    only.
+    The guide explains searches in folded lines and synchronized image comparisons.
+  - **Process monitoring**: the processes agents start, with their memory, ports and local web links, and stopping
+    them when a session ends unless they are kept.
+  - **Shared memory**: the console memory and project memory that sessions of every agent and account read and save,
+    the setting being off by default, sessions starting from an index of entry summaries, the agent's own memory being
+    turned off while it is on, the limits of an entry and of a memory, saves that conflict, a project's memory belonging
+    to its folder and what happens to removed projects' memory, and viewing, adding, editing and deleting entries.
+  - **Context usage and fresh sessions**: how full an agent's context is, starting the next stage in a fresh session,
+    and looking back at the earlier conversation.
+  - **Agent handoff**: moving a session's work to a new session of another agent, which takes over its place from a
+    handoff record, and the compatibility switches that let one agent load another's setup.
+    Readers check the branches and processes the new session takes over.
+  - **Open in the agent's app**: opening a session's conversation in the Claude or Codex desktop app on the computer
+    that runs the daemon.
+  - **Managed accounts**: adding several accounts for each agent, signing them in and keeping them organized.
+  - **Account continuity**: moving a session to another account of the same agent while keeping the conversation, by
+    hand or automatically at the usage limit.
+  - **Quota scheduling**: how each account's remaining usage and reset time decide which account takes new work and
+    when a stopped task continues.
+  - **Usage monitor**: every account's remaining usage and reset countdowns in one view.
+  - **Start usage windows automatically**: starting a usage window's countdown soon after it resets with one small
+    request, so the next reset is not pushed later.
+  - **Shared configuration**: letting accounts of one agent share skills, plugins and settings, and seeing each
+    account's connectors and MCP servers.
+  - **Extensions** covers configuring connectors, skills and plugins in one place for supported agents while
+    preserving their user-level settings, and finding and installing plugins in the marketplace. The guide shows
+    the Extensions settings, explains how rules select sessions and when changes apply, and shows how to limit an
+    extension to one console and check agent support.
+  - **Scheduled tasks**: what a task holds and the schedules it can run on, the script a task can run first and the
+    condition on its result that decides whether the session starts, automatic archiving of the sessions a run starts,
+    times being read on the computer that runs the daemon, missed runs being caught up once, the run history and the
+    switches for which run outcomes raise a notification, which sessions can read and change tasks, that reading needs
+    no approval while every change waits for the user's answer in a dialog unless automatic approval is on, what that
+    dialog shows and the check made again at approval, the limits, and creating, running by hand, enabling or disabling
+    and deleting a task, or asking a session to do it.
+    It covers questions left unanswered at the end of a run’s first turn.
+  - **Prevent sleep**: keeping the computer that runs the daemon awake, and where the system allows it its display from
+    turning off or locking, so agents keep working while the user is away.
 - **Choose how to connect** identifies the host and the computer the reader is using. Separate tables for the desktop
   app and browser link to a guide for each network setup. The page also covers working in a remote window, including
   connection status, opening remote web links and files locally, and automatic reconnection.
@@ -123,63 +195,13 @@ navigation" in `docs/product/website.md`). The pages cover:
   before forwarding an SSH port on the router.
 - **Troubleshooting** covers connectivity checks, SSH errors including host key changes, and browser forwarding
   problems. It explains terms, opening a terminal, finding the account name and replacing command placeholders.
-- **Features** pages, one per feature:
-  - **Managed accounts**: adding several accounts for each agent, signing them in and keeping them organized.
-  - **Account continuity**: moving a session to another account of the same agent while keeping the conversation, by
-    hand or automatically at the usage limit.
-  - **Quota scheduling**: how each account's remaining usage and reset time decide which account takes new work and
-    when a stopped task continues.
-  - **Usage monitor**: every account's remaining usage and reset countdowns in one view.
-  - **Start usage windows automatically**: starting a usage window's countdown soon after it resets with one small
-    request, so the next reset is not pushed later.
-  - **Shared configuration**: letting accounts of one agent share skills, plugins and settings, and seeing each
-    account's connectors and MCP servers.
-  - **Context usage and fresh sessions**: how full an agent's context is, starting the next stage in a fresh session,
-    and looking back at the earlier conversation.
-  - **Agent handoff**: moving a session's work to a new session of another agent, which takes over its place from a
-    handoff record, and the compatibility switches that let one agent load another's setup.
-  - **Open in the agent's app**: opening a session's conversation in the Claude or Codex desktop app on the computer
-    that runs the daemon.
-  - **Shared memory**: the console memory and project memory that sessions of every agent and account read and save,
-    the setting being off by default, sessions starting from an index of entry summaries, the agent's own memory being
-    turned off while it is on, the limits of an entry and of a memory, saves that conflict, a project's memory belonging
-    to its folder and what happens to removed projects' memory, and viewing, adding, editing and deleting entries.
-  - **Cross-project coordination**: giving one request to a console session, which starts a session in each project it
-    touches, follows them and brings their reports together.
-  - **Native project sessions**: each session being the agent's own command-line program in one project, so the
-    project's instructions, skills, hooks and MCP servers load as usual.
-  - **Extensions** covers configuring connectors, skills and plugins in one place for supported agents while
-    preserving their user-level settings, and finding and installing plugins in the marketplace. The guide shows
-    the Extensions settings, explains how rules select sessions and when changes apply, and shows how to limit an
-    extension to one console and check agent support.
-  - **Session status and intervention**: telling which sessions are working, waiting or at rest, being called to the
-    ones waiting for the user, with the switch that turns the notification of a waiting session off, and typing
-    straight into their conversation view.
-  - **Message composer**: editing multiline instructions below the terminal so a message from another session can arrive
-    without mixing with the user's unfinished text. The guide covers enabling the editor, keeping drafts while switching
-    sessions, attaching files and mentioning files or sessions with `@`. It explains the three send modes (immediate,
-    when idle and manual) and how to manage the session's shared queue. A screenshot shows the editor and its send controls.
-  - **Scheduled tasks**: what a task holds and the schedules it can run on, the script a task can run first and the
-    condition on its result that decides whether the session starts, automatic archiving of the sessions a run starts,
-    times being read on the computer that runs the daemon, missed runs being caught up once, the run history and the
-    switches for which run outcomes raise a notification, which sessions can read and change tasks, that reading needs
-    no approval while every change waits for the user's answer in a dialog unless automatic approval is on, what that
-    dialog shows and the check made again at approval, the limits, and creating, running by hand, enabling or disabling
-    and deleting a task, or asking a session to do it.
-  - **Process monitoring**: the processes agents start, with their memory, ports and local web links, and stopping
-    them when a session ends unless they are kept.
-  - **Prevent sleep**: keeping the computer that runs the daemon awake, and where the system allows it its display from
-    turning off or locking, so agents keep working while the user is away.
-  - **Reviewing changes**: browsing a project's files and the Git changes of any local branch beside the session, read
-    only.
-
 ### How the guides are written
 
 The guides are written for readers who are not technical. Where a guide needs them, it explains its terms in a
 collapsed "New to this?" block, lists what is needed before starting, gives numbered steps, says how the reader knows a
 step worked, and ends with what to do when it does not.
 
-Each Features page opens with what the feature is for, a link to the steps and a lead screenshot. Then come a
+Each Features page introduces the feature and shows a lead screenshot. Most also link straight to the steps. Then come a
 "What it does" section stating the feature's behaviour, rules and values, closing with its limits where it has any; on pages whose
 feature has design choices a reader might not expect or could take for a defect, a "Why it works this way" section
 giving each choice with its reason; the how-to sections of numbered steps, a single "How to use it" or one section per
@@ -238,7 +260,7 @@ selectors.
 
 Each page names its own canonical address and has language alternates for all 17 languages plus an `x-default`
 alternate, the English page; the language values are the language tags. The docs publish their own sitemap index,
-`/docs/sitemap-index.xml`, listing all 578 addresses (34 pages in 17 languages). It includes English fallback pages
+`/docs/sitemap-index.xml`, listing all 646 addresses (38 pages in 17 languages). It includes English fallback pages
 if a translation is pending and excludes redirect pages. The website's `robots.txt` names it (see "Search indexing
 and agent-readable copies" in `docs/product/website-search-indexing.md`). The docs have no Markdown
 copies or `llms.txt` of their own; the website's agent-readable files link to their pages.

@@ -1,0 +1,37 @@
+---
+title: "Carte de questions"
+description: "Répondez aux questions de l’agent page par page et envoyez toutes les réponses en un seul message."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Toute session peut poser des questions. Ouvrez celle qui indique <strong>Vous attend</strong> pour voir la carte <strong>Questions</strong> en haut de la conversation. L’agent peut continuer à travailler pendant votre réflexion.
+
+[Utilisation](#utilisation)
+
+<Screenshot id="questions-panel" alt="La carte des questions d’une session de console affiche une question avec ses options et un champ de note." />
+
+## Fonctionnement
+
+- Selon la question, vous pouvez choisir une ou plusieurs options. Les options présélectionnées ne sont transmises qu’à l’envoi.
+- Traitez les invites et les demandes d’autorisation de l’agent dans le terminal.
+- Une seule série de questions reste ouverte par session. Si elle change, les champs de même nom et de même type gardent les réponses valides. Si l’agent retire la série, le brouillon disparaît.
+- Faites glisser le bord inférieur pour ajuster la hauteur, ou double-cliquez dessus pour rétablir la hauteur automatique. Utilisez <strong>Réduire les questions</strong> pour consulter le terminal et <strong>Afficher les questions</strong> pour reprendre la saisie.
+
+## Utilisation
+
+<Steps>
+
+1. Vérifiez la recommandation présélectionnée, même en cas de choix multiple. Vous pouvez ajouter une note ou joindre des fichiers. Pour effacer la sélection et rédiger votre réponse, choisissez <strong>Autre</strong>.
+2. Saisissez le texte, le nombre ou la date demandés. Parcourez les pages avec <strong>Suivant</strong> et <strong>Retour</strong>. Vos réponses déterminent les questions suivantes. Les champs masqués ne sont pas envoyés.
+3. Sélectionnez du texte dans la question, faites un clic droit et choisissez <strong>Citer</strong> pour l’ajouter à votre réponse. Cette option n’apparaît que si la page contient un champ de texte modifiable pour la réponse.
+4. Choisissez <strong>Envoyer</strong> sur la dernière page. La carte se ferme une fois les réponses reçues par la session en un seul message.
+
+</Steps>
+
+## Et ensuite
+
+- [État des sessions et intervention](../session-intervention/)
+- [Panneau des rapports](../reports/)
+- [Coordination entre projets](../cross-project-work/)

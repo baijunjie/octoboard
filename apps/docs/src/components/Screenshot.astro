@@ -25,11 +25,17 @@ if (!entry) throw new Error(`Screenshot: the manifest has no entry ${id}`);
 const width = Math.round(image.width / entry.scale);
 ---
 
-<Image src={image} alt={alt} width={width} densities={entry.scale === 2 ? [1, 2] : [1]} class="screenshot" />
+<Image src={image} alt={alt} width={width} densities={entry.scale === 2 ? [1, 2] : [1]} class:list={["screenshot", { "light-surface": id === "git-workflow" }]} />
 
 <style>
   .screenshot {
     max-width: 100%;
     height: auto;
+  }
+
+  /* This group has transparent labels that normally sit on the light project dialog. */
+  .light-surface {
+    background: white;
+    border-radius: 0.75rem;
   }
 </style>

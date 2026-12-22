@@ -18,6 +18,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - <strong>Die Anzeige zeigt den Stand auf dem Datenträger.</strong> Der Tab <strong>Dateien</strong> liest den Projektordner live, einschließlich der Dateien, die ein Agent bearbeitet und noch nicht committet hat. Der Tab <strong>Änderungen</strong> listet auf, was noch nicht committet wurde (<strong>Konflikte</strong>, <strong>Vorgemerkt</strong>, <strong>Nicht vorgemerkt</strong> und <strong>Nicht versioniert</strong>) und was seit dem Abzweigen vom Branch, der in der Arbeitskopie des Projekts ausgecheckt ist, <strong>Committet</strong> wurde. Für diesen ausgecheckten Branch listet er die Commits auf, die noch nicht zu seinem Remote-Branch gepusht wurden.
 - <strong>Die Anzeige folgt der Sitzung.</strong> Wenn du eine Projektsitzung auswählst, stellt die Auswahl <strong>Branch</strong> den Branch ein, für den die Sitzung verantwortlich ist. So siehst du die Änderungen dieser Sitzung. Du kannst selbst jeden anderen lokalen Branch auswählen.
 - <strong>Die Diff-Ansicht erleichtert das Lesen.</strong> Textänderungen erscheinen in einer vereinten Ansicht oder nebeneinander. Lange Blöcke unveränderter Zeilen sind eingeklappt, bis du sie aufklappst. Bei Bildänderungen siehst du <strong>Vorher</strong> und <strong>Nachher</strong>. Eine Markdown-Datei öffnet sich als formatiertes Dokument.
+- Mit <strong>In Dateien suchen</strong> durchsuchst du die Projektdateien. Klappe in großen Diffs die Zeilen vor der Suche mit <strong>In Datei suchen</strong> auf, damit sie durchsucht werden. Beim Bildvergleich zoomst und scrollst du beide Versionen zusammen.
 
 <Aside type="caution" title="Einschränkungen">
 - Listen werden bei mehr als 10.000 Änderungen gekürzt. Mit <strong>Nach Commit gruppieren</strong> erscheinen nur die 100 neuesten Commits eines Branches. Ein Warnsymbol weist auf die Kürzung hin. Ein Patch mit mehr als 1.000.000 Zeichen oder 10.000 Zeilen erscheint als Klartext. Dateien über 4 MiB lassen sich in der Ansicht nicht anzeigen.
@@ -55,3 +56,4 @@ Der Diff einer vom Agenten bearbeiteten Datei öffnet sich neben der Sitzung und
 
 - Unter [Native Projektsitzungen](../native-project-sessions/) erfährst du, warum eine Sitzung im eigenen Projektordner arbeitet.
 - Bei der [Projektübergreifenden Koordination](../cross-project-work/) prüft eine Konsolensitzung anhand derselben Änderungen, was ihre Sitzungen bearbeitet haben.
+- [Parallele Entwicklung und Git-Workflow](../parallel/)

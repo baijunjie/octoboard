@@ -1,0 +1,37 @@
+---
+title: "Questions card"
+description: "Answer a session’s questions one page at a time and send all your decisions in one message."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Any session can ask. Open the session marked <strong>Waiting for you</strong> to see its <strong>Questions</strong> card above the conversation. The agent can keep working while you decide.
+
+[How to use it](#how-to-use-it)
+
+<Screenshot id="questions-panel" alt="A console session's Questions card showing one question with its options and a note field." />
+
+## What it does
+
+- A decision can allow one choice or several. Preselected options are sent only when you submit.
+- Handle the agent’s own prompts and permission requests in the terminal.
+- Each session can have one set of questions open at a time. If the agent revises it, fields with the same name and type keep valid answers. Withdrawing it clears the draft.
+- Drag the bottom edge to resize, or double-click it to restore automatic height. Use <strong>Collapse questions</strong> to read the terminal and <strong>Show questions</strong> to resume your draft.
+
+## How to use it
+
+<Steps>
+
+1. Review the preselected recommendation, even for multiple choice. Add a note or attach files. To replace all choices, select <strong>Other</strong> and write your answer.
+2. Fill in any text, number or date fields. Use <strong>Next</strong> and <strong>Back</strong> to review the pages. Your answers determine which follow-up questions appear. Hidden fields are omitted.
+3. Select text in the question, right-click and choose <strong>Quote</strong> to add it to your answer. This option appears only if the page has an editable written response field.
+4. Select <strong>Submit</strong> on the last page. Once delivered, your answers appear together in the session and the card closes.
+
+</Steps>
+
+## Next
+
+- [Session status and intervention](../session-intervention/)
+- [Report panel](../reports/)
+- [Cross-project coordination](../cross-project-work/)

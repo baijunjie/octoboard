@@ -103,7 +103,7 @@ const remoteConnections: Record<Language, string> = {
   "zh-TW": "遠端連線",
 };
 
-// The features group and its three subgroups take the website's names for the same groups (`navFeatures` and
+// The features group and its subgroups take the website's names for the same groups (`navFeatures` and
 // the feature wall's group titles in `apps/web/i18n/locales/`), so a reader meets the same words on both sites.
 const features: Record<Language, string> = {
   en: "Features",
@@ -125,47 +125,7 @@ const features: Record<Language, string> = {
   "zh-TW": "功能",
 };
 
-const accountsAndUsage: Record<Language, string> = {
-  en: "Accounts and usage",
-  ar: "الحسابات والاستخدام",
-  de: "Konten und Nutzung",
-  es: "Cuentas y uso",
-  fr: "Comptes et consommation",
-  hi: "अकाउंट और इस्तेमाल",
-  id: "Akun dan penggunaan",
-  it: "Account e consumo",
-  ja: "アカウントと使用量",
-  ko: "계정과 사용량",
-  pt: "Contas e uso",
-  ru: "Аккаунты и квоты",
-  th: "บัญชีและการใช้งาน",
-  tr: "Hesaplar ve kullanım",
-  vi: "Tài khoản và mức sử dụng",
-  "zh-CN": "账号与额度",
-  "zh-TW": "帳號與用量",
-};
-
-const contextAndContinuity: Record<Language, string> = {
-  en: "Context and continuity",
-  ar: "السياق واستمرارية العمل",
-  de: "Kontext und Kontinuität",
-  es: "Contexto y continuidad",
-  fr: "Contexte et continuité",
-  hi: "कॉन्टेक्स्ट और काम की निरंतरता",
-  id: "Konteks dan kelanjutan kerja",
-  it: "Contesto e continuità",
-  ja: "コンテキストと作業の引き継ぎ",
-  ko: "컨텍스트와 작업 연속성",
-  pt: "Contexto e continuidade",
-  ru: "Контекст и продолжение работы",
-  th: "บริบทและการทำงานต่อเนื่อง",
-  tr: "Bağlam ve süreklilik",
-  vi: "Ngữ cảnh và tính liên tục",
-  "zh-CN": "上下文与接力",
-  "zh-TW": "脈絡與任務接力",
-};
-
-const agentsAndProjects: Record<Language, string> = {
+const collaboration: Record<Language, string> = {
   en: "Agents and projects",
   ar: "الوكلاء والمشاريع",
   de: "Agenten und Projekte",
@@ -185,16 +145,152 @@ const agentsAndProjects: Record<Language, string> = {
   "zh-TW": "代理與專案",
 };
 
+const decisions: Record<Language, string> = {
+  en: "Decisions and feedback",
+  ar: "الأسئلة والملاحظات",
+  de: "Fragen und Feedback",
+  es: "Preguntas y comentarios",
+  fr: "Questions et retours",
+  hi: "सवाल और प्रतिक्रिया",
+  id: "Pertanyaan dan masukan",
+  it: "Domande e risposte",
+  ja: "質問とフィードバック",
+  ko: "질문과 피드백",
+  pt: "Perguntas e respostas",
+  ru: "Вопросы и ответы",
+  th: "คำถามและข้อเสนอแนะ",
+  tr: "Sorular ve geri bildirim",
+  vi: "Câu hỏi và phản hồi",
+  "zh-CN": "提问与反馈",
+  "zh-TW": "提問與回饋",
+};
+
+const projects: Record<Language, string> = {
+  en: "Projects and Git",
+  ar: "المشاريع و⁨Git⁩",
+  de: "Projekte und Git",
+  es: "Proyectos y Git",
+  fr: "Projets et Git",
+  hi: "प्रोजेक्ट और Git",
+  id: "Proyek dan Git",
+  it: "Progetti e Git",
+  ja: "プロジェクトと Git",
+  ko: "프로젝트와 Git",
+  pt: "Projetos e Git",
+  ru: "Проекты и Git",
+  th: "โปรเจ็กต์และ Git",
+  tr: "Projeler ve Git",
+  vi: "Dự án và Git",
+  "zh-CN": "项目与 Git",
+  "zh-TW": "專案與 Git",
+};
+
+const context: Record<Language, string> = {
+  en: "Context and continuity",
+  ar: "السياق واستمرارية العمل",
+  de: "Kontext und Kontinuität",
+  es: "Contexto y continuidad",
+  fr: "Contexte et continuité",
+  hi: "कॉन्टेक्स्ट और काम की निरंतरता",
+  id: "Konteks dan kelanjutan kerja",
+  it: "Contesto e continuità",
+  ja: "コンテキストと作業の引き継ぎ",
+  ko: "컨텍스트와 작업 연속성",
+  pt: "Contexto e continuidade",
+  ru: "Контекст и продолжение работы",
+  th: "บริบทและการทำงานต่อเนื่อง",
+  tr: "Bağlam ve süreklilik",
+  vi: "Ngữ cảnh và tính liên tục",
+  "zh-CN": "上下文与接力",
+  "zh-TW": "脈絡與任務接力",
+};
+
+const accounts: Record<Language, string> = {
+  en: "Accounts and usage",
+  ar: "الحسابات والاستخدام",
+  de: "Konten und Nutzung",
+  es: "Cuentas y uso",
+  fr: "Comptes et consommation",
+  hi: "अकाउंट और इस्तेमाल",
+  id: "Akun dan penggunaan",
+  it: "Account e consumo",
+  ja: "アカウントと使用量",
+  ko: "계정과 사용량",
+  pt: "Contas e uso",
+  ru: "Аккаунты и квоты",
+  th: "บัญชีและการใช้งาน",
+  tr: "Hesaplar ve kullanım",
+  vi: "Tài khoản và mức sử dụng",
+  "zh-CN": "账号与额度",
+  "zh-TW": "帳號與用量",
+};
+
+const automation: Record<Language, string> = {
+  en: "Extensions and automation",
+  ar: "الإضافات والأتمتة",
+  de: "Erweiterungen und Automatisierung",
+  es: "Extensiones y automatización",
+  fr: "Extensions et automatisation",
+  hi: "एक्सटेंशन और ऑटोमेशन",
+  id: "Ekstensi dan otomatisasi",
+  it: "Estensioni e automazione",
+  ja: "拡張機能と自動化",
+  ko: "확장 기능 및 자동화",
+  pt: "Extensões e automação",
+  ru: "Расширения и автоматизация",
+  th: "ส่วนขยายและระบบอัตโนมัติ",
+  tr: "Eklentiler ve otomasyon",
+  vi: "Tiện ích và tự động hóa",
+  "zh-CN": "扩展与自动化",
+  "zh-TW": "擴充與自動化",
+};
+
 export const sidebar: NonNullable<StarlightUserConfig["sidebar"]> = [
   {
     label: startHere.en,
     translations: startHere,
-    items: ["index", "your-system"],
+    items: ["index", "first-collaboration", "your-system"],
   },
   {
     label: installation.en,
     translations: installation,
     items: ["install/macos", "install/windows", "install/linux", "command-line"],
+  },
+  {
+    label: features.en,
+    translations: features,
+    items: [
+      {
+        label: collaboration.en,
+        translations: collaboration,
+        items: ["features/cross-project-work", "features/native-project-sessions", "features/session-intervention"],
+      },
+      {
+        label: decisions.en,
+        translations: decisions,
+        items: ["features/questions", "features/reports", "features/message-composer"],
+      },
+      {
+        label: projects.en,
+        translations: projects,
+        items: ["features/parallel", "features/review-changes", "features/process-monitoring"],
+      },
+      {
+        label: context.en,
+        translations: context,
+        items: ["features/shared-memory", "features/fresh-session", "features/agent-handoff", "features/open-in-agent-app"],
+      },
+      {
+        label: accounts.en,
+        translations: accounts,
+        items: ["features/managed-accounts", "features/account-continuity", "features/quota-scheduling", "features/usage-monitor", "features/start-usage-windows", "features/shared-configuration"],
+      },
+      {
+        label: automation.en,
+        translations: automation,
+        items: ["features/console-extensions", "features/scheduled-tasks", "features/keep-awake"],
+      },
+    ],
   },
   {
     label: remoteConnections.en,
@@ -213,44 +309,6 @@ export const sidebar: NonNullable<StarlightUserConfig["sidebar"]> = [
       },
       "remote-security",
       "remote-faq",
-    ],
-  },
-  {
-    label: features.en,
-    translations: features,
-    items: [
-      {
-        label: accountsAndUsage.en,
-        translations: accountsAndUsage,
-        items: [
-          "features/managed-accounts",
-          "features/account-continuity",
-          "features/quota-scheduling",
-          "features/usage-monitor",
-          "features/start-usage-windows",
-          "features/shared-configuration",
-        ],
-      },
-      {
-        label: contextAndContinuity.en,
-        translations: contextAndContinuity,
-        items: ["features/fresh-session", "features/agent-handoff", "features/open-in-agent-app", "features/shared-memory"],
-      },
-      {
-        label: agentsAndProjects.en,
-        translations: agentsAndProjects,
-        items: [
-          "features/cross-project-work",
-          "features/native-project-sessions",
-          "features/console-extensions",
-          "features/session-intervention",
-          "features/message-composer",
-          "features/scheduled-tasks",
-          "features/process-monitoring",
-          "features/keep-awake",
-          "features/review-changes",
-        ],
-      },
     ],
   },
 ];

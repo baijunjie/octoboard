@@ -1,0 +1,26 @@
+---
+title: "Your first cross-project task"
+description: "Check an order status across a frontend and an API. Start with a read-only comparison, then decide what to change."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../components/Screenshot.astro";
+
+Check an order status across a frontend and an API. Start with a read-only comparison, then decide what to change.
+
+Once your [first session](../) works, choose two related projects. Substitute their names and a field they share in the request below.
+
+<Steps>
+
+1. Use <strong>New console</strong> or pick an existing console. Use <strong>Add project</strong> for each folder so both appear in the same console.
+2. Select <strong>New console session</strong> above the projects. Choose an agent and account, then send this request in its terminal.
+
+   > Start one session per project. Have the frontend trace the order status it displays and the API list the values it returns. Don’t edit files. Ask me about ambiguous values, then show a report comparing the two lists with file paths.
+
+3. Follow the [project sessions](../features/session-intervention/) in the sidebar. If an agent asks how to display an unknown status, answer on the [Questions card](../features/questions/). Check any permission request in the terminal where it appears.
+
+   <Screenshot id="console-sessions-sidebar" alt="The sidebar with console sessions at the top and the project sessions they started under their projects, each with a status glyph." />
+
+4. Return to the console session. If the report panel is closed, select <strong>Show report panel</strong>. In the [report](../features/reports/), check that every API value has a label. If one is missing, ask the console session to add the label and a test in the frontend only. [Review the changes](../features/review-changes/) before choosing [how to deliver them](../features/parallel/).
+
+</Steps>

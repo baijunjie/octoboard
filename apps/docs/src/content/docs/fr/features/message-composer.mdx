@@ -22,6 +22,10 @@ Dans <strong>Quand envoyer</strong>, choisissez l’un des trois modes d’envoi
 | <strong>Une fois inactif</strong> | Appuyez sur <strong>Ajouter à la file</strong>. Chaque fois que l’agent est inactif, il reçoit le prochain message en attente dans ce mode. |
 | <strong>Manuel</strong> | Appuyez sur <strong>Ajouter à la file</strong>. Le message reste en attente jusqu’à ce que vous choisissiez <strong>Envoyer maintenant</strong> dans la file. |
 
+Une carte de questions ouverte à elle seule ne retarde pas l’envoi. Une demande de l’agent dans le terminal peut le faire.
+
+Utilisez <strong>Envoyer maintenant</strong> pour corriger une consigne en cours de travail. Codex peut en tenir compte dès le tour en cours. D’autres agents attendent parfois le tour suivant.
+
 <strong>Limites.</strong> L’éditeur apparaît dans les sessions non archivées si vous l’avez activé dans ce client et si le daemon connecté prend en charge la mise en file des messages.
 
 ## Pourquoi ce fonctionnement
@@ -38,9 +42,13 @@ Cette fenêtre conserve un brouillon par session. Vous pouvez passer à une autr
 2. Rédigez votre instruction. Par défaut, Maj+Entrée insère un saut de ligne et Entrée envoie le message. Pour insérer un saut de ligne avec Entrée, modifiez la <strong>Touche d’envoi</strong> dans les mêmes réglages.
 3. Sélectionnez <strong>Joindre des fichiers</strong>, ou collez ou déposez un fichier dans l’éditeur. Pour mentionner une autre session, saisissez <code dir="ltr">@</code> au début du message ou après un caractère d’espacement, puis choisissez son titre. Dans une session de projet, vous pouvez aussi sélectionner un fichier ou un dossier pour insérer son chemin.
 4. Choisissez le mode d’envoi et appuyez sur <strong>Envoyer</strong> ou <strong>Ajouter à la file</strong>. Lorsque des messages sont en attente, sélectionnez le nombre qui apparaît à côté des commandes d’envoi pour les consulter. Vous pouvez modifier un message en attente, le déplacer dans la file, le retirer ou l’envoyer immédiatement.
+5. Dans le menu du message en attente, choisissez <strong>Transférer vers</strong> puis une autre session du même projet. Entre sessions de console, le transfert reste limité à la même console. Le message rejoint aussitôt la fin de la file de destination et conserve son mode d’envoi.
 
 </Steps>
+
+Vérifiez la liste des messages en attente avant de confirmer l’archivage, car il les supprime.
 
 ## Et ensuite
 
 - [État des sessions et intervention](../session-intervention/) explique comment repérer les sessions qui ont besoin de vous et répondre à leurs questions et demandes d’autorisation dans le terminal.
+- [Questions](../questions/)

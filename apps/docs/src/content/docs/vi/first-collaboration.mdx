@@ -1,0 +1,26 @@
+---
+title: "Nhiệm vụ đầu tiên trên nhiều dự án"
+description: "Đối chiếu trạng thái đơn hàng trên giao diện và trong API trước khi yêu cầu sửa mã."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Đối chiếu trạng thái đơn hàng trên giao diện và trong API trước khi yêu cầu sửa mã.
+
+Sau khi chạy [phiên đầu tiên](../), hãy chọn hai dự án liên quan. Thay tên dự án và trường trong ví dụ cho phù hợp.
+
+<Steps>
+
+1. Chọn <strong>Bảng điều khiển mới</strong> hoặc một bảng điều khiển có sẵn. Dùng <strong>Thêm dự án</strong> để lần lượt thêm cả hai thư mục vào cùng bảng điều khiển.
+2. Chọn <strong>Phiên bảng điều khiển mới</strong> phía trên danh sách dự án, chọn tác nhân và tài khoản rồi gửi yêu cầu sau trong cửa sổ dòng lệnh.
+
+   > Mở một phiên cho mỗi dự án. Yêu cầu phía giao diện liệt kê các trạng thái đơn hàng có thể hiển thị và phía API liệt kê các giá trị trả về. Đừng sửa tệp. Hỏi tôi nếu có điểm chưa rõ, rồi so sánh hai danh sách trong báo cáo kèm đường dẫn tệp.
+
+3. Theo dõi [các phiên](../features/session-intervention/) trên thanh bên. Nếu tác nhân hỏi cách hiển thị trạng thái chưa xác định, hãy trả lời trên [thẻ câu hỏi](../features/questions/). Kiểm tra yêu cầu cấp quyền ngay trong cửa sổ dòng lệnh đã hiện yêu cầu.
+
+   <Screenshot id="console-sessions-sidebar" alt="Thanh bên hiển thị các phiên bảng điều khiển ở trên cùng và các phiên do chúng mở bên dưới từng dự án, mỗi phiên có biểu tượng trạng thái." />
+
+4. Quay lại phiên bảng điều khiển. Nếu bảng báo cáo đang đóng, hãy chọn <strong>Hiển thị bảng báo cáo</strong>. Trong [báo cáo](../features/reports/), kiểm tra xem mỗi giá trị đã có nhãn chưa. Nếu thiếu, yêu cầu phiên bảng điều khiển chỉ thêm nhãn và kiểm thử ở phía giao diện. [Xem lại thay đổi](../features/review-changes/) trước khi chọn [cách bàn giao](../features/parallel/).
+
+</Steps>

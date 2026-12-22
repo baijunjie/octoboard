@@ -1,0 +1,37 @@
+---
+title: "Soru kartı"
+description: "Ajanın sorularını sayfa sayfa yanıtlayıp tüm yanıtları tek mesajda gönderin."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Her oturum soru sorabilir. Konuşmanın üstündeki <strong>Sorular</strong> kartını görmek için durumu <strong>Sizi bekliyor</strong> olan oturumu açın. Siz karar verirken ajan çalışmaya devam edebilir.
+
+[Nasıl kullanılır](#nasıl-kullanılır)
+
+<Screenshot id="questions-panel" alt="Bir konsol oturumunun soru kartı, bir soruyu, seçeneklerini ve not alanını gösteriyor." />
+
+## Nasıl çalışır
+
+- Soruya göre bir veya birden fazla seçenek işaretleyebilirsiniz. Önceden seçilenler de ancak yanıtlarınızı gönderdiğinizde iletilir.
+- Ajanın kendi istemlerini ve izin isteklerini terminalde yanıtlayın.
+- Her oturumda yalnızca bir soru grubu açık kalır. Grup değişirse adı ve türü aynı olan alanlardaki geçerli yanıtlar korunur. Ajan grubu geri çekerse taslak silinir.
+- Yüksekliği ayarlamak için alt kenarı sürükleyin, otomatik yüksekliğe dönmek için çift tıklayın. Terminali okumak için <strong>Soruları daralt</strong>, yanıtlamaya devam etmek için <strong>Soruları göster</strong> düğmesini kullanın.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Birden fazla seçenek işaretleyebilseniz bile önceden seçilen öneriyi kontrol edin. Not veya dosya ekleyebilirsiniz. Tüm seçimleri kaldırıp kendi yanıtınızı yazmak için <strong>Diğer</strong> seçeneğini kullanın.
+2. İstenen metni, sayıyı veya tarihi girin. <strong>İleri</strong> ve <strong>Geri</strong> ile sayfalar arasında geçiş yapın. Sonraki sorular yanıtlarınıza göre görünür. Gizli alanlar gönderilmez.
+3. Sorudan bir metin seçin, sağ tıklayın ve metni yanıtınıza eklemek için <strong>Alıntıla</strong> seçeneğini kullanın. Bu seçenek yalnızca sayfada yanıt yazabileceğiniz düzenlenebilir bir metin alanı varsa görünür.
+4. Son sayfada <strong>Gönder</strong> düğmesine basın. Yanıtlar tek mesaj olarak oturuma ulaşınca kart kapanır.
+
+</Steps>
+
+## Sonraki adım
+
+- [Oturum durumu ve müdahale](../session-intervention/)
+- [Rapor paneli](../reports/)
+- [Projeler arası koordinasyon](../cross-project-work/)

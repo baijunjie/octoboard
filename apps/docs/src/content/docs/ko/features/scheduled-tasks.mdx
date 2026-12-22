@@ -28,6 +28,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - <strong>어떤 결과를 알릴지 선택할 수 있습니다.</strong> <strong>설정 › 알림</strong>의 <strong>예약 작업</strong> 아래에 있는 세 가지 스위치는 모든 작업에 적용됩니다. <strong>예약 작업 실행이 실패하면 알림</strong>은 기본적으로 켜져 있으며 <strong>스크립트 조건이 충족되지 않으면 알림</strong>과 <strong>실행이 세션을 시작하면 알림</strong>은 기본적으로 꺼져 있습니다. 알림에는 작업 이름과 실패 시 그 이유가 표시되며, 알림을 선택하면 해당 작업이 열립니다.
 
 <Aside type="caution" title="제한 사항">
+- 첫 턴이 끝날 때 답하지 않은 질문이 있으면 나중에 답해도 세션이 자동으로 보관되지 않습니다.
 - 스크립트는 데몬을 실행하는 컴퓨터에서 사용자의 권한으로 실행됩니다. 직접 실행할 코드를 작성할 때와 같은 방식으로 작성해 주세요. Windows에서는 스크립트 텍스트를 PowerShell(<code dir="ltr">pwsh</code>, 없으면 Windows PowerShell)에 전달합니다. 둘 다 없으면 Git for Windows의 <code dir="ltr">bash</code> 또는 <code dir="ltr">cmd</code>에 전달합니다. 파일은 직접 실행되므로 <code dir="ltr">.ps1</code>은 스크립트 텍스트를 통해 시작해야 합니다.
 - 작업은 데몬이 실행되는 동안에만 실행됩니다. 컴퓨터가 꺼져 있거나 잠자기 상태인 동안에는 아무것도 실행하지 않으며, 놓친 실행은 위에서 설명한 방식으로 이후에 보충합니다. [잠자기 방지](../keep-awake/)를 참고해 주세요.
 - 이전 실행에서 시작한 세션이 아직 작업 중이라도 다음 실행 시각이 되면 새로운 세션을 시작합니다. 일정이 겹쳐도 건너뛰지 않습니다.

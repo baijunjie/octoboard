@@ -1,0 +1,37 @@
+---
+title: "Scheda delle domande"
+description: "Rispondi alle domande dell’agente una pagina alla volta e invia tutte le risposte in un solo messaggio."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Qualsiasi sessione può fare domande. Apri la sessione con lo stato <strong>Ti sta aspettando</strong> per vedere la scheda <strong>Domande</strong> sopra la conversazione. L’agente può continuare a lavorare mentre decidi.
+
+[Come si usa](#come-si-usa)
+
+<Screenshot id="questions-panel" alt="La card delle domande di una sessione di console con una domanda, le sue opzioni e un campo per la nota." />
+
+## Come funziona
+
+- A seconda della domanda puoi scegliere una o più opzioni. Anche le opzioni preselezionate vengono trasmesse solo all’invio.
+- Gestisci le richieste di input e di autorizzazione dell’agente nel terminale.
+- Ogni sessione può avere una sola serie di domande in sospeso. Se cambia, i campi con lo stesso nome e tipo mantengono le risposte valide. Se l’agente ritira la serie, la bozza viene eliminata.
+- Trascina il bordo inferiore per regolare l’altezza o fai doppio clic per ripristinare quella automatica. Usa <strong>Comprimi domande</strong> per leggere il terminale e <strong>Mostra domande</strong> per riprendere la compilazione.
+
+## Come si usa
+
+<Steps>
+
+1. Controlla il suggerimento preselezionato anche quando puoi scegliere più opzioni. Puoi aggiungere una nota o allegare file. Scegli <strong>Altro</strong> per cancellare la selezione e scrivere la tua risposta.
+2. Inserisci il testo, il numero o la data richiesti. Usa <strong>Avanti</strong> e <strong>Indietro</strong> per cambiare pagina. Le risposte determinano le domande successive. I campi nascosti vengono esclusi.
+3. Seleziona parte della domanda, fai clic con il pulsante destro e scegli <strong>Cita</strong> per inserirla nella risposta. L’opzione compare solo se la pagina ha un campo di testo modificabile per la risposta.
+4. Scegli <strong>Invia</strong> nell’ultima pagina. La scheda si chiude quando la sessione riceve le risposte in un unico messaggio.
+
+</Steps>
+
+## Passaggi successivi
+
+- [Stato delle sessioni e interventi](../session-intervention/)
+- [Pannello dei report](../reports/)
+- [Coordinamento tra progetti](../cross-project-work/)

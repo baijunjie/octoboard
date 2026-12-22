@@ -17,8 +17,9 @@ If a change spans the frontend, backend and docs, send the request to a console 
 
 - <strong>The console session works out which projects the request belongs to.</strong> They are the projects of its own console, which groups projects; one console can run several console sessions at once.
 - <strong>The sessions it starts are ordinary project sessions.</strong> They appear under their projects in the sidebar, marked with a small dot in the console session's colour, and you can open any of them and type to it ([Session status and intervention](../session-intervention/)).
+- A project session started by the console can delegate work within its project. For example, a worker can test the API and report back to the project coordinator, which sends the results to the console.
 - <strong>Sessions report back.</strong> A session started by a console session sends it a report saying whether the work is done, failed or needs a decision. The console session shows you the result in its own terminal and in the report panel, which can hold tables and charts. When it needs a decision, it asks in the Questions card.
-- <strong>Sessions can pass each other information.</strong> Any session can see the other running sessions and tell them things, and the owner of the session that receives it is sent a copy.
+- <strong>Sessions can pass each other information.</strong> Any session can see the other running sessions and tell them things, and the owner of the session that receives it is sent a copy. For example, the backend session can send the new API field names straight to the frontend session.
 
 <Aside type="caution" title="Limits">
 - A console session works on its own console's projects. For a project of another console it asks you to start a session there.
@@ -41,15 +42,12 @@ If a change spans the frontend, backend and docs, send the request to a console 
 2. Describe the request in the console session's terminal, in plain words. Name the projects if you know them; otherwise it works out which ones the request belongs to.
 3. Watch the work spread out. Sessions it starts appear under their projects, and while work it handed out is still running, the console session reads <strong>Child sessions working</strong>.
 4. Turn on the report panel with <strong>Show report panel</strong> in the top bar. The console session puts its summaries there.
-5. When the console session needs a decision, the <strong>Questions</strong> card appears at the top of the session's conversation view, floating over it without taking focus, and the session reads <strong>Waiting for you</strong> until you answer. Select <strong>Collapse questions</strong> to fold the card into a banner that shows how many questions are unanswered and a <strong>Show questions</strong> button; each question set keeps its own collapsed state. The questions come one to a page: choose an option, or choose <strong>Other</strong> and write your own answer, add a note or attach files if you like, then select <strong>Next</strong> (<strong>Back</strong> returns). A question can also ask for a value to type or pick, such as text, a number, a date or a selection, and some questions appear only depending on your earlier answers. On the last page, select <strong>Submit</strong>. Your answers reach the console session as one message, and the card disappears.
+5. Answer in the [Questions card](../questions/) if one appears. Handle the agent’s own prompts and permission requests in the terminal.
 6. To work with one project directly, select its session in the sidebar and type to it. To start a session of your own beside the console session's, choose <strong>New session</strong> under a project and, in the dialog, set <strong>Report to</strong> to the console session you want it to answer to.
 
 </Steps>
 
-
 You'll know it worked when the console session's summary appears in its terminal or in the report panel, and its status goes back to a resting one after the sessions under it finish.
-
-<Screenshot id="questions-panel" alt="A console session's Questions card showing one question with its options and a note field." />
 
 ### Related settings
 
@@ -58,6 +56,7 @@ You'll know it worked when the console session's summary appears in its terminal
 
 ## Next
 
+- [Report panel](../reports/)
 - [Native project sessions](../native-project-sessions/): what a session started in a project loads.
 - [Session status and intervention](../session-intervention/): finding the session that waits for you and stepping in.
 - [Process monitoring](../process-monitoring/): the processes the sessions start.

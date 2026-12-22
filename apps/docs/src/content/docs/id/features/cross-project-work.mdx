@@ -17,8 +17,9 @@ Misalnya, jika harus mengubah frontend, backend, dan dokumentasi sekaligus, kiri
 
 - <strong>Sesi konsol menentukan proyek yang terkait dengan permintaan.</strong> Proyek tersebut berasal dari konsol yang sama, yang mengelompokkan proyek. Satu konsol dapat menjalankan beberapa sesi konsol sekaligus.
 - <strong>Sesi yang dimulai adalah sesi proyek biasa.</strong> Sesi muncul di bawah proyeknya di bilah samping, ditandai dengan titik kecil sewarna sesi konsol. Anda dapat membuka dan mengetik di sesi mana pun (lihat [Status sesi dan intervensi](../session-intervention/)).
+- Sesi proyek yang dibuka sesi konsol dapat membagi pekerjaan di proyeknya sendiri. Misalnya, sesi ini bisa meminta sesi anak menguji API lalu meneruskan hasilnya ke sesi konsol.
 - <strong>Sesi mengirim laporan.</strong> Sesi yang dimulai oleh sesi konsol melaporkan apakah pekerjaan selesai, gagal, atau memerlukan keputusan. Sesi konsol menunjukkan hasilnya di terminalnya sendiri dan di panel laporan, yang dapat memuat tabel dan bagan. Jika memerlukan keputusan, sesi konsol bertanya di kartu pertanyaan.
-- <strong>Sesi dapat saling memberi informasi.</strong> Setiap sesi dapat melihat dan memberi tahu sesi lain yang sedang berjalan. Pemilik sesi penerima mendapat salinannya.
+- <strong>Sesi dapat saling memberi informasi.</strong> Setiap sesi dapat melihat dan memberi tahu sesi lain yang sedang berjalan. Pemilik sesi penerima mendapat salinannya. Misalnya, sesi backend bisa langsung mengirim nama kolom API baru ke sesi frontend.
 
 <Aside type="caution" title="Batasan">
 - Sesi konsol bekerja pada proyek di konsolnya sendiri. Jika proyek ada di konsol lain, sesi konsol meminta Anda memulai sesi di sana.
@@ -41,14 +42,12 @@ Misalnya, jika harus mengubah frontend, backend, dan dokumentasi sekaligus, kiri
 2. Jelaskan permintaan dalam bahasa sehari-hari di terminal sesi konsol. Jika tahu proyeknya, sebutkan namanya. Jika tidak, sesi akan menentukan sendiri proyek yang terkait.
 3. Pantau pembagian pekerjaan. Sesi yang dimulai muncul di bawah proyeknya. Selama pekerjaan yang dibagikan masih berjalan, sesi konsol menampilkan <strong>Sesi anak sedang bekerja</strong>.
 4. Buka panel laporan dengan <strong>Tampilkan panel laporan</strong> di bilah atas. Sesi konsol menaruh ringkasannya di sana.
-5. Saat sesi konsol memerlukan keputusan, kartu <strong>Pertanyaan</strong> muncul mengambang di bagian atas tampilan percakapan sesi tanpa merebut fokus, dan sesi menampilkan <strong>Menunggu Anda</strong> sampai Anda menjawab. Pilih <strong>Ciutkan pertanyaan</strong> untuk melipat kartu menjadi banner yang menunjukkan jumlah pertanyaan yang belum dijawab dan tombol <strong>Tampilkan pertanyaan</strong>; setiap set pertanyaan mengingat status ciutannya sendiri. Pertanyaan muncul satu per halaman: pilih satu opsi, atau pilih <strong>Lainnya</strong> dan tulis jawaban Anda sendiri, tambahkan catatan atau lampirkan berkas jika perlu, lalu pilih <strong>Berikutnya</strong> (<strong>Kembali</strong> untuk mundur). Pertanyaan juga bisa meminta nilai yang Anda ketik atau pilih, seperti teks, angka, tanggal, atau pilihan, dan sebagian pertanyaan hanya muncul tergantung jawaban Anda sebelumnya. Di halaman terakhir, pilih <strong>Kirim</strong>. Jawaban Anda diterima sesi konsol sebagai satu pesan, dan kartu menghilang.
+5. Jika [kartu pertanyaan](../questions/) muncul, jawab di kartu itu. Tanggapi perintah dan permintaan izin dari agen di terminal.
 6. Untuk bekerja langsung dengan satu proyek, pilih sesinya di bilah samping dan ketik di sana. Untuk memulai sesi sendiri di samping sesi yang dibuat sesi konsol, pilih <strong>Sesi baru</strong> di bawah proyek. Di dialog, atur <strong>Melapor kepada</strong> ke sesi konsol yang ingin Anda jadikan penerima laporan.
 
 </Steps>
 
 Koordinasi berhasil ketika ringkasan sesi konsol muncul di terminalnya atau panel laporan, lalu status sesi konsol kembali ke status siap setelah sesi di bawahnya selesai.
-
-<Screenshot id="questions-panel" alt="Kartu pertanyaan sesi konsol menampilkan satu pertanyaan beserta pilihannya dan kolom catatan." />
 
 ### Pengaturan terkait
 
@@ -57,6 +56,7 @@ Koordinasi berhasil ketika ringkasan sesi konsol muncul di terminalnya atau pane
 
 ## Selanjutnya
 
+- [Panel laporan](../reports/)
 - [Sesi proyek native](../native-project-sessions/): lihat apa yang dimuat sesi yang dimulai di sebuah proyek.
 - [Status sesi dan intervensi](../session-intervention/): cari sesi yang menunggu Anda dan tanggapi.
 - [Pemantauan proses](../process-monitoring/): lihat proses yang dimulai oleh sesi.

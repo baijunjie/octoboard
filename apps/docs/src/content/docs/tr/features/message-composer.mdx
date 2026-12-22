@@ -22,6 +22,10 @@ Oturum için üç saptanmış gönderim biçiminden birini <strong>Ne zaman gön
 | <strong>Boşta olduğunda</strong> | <strong>Kuyruğa ekle</strong> düğmesine basın. Ajan her boşta kaldığında bu biçimde bekleyen sıradaki mesajı alır. |
 | <strong>Elle</strong> | <strong>Kuyruğa ekle</strong> düğmesine basın. Mesaj, kuyrukta <strong>Şimdi gönder</strong> seçeneğini seçene kadar orada kalır. |
 
+Soru kartının açık olması tek başına gönderimi geciktirmez. Ajanın terminalde yanıt beklemesi gönderimi geciktirebilir.
+
+Ajan çalışırken bir talimatı düzeltmek için <strong>Şimdi gönder</strong> seçeneğini kullanın. Codex düzeltmeyi aynı turda uygulayabilir. Diğer ajanlar sonraki turu bekleyebilir.
+
 <strong>Sınırlar.</strong> Düzenleyici, bu istemcide etkinse ve bağlı arka plan hizmeti mesaj kuyruklarını destekliyorsa arşivlenmemiş oturumlarda görünür.
 
 ## Neden böyle çalışır
@@ -38,9 +42,13 @@ Bu pencere her oturum için ayrı bir taslak tutar. Oturum değiştirip yazdığ
 2. Talimatınızı yazın. Saptanmış davranışta Shift+Enter yeni satır açar, Enter mesajı gönderir. Enter ile yeni satır açmak için aynı ayarlardaki <strong>Gönderme tuşu</strong> seçimini değiştirin.
 3. <strong>Dosya ekle</strong> seçeneğini kullanın veya bir dosyayı düzenleyiciye yapıştırın ya da sürükleyip bırakın. Başka bir oturuma atıfta bulunmak için mesajın başına veya bir boşluktan sonra <code dir="ltr">@</code> yazın ve oturumun başlığını seçin. Proje oturumunda bir dosya veya klasör seçerek yolunu da ekleyebilirsiniz.
 4. Gönderim biçimini seçin ve <strong>Gönder</strong> veya <strong>Kuyruğa ekle</strong> düğmesine basın. Kuyrukta mesaj olduğunda bunları görmek için gönderim denetimlerinin yanındaki sayıyı seçin. Kuyruktaki mesajları düzenleyebilir, sıralarını değiştirebilir, geri çekebilir veya hemen gönderebilirsiniz.
+5. Kuyruktaki mesajın menüsünde <strong>Şuraya aktar</strong> seçeneğini ve aynı projeden başka bir oturumu seçin. Konsol oturumları arasındaki aktarım aynı konsolla sınırlıdır. Mesaj gönderim modu değişmeden hemen hedef kuyruğun sonuna taşınır.
 
 </Steps>
+
+Arşivlemeyi onaylamadan önce gönderilmemiş mesajları kontrol edin. Arşivleme bu mesajları siler.
 
 ## Sonraki adım
 
 - [Oturum durumu ve müdahale](../session-intervention/) sayfasında hangi oturumların size ihtiyaç duyduğunu görmeyi ve terminalde sorularla izin istemlerine yanıt vermeyi öğrenin.
+- [Soru kartı](../questions/)

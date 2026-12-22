@@ -17,8 +17,9 @@ Se devi modificare front-end, back-end e documentazione, per esempio, affida la 
 
 - <strong>La sessione di console individua i progetti a cui appartiene la richiesta.</strong> Sono i progetti raggruppati nella sua console. Una console può eseguire più sessioni di console contemporaneamente.
 - <strong>Avvia normali sessioni di progetto.</strong> Compaiono sotto i rispettivi progetti nella barra laterale, contrassegnate da un puntino del colore della sessione di console. Puoi aprirle e scrivere a ciascuna (vedi [Stato delle sessioni e interventi](../session-intervention/)).
+- Una sessione di progetto aperta dalla sessione di console può distribuire il lavoro nel proprio progetto. Ad esempio, può affidare i test dell’API a una sessione figlia e riferire i risultati alla sessione di console.
 - <strong>Le sessioni inviano un report.</strong> Una sessione avviata da una sessione di console le invia un report che indica se il lavoro è completo, se è fallito o se serve una decisione. La sessione di console mostra il risultato nel proprio terminale e nel pannello dei report, che può contenere tabelle e grafici. Quando serve una decisione, la chiede nella card delle domande.
-- <strong>Le sessioni possono scambiarsi informazioni.</strong> Ogni sessione può vedere le altre sessioni in esecuzione e inviare loro informazioni. La sessione proprietaria di quella che le riceve ne riceve una copia.
+- <strong>Le sessioni possono scambiarsi informazioni.</strong> Ogni sessione può vedere le altre sessioni in esecuzione e inviare loro informazioni. La sessione proprietaria di quella che le riceve ne riceve una copia. Ad esempio, la sessione del backend può inviare i nomi dei nuovi campi dell’API direttamente a quella del frontend.
 
 <Aside type="caution" title="Limiti">
 - Una sessione di console lavora sui progetti della propria console. Per un progetto di un’altra console ti chiede di avviare una sessione lì.
@@ -41,14 +42,12 @@ Se devi modificare front-end, back-end e documentazione, per esempio, affida la 
 2. Descrivi la richiesta nel terminale della sessione di console, a parole tue. Indica i progetti se li conosci. Altrimenti li individua la sessione.
 3. Segui la distribuzione del lavoro. Le sessioni avviate compaiono sotto i rispettivi progetti. Finché il lavoro assegnato è in corso, la sessione di console mostra <strong>Sessioni figlie al lavoro</strong>.
 4. Apri il pannello dei report con <strong>Mostra pannello dei report</strong> nella barra superiore. La sessione di console vi pubblica i riepiloghi.
-5. Quando la sessione di console ha bisogno di una decisione, la card <strong>Domande</strong> compare in alto nella vista della conversazione della sessione, fluttuando sopra di essa senza prendere il focus, e la sessione mostra <strong>Ti sta aspettando</strong> finché non rispondi. Seleziona <strong>Comprimi domande</strong> per ridurre la card a un banner che indica quante domande sono senza risposta e un pulsante <strong>Mostra domande</strong>; ogni serie di domande conserva il proprio stato compresso. Le domande arrivano una per pagina: scegli un’opzione, oppure scegli <strong>Altro</strong> e scrivi la tua risposta, aggiungi una nota o allega file se vuoi, poi seleziona <strong>Avanti</strong> (<strong>Indietro</strong> torna alla precedente). Una domanda può anche chiederti un valore da digitare o scegliere, come un testo, un numero, una data o una selezione, e alcune domande compaiono solo in base alle risposte precedenti. Nell’ultima pagina seleziona <strong>Invia</strong>. Le risposte arrivano alla sessione di console in un unico messaggio e la card scompare.
+5. Se appare la [scheda delle domande](../questions/), rispondi lì. Gestisci le richieste di input e di autorizzazione dell’agente nel terminale.
 6. Per lavorare direttamente con un progetto, seleziona la sua sessione nella barra laterale e scrivile. Per avviare una sessione tua accanto a quelle della sessione di console, scegli <strong>Nuova sessione</strong> sotto un progetto e nella finestra di dialogo imposta <strong>Riferisci a</strong> sulla sessione di console a cui vuoi che risponda.
 
 </Steps>
 
 Il riepilogo della sessione di console compare nel suo terminale o nel pannello dei report. Quando le sessioni di sua proprietà terminano, il suo stato torna a riposo.
-
-<Screenshot id="questions-panel" alt="La card delle domande di una sessione di console con una domanda, le sue opzioni e un campo per la nota." />
 
 ### Impostazioni correlate
 
@@ -57,6 +56,7 @@ Il riepilogo della sessione di console compare nel suo terminale o nel pannello 
 
 ## Passaggi successivi
 
+- [Pannello dei report](../reports/)
 - [Sessioni native di progetto](../native-project-sessions/) spiega che cosa carica una sessione avviata in un progetto.
 - [Stato delle sessioni e interventi](../session-intervention/) spiega come trovare una sessione che ti aspetta e intervenire.
 - [Monitoraggio dei processi](../process-monitoring/) descrive i processi avviati dalle sessioni.

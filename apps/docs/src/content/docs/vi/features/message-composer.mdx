@@ -22,6 +22,10 @@ Dùng <strong>Thời điểm gửi</strong> để chọn một trong ba chế đ
 | <strong>Khi rảnh</strong> | Nhấn <strong>Thêm vào hàng đợi</strong>. Mỗi khi rảnh, tác tử nhận tin nhắn tiếp theo đang chờ ở chế độ này. |
 | <strong>Thủ công</strong> | Nhấn <strong>Thêm vào hàng đợi</strong>. Tin nhắn nằm đó cho đến khi bạn chọn <strong>Gửi ngay</strong> trong hàng đợi. |
 
+Chỉ riêng việc mở thẻ câu hỏi không làm chậm quá trình gửi. Tin nhắn có thể bị giữ lại khi tác tử chờ câu trả lời trong terminal.
+
+Dùng <strong>Gửi ngay</strong> để sửa chỉ dẫn khi tác tử đang làm việc. Codex có thể áp dụng ngay trong lượt hiện tại. Tác nhân khác có thể chờ đến lượt sau.
+
 <strong>Giới hạn.</strong> Trình soạn tin nhắn xuất hiện trong các phiên chưa lưu trữ khi tính năng được bật trên ứng dụng khách này và daemon đang kết nối hỗ trợ hàng đợi tin nhắn.
 
 ## Lý do thiết kế như vậy
@@ -38,9 +42,13 @@ Cửa sổ này giữ bản nháp riêng cho từng phiên, nên bạn có thể
 2. Viết chỉ dẫn. Theo mặc định, Shift+Enter xuống dòng và Enter gửi tin nhắn. Để Enter xuống dòng, đổi <strong>Phím gửi</strong> trong cùng mục cài đặt.
 3. Chọn <strong>Đính kèm tệp</strong> hoặc dán hay thả tệp vào ô soạn thảo. Để tham chiếu phiên khác, gõ <code dir="ltr">@</code> ở đầu tin nhắn hoặc sau khoảng trắng rồi chọn tiêu đề phiên. Trong phiên dự án, bạn cũng có thể chọn tệp hoặc thư mục để chèn đường dẫn.
 4. Chọn chế độ gửi rồi nhấn <strong>Gửi</strong> hoặc <strong>Thêm vào hàng đợi</strong>. Khi có tin nhắn chờ, chọn số đếm bên cạnh các nút gửi để xem lại. Bạn có thể sửa, đổi thứ tự, rút lại hoặc gửi ngay một tin nhắn đang chờ.
+5. Trong trình đơn của tin nhắn đang chờ, chọn <strong>Chuyển cho</strong> rồi chọn phiên khác trong cùng dự án. Chỉ có thể chuyển giữa các phiên bảng điều khiển trong cùng một bảng điều khiển. Tin nhắn chuyển ngay xuống cuối hàng đợi đích và giữ nguyên chế độ gửi.
 
 </Steps>
+
+Kiểm tra danh sách tin nhắn chưa gửi trước khi xác nhận lưu trữ. Thao tác lưu trữ sẽ loại bỏ các tin nhắn này.
 
 ## Bước tiếp theo
 
 - [Trạng thái phiên và can thiệp](../session-intervention/) giúp bạn biết phiên nào đang cần bạn và trả lời câu hỏi hoặc yêu cầu cấp quyền trong terminal.
+- [Thẻ câu hỏi](../questions/)

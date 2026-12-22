@@ -1,0 +1,36 @@
+---
+title: "Relatórios"
+description: "Compare os resultados dos projetos e as versões de um relatório e cite um trecho ao fazer uma pergunta."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Peça a uma sessão de console ou ao coordenador de um projeto para mostrar os resultados ao lado da conversa. Cada sessão mantém seu próprio histórico de relatórios.
+
+[Como usar](#como-usar)
+
+<Screenshot id="report-panel" alt="As barras empilhadas mostram a quantidade diária de compilações por resultado." />
+
+## O que faz
+
+Cada revisão adiciona uma página, mesmo com o mesmo título. O painel é maximizado quando chega uma página na sessão ativa. Se você estiver lendo uma página anterior, ela continua na tela. O indicador mostra quantas páginas ainda não foram lidas.
+
+Os relatórios são somente leitura. Quando precisar tomar uma decisão, responda no cartão de perguntas. Sessões de execução não podem publicar páginas. Se um coordenador passar a ser executor, suas páginas serão excluídas permanentemente.
+
+## Como usar
+
+<Steps>
+
+1. Experimente pedir “Mostre no painel de relatórios um gráfico com os resultados diários das compilações da semana passada e uma tabela com as que falharam”.
+2. Selecione a sessão e escolha <strong>Mostrar painel de relatório</strong> na barra superior para reabrir a página mais recente. Em um projeto, o botão costuma aparecer após o primeiro relatório. Use as setas no cabeçalho para comparar versões.
+3. Passe o ponteiro sobre uma barra para ver os valores. Se a tabela permitir, clique no cabeçalho da coluna para ordenar ou use a busca para filtrar as linhas.
+4. Selecione o texto e clique com o botão direito. <strong>Copiar</strong> coloca o texto na área de transferência e <strong>Citar</strong> o insere no campo de entrada da sessão. Acrescente sua pergunta antes de enviar.
+
+</Steps>
+
+## Próximos passos
+
+- [Perguntas](../questions/)
+- [Coordenação entre projetos](../cross-project-work/)
+- [Editor de mensagens](../message-composer/)

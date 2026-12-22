@@ -1,0 +1,37 @@
+---
+title: "Khung câu hỏi"
+description: "Trả lời từng trang câu hỏi của tác nhân rồi gửi mọi câu trả lời trong một tin nhắn."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Phiên nào cũng có thể đặt câu hỏi. Mở phiên có trạng thái <strong>Đang chờ trả lời</strong> để xem khung <strong>Câu hỏi</strong> ở đầu cuộc hội thoại. Tác nhân có thể tiếp tục làm việc trong lúc bạn cân nhắc.
+
+[Cách sử dụng](#cách-sử-dụng)
+
+<Screenshot id="questions-panel" alt="Khung câu hỏi của phiên bảng điều khiển hiển thị một câu hỏi cùng các phương án và ô ghi chú." />
+
+## Cách hoạt động
+
+- Tùy câu hỏi, bạn có thể chọn một hoặc nhiều phương án. Phương án chọn sẵn chỉ được gửi khi bạn gửi câu trả lời.
+- Xử lý lời nhắc và yêu cầu cấp quyền của chính tác nhân trong terminal.
+- Mỗi phiên chỉ có một bộ câu hỏi đang chờ. Khi tác nhân cập nhật câu hỏi, các trường cùng tên và loại giữ lại câu trả lời hợp lệ. Nếu tác nhân rút câu hỏi, bản nháp sẽ bị xóa.
+- Kéo cạnh dưới để chỉnh chiều cao hoặc nhấp đúp để khôi phục chiều cao tự động. Chọn <strong>Thu gọn câu hỏi</strong> để đọc nội dung trong terminal và <strong>Hiển thị câu hỏi</strong> để tiếp tục trả lời.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Kiểm tra đề xuất đã chọn sẵn, kể cả khi có thể chọn nhiều phương án. Bạn có thể thêm ghi chú hoặc đính kèm tệp. Chọn <strong>Khác</strong> để bỏ mọi lựa chọn và tự viết câu trả lời.
+2. Nhập văn bản, số hoặc ngày theo yêu cầu. Dùng <strong>Tiếp</strong> và <strong>Quay lại</strong> để chuyển trang. Các câu hỏi tiếp theo tùy thuộc vào câu trả lời của bạn. Các trường ẩn sẽ không được gửi.
+3. Chọn văn bản trong câu hỏi, nhấp chuột phải rồi chọn <strong>Trích dẫn</strong> để thêm đoạn trích vào câu trả lời. Mục này chỉ xuất hiện khi trang hiện tại có ô nhập văn bản cho phép bạn chỉnh sửa câu trả lời.
+4. Chọn <strong>Gửi</strong> ở trang cuối. Khung đóng lại khi phiên nhận được tất cả câu trả lời trong một tin nhắn.
+
+</Steps>
+
+## Bước tiếp theo
+
+- [Trạng thái phiên và can thiệp](../session-intervention/)
+- [Bảng báo cáo](../reports/)
+- [Điều phối giữa các dự án](../cross-project-work/)

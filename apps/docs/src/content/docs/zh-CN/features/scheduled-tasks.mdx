@@ -28,6 +28,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - <strong>哪些结果会通知，由你决定。</strong>在<strong>设置 › 通知</strong>的<strong>定时任务</strong>下有三个开关，对所有任务生效：<strong>定时任务运行失败时通知</strong>（默认开启）、<strong>脚本条件未满足时通知</strong>和<strong>运行启动会话时通知</strong>（默认都关闭）。通知会写明任务，失败时还有原因；选择通知会打开该任务。
 
 <Aside type="caution" title="局限">
+- 如果首轮结束时还有未回答的提问，系统会保留该会话，之后答完也不会自动归档。
 - 脚本以你的用户权限在运行守护进程的那台电脑上运行，写它时要像对待你自己运行的任何东西一样。在 Windows 上，脚本文本交给 PowerShell（<code dir="ltr">pwsh</code>，没有则用 Windows PowerShell），两者都找不到时交给 Git for Windows 的 <code dir="ltr">bash</code> 或 <code dir="ltr">cmd</code>；文件是直接运行的，所以 <code dir="ltr">.ps1</code> 要改用脚本文本来启动。
 - 任务只在守护进程运行时才会运行，所以电脑关机或睡眠时什么都不会运行，不过错过的运行之后会按上文所述补跑；参见[阻止睡眠](../keep-awake/)。
 - 如果一次运行到点时，前一次运行启动的会话还在工作，就会再启动一个会话：重叠的运行不会被跳过。

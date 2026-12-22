@@ -22,6 +22,10 @@ Use <strong>Quando enviar</strong> para escolher um dos três modos padrão de e
 | <strong>Quando ocioso</strong> | Selecione <strong>Adicionar à fila</strong>. Sempre que o agente fica ocioso, ele recebe a próxima mensagem que aguarda nesse modo. |
 | <strong>Manual</strong> | Selecione <strong>Adicionar à fila</strong>. A mensagem permanece lá até que você escolha <strong>Enviar agora</strong> na fila. |
 
+Um cartão de perguntas em aberto por si só não atrasa o envio. Uma solicitação do agente no terminal pode atrasá-lo.
+
+Use <strong>Enviar agora</strong> para corrigir uma instrução durante o trabalho. O Codex pode aplicar a correção no turno atual. Outros agentes podem esperar até o próximo.
+
 <strong>Limites.</strong> O editor aparece em sessões não arquivadas quando está ativado neste cliente e o daemon conectado oferece suporte a filas de mensagens.
 
 ## Por que funciona assim
@@ -38,9 +42,13 @@ A janela mantém um rascunho separado por sessão, para que você possa trocar d
 2. Escreva sua instrução. Por padrão, Shift+Enter inicia uma nova linha, e Enter envia. Para usar Enter para iniciar uma linha, altere <strong>Tecla de envio</strong> nos mesmos ajustes.
 3. Escolha <strong>Anexar arquivos</strong> ou cole ou arraste um arquivo para o editor. Para fazer referência a outra sessão, digite <code dir="ltr">@</code> no início da mensagem ou depois de um caractere de espaço em branco e escolha seu título. Em uma sessão de projeto, você também pode escolher um arquivo ou uma pasta para inserir seu caminho.
 4. Escolha o modo de envio e selecione <strong>Enviar</strong> ou <strong>Adicionar à fila</strong>. Quando houver mensagens na fila, selecione o número ao lado dos controles de envio para revisá-las. Você pode editar, reordenar, retirar ou enviar imediatamente uma mensagem da fila.
+5. No menu da mensagem na fila, escolha <strong>Transferir para</strong> e outra sessão do mesmo projeto. Entre sessões de console, a transferência só funciona no mesmo console. A mensagem vai imediatamente para o fim da fila de destino e mantém o modo de envio.
 
 </Steps>
+
+Confira a lista de mensagens pendentes antes de confirmar o arquivamento. Ao arquivar, você descarta essas mensagens.
 
 ## Próximos passos
 
 - [Status da sessão e intervenção](../session-intervention/). Veja quais sessões precisam de você e responda a perguntas e pedidos de permissão na visualização da conversa.
+- [Perguntas](../questions/)

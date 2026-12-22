@@ -22,6 +22,10 @@ Gunakan <strong>Kapan dikirim</strong> untuk memilih satu dari tiga mode pengiri
 | <strong>Saat diam</strong> | Tekan <strong>Tambahkan ke antrean</strong>. Setiap kali agen tidak sibuk, agen menerima pesan berikutnya yang sedang menunggu dalam mode ini. |
 | <strong>Manual</strong> | Tekan <strong>Tambahkan ke antrean</strong>. Pesan tetap di antrean sampai Anda memilih <strong>Kirim sekarang</strong> di antrean. |
 
+Kartu pertanyaan yang terbuka saja tidak menunda pengiriman. Pengiriman bisa tertunda jika agen menunggu jawaban di terminal.
+
+Gunakan <strong>Kirim sekarang</strong> untuk memperbaiki instruksi saat agen bekerja. Codex bisa menerapkannya pada giliran ini. Agen lain mungkin menunggu giliran berikutnya.
+
 <strong>Batasan.</strong> Penyusun pesan muncul untuk sesi yang belum diarsipkan jika fitur diaktifkan di klien ini dan daemon yang terhubung mendukung antrean pesan.
 
 ## Alasan desain ini
@@ -38,9 +42,13 @@ Jendela menyimpan draf terpisah untuk setiap sesi. Anda dapat berpindah sesi lal
 2. Tulis instruksi. Secara default, Shift+Enter membuat baris baru dan Enter mengirim pesan. Agar Enter membuat baris baru, ubah <strong>Tombol kirim</strong> di pengaturan yang sama.
 3. Pilih <strong>Lampirkan file</strong>, atau tempel atau seret file ke editor. Untuk merujuk sesi lain, ketik <code dir="ltr">@</code> di awal pesan atau setelah spasi, lalu pilih judulnya. Dalam sesi proyek, Anda juga dapat memilih file atau folder untuk menyisipkan jalurnya.
 4. Pilih mode pengiriman, lalu tekan <strong>Kirim</strong> atau <strong>Tambahkan ke antrean</strong>. Jika sudah ada pesan dalam antrean, pilih angka di samping kontrol pengiriman untuk meninjaunya. Anda dapat mengedit, mengurutkan ulang, menarik, atau langsung mengirim pesan dari antrean.
+5. Di menu pesan dalam antrean, pilih <strong>Alihkan ke</strong> lalu sesi lain dalam proyek yang sama. Pesan antarsesi konsol hanya bisa dipindahkan dalam konsol yang sama. Pesan langsung masuk ke akhir antrean tujuan dengan mode pengiriman yang sama.
 
 </Steps>
+
+Periksa daftar pesan yang belum terkirim sebelum mengonfirmasi pengarsipan. Pesan tersebut akan dibuang saat sesi diarsipkan.
 
 ## Selanjutnya
 
 - [Status sesi dan intervensi](../session-intervention/): lihat sesi yang membutuhkan Anda, lalu jawab pertanyaan dan permintaan izin di terminal.
+- [Kartu pertanyaan](../questions/)

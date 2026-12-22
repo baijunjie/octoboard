@@ -1,0 +1,26 @@
+---
+title: "第一次让多个智能体协同工作"
+description: "让前端和后端的智能体一起核对订单状态。先只读检查，再决定要改哪些代码。"
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+让前端和后端的智能体一起核对订单状态。先只读检查，再决定要改哪些代码。
+
+[第一次会话](../)启动后，找两个有关联的项目。可以把下面示例里的项目名和字段换成自己的。
+
+<Steps>
+
+1. 点击<strong>新建控制台</strong>或选一个已有的控制台。用<strong>添加项目</strong>分别选择前端和后端的文件夹，确认两个项目都在同一个控制台里。
+2. 点击项目列表上方的<strong>新建控制台会话</strong>，选好智能体和账户，在终端里发送下面的请求。
+
+   > 请在前端和后端项目里各开一个会话。前端查订单页面能显示哪些状态，后端列出接口会返回哪些状态。先不要修改文件。含义不明确的地方先问我，再用报告面板逐项对照，标出对应的文件路径。
+
+3. 在侧边栏查看两个[项目会话的进度](../features/session-intervention/)。如果智能体问某种未知状态该怎么显示，在[提问卡片](../features/questions/)里回答。遇到权限请求，请到发出请求的终端核对并处理。
+
+   <Screenshot id="console-sessions-sidebar" alt="侧边栏顶部是控制台会话，它们启动的项目会话在各自的项目下，每个会话都有状态图标。" />
+
+4. 回到控制台会话。如果报告面板未打开，点击<strong>显示报告面板</strong>。在[报告](../features/reports/)里检查后端返回的每种状态是否都有对应的文案。如果漏了一项，可以让控制台会话只安排前端补上文案和测试。[审阅改动](../features/review-changes/)后再决定[如何交付](../features/parallel/)。
+
+</Steps>

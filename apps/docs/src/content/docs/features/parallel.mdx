@@ -1,0 +1,35 @@
+---
+title: "Parallel development and Git workflow"
+description: "Give each session its own Git worktree. Review changes by branch and decide whether to merge locally, push or open a pull request."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+By default, sessions are instructed to use separate Git worktrees. You can choose a shared folder or separate branches per project. Review changes before merging, especially when two sessions edit the same file.
+
+<Screenshot id="git-workflow" alt="Project settings showing the Git workflow options." />
+
+## What it does
+
+- <strong>In a worktree of its own</strong> gives each session a new branch and folder before it edits files. With <strong>On a branch of its own</strong>, sessions share the project folder, so work one at a time.
+- <strong>On the current branch</strong> leaves branch management to you. The preparation and delivery options are hidden and have no effect.
+- The agent runs Git and follows the project’s own branch rules first. Read-only tasks need no branch.
+
+## How to use it
+
+<Steps>
+
+1. Set defaults in <strong>Settings › Git</strong>. For one project, open <strong>Project settings › Advanced › Git workflow</strong>. Leave <strong>Same as global setting</strong> selected for any option you want to inherit.
+2. Choose <strong>In a worktree of its own</strong> under <strong>Where sessions develop</strong>. By default, <strong>Squash commits before delivery</strong> is off and <strong>Rebase before delivery</strong> is on. <strong>Revert gate</strong> is off by default and takes effect immediately if enabled to block undeclared reversions of changes on a target branch.
+3. Under <strong>Delivery</strong>, keep <strong>Ask each time</strong> or choose <strong>Merge locally</strong>, <strong>Merge locally and push</strong> or <strong>Open a pull request</strong>. Explicit delivery instructions take precedence.
+4. Open two new project sessions. Ask one to add a filter and the other to update the documentation. Check each branch before merging. When you hand a branch over, the receiving session takes responsibility for it.
+
+</Steps>
+
+These instructions apply to new sessions. The default is to ask each time. Before archiving, check for unfinished work. Archiving can remove the session’s local branches and worktrees.
+
+## Next
+
+- [Reviewing changes](../review-changes/)
+- [Agent handoff](../agent-handoff/)

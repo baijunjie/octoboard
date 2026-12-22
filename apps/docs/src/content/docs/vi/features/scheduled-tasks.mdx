@@ -28,6 +28,7 @@ Ví dụ, bạn có thể yêu cầu tác tử tổng hợp thay đổi của d�
 - <strong>Bạn chọn kết quả nào sẽ gửi thông báo.</strong> Trong <strong>Tác vụ đã lên lịch</strong> thuộc <strong>Cài đặt › Thông báo</strong>, có ba công tắc áp dụng cho mọi tác vụ. <strong>Thông báo khi lần chạy của tác vụ đã lên lịch thất bại</strong> mặc định bật. <strong>Thông báo khi điều kiện của tập lệnh không thỏa</strong> và <strong>Thông báo khi một lần chạy bắt đầu phiên</strong> đều mặc định tắt. Thông báo nêu tên tác vụ và lý do nếu thất bại. Chọn thông báo để mở tác vụ.
 
 <Aside type="caution" title="Giới hạn">
+- Nếu vẫn còn câu hỏi chưa trả lời khi lượt đầu kết thúc, phiên sẽ không tự động được lưu trữ kể cả khi bạn trả lời sau đó.
 - Tập lệnh chạy với quyền của tài khoản người dùng trên máy chạy daemon. Hãy viết như khi tự chạy. Trên Windows, nội dung tập lệnh chạy bằng PowerShell (<code dir="ltr">pwsh</code>, nếu không có thì dùng Windows PowerShell), hoặc bằng <code dir="ltr">bash</code> của Git for Windows hay <code dir="ltr">cmd</code> nếu không tìm thấy cả hai loại PowerShell. Tệp được chạy trực tiếp, nên phải khởi chạy <code dir="ltr">.ps1</code> qua nội dung tập lệnh.
 - Tác vụ chỉ chạy khi daemon đang chạy, nên máy đang tắt hoặc ngủ không chạy tác vụ trong khoảng đó. Các lần bỏ lỡ có thể được chạy bù theo cách nêu trên. Xem [Ngăn chế độ ngủ](../keep-awake/).
 - Nếu đến giờ chạy khi phiên của lần trước vẫn đang làm việc, tác vụ khởi động một phiên khác. Các lần chạy chồng lấp không bị bỏ qua.

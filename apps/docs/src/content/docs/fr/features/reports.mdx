@@ -1,0 +1,36 @@
+---
+title: "Rapports"
+description: "Comparez les résultats des projets et les versions d’un rapport, puis citez un passage dans votre question."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Demandez à une session de console ou au coordinateur d’un projet d’afficher les résultats à côté de la conversation. Chaque session conserve son propre historique de rapports.
+
+[Utilisation](#utilisation)
+
+<Screenshot id="report-panel" alt="Les barres empilées indiquent le nombre quotidien de builds par résultat." />
+
+## Fonctionnement
+
+Chaque révision ajoute une page, même si le titre reste identique. À l’arrivée d’une page dans la session active, le panneau s’agrandit. Si vous consultez une page antérieure, elle reste affichée. La pastille indique le nombre de pages non lues.
+
+Les rapports sont en lecture seule. Indiquez vos décisions dans la carte de questions. Les sessions d’exécution ne peuvent pas publier de pages. Lorsqu’un coordinateur devient une session d’exécution, ses pages sont définitivement supprimées.
+
+## Utilisation
+
+<Steps>
+
+1. Demandez par exemple « Affiche dans le panneau des rapports un graphique des résultats quotidiens des builds de la semaine dernière et un tableau des builds en échec. »
+2. Sélectionnez la session, puis <strong>Afficher le panneau des rapports</strong> dans la barre supérieure pour rouvrir la dernière page. Dans un projet, le bouton apparaît généralement après le premier rapport. Utilisez les flèches de l’en-tête pour comparer les versions.
+3. Survolez une barre pour voir les chiffres. Si le tableau le permet, cliquez sur un en-tête de colonne pour trier ou saisissez du texte dans le champ de recherche pour filtrer les lignes.
+4. Sélectionnez du texte et faites un clic droit. <strong>Copier</strong> le place dans le presse-papiers et <strong>Citer</strong> l’insère dans la zone de saisie de la session. Ajoutez votre question avant l’envoi.
+
+</Steps>
+
+## Et ensuite
+
+- [Questions](../questions/)
+- [Coordination entre projets](../cross-project-work/)
+- [Éditeur de message](../message-composer/)

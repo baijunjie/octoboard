@@ -1,0 +1,35 @@
+---
+title: "Desarrollo en paralelo y flujo de trabajo de Git"
+description: "Usa un árbol de trabajo de Git por sesión. Revisa los cambios por rama y elige entre fusionar en local, enviar los cambios o abrir una solicitud de incorporación."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Por defecto se indica a cada sesión que use un árbol de trabajo de Git independiente. Puedes elegir la rama actual o ramas separadas por proyecto. Revisa los posibles conflictos antes de fusionar.
+
+<Screenshot id="git-workflow" alt="Opciones del flujo de trabajo de Git en los ajustes del proyecto." />
+
+## Qué hace
+
+- Con <strong>En un worktree propio</strong>, cada sesión crea una rama y una carpeta antes de editar archivos. Con <strong>En una rama propia</strong>, las sesiones comparten la carpeta del proyecto. Trabaja con una sola a la vez.
+- Con <strong>En la rama actual</strong>, tú gestionas las ramas. Las opciones de agrupación de commits, rebase y entrega se ocultan y no se aplican.
+- El agente ejecuta Git y da prioridad a las reglas de ramas del proyecto. Para tareas de solo lectura no hace falta una rama nueva.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Define los valores predeterminados en <strong>Ajustes › Git</strong>. Para un solo proyecto, abre <strong>Ajustes del proyecto › Avanzado › Flujo de trabajo de Git</strong>. Mantén <strong>Igual que el ajuste global</strong> en las opciones que quieras heredar.
+2. En <strong>Dónde desarrollan las sesiones</strong>, selecciona <strong>En un worktree propio</strong>. De forma predeterminada, <strong>Combinar commits antes de la entrega</strong> está desactivado y <strong>Hacer rebase antes de la entrega</strong> está activado. <strong>Control de reversiones</strong> está desactivado. Si lo activas, bloquea de inmediato las actualizaciones que reviertan cambios de la rama de destino sin indicarlo.
+3. En <strong>Entrega</strong>, conserva <strong>Preguntar cada vez</strong> o elige <strong>Fusionar localmente</strong>, <strong>Fusionar localmente y enviar</strong> o <strong>Abrir una pull request</strong>. Las instrucciones explícitas tienen prioridad.
+4. Abre dos sesiones nuevas del proyecto. Pide a una que añada un filtro y a la otra que actualice la documentación. Revisa ambas ramas antes de fusionarlas. Si transfieres una rama, la sesión que la recibe se hace responsable de ella.
+
+</Steps>
+
+Estas instrucciones se aplican a las sesiones nuevas. Por defecto, el agente pregunta en cada entrega. Revisa las tareas pendientes antes de archivar la sesión, ya que podrían eliminarse sus ramas locales y sus árboles de trabajo.
+
+## Siguiente
+
+- [Revisión de cambios](../review-changes/)
+- [Relevo entre agentes](../agent-handoff/)

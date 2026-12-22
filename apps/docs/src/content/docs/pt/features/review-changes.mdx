@@ -18,6 +18,7 @@ Abra o painel de arquivos ao lado da sessão para navegar pelos arquivos do proj
 - <strong>O painel mostra o estado no disco.</strong> A aba <strong>Arquivos</strong> lê a pasta do projeto em tempo real, incluindo o que um agente gravou e ainda não incluiu em um commit. A aba <strong>Alterações</strong> lista as alterações ainda sem commit na branch (<strong>Em conflito</strong>, <strong>Preparadas</strong>, <strong>Não preparadas</strong> e <strong>Não rastreadas</strong>) e o que está <strong>Com commit</strong> desde que ela se separou da branch ativa na cópia de trabalho do projeto. Para a própria branch ativa, a aba lista o que ainda não foi enviado à branch remota.
 - <strong>O painel acompanha a sessão.</strong> Selecionar uma sessão do projeto muda o seletor <strong>Branch</strong> para a branch sob responsabilidade daquela sessão, para que você veja as alterações que ela fez. Você também pode escolher qualquer outra branch local.
 - <strong>As diferenças têm visualizações próprias para leitura.</strong> Uma alteração de texto abre em uma visualização unificada ou lado a lado, com longos trechos sem alterações recolhidos até você expandi-los. Uma alteração de imagem mostra <strong>Antes</strong> e <strong>Depois</strong>. Um arquivo Markdown abre como documento renderizado.
+- Use <strong>Buscar nos arquivos</strong> para buscar texto no projeto. Em um diff grande, expanda as linhas antes de usar <strong>Buscar no arquivo</strong> para incluí-las na busca. O zoom e a rolagem das duas imagens são sincronizados.
 
 <Aside type="caution" title="Limites">
 - A lista é cortada após 10.000 alterações. Com <strong>Agrupar por commit</strong> ativado, ela exibe apenas os 100 commits mais recentes da branch. Um aviso indica o corte. Um patch com mais de 1.000.000 de caracteres ou 10.000 linhas é mostrado como texto simples, e arquivos maiores que 4 MiB não abrem no visualizador.
@@ -55,3 +56,4 @@ Você sabe que funcionou quando as diferenças no arquivo editado pelo agente ap
 
 - [Sessões de projeto nativas](../native-project-sessions/). Entenda por que uma sessão trabalha na pasta do próprio projeto.
 - [Coordenação entre projetos](../cross-project-work/). Uma sessão de console usa as mesmas alterações para conferir o que suas sessões mudaram.
+- [Desenvolvimento em paralelo e fluxo de trabalho do Git](../parallel/)

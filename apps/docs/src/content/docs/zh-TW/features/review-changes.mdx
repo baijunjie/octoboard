@@ -18,6 +18,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - <strong>顯示磁碟上的實際狀態。</strong><strong>檔案</strong>分頁會即時讀取專案資料夾，包括代理程式已寫入但尚未提交的內容。<strong>更改</strong>分頁會列出分支尚未提交的項目（<strong>有衝突</strong>、<strong>已暫存</strong>、<strong>未暫存</strong>和<strong>未追蹤</strong>），以及自專案主工作複本所檢出的分支分出後<strong>已提交</strong>的項目。對於主工作複本所檢出的分支本身，會列出尚未推送到其遠端分支的項目。
 - <strong>分支會隨工作階段切換。</strong>選取專案的某個工作階段時，<strong>分支</strong>選擇器會切換到該工作階段負責的分支，讓你查看它做出的更改。你也可以自行選擇任何其他本機分支。
 - <strong>差異以易讀的形式呈現。</strong>文字更改可用統一或並排差異開啟，連續多行未更改的內容會折疊，可自行展開。圖片更改會顯示<strong>更改前</strong>和<strong>更改後</strong>。Markdown 檔案則會以排版後的文件開啟。
+- 用<strong>搜尋檔案內容</strong>搜尋專案內的文字。查看大型差異時，請先展開摺疊的行，再用<strong>在檔案中尋找</strong>，才能搜尋這些行。比較圖片時，兩側會同步縮放和捲動。
 
 <Aside type="caution" title="使用限制">
 - 超過 10,000 項更改時，清單會截短。開啟<strong>按提交分組</strong>後，只會列出分支最新的 100 筆提交，並顯示警示標記。修補內容超過 1,000,000 個字元或 10,000 行時會以純文字顯示。大於 4 MiB 的檔案無法在檢視器中顯示。
@@ -55,3 +56,4 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 - [原生專案工作階段](../native-project-sessions/)：了解工作階段為何在專案自己的資料夾中運作。
 - [跨專案協作](../cross-project-work/)：主控台工作階段也會透過相同的差異，查看下層工作階段的更改。
+- [平行開發與 Git 工作流程](../parallel/)

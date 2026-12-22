@@ -1,0 +1,35 @@
+---
+title: "Développement en parallèle et flux de travail Git"
+description: "Utilisez un arbre de travail Git par session. Vérifiez les changements de chaque branche avant de fusionner en local, de pousser ou de créer une pull request."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Par défaut, les sessions ont pour consigne d’utiliser des arbres de travail Git distincts. Vous pouvez choisir la branche actuelle ou des branches séparées par projet. Vérifiez les conflits avant de fusionner.
+
+<Screenshot id="git-workflow" alt="Les options du flux de travail Git dans les paramètres du projet." />
+
+## Fonctionnement
+
+- Avec <strong>Dans leur propre worktree</strong>, chaque session crée sa branche et son dossier avant de modifier les fichiers. Avec <strong>Sur leur propre branche</strong>, les sessions partagent le dossier du projet. Travaillez alors avec une seule session à la fois.
+- Avec <strong>Sur la branche actuelle</strong>, vous gérez les branches. Les options de regroupement des commits, de rebase et de livraison sont masquées et sans effet.
+- L’agent exécute Git et suit en priorité les règles du projet sur les branches. La lecture seule ne nécessite pas de nouvelle branche.
+
+## Utilisation
+
+<Steps>
+
+1. Définissez les valeurs par défaut dans <strong>Réglages › Git</strong>. Pour un seul projet, ouvrez <strong>Réglages du projet › Avancé › Flux de travail Git</strong>. Gardez <strong>Comme le réglage global</strong> pour chaque option à hériter.
+2. Dans <strong>Emplacement de développement des sessions</strong>, choisissez <strong>Dans leur propre worktree</strong>. Par défaut, <strong>Regrouper les commits avant la livraison</strong> est désactivé et <strong>Rebaser avant la livraison</strong> est activé. <strong>Contrôle des annulations</strong> est désactivé par défaut. Son activation bloque immédiatement les mises à jour qui annulent sans le signaler des modifications de la branche cible.
+3. Sous <strong>Livraison</strong>, gardez <strong>Demander à chaque fois</strong> ou choisissez <strong>Fusionner localement</strong>, <strong>Fusionner localement et pousser</strong> ou <strong>Ouvrir une pull request</strong>. Les consignes explicites sont prioritaires.
+4. Ouvrez deux nouvelles sessions de projet. Demandez à l’une d’ajouter un filtre et à l’autre d’actualiser la documentation. Vérifiez les deux branches avant la fusion. Si vous transférez une branche, la session qui la reçoit en devient responsable.
+
+</Steps>
+
+Ces consignes s’appliquent aux nouvelles sessions. Par défaut, l’agent vous interroge à chaque livraison. Vérifiez le travail en cours avant l’archivage, qui peut supprimer les branches locales et les arbres de travail de la session.
+
+## Et ensuite
+
+- [Examiner les modifications](../review-changes/)
+- [Passation entre agents](../agent-handoff/)

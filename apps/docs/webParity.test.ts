@@ -5,6 +5,7 @@ import test from "node:test";
 import { LANGUAGES } from "@octoboard/ui/languages";
 import appConfig from "../../config/app.json" with { type: "json" };
 import { downloadPagePath, downloadTargets, installCommand, releasesUrl } from "../web/seo/downloads.ts";
+import { featureGroups } from "../web/seo/page-outline.ts";
 import { redirectPage as webRedirectPage } from "../web/seo/redirect-pages.ts";
 import { docsPath, retiredLocaleCodes } from "../web/seo/site-seo.ts";
 import { docsWords } from "./siteTitle.ts";
@@ -82,7 +83,7 @@ test("the word for \"Docs\" in each language is the website's navigation label",
   }
 });
 
-test("the Features group and its three subgroups are named as the website names its feature groups, in every language", () => {
+test("the feature guides match the website’s groups, order and translated labels", () => {
   interface Group {
     label: string;
     translations: Record<string, string>;
@@ -90,12 +91,15 @@ test("the Features group and its three subgroups are named as the website names 
   }
   const features = (sidebar as Group[]).find((group) => group.label === "Features");
   assert.ok(features);
-  const [accounts, context, collaboration] = features.items as Group[];
+  const groups = features.items as Group[];
+  // Keep the published address of the guide whose name also includes "in".
+  const slug = (key: string) => key === "openAgentApp" ? "open-in-agent-app" : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  assert.deepEqual(groups.map(({ items }) => items), featureGroups.map(({ features }) => features.map((key) => `features/${slug(key)}`)));
   for (const language of LANGUAGES) {
     const web = JSON.parse(readFileSync(new URL(`../web/i18n/locales/${language}.json`, import.meta.url), "utf8")) as Record<string, string>;
     assert.equal(features.translations[language], web.navFeatures, `${language}: navFeatures`);
-    assert.equal(accounts?.translations[language], web.featureAccountsTitle, `${language}: featureAccountsTitle`);
-    assert.equal(context?.translations[language], web.featureContextTitle, `${language}: featureContextTitle`);
-    assert.equal(collaboration?.translations[language], web.featureCollaborationTitle, `${language}: featureCollaborationTitle`);
+    for (const [index, { key }] of featureGroups.entries()) {
+      assert.equal(groups[index]?.translations[language], web[key], `${language}: ${key}`);
+    }
   }
 });

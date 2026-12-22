@@ -1,0 +1,37 @@
+---
+title: "Kartu pertanyaan"
+description: "Jawab pertanyaan agen per halaman dan kirim semua jawaban dalam satu pesan."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Semua sesi bisa bertanya. Buka sesi berstatus <strong>Menunggu Anda</strong> untuk melihat kartu <strong>Pertanyaan</strong> di atas percakapan. Agen bisa terus bekerja saat Anda mempertimbangkan jawaban.
+
+[Cara menggunakan](#cara-menggunakan)
+
+<Screenshot id="questions-panel" alt="Kartu pertanyaan sesi konsol menampilkan satu pertanyaan beserta pilihannya dan kolom catatan." />
+
+## Cara kerja
+
+- Anda bisa memilih satu atau beberapa opsi sesuai pertanyaan. Opsi yang sudah dipilih baru diteruskan saat Anda mengirim jawaban.
+- Tanggapi perintah dan permintaan izin dari agen di terminal.
+- Setiap sesi hanya punya satu rangkaian pertanyaan terbuka. Saat agen memperbaruinya, kolom dengan nama dan jenis yang sama tetap menyimpan jawaban yang valid. Jika agen menarik pertanyaan, draf terhapus.
+- Seret tepi bawah untuk mengubah tinggi atau klik dua kali untuk mengembalikan tinggi otomatis. Gunakan <strong>Ciutkan pertanyaan</strong> untuk membaca terminal dan <strong>Tampilkan pertanyaan</strong> untuk melanjutkan pengisian.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Periksa rekomendasi yang sudah dipilih meski Anda bisa memilih beberapa opsi. Tambahkan catatan atau lampirkan berkas jika perlu. Pilih <strong>Lainnya</strong> untuk menghapus semua pilihan dan menulis jawaban sendiri.
+2. Isi teks, angka, atau tanggal yang diminta. Gunakan <strong>Berikutnya</strong> dan <strong>Kembali</strong> untuk berpindah halaman. Jawaban Anda menentukan pertanyaan berikutnya. Kolom tersembunyi tidak dikirim.
+3. Pilih teks pertanyaan, klik kanan, lalu pilih <strong>Kutip</strong> untuk menambahkannya ke jawaban Anda. Opsi ini hanya muncul jika halaman tersebut memiliki kolom teks jawaban yang bisa diedit.
+4. Pilih <strong>Kirim</strong> di halaman terakhir. Kartu ditutup saat sesi menerima semua jawaban dalam satu pesan.
+
+</Steps>
+
+## Selanjutnya
+
+- [Status sesi dan intervensi](../session-intervention/)
+- [Panel laporan](../reports/)
+- [Koordinasi lintas proyek](../cross-project-work/)

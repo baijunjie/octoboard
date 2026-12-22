@@ -1,0 +1,36 @@
+---
+title: "Reports"
+description: "Review results across projects, compare revisions and quote a finding in a follow-up message."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Ask a console session or a project coordinator to put the results beside the conversation. Each session keeps its own report history.
+
+[How to use it](#how-to-use-it)
+
+<Screenshot id="report-panel" alt="Stacked bars show the number of builds each day by result." />
+
+## What it does
+
+Every revision adds a page, even with the same title. A new page opens maximized in the active session. If you’re reading an older page, you stay there. The badge counts unseen pages.
+
+Reports are read-only. Answer requests for decisions in the Questions card. Workers can’t publish pages. If a coordinator becomes a worker, its pages are permanently removed.
+
+## How to use it
+
+<Steps>
+
+1. Try asking “Show last week’s daily build results in the report panel. Chart the totals and list failed builds in a table.”
+2. Select that session and use <strong>Show report panel</strong> in the top bar to reopen the latest page. In a project, the button normally appears after the first report. Use the header arrows to compare versions.
+3. Hover over a bar for the figures. Where available, select a column heading to sort or type in the table’s search field to filter rows.
+4. Select text and right-click. Choose <strong>Copy</strong> for the clipboard or <strong>Quote</strong> to insert it into the session’s input. Add your question before sending.
+
+</Steps>
+
+## Next
+
+- [Questions](../questions/)
+- [Cross-project coordination](../cross-project-work/)
+- [Message composer](../message-composer/)

@@ -1,0 +1,26 @@
+---
+title: "Projeler arası ilk göreviniz"
+description: "Değişiklik istemeden önce arayüzdeki sipariş durumlarını API’nin döndürdüğü değerlerle karşılaştırın."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Değişiklik istemeden önce arayüzdeki sipariş durumlarını API’nin döndürdüğü değerlerle karşılaştırın.
+
+[İlk oturum](../) çalıştıktan sonra birbiriyle ilişkili iki proje seçin. Örnekteki proje ve alan adlarını kendinize göre değiştirin.
+
+<Steps>
+
+1. <strong>Yeni konsol</strong> seçeneğini veya mevcut bir konsolu seçin. <strong>Proje ekle</strong> ile iki klasörü de sırayla aynı konsola ekleyin.
+2. Proje listesinin üstünden <strong>Yeni konsol oturumu</strong> seçeneğini, ardından ajanı ve hesabı seçin. Terminalden şu isteği gönderin.
+
+   > Her projede bir oturum aç. Ön yüz gösterdiği sipariş durumlarını, API ise döndürdüğü değerleri listelesin. Dosyaları değiştirme. Belirsiz noktaları bana sor, ardından iki listeyi dosya yollarıyla birlikte bir raporda karşılaştır.
+
+3. Kenar çubuğundan [oturumları](../features/session-intervention/) izleyin. Bilinmeyen bir durumun nasıl gösterileceği sorulursa [soru kartında](../features/questions/) yanıtlayın. İzin isteklerini göründükleri terminalde inceleyin.
+
+   <Screenshot id="console-sessions-sidebar" alt="Kenar çubuğunun üstünde konsol oturumları, ilgili projelerin altında da bunların başlattığı proje oturumları ve her oturumun durum simgesi." />
+
+4. Konsol oturumuna dönün. Rapor paneli kapalıysa <strong>Rapor panelini göster</strong> seçeneğini kullanın. [Raporda](../features/reports/) her değerin bir etiketi olduğunu doğrulayın. Eksikse konsol oturumundan etiketi ve testi yalnızca ön yüze eklemesini isteyin. [Teslim yöntemini](../features/parallel/) seçmeden önce [değişiklikleri inceleyin](../features/review-changes/).
+
+</Steps>

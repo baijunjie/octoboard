@@ -1,0 +1,37 @@
+---
+title: "Fragekarte"
+description: "Beantworte die Fragen eines Agenten Seite für Seite und schicke alle Antworten in einer Nachricht ab."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Jede Sitzung kann Fragen stellen. Öffne die Sitzung mit dem Status <strong>Wartet auf dich</strong>. Oben im Gespräch erscheint die Karte <strong>Fragen</strong>. Während du überlegst, kann der Agent weiterarbeiten.
+
+[So geht’s](#so-gehts)
+
+<Screenshot id="questions-panel" alt="Die Fragenkarte einer Konsolensitzung zeigt eine Frage mit ihren Optionen und einem Notizfeld." />
+
+## Funktionen
+
+- Je nach Frage kannst du eine oder mehrere Optionen wählen. Auch die Vorauswahl wird erst beim Absenden übermittelt.
+- Eingabe- und Berechtigungsaufforderungen des Agenten bearbeitest du im Terminal.
+- Pro Sitzung ist ein Fragensatz offen. Bei einer Änderung bleiben gültige Antworten in Feldern mit gleichem Namen und Typ erhalten. Zieht der Agent die Fragen zurück, wird der Entwurf gelöscht.
+- Ziehe am unteren Rand, um die Höhe anzupassen. Ein Doppelklick stellt die automatische Höhe wieder her. Mit <strong>Fragen einklappen</strong> siehst du das Terminal, mit <strong>Fragen anzeigen</strong> schreibst du weiter.
+
+## So geht’s
+
+<Steps>
+
+1. Prüfe auch bei Mehrfachauswahl die vorausgewählte Empfehlung. Du kannst eine Notiz oder Dateien hinzufügen. Wähle <strong>Sonstiges</strong>, um die Auswahl zu löschen und selbst zu antworten.
+2. Gib bei Bedarf Text, Zahlen oder ein Datum ein. Blättere mit <strong>Weiter</strong> und <strong>Zurück</strong>. Deine Antworten bestimmen die Folgefragen. Ausgeblendete Felder werden nicht gesendet.
+3. Markiere Text in der Frage, klicke mit der rechten Maustaste darauf und wähle <strong>Zitieren</strong>, um ihn in deine Antwort einzufügen. Die Option erscheint nur, wenn die Seite ein bearbeitbares Textfeld für die Antwort enthält.
+4. Wähle auf der letzten Seite <strong>Absenden</strong>. Sobald die Antworten als eine Nachricht bei der Sitzung ankommen, schließt sich die Karte.
+
+</Steps>
+
+## Als Nächstes
+
+- [Sitzungsstatus und Eingreifen](../session-intervention/)
+- [Berichtsbereich](../reports/)
+- [Projektübergreifende Koordination](../cross-project-work/)

@@ -1,0 +1,36 @@
+---
+title: "Panel laporan"
+description: "Bandingkan hasil antarproyek dan versi laporan, lalu kutip bagian tertentu dalam pertanyaan lanjutan."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Minta sesi konsol atau koordinator proyek menampilkan hasil di samping percakapan. Setiap sesi menyimpan riwayat laporannya sendiri.
+
+[Cara menggunakan](#cara-menggunakan)
+
+<Screenshot id="report-panel" alt="Grafik batang bertumpuk menunjukkan jumlah build per hari menurut hasilnya." />
+
+## Cara kerja
+
+Setiap revisi menambahkan halaman meski judulnya sama. Saat halaman baru tiba di sesi aktif, panel dimaksimalkan. Jika Anda sedang membaca halaman lama, halaman itu tetap terbuka. Lencana menunjukkan jumlah halaman yang belum dibaca.
+
+Laporan hanya bisa dibaca. Berikan keputusan Anda di kartu pertanyaan. Sesi pekerja tidak bisa menerbitkan halaman. Jika koordinator menjadi pekerja, semua halamannya dihapus secara permanen.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Coba minta “Tampilkan hasil build harian minggu lalu dalam grafik di panel laporan dan cantumkan build yang gagal dalam tabel.”
+2. Pilih sesi tersebut dan tekan <strong>Tampilkan panel laporan</strong> di bilah atas untuk membuka kembali halaman terbaru. Dalam proyek, tombol biasanya muncul setelah laporan pertama. Gunakan panah di bagian atas untuk membandingkan versi.
+3. Arahkan penunjuk ke batang untuk melihat angkanya. Jika tabel mendukungnya, tekan judul kolom untuk mengurutkan atau ketik di kolom pencarian untuk memfilter baris.
+4. Pilih teks dan klik kanan. <strong>Salin</strong> menyalinnya ke papan klip, sedangkan <strong>Kutip</strong> menyisipkannya ke kolom input sesi. Tambahkan pertanyaan sebelum mengirim.
+
+</Steps>
+
+## Selanjutnya
+
+- [Kartu pertanyaan](../questions/)
+- [Koordinasi lintas proyek](../cross-project-work/)
+- [Penyusun pesan](../message-composer/)
