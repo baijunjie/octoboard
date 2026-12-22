@@ -32,6 +32,12 @@ it("renders no description line when it has none", () => {
   expect(line.nextElementSibling).toBeNull();
 });
 
+it("lets the text of a row with an input keep its longest word, the input giving up the width instead", () => {
+  const text = (element: React.ReactElement) => mount(element).querySelector("[data-list-motion], .hairline-b")!.firstElementChild!.firstElementChild!;
+  expect(text(<SettingRow fill label="Berechtigungsgenehmigung"><input /></SettingRow>).className).toContain("tablet:min-w-min");
+  expect(text(<SettingRow label="Berechtigungsgenehmigung"><input /></SettingRow>).className).toBe("min-w-0");
+});
+
 it("marks a switch the dialog around it opens on, and no other switch", () => {
   const container = mount(<SettingSwitch label="Share" isSelected={false} onChange={() => {}} opensFocused />);
   const input = container.querySelector("input")!;
