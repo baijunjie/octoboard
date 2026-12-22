@@ -425,7 +425,7 @@ function ChangesView({
                     <FailureAlert title={t(uncommittedFailure.title)} message={uncommittedFailure.message} announce={false} onRetry={retryAll} focusFallback={selectorButton} />
                   </div>
                 )}
-                <ChangeList headingMarks={headingMarks} items={items} selected={selectedChange} label={t("git.changes.list.label")} onOpen={onOpen} listRef={listRef} changeView={changeView} />
+                <ChangeList commitsCut={commitsCut} headingMarks={headingMarks} items={items} selected={selectedChange} label={t("git.changes.list.label")} onOpen={onOpen} listRef={listRef} changeView={changeView} />
               </>
             )}
           </>

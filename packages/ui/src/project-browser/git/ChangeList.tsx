@@ -28,6 +28,7 @@ export function ChangeList({
   onOpen,
   listRef,
   changeView,
+  commitsCut,
   headingMarks,
 }: {
   items: ChangeItem[];
@@ -37,7 +38,8 @@ export function ChangeList({
   onOpen: (item: ChangeItem) => void;
   listRef: React.Ref<HTMLDivElement>;
   changeView: ChangeViewState;
-  /** `ChangeTree`'s. */
+  /** The limit reached by the unfiltered commit list, independent of the file limit. */
+  commitsCut?: number;
   headingMarks?: ReadonlyMap<ChangeSection, React.ReactNode>;
 }): React.ReactElement {
   const t = useT();
@@ -59,6 +61,7 @@ export function ChangeList({
           layout={changeView.layout}
           collapsed={changeView.collapsed}
           onCollapsedChange={changeView.onCollapsedChange}
+          commitsCut={changeView.filter.trim() ? undefined : commitsCut}
           headingMarks={headingMarks}
           byCommit={changeView.byCommit}
         />

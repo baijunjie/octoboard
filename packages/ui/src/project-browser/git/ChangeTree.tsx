@@ -51,6 +51,7 @@ export function ChangeTree({
   layout,
   collapsed,
   onCollapsedChange,
+  commitsCut,
   headingMarks,
   byCommit,
 }: {
@@ -67,6 +68,7 @@ export function ChangeTree({
   /** The mark of a section's failure to be listed, or of its list being cut short, which that section's
    * heading carries; a section with none of its rows keeps its heading for it. */
   headingMarks?: ReadonlyMap<ChangeSection, React.ReactNode>;
+  commitsCut?: number;
   byCommit?: { value: boolean; onChange: (byCommit: boolean) => void };
 }): React.ReactElement {
   const language = useCurrentLanguage();
@@ -147,7 +149,7 @@ export function ChangeTree({
             onAction={onAction}
             // `collapsed` among the dependencies, or the collection keeps the rows of a section that
             // has just been folded: nothing else about it changed.
-            dependencies={[language, selected, collapsed, layout, headingMarks, byCommit]}
+            dependencies={[language, selected, collapsed, layout, headingMarks, byCommit, commitsCut]}
           >
             {(group) => (
               <TreeSection className="h-full" id={group.section}>
@@ -157,6 +159,7 @@ export function ChangeTree({
                     count={group.items.length}
                     mark={headingMarks?.get(group.section)}
                     byCommit={group.section === "committed" ? byCommit : undefined}
+                    commitsCut={commitsCut}
                     commits={group.nodes.filter((node) => node.type === "commit")}
                     collapsed={collapsed}
                     onCollapsedChange={onCollapsedChange}

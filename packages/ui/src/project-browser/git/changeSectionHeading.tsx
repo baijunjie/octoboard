@@ -7,6 +7,7 @@ import React, { useRef } from "react";
 import { IconToggle } from "../../components/controls/IconToggle";
 import { ROW_ICON_BUTTON_CLASS, RowIconGroup } from "../../components/controls/RowControls";
 import { handFocusOff } from "../../components/focus/handFocusOff";
+import { FadeOverflow } from "../../components/text/FadeOverflow";
 import { useCurrentLanguage, useT } from "../../i18n/react";
 import { SECTION_LABELS, foldRows, holderOf, sectionKey, type ChangeNode, type ChangeSection } from "./changes";
 import { focusedRowKey, focusRowBeforeFold } from "../focusRow";
@@ -22,14 +23,17 @@ export const HEADING_CLASS = "flex h-[30px] groove-b bg-default text-xs font-med
 
 /** What a section's heading says: the section's name and how many changes it holds, followed, when
  * given, by how many commits those changes come from. */
-function SectionHeadingText({ section, count, commitCount }: { section: ChangeSection; count: number; commitCount?: number }): React.ReactElement {
+function SectionHeadingText({ section, count, commitCount, commitsCut }: { section: ChangeSection; count: number; commitCount?: number; commitsCut?: number }): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
+  // Some listed commits have no visible changes. Only the full set of rows represents the limit.
+  const commits = commitCount !== undefined && commitCount === commitsCut ? `${commitCount.toLocaleString(language)}+` : commitCount;
+  const label = t(SECTION_LABELS[section]);
   return (
     <>
-      {t(SECTION_LABELS[section])}
-      <span className="shrink-0">
-        {commitCount === undefined ? new Intl.NumberFormat(language).format(count) : t("git.group.countWithCommits", { count, commits: commitCount })}
+      <FadeOverflow as="span" className="min-w-0" titleWhenClipped={label}>{label}</FadeOverflow>
+      <span dir="ltr" className="shrink-0">
+        {commits === undefined ? count.toLocaleString(language) : t("git.group.countWithCommits", { count, commits })}
       </span>
     </>
   );
@@ -89,6 +93,7 @@ export function ChangeSectionHeading({
   topDivider,
   mark,
   byCommit,
+  commitsCut,
   commits = [],
   scrollToRow,
 }: {
@@ -99,10 +104,11 @@ export function ChangeSectionHeading({
   onCollapsedChange: (collapsed: ReadonlySet<string>) => void;
   /** The first heading shares the selector's divider; adjacent headings share the preceding band's. */
   topDivider: boolean;
-  /** The mark of this section's failure to be listed or of its list being cut short, at the band's
-   * trailing end, outside the button that folds the section: a control cannot sit inside one. */
+  /** The mark of this section's failure to be listed or of its list being cut short, beside the
+   * count, outside the button that folds the section: a control cannot sit inside one. */
   mark?: React.ReactNode;
   byCommit?: { value: boolean; onChange: (byCommit: boolean) => void };
+  commitsCut?: number;
   /** The committed section's commit rows, while it is grouped by commit. */
   commits?: readonly ChangeNode[];
   /** With `commits`: scrolls `list` the least that brings the row of `key` into view as the list's
@@ -138,7 +144,7 @@ export function ChangeSectionHeading({
       tabStop={false}
       focusOnPress={false}
       onPress={toggle}
-      className={`flex h-full w-full min-w-0 items-center gap-2 border-t border-transparent ${topDivider ? "groove-t" : ""} px-(--pane-inset) text-start outline-none ${mark || byCommit ? "pe-2" : ""} ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus ui-keyboard-focus:ring-inset`}
+      className={`flex h-full ${mark ? "after:absolute after:inset-0" : "w-full"} min-w-0 items-center gap-2 border-t border-transparent ${topDivider ? "groove-t" : ""} px-(--pane-inset) text-start outline-none ${mark ? "pe-0" : byCommit ? "pe-2" : ""} ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus ui-keyboard-focus:ring-inset`}
     >
       {/* The chevron mirrors under right-to-left while it points along the text. */}
       {isCollapsed ? (
@@ -148,7 +154,7 @@ export function ChangeSectionHeading({
       )}
       {/* Grouped by commit, the count of changes is followed by the count of commits they come from,
           left out while no commit is listed (still loading, or failed) rather than reading as none. */}
-      <SectionHeadingText section={section} count={count} commitCount={byCommit?.value && commitKeys.length > 0 ? commitKeys.length : undefined} />
+      <SectionHeadingText section={section} count={count} commitCount={byCommit?.value && commitKeys.length > 0 ? commitKeys.length : undefined} commitsCut={commitsCut} />
     </BareButton>
   );
   if (!mark && !byCommit) return band;
@@ -166,7 +172,11 @@ export function ChangeSectionHeading({
   };
   return (
     <div className="flex h-full w-full min-w-0 items-center pe-(--pane-inset)">
-      {band}
+      {/* Extend the folding target across the empty space, with the mark above it as a separate control. */}
+      <div className="relative flex h-full min-w-0 flex-1 items-center">
+        {band}
+        {mark && <div className="relative shrink-0">{mark}</div>}
+      </div>
       <RowIconGroup>
         {byCommit?.value && (
           <Button
@@ -184,7 +194,6 @@ export function ChangeSectionHeading({
             {byCommit.value ? <GitCommitVertical className="size-4" /> : <Layers className="size-4" />}
           </IconToggle>
         )}
-        {mark}
       </RowIconGroup>
     </div>
   );
