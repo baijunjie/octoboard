@@ -397,7 +397,10 @@ session's role description and the console session's instruction file include an
 the same order of preference to every role, workers included.
 
 1. **Call `ask_questions` to collect anything from the user**: a decision with options, even a simple one, or values to
-   fill in (see `docs/product/questions-card.md`); a report page takes no input. Each question is one page of the
+   fill in (see `docs/product/questions-card.md`). For UI review or sign-off, each independent item gets a question
+   with its screenshots together, including both views of a before-and-after comparison. Free feedback goes in a
+   `textarea` without presets. A decision uses a `choice` with a note for suggested changes. A demonstration or
+   summary needing no reply can go on a report page. Each question is one page of the
    Questions card and holds one or more fields: each decision gets a question of its own, related values share one,
    and what several buttons would have asked (approve or reject, say) is one single-choice question. For a choice,
    explain the context, consequences and trade-offs of each option, recommend exactly one with a reason, and label the
@@ -409,14 +412,12 @@ the same order of preference to every role, workers included.
    questions it answers or makes premature. Withdraw the set immediately if none still need an answer now, otherwise
    update it only if it changed. See "A message from the user while the set is unanswered" in
    `docs/product/questions-card.md` for when to ask again.
-2. **When that tool is unavailable**, use the agent's own question tool. The instructions name `AskUserQuestion` for
-   Claude Code and `ask_user_question` for Grok Build, and describe the tool generically for Codex. The shared console
-   file names both tools with their agents.
+2. **When that tool is unavailable**, use the agent's own question tool. The instructions name it
+   when the agent declares one. The shared console file lists each declared tool with the agents that use it.
 3. **If neither is available**, number the questions at the end of the reply and letter their options. Explain the
-   context, trade-offs and recommendation.
+   context, trade-offs and recommendation. Ask directly in that reply for free feedback or missing values.
 
-Ask directly for missing information with no meaningful choices. Permission requests always use the native
-approval flow.
+Permission requests always use the native approval flow.
 
 A project session is given the section only when the switch is on at that launch. As with the development rule, a change
 to the switch is sure to reach only project sessions begun after it: Claude Code and Grok Build keep the role text a

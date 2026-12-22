@@ -389,8 +389,12 @@ pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
     );
     format!(
         "## Asking the user\n\n\
-         To collect anything from the user, call `{ask}`: a decision with options, even a \
-         simple choice, or values to fill in. A report page takes no input. Each question is one \
+         To collect anything from the user, call `{ask}`. This includes asking the user to look over \
+         screenshots of changes. For UI review or sign-off, give each independent review item its own \
+         question. Attach the relevant screenshots together, including before and after views when \
+         comparing changes. Offer a `textarea` for free feedback without preset options, or a \
+         `choice` with a note for requested changes when a decision is needed. A report page takes no input. \
+         Use reports for material that needs no reply, such as a demo or summary. Each question is one \
          page of the Questions card and holds one or more fields: give each decision its own \
          question, and put related values in one. What several buttons would have asked (approve \
          or reject, say) is one single-choice question. For a choice, explain the context, \
@@ -408,7 +412,7 @@ pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
          When that tool is unavailable, use your tool for asking the user to pick from \
          options{tool}. If that is unavailable too, ask at the end of your reply, numbering the \
          questions and lettering their options. Give the context and trade-offs and explain your \
-         recommendation. For missing information with no meaningful choices, ask directly. Always \
+         recommendation. For free feedback or missing values, ask directly in that reply. Always \
          leave permission requests to the native approval flow."
     )
 }
@@ -927,11 +931,10 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
          - `{get_project}` reads this project's settings in Octoboard, read-only; `refresh` \
            checks its git status first.\n\
          {quota}\
-         - `{show_page}` pushes a page to a report panel the user sees beside you, for \
-           anything better shown than typed (a table, a comparison, a report), which takes no \
-           input; read `{page_guide}` first; push each revision as a new page. The guide also covers `{list_pages}` and `{delete_pages}`.\n\
-         - `{ask_questions}` asks the user anything you need from them, a decision or a value \
-           to fill in, in a Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until then \
+         - `{show_page}` shows a read-only demo, comparison or summary when no reply is needed. \
+           Read `{page_guide}` first and push each revision as a new page. The guide also covers `{list_pages}` and `{delete_pages}`.\n\
+         - `{ask_questions}` collects feedback, decisions and values in the Questions card, \
+           one question to a page; the call returns at once, the answers arrive as a message, and until then \
            the session shows as waiting for the user. Read its description. Call `{withdraw_questions}` before \
            starting new work if the user answered the set or made the decision premature.\n\
          \n\
@@ -1867,6 +1870,12 @@ mod tests {
                 for rule in [
                     "To collect anything from the user",
                     "A report page takes no input",
+                    "look over screenshots of changes",
+                    "For UI review or sign-off",
+                    "each independent review item its own question",
+                    "screenshots together, including before and after",
+                    "`textarea` for free feedback without preset options",
+                    "`choice` with a note",
                     "give each decision its own question",
                     "one single-choice question",
                     "`note_label`",

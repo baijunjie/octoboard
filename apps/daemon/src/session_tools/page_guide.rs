@@ -70,8 +70,8 @@ refused. A page that breaks the schemas below is refused with the JSON path of t
 stored: correct the page and push it again.
 
 A page is a report, read-only: it holds no input field, submit button or `choices`, and a page \
-that holds one is refused. To ask the user anything, a decision or a value to fill in, call \
-`ask_questions` (see the `forms` topic).
+that holds one is refused. For UI review, feedback or other input, call `ask_questions` \
+(see the `forms` topic).
 
 To revise a report, call `show_page` again with the complete revised page. It gets a new id and \
 the earlier page stays in the history.
@@ -97,8 +97,7 @@ The app draws the page with its own components, in the user's appearance and lan
 no styling to give and no HTML to write: raw HTML in Markdown is shown as plain text. Nothing is loaded \
 from the network: an inline image must have an image MIME type, such as `data:image/jpeg;base64,…`. \
 An `application/octet-stream` URL shows only the description. A link opens in the user's system \
-browser. Keep a page to what is better shown than typed into the terminal: a table, a comparison, \
-a report.
+browser. Use reports for demos, comparisons and summaries that need no reply.
 
 ## Local images
 
@@ -142,7 +141,8 @@ page, and each holds one or more fields of the same kinds, with the same checks;
 back to you as a message. Put a decision with options in a choice question of its own, and related \
 values to fill in together in one question. What several submit buttons or a `choices` row would \
 have asked (approve or reject, say) is one single-choice question. Read the tool's description for \
-its schema. A page can still show the context the questions refer to, such as a table or a diff.";
+its schema. For UI review, attach the relevant screenshots to each question, keeping before \
+and after views together. Use a `textarea` for feedback or a `choice` with a note for a decision.";
 
 const REPORT_COMPONENTS: &str = "\
 # Report components
@@ -399,6 +399,19 @@ mod tests {
         assert!(pages.contains("ask_questions") && pages.contains("`forms`"));
         let forms = topic("forms").unwrap().guide;
         assert!(forms.contains("ask_questions"));
+    }
+
+    #[test]
+    fn report_tools_direct_ui_review_to_questions() {
+        let pages = topic("pages").unwrap().guide;
+        let forms = topic("forms").unwrap().guide;
+        assert!(forms.contains("attach the relevant screenshots to each question"));
+        let show = tool_by_name(SessionKind::Console, false, "show_page").unwrap();
+        for text in [pages, show.description] {
+            assert!(text.contains("need no reply"));
+            assert!(text.contains("UI review"));
+            assert!(text.contains("`ask_questions`"));
+        }
     }
 
     /// The tool's description and its `topic` argument name every topic.

@@ -34,11 +34,10 @@ pub(super) const LIST_PAGES: ToolDef = ToolDef {
 
 pub(super) const SHOW_PAGE: ToolDef = ToolDef {
     name: "show_page",
-    description: "Push a page to the report panel the user sees beside this session, for \
-                  anything better shown than typed into the terminal: a table, a comparison, a \
-                  report. A page is read-only: it takes no input field, submit button or \
-                  `choices`, and a page holding one is refused. Ask the user anything, a decision \
-                  or a value to fill in, with `ask_questions`. To revise a report, push the full \
+    description: "Push a page to the report panel the user sees beside this session, for demos, \
+                  comparisons or summaries that need no reply. A page is read-only: it takes no input field, submit button or \
+                  `choices`, and a page holding one is refused. Use `ask_questions` for UI review, \
+                  feedback, decisions or other input. To revise a report, push the full \
                   revised report as a new page. A page is a tree of components, \
                   `body`, with an optional `title`; the app draws it, so there is no HTML or \
                   styling to write. Read `page_guide` before the first use: it has the \

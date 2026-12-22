@@ -1040,6 +1040,10 @@ fn ask_questions_is_offered_to_every_role_and_describes_what_an_agent_needs() {
     for part in [
         "Questions card",
         "one question to a page",
+        "each independent item its own question",
+        "screenshots together in `images`",
+        "`textarea` alone for free feedback",
+        "`choice` with `note_label`",
         "waiting for the user",
         "returns at once",
         crate::messaging::texts::QUESTION_ANSWERS_OPENING,

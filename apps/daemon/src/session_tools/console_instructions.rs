@@ -142,11 +142,10 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            `console`, `project`, `owner`, `yours`, `kind` or `branch`; `status` is `live` \
            (the running ones) by default, `interrupted` for the interrupted ones, or `any` for \
            both), and telling one of them something.\n\
-         - `show_page` — push a page to the report panel beside you, for anything better \
-           shown than typed (a table, a comparison, a report), which takes no input; read \
-           `page_guide` first; push each revision as a new page. The guide also covers `list_pages` and `delete_pages`.\n\
-         - `ask_questions` — ask the user anything you need from them, a decision or a value \
-           to fill in, in the Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until \
+         - `show_page` — show a read-only demo, comparison or summary when no reply is needed. \
+           Read `page_guide` first and push each revision as a new page. The guide also covers `list_pages` and `delete_pages`.\n\
+         - `ask_questions` — collect feedback, decisions and values in the Questions card, \
+           one question to a page; the call returns at once, the answers arrive as a message, and until \
            then the session shows as waiting for the user. Read its description. Call `withdraw_questions` before \
            starting new work if the user answered the set or made the decision premature.\n\
          \n\
@@ -935,6 +934,8 @@ mod tests {
         }
         assert!(on.contains("numbering the questions and lettering their options"));
         assert!(on.contains("call `ask_questions`"));
+        assert!(on.contains("For UI review or sign-off"));
+        assert!(!off.contains("For UI review or sign-off"));
         assert!(on.contains("When that tool is unavailable"));
 
         let custom = console_session_instructions(

@@ -27,8 +27,11 @@ pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
     name: "ask_questions",
     description: "Ask the user a set of questions. They show in the Questions card, one \
                   question to a page, and the session shows as waiting for the user until they \
-                  are answered. Use it for every input you need from the user: a decision with \
-                  options, even a simple choice, and any value to fill in. The call returns at \
+                  are answered. Use it for all user input, including feedback, decisions and values. \
+                  For UI review or sign-off, give each independent item its own question. \
+                  Put its screenshots together in `images` (label before and after views). Use a \
+                  `textarea` alone for free feedback or a `choice` with `note_label` for a decision \
+                  with room for change requests. The call returns at \
                   once with `question_set`, the id of the set: do not wait in it. The answers \
                   arrive later as one message that begins \"Questions card answers — question \
                   set <id>\", then a blank line and one `<name>: <value>` line per answered \
@@ -38,11 +41,9 @@ pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
                   over its `fields`, one or more, which the user fills in together on the \
                   question's page: give each decision its own question, put related values in \
                   one question (a release's version and channel), and ask what several buttons \
-                  would have asked (approve or reject, say) as one single-choice question. A \
-                  report page takes no input. A field is one of the \
-                  report form's input fields (`text`, `textarea`, `number`, `date`, `time`, \
-                  `datetime`, `radio`, `select`, `checkboxes`, `toggle`, `slider`), with the \
-                  properties and checks it has on a report page, or a `choice`: a decision with \
+                  would have asked (approve or reject, say) as one single-choice question. A field \
+                  can be `text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, \
+                  `checkboxes`, `toggle`, `slider` or `choice`, a decision with \
                   `options` (at least two, each with a short `label` and a concrete \
                   `description` of what changes, who it suits and its trade-off; exactly one with \
                   `recommended: true`, the reason in its description), a `note_label` for the \
