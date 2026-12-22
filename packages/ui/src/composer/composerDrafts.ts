@@ -15,6 +15,8 @@ export interface ComposerAttachment {
   id: string;
   name: string;
   image: boolean;
+  /** Remove the separator inserted with a pending image if the paste fails. */
+  addedSpace?: boolean;
   path?: string;
 }
 
@@ -264,9 +266,13 @@ function holdsAttachment(draft: ComposerDraft, id: string): boolean {
 }
 
 /** `text` with the tokens of the attachments `ids` taken out. */
-export function withoutTokens(text: string, ids: ReadonlySet<string>): string {
+export function withoutTokens(text: string, ids: ReadonlySet<string>, attachments: readonly ComposerAttachment[]): string {
   let left = text;
-  for (const id of ids) left = left.replaceAll(tokenMarker({ kind: "attachment", id }), "");
+  for (const id of ids) {
+    const marker = tokenMarker({ kind: "attachment", id });
+    if (attachments.some((item) => item.id === id && item.addedSpace)) left = left.replaceAll(marker + " ", "");
+    left = left.replaceAll(marker, "");
+  }
   return left;
 }
 
@@ -276,9 +282,9 @@ function withoutAttachments(draft: ComposerDraft, ids: ReadonlySet<string>): Com
   const keep = (list: readonly ComposerAttachment[]) => list.filter((attachment) => !ids.has(attachment.id));
   return {
     ...draft,
-    text: withoutTokens(draft.text, ids),
+    text: withoutTokens(draft.text, ids, draft.attachments),
     attachments: keep(draft.attachments),
-    ...(draft.editing && { editing: { ...draft.editing, set: { text: withoutTokens(draft.editing.set.text, ids), attachments: keep(draft.editing.set.attachments) } } }),
+    ...(draft.editing && { editing: { ...draft.editing, set: { text: withoutTokens(draft.editing.set.text, ids, draft.editing.set.attachments), attachments: keep(draft.editing.set.attachments) } } }),
   };
 }
 

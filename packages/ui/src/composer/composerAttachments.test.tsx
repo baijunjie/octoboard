@@ -111,7 +111,7 @@ describe("SessionComposer attachments", () => {
     expect(sent[sent.length - 1]).toEqual({
       type: "create_queued_message",
       session: "s",
-      segments: [{ kind: "image", path: "/home/u/.octoboard/run/s/pasted/paste-1.png" }, { kind: "file", path: "/home/u/.octoboard/run/s/attachments/notes.txt" }],
+      segments: [{ kind: "image", path: "/home/u/.octoboard/run/s/pasted/paste-1.png" }, { kind: "text", text: " " }, { kind: "file", path: "/home/u/.octoboard/run/s/attachments/notes.txt" }],
       mode: "now",
     });
   });

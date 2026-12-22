@@ -184,7 +184,7 @@ export function questionSlot(store: Daemon["store"], id: string, field: string, 
       const next: Record<string, string> = {};
       for (const name of all) {
         const text = held.values?.[name];
-        if (typeof text === "string") next[name] = withoutTokens(text, ids);
+        if (typeof text === "string") next[name] = withoutTokens(text, ids, held.attachments[name] ?? []);
       }
       return {
         ...held,

@@ -22,7 +22,7 @@ import { watchFileDrops } from "../terminal/watchFileDrops";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { attachClipboardImage, attachCopiedPaths, attachFiles, attachLocalPaths } from "./attachments";
 import type { ComposerAttachment } from "./composerDrafts";
-import { type ComposerToken, type MentionChip, tokenAtCaret } from "./draftSegments";
+import { type ComposerToken, type MentionChip, tokenAtCaret, tokenMarker } from "./draftSegments";
 import type { DraftSlot } from "./draftSlot";
 import { ComposerEditor, type ComposerEditorHandle } from "./editor/ComposerEditor";
 import { MentionList, mentionOptionId } from "./MentionPicker";
@@ -39,6 +39,23 @@ const WINDOW_ORIGIN = [window.location.origin, daemonIdentity() ?? null] as cons
  * window's daemon (`WINDOW_ORIGIN`) and the host the session runs on. */
 function clipboardOrigin(session: Session): string {
   return JSON.stringify([...WINDOW_ORIGIN, session.host_id]);
+}
+
+/** Only raw image pastes add separators. A copied sequence of chips already carries its own text. */
+function pasteSlot(slot: DraftSlot, editor: ComposerEditorHandle | null, readOnly: boolean): DraftSlot {
+  if (!editor) return slot;
+  return {
+    ...slot,
+    place: (attachments) => {
+      if (!attachments.some((attachment) => attachment.image)) return slot.place(attachments);
+      const reuseSpace = !readOnly && editor.value().charAt(editor.selection().to) === " " && attachments.at(-1)?.image === true;
+      const placed = attachments.map((attachment, index) =>
+        attachment.image && (index < attachments.length - 1 || !reuseSpace) ? { ...attachment, addedSpace: true } : attachment);
+      slot.add(placed);
+      const text = placed.map(({ id, addedSpace }) => tokenMarker({ kind: "attachment", id }) + (addedSpace ? " " : "")).join("");
+      editor.place(text, reuseSpace);
+    },
+  };
 }
 
 /** The room the mention list needs above the input to stand there: its tallest height and the gap. */
@@ -290,11 +307,11 @@ export function RichTextInput({
       // where reading the clipboard asks for permission. A paste with text is left to the editor.
       if (!clipboard?.readImage || !desktop || !upload().takesImages(current.session) || event.clipboardData?.getData("text/plain")) return false;
       event.preventDefault();
-      attachClipboardImage(current, () => clipboard.readImage!(), upload);
+      attachClipboardImage(pasteSlot(current, editorRef.current, readOnly), () => clipboard.readImage!(), upload);
       return true;
     }
     event.preventDefault();
-    attachFiles(current, files.map((file): DroppedFile => ({ file, folder: false })), upload);
+    attachFiles(pasteSlot(current, editorRef.current, readOnly), files.map((file): DroppedFile => ({ file, folder: false })), upload);
     return true;
   };
 

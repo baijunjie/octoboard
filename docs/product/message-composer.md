@@ -288,6 +288,8 @@ dropped onto the composer, which shows the same drop target as a terminal while 
 drop target" in `docs/product/dropping-files-onto-a-terminal.md`); a composer covered by the archive view takes no drop.
 Each becomes a chip at the caret, in place of any selection, those of one pick, paste or drop one after another in that
 order, and is sent at that place among the text, an image wherever the agent can take it there (see "Chips" above).
+Pasting an image leaves a space after its chip, reusing an existing space at the insertion point. Chips copied
+from the editor keep their original spacing.
 
 - **A file dropped in the desktop application's main window**, whose daemon runs on this computer, is taken from where
   it is on this computer:

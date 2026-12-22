@@ -27,8 +27,9 @@ export interface ComposerEditorHandle {
   /** Replaces the text by `text` as an edit of the user's (one step to undo), the caret going to `caret`. */
   edit: (text: string, caret: number) => void;
   /** Puts `text` in place of the selection as an edit of the user's (one step to undo), the caret after it; at the end
-   * while the editor is read-only (a message being sent, whose text may only grow at its end meanwhile). */
-  place: (text: string) => void;
+   * while the editor is read-only (a message being sent, whose text may only grow at its end meanwhile). A pasted
+   * image can advance the caret past an existing space without replacing it or crossing a line break. */
+  place: (text: string, advanceOverSpace?: boolean) => void;
 }
 
 /** Marks a change that brings the editor to the value it was given, which is not echoed back as an edit. */
@@ -328,12 +329,15 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
       const current = view.state.doc.toString();
       view.dispatch({ changes: changeBetween(current, text), selection: { anchor: caret }, userEvent: "input.complete", scrollIntoView: true });
     },
-    place: (text) => {
+    place: (text, advanceOverSpace) => {
       const view = viewRef.current;
       if (!view) return;
       if (view.state.readOnly) {
         const end = view.state.doc.length;
         view.dispatch({ changes: { from: end, insert: text }, userEvent: "input.paste" });
+      } else if (advanceOverSpace && view.state.sliceDoc(view.state.selection.main.to, view.state.selection.main.to + 1) === " ") {
+        const { from, to } = view.state.selection.main;
+        view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length + 1 }, userEvent: "input.paste", scrollIntoView: true });
       } else {
         view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
       }
