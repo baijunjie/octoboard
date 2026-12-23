@@ -519,6 +519,7 @@ mod tests {
     }
 
     /// Writes `plugins` as the `plugins` of `installed_plugins.json`.
+    #[cfg(unix)]
     fn install_entries(w: &World, plugins: serde_json::Value) {
         write(
             &w.config.join("plugins/installed_plugins.json"),

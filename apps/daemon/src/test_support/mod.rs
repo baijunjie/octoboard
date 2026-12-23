@@ -161,6 +161,7 @@ pub(crate) fn param_of(err: &anyhow::Error, name: &str) -> String {
 pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 
 /// Polls until `done` holds, for `PATIENCE` at most, returning as soon as it does.
+#[cfg(unix)]
 pub(crate) async fn until(what: &str, done: impl Fn() -> bool) {
     let deadline = std::time::Instant::now() + PATIENCE;
     while !done() {

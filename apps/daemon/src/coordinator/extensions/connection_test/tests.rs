@@ -91,6 +91,7 @@ async fn tested(state: &Arc<AppState>, id: &str, env: HashMap<String, String>) -
     check_of(run(state, &Subject::new(id, None), package, env).await)
 }
 
+#[cfg(unix)]
 fn path_env() -> HashMap<String, String> {
     HashMap::from([(
         "PATH".to_string(),

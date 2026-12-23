@@ -914,6 +914,7 @@ async fn the_global_count_carries_the_memory_of_the_trees_it_counts() {
     let (state, dir) = console_with_project_and_accounts("process-requests-all-memory");
     let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
     let (_hub, hub_pid) = console_agent(&state, &dir.join("hub-child"));
+    #[cfg_attr(windows, allow(unused_mut))]
     let mut pids_to_end = vec![pids[0], pids[1], hub_pid];
     // Unix only: a leftover is a process working in a removed directory.
     #[cfg(unix)]

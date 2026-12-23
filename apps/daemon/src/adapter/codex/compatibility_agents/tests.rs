@@ -9,6 +9,8 @@ use crate::test_support::ScratchDir;
 struct World {
     _root: ScratchDir,
     home: PathBuf,
+    /// Read only by the tests that run on Unix alone.
+    #[cfg_attr(windows, allow(dead_code))]
     repo: PathBuf,
     cwd: PathBuf,
     config: String,

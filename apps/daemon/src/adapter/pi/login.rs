@@ -307,6 +307,7 @@ fn is_page_of(route: &Route, page: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use crate::protocol::{LoginStatus, LoopbackCallback};
 
     fn route(id: &str) -> &'static Route {
