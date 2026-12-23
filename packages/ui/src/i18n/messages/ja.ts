@@ -797,6 +797,7 @@ export const ja: Translation<"other"> = {
   "daemon.no_commits_to_push": "このブランチには、まだプッシュするコミットがありません。",
   "daemon.no_push_remote": "このブランチには上流ブランチがなく、プッシュ先のリモートも1つに定まりません。",
   "daemon.upstream_not_a_remote": "このブランチの上流は、このリポジトリのリモートを指していないため、プッシュしませんでした。",
+  "daemon.push_binding_unavailable": "このデーモンでリモート通知を設定できませんでした。しばらくしてからもう一度お試しください。",
   "daemon.push_in_progress": "このプロジェクトのプッシュは、まだ実行中です。完了するまでお待ちください。",
   "daemon.git_push_failed": "{git} でこのブランチをプッシュできませんでした: {detail}",
   "daemon.no_upstream_to_pull": "このブランチにはプル元の上流ブランチがありません。",

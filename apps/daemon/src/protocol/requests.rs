@@ -2152,6 +2152,43 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         ssh_port: Option<std::num::NonZeroU16>,
     },
+    /// Asks the push service the daemon is configured with (`snapshot.push_service`) for a binding
+    /// that lets it send alerts to one app installation, once the user has agreed to it on that
+    /// phone. The service's address is never the client's to name. Answered with
+    /// `push_binding_created`; the binding sends nothing until the app has enrolled its push token
+    /// with the service itself and reported it (`update_push_binding`). Refused with
+    /// `push_binding_unavailable`.
+    CreatePushBinding {
+        /// The installation's Ed25519 public key, 32 bytes as base64url without padding: the
+        /// binding can be enrolled with that key alone.
+        installation: String,
+    },
+    /// Reports what the push service answered the app's enrollment or refresh of a binding with,
+    /// which the first time lets the daemon send to it. Sent again on every connection, it changes
+    /// nothing the daemon already has. A `generation` below the one the daemon holds changes
+    /// nothing, and no report brings back a binding that is being revoked or was. Answered
+    /// with `push_binding`, whose `state` is `unknown` for a binding the daemon does not hold.
+    UpdatePushBinding {
+        binding: String,
+        /// The generation the service gave: how often the phone's token has changed.
+        generation: u32,
+        /// When the binding ends unless it is refreshed.
+        expires_at: i64,
+    },
+    /// Stops sending to a binding at once and has the daemon ask the push service to revoke it, for
+    /// as long as it takes. Answered with `push_binding` without waiting for the service: `state` is
+    /// `revoking` until it has confirmed, and asking again says where it stands. A connection
+    /// closing revokes nothing.
+    RevokePushBinding {
+        binding: String,
+    },
+    /// Asks what an alert was about, by the two identifiers it carried. Answered with
+    /// `push_occurrence`, whose `state` is `unknown` unless the daemon sent that occurrence to that
+    /// binding.
+    GetPushOccurrence {
+        binding: String,
+        occurrence: String,
+    },
     /// Checks every project of this console's current git status against its remote, concurrently.
     /// Answered with `ack` at once; the statuses follow as `project_git_status` broadcasts, one per
     /// project as its check finishes. A project already being checked — by an earlier call this
@@ -2649,6 +2686,10 @@ impl RequestBody {
             | Self::PlannedStop
             | Self::HandoverCheck { .. }
             | Self::ConnectionDetails { .. }
+            | Self::CreatePushBinding { .. }
+            | Self::UpdatePushBinding { .. }
+            | Self::RevokePushBinding { .. }
+            | Self::GetPushOccurrence { .. }
             | Self::SavePastedImage { .. }
             | Self::CreatePastedImageUpload { .. }
             | Self::WritePastedImagePart { .. }

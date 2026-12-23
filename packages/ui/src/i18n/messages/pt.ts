@@ -783,6 +783,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "daemon.no_commits_to_push": "Esta branch ainda não tem commits para enviar.",
   "daemon.no_push_remote": "Esta branch não tem upstream e não há um único remoto para o qual enviá-la.",
   "daemon.upstream_not_a_remote": "O upstream desta branch não indica um remoto deste repositório, portanto ela não foi enviada.",
+  "daemon.push_binding_unavailable": "Não foi possível configurar as notificações remotas neste daemon. Tente novamente mais tarde.",
   "daemon.push_in_progress": "Um envio deste projeto ainda está em andamento. Aguarde a conclusão.",
   "daemon.git_push_failed": "{git} não conseguiu enviar esta branch: {detail}",
   "daemon.no_upstream_to_pull": "Esta branch não tem upstream de onde obter alterações.",

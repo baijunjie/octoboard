@@ -552,6 +552,7 @@ fn snapshot(state: &Arc<AppState>) -> anyhow::Result<Event> {
         remote_access: state.remote_access.info(state),
         attachments: Some(crate::session::attachment::limits()),
         message_queues: Some(state.message_queues()),
+        push_service: crate::coordinator::push::service(state),
     })
 }
 
@@ -1053,6 +1054,50 @@ mod tests {
     async fn asked(state: &Arc<AppState>, body: serde_json::Value) -> serde_json::Value {
         let (reply, _) = handle_request(state, &body.to_string(), false).await;
         serde_json::to_value(reply).unwrap()
+    }
+
+    /// A daemon with no push service configured, as every one is by default, says nothing of it in
+    /// the snapshot, creates no binding, and knows no binding or occurrence a client names. A
+    /// service address a client sends along changes none of it.
+    #[tokio::test]
+    async fn a_daemon_without_a_push_service_offers_none_and_holds_no_binding() {
+        use serde_json::json;
+
+        let (state, _dir) = crate::test_support::app_state("control-push");
+        let snapshot = serde_json::to_value(snapshot(&state).unwrap()).unwrap();
+        assert!(snapshot.get("push_service").is_none());
+
+        let created = asked(
+            &state,
+            json!({"type": "create_push_binding", "id": "c", "installation": "key",
+                   "origin": "https://elsewhere.example.test"}),
+        )
+        .await;
+        assert_eq!(
+            (created["id"].as_str(), created["code"].as_str()),
+            (Some("c"), Some("push_binding_unavailable"))
+        );
+        for request in [
+            json!({"type": "update_push_binding", "id": "b", "binding": "x", "generation": 1,
+                   "expires_at": 1_800_000_000_000_i64}),
+            json!({"type": "revoke_push_binding", "id": "b", "binding": "x"}),
+        ] {
+            assert_eq!(
+                asked(&state, request).await,
+                json!({"type": "push_binding", "id": "b", "binding": "x", "state": "unknown",
+                       "sending": "halted"})
+            );
+        }
+        assert_eq!(
+            asked(
+                &state,
+                json!({"type": "get_push_occurrence", "id": "o", "binding": "x",
+                       "occurrence": "y"})
+            )
+            .await,
+            json!({"type": "push_occurrence", "id": "o", "binding": "x", "occurrence": "y",
+                   "state": "unknown", "session": null, "task": null})
+        );
     }
 
     /// The composer queue's requests are read as the protocol words them: a position or a mode

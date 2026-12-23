@@ -29,6 +29,8 @@
 //!   and form submission, withdrawing a new worker's pages and the sweep of stray ones at start-up.
 //! - [`memory`]: a console's and a place's memory, its entry rules and the requests on it, which
 //!   the sessions' memory tools share.
+//! - [`remote_push`]: alerts for phones no client is connected on, which nothing starts yet.
+//! - [`push`]: the requests on push bindings, handed to `remote_push` where it runs.
 //! - [`validate`]: the checks of the text fields requests carry.
 //! - [`archive_cleanup`], [`resume_on_start`], [`exit_watch`], [`adopt`], [`unlinked`],
 //!   [`planned_stop`]: not request handlers. `archive_cleanup` is the daemon task that deletes
@@ -80,8 +82,10 @@ pub mod pages;
 pub mod planned_stop;
 pub mod processes;
 pub mod projects;
+pub(crate) mod push;
 pub mod questions;
 pub mod remote_access;
+pub(crate) mod remote_push;
 pub mod restart;
 pub mod resume;
 pub mod resume_on_start;
@@ -544,6 +548,29 @@ async fn handle_inner(
                 connection,
             }))
         }
+
+        RequestBody::CreatePushBinding { installation } => {
+            push::create_push_binding(state, request_id, &installation).await
+        }
+
+        RequestBody::UpdatePushBinding {
+            binding,
+            generation,
+            expires_at,
+        } => {
+            let event =
+                push::update_push_binding(state, request_id, binding, generation, expires_at).await;
+            Ok(Some(event))
+        }
+
+        RequestBody::RevokePushBinding { binding } => Ok(Some(
+            push::revoke_push_binding(state, request_id, binding).await,
+        )),
+
+        RequestBody::GetPushOccurrence {
+            binding,
+            occurrence,
+        } => push::get_push_occurrence(state, request_id, binding, occurrence),
 
         RequestBody::RestartDaemon => {
             crate::self_update::restart_requested(state)?;

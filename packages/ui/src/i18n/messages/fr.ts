@@ -784,6 +784,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "daemon.no_commits_to_push": "Cette branche n’a encore aucun commit à pousser.",
   "daemon.no_push_remote": "Cette branche n’a pas de branche amont et il n’existe pas de dépôt distant unique vers lequel la pousser.",
   "daemon.upstream_not_a_remote": "La branche amont ne désigne pas un dépôt distant de ce dépôt. La branche n’a donc pas été poussée.",
+  "daemon.push_binding_unavailable": "Impossible de configurer les notifications à distance sur ce service d’arrière-plan. Réessayez plus tard.",
   "daemon.push_in_progress": "Une poussée de ce projet est toujours en cours. Attendez sa fin.",
   "daemon.git_push_failed": "{git} n’a pas pu pousser cette branche : {detail}",
   "daemon.no_upstream_to_pull": "Cette branche n’a pas de branche amont à tirer.",

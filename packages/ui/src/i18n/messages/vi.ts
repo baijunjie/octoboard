@@ -783,6 +783,7 @@ export const vi: Translation<"other"> = {
   "daemon.no_commits_to_push": "Nhánh này chưa có commit để đẩy.",
   "daemon.no_push_remote": "Nhánh này không có upstream và không có kho từ xa duy nhất để đẩy đến.",
   "daemon.upstream_not_a_remote": "Upstream của nhánh không chỉ đến kho từ xa nào của kho lưu trữ này nên nhánh chưa được đẩy.",
+  "daemon.push_binding_unavailable": "Không thể thiết lập thông báo từ xa trên daemon này. Hãy thử lại sau.",
   "daemon.push_in_progress": "Vẫn đang đẩy dự án này. Đợi quá trình hoàn tất.",
   "daemon.git_push_failed": "{git} không đẩy được nhánh này: {detail}",
   "daemon.no_upstream_to_pull": "Nhánh này không có upstream để kéo.",

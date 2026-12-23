@@ -85,7 +85,7 @@ test("--full lists every consumer's steps, light steps before heavy ones", () =>
   const full = checkSteps({ mode: "full" });
   assert.deepEqual(full.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "ui tests", "web build", "web tests", "docs build", "docs tests", "rust clippy",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "push lint", "push tests", "ui tests", "web build", "web tests", "docs build", "docs tests", "rust clippy",
     "rust tests",
   ]);
   const firstHeavy = full.findIndex((step) => step.heavy);

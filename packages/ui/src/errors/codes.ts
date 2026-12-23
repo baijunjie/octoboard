@@ -428,6 +428,8 @@ const CORE_CODES = {
   // A manual pull whose merge met conflicts; the daemon aborted it, so the sentence says nothing changed, and `detail`
   // lists the conflicted paths.
   pull_merge_conflict: { origin: "daemon", recovery: "mergeConflict", detailBlock: true },
+  // The phone app's request, which offers no more than to turn remote notifications on again.
+  push_binding_unavailable: { origin: "daemon", recovery: "none" },
   // A push refused because the project's previous one is still running, and says so.
   push_in_progress: { origin: "daemon", recovery: "none" },
   // Dropped as the session was archived; `detail` hands its content back.

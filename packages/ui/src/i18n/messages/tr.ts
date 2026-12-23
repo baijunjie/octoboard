@@ -802,6 +802,7 @@ export const tr: Translation<"one" | "other"> = {
   "daemon.no_commits_to_push": "Bu dalda henüz gönderilecek işleme yok.",
   "daemon.no_push_remote": "Bu dalın yukarı akışı yok ve gönderilebileceği tek bir uzak depo bulunmuyor.",
   "daemon.upstream_not_a_remote": "Bu dalın yukarı akışı, bu depoya ait bir uzak depo belirtmediğinden dal gönderilmedi.",
+  "daemon.push_binding_unavailable": "Bu arka plan hizmetinde uzaktan bildirimler ayarlanamadı. Daha sonra yeniden deneyin.",
   "daemon.push_in_progress": "Bu projenin gönderme işlemi hâlâ sürüyor. Tamamlanmasını bekleyin.",
   "daemon.git_push_failed": "{git} bu dalı gönderemedi: {detail}",
   "daemon.no_upstream_to_pull": "Bu dalın çekilecek bir yukarı akışı yok.",

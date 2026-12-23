@@ -59,6 +59,9 @@ quick-xml = "0.42"
 # Derives the file name Claude Code caches an account's model catalogue under; the version the
 # lockfile already resolves for other dependencies.
 sha2 = "0.10"
+# Signs the requests to the push service with Ed25519 (`coordinator::remote_push`); the version the
+# TLS stack already resolves.
+ring = "0.17"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive"] }

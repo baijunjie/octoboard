@@ -784,6 +784,7 @@ export const id: Translation<"other"> = {
   "daemon.no_commits_to_push": "Cabang ini belum memiliki commit untuk di-push.",
   "daemon.no_push_remote": "Cabang ini tidak memiliki upstream, dan tidak ada satu remote tunggal untuk tujuan push.",
   "daemon.upstream_not_a_remote": "Upstream cabang ini tidak merujuk remote repositori ini, sehingga cabang tidak di-push.",
+  "daemon.push_binding_unavailable": "Pemberitahuan jarak jauh tidak dapat disiapkan di daemon ini. Coba lagi nanti.",
   "daemon.push_in_progress": "Push proyek ini masih berjalan. Tunggu hingga selesai.",
   "daemon.git_push_failed": "{git} tidak dapat melakukan push cabang ini: {detail}",
   "daemon.no_upstream_to_pull": "Cabang ini tidak memiliki upstream untuk di-pull.",

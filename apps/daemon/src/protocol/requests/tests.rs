@@ -1326,6 +1326,42 @@ fn only_the_remote_access_requests_change_remote_access() {
     assert!(!changes(r#"{"type":"shutdown"}"#));
     // The connection details carry no secret, so a connection the owner key opened may ask for them.
     assert!(!changes(r#"{"type":"connection_details","host":"h"}"#));
+    // The phone app connects with the owner key.
+    assert!(!changes(
+        r#"{"type":"create_push_binding","installation":"k"}"#
+    ));
+    assert!(!changes(r#"{"type":"revoke_push_binding","binding":"b"}"#));
+}
+
+/// The push binding requests are read as the protocol words them; one without a field it needs, or
+/// with a generation that is none, is no request.
+#[test]
+fn the_push_binding_requests_read_what_they_name() {
+    let read = |json: &str| serde_json::from_str::<Request>(json);
+    assert!(matches!(
+        read(r#"{"type":"create_push_binding","id":"r","installation":"k"}"#).unwrap().body,
+        RequestBody::CreatePushBinding { installation } if installation == "k"
+    ));
+    assert!(matches!(
+        read(r#"{"type":"update_push_binding","binding":"b","generation":2,"expires_at":1800000000000}"#)
+            .unwrap()
+            .body,
+        RequestBody::UpdatePushBinding { binding, generation: 2, expires_at: 1_800_000_000_000 }
+            if binding == "b"
+    ));
+    assert!(matches!(
+        read(r#"{"type":"get_push_occurrence","binding":"b","occurrence":"o"}"#).unwrap().body,
+        RequestBody::GetPushOccurrence { binding, occurrence } if binding == "b" && occurrence == "o"
+    ));
+    for unreadable in [
+        r#"{"type":"create_push_binding"}"#,
+        r#"{"type":"update_push_binding","binding":"b","generation":-1,"expires_at":0}"#,
+        r#"{"type":"update_push_binding","binding":"b","generation":1}"#,
+        r#"{"type":"revoke_push_binding"}"#,
+        r#"{"type":"get_push_occurrence","binding":"b"}"#,
+    ] {
+        assert!(read(unreadable).is_err(), "{unreadable}");
+    }
 }
 
 /// `connection_details` reads its host, and an SSH port that may be left out; a missing

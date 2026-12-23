@@ -1,0 +1,117 @@
+{
+  "comment": "Throwaway keys from constant seeds, for tests only.",
+  "version": 1,
+  "origin": "https://push.example.test",
+  "keys": {
+    "daemon": {
+      "seed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+    },
+    "installation": {
+      "seed": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+      "public_key": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q"
+    }
+  },
+  "requests": [
+    {
+      "name": "pair",
+      "signed_by": "daemon",
+      "path": "/v1/pair",
+      "timestamp": 1800000000,
+      "nonce": "AQEBAQEBAQEBAQEBAQEBAQ",
+      "body": "{\"installation\":\"gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q\",\"topic\":\"dev.example.octoboard\",\"environment\":\"sandbox\"}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/pair\n1800000000\nAQEBAQEBAQEBAQEBAQEBAQ\n29Fp2_gy9_Pv-X4pZ1fjlsA8cMBvjw3Tk3K88hMkPrA",
+      "signature": "HIWHiiUQkNMhkQzAOPGIGhdN_TvNdlDJsb4kHYclvBJBuShKVoJkGQGzCXCJj6NIFFdkaTXkxjJAq5Qhq7wgAw"
+    },
+    {
+      "name": "enroll",
+      "signed_by": "installation",
+      "path": "/v1/enroll",
+      "timestamp": 1800000000,
+      "nonce": "AgICAgICAgICAgICAgICAg",
+      "body": "{\"binding\":\"test-binding-0001\",\"device_token\":\"0000000000000000000000000000000000000000000000000000000000000000\"}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/enroll\n1800000000\nAgICAgICAgICAgICAgICAg\n_vhb4hl57P2RLzV0eKwPmeiEGRuQH-vVsr9Mt3JTK2o",
+      "signature": "oFo-KoeeWS7oM3SxZrrvkAkIjCakSmlIg2hWiU4dLGB-pLPLgPb2nPJvhODQpbIEkiFLkZJfLNnbBulNmV8xAw"
+    },
+    {
+      "name": "refresh",
+      "signed_by": "installation",
+      "path": "/v1/refresh",
+      "timestamp": 1800000000,
+      "nonce": "AwMDAwMDAwMDAwMDAwMDAw",
+      "body": "{\"binding\":\"test-binding-0001\",\"generation\":1,\"device_token\":\"0000000000000000000000000000000000000000000000000000000000000000\"}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/refresh\n1800000000\nAwMDAwMDAwMDAwMDAwMDAw\nCj4AThrMXGZL8szdD_NR-lOI89vIwRQmZk7c7G2CZiA",
+      "signature": "xcyR8l0CP0bPtTk2ldOYwwBxVnVB2YPcpiqirTRaNZQl7zpcjLBRANDitnRYGCxm0uIH_6Cz1TP5bZxr6B0-Aw"
+    },
+    {
+      "name": "send_waiting",
+      "signed_by": "daemon",
+      "path": "/v1/send",
+      "timestamp": 1800000000,
+      "nonce": "BAQEBAQEBAQEBAQEBAQEBA",
+      "body": "{\"binding\":\"test-binding-0001\",\"occurrence\":\"33333333-3333-4333-8333-333333333333\",\"kind\":\"waiting\",\"expires_at\":1800003600}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/send\n1800000000\nBAQEBAQEBAQEBAQEBAQEBA\nkSezPaivrUs_cH1aVf0LWollEiHfFXh91D0MdR4XV3s",
+      "signature": "pJrWw00aNq49b-KRX0N26LPSdmDzoeqlWAdSj2FcrMS63p87FGPUPk2B31cGCoW4XGetcPIA9lmag3qb4eBFAQ"
+    },
+    {
+      "name": "send_run_failed",
+      "signed_by": "daemon",
+      "path": "/v1/send",
+      "timestamp": 1800000000,
+      "nonce": "BQUFBQUFBQUFBQUFBQUFBQ",
+      "body": "{\"binding\":\"test-binding-0001\",\"occurrence\":\"33333333-3333-4333-8333-333333333333\",\"kind\":\"run_failed\",\"expires_at\":1800003600}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/send\n1800000000\nBQUFBQUFBQUFBQUFBQUFBQ\npjtSHqHjX4jB57Qls2d4FD7hNFYU7mAutF46EDTeXw4",
+      "signature": "Ej8C9UXzprau7qnQJz_fu8H4COjpObuUHbUZKpNxhToPD1UZKaBh4ndO7c2raQvEbqBfG48ll5teqeGNuh1qDg"
+    },
+    {
+      "name": "send_run_condition_not_met",
+      "signed_by": "daemon",
+      "path": "/v1/send",
+      "timestamp": 1800000000,
+      "nonce": "BgYGBgYGBgYGBgYGBgYGBg",
+      "body": "{\"binding\":\"test-binding-0001\",\"occurrence\":\"33333333-3333-4333-8333-333333333333\",\"kind\":\"run_condition_not_met\",\"expires_at\":1800003600}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/send\n1800000000\nBgYGBgYGBgYGBgYGBgYGBg\noCVZrfO6jk6eNJpSJ6ysVhOLe_7ohrHPEml6vWvOWTw",
+      "signature": "I_IkogjjL7bAwViMANwd4g7ZX9aLQrKr63Wk1Q2PqgbHCd4teMtaxsM82wTXBDs4FbkV15BVORderCHDMmwaDg"
+    },
+    {
+      "name": "send_run_started",
+      "signed_by": "daemon",
+      "path": "/v1/send",
+      "timestamp": 1800000000,
+      "nonce": "BwcHBwcHBwcHBwcHBwcHBw",
+      "body": "{\"binding\":\"test-binding-0001\",\"occurrence\":\"33333333-3333-4333-8333-333333333333\",\"kind\":\"run_started\",\"expires_at\":1800003600}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/send\n1800000000\nBwcHBwcHBwcHBwcHBwcHBw\nYyw0-wfGmSUluz2vHMyNCRHjxz3n37gP9MSRiGqap5s",
+      "signature": "A3ch4yIXNkypJ3SfCmAAr3fzjfO1z-hCf8cs-3FYpjlPGQ6bgwaVlcHo2Ots2zqjEI37_lcoF8gV1nCo5q17Ag"
+    },
+    {
+      "name": "revoke_by_daemon",
+      "signed_by": "daemon",
+      "path": "/v1/revoke",
+      "timestamp": 1800000000,
+      "nonce": "CAgICAgICAgICAgICAgICA",
+      "body": "{\"binding\":\"test-binding-0001\"}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/revoke\n1800000000\nCAgICAgICAgICAgICAgICA\nsRfoIsxxufDLXGM5Dy0Os7DwB6cnTTxTPZFc53df9ns",
+      "signature": "f9ysrEfWJKJlJ7fsBZH1ruk_QYv-_nWgzSqYtz-NsvT6qLhOltdaqADHlhWqklPMM9hqKZOtnTQ0nZUY7xtiCQ"
+    },
+    {
+      "name": "revoke_by_installation",
+      "signed_by": "installation",
+      "path": "/v1/revoke",
+      "timestamp": 1800000000,
+      "nonce": "CQkJCQkJCQkJCQkJCQkJCQ",
+      "body": "{\"binding\":\"test-binding-0001\"}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/revoke\n1800000000\nCQkJCQkJCQkJCQkJCQkJCQ\nsRfoIsxxufDLXGM5Dy0Os7DwB6cnTTxTPZFc53df9ns",
+      "signature": "7d4Kyoy3LLNSm0sTjse3L5itWgS1kAEfQrFR_E2hu-IEYNK6w9mgojr-TMgJFvkS1Djv4e-gdq2crP9dAa4NDg"
+    },
+    {
+      "name": "status_by_daemon",
+      "signed_by": "daemon",
+      "path": "/v1/status",
+      "timestamp": 1800000000,
+      "nonce": "CgoKCgoKCgoKCgoKCgoKCg",
+      "body": "{\"binding\":\"test-binding-0001\"}",
+      "signed": "octoboard-push-v1\nhttps://push.example.test\n/v1/status\n1800000000\nCgoKCgoKCgoKCgoKCgoKCg\nsRfoIsxxufDLXGM5Dy0Os7DwB6cnTTxTPZFc53df9ns",
+      "signature": "Vb4L93CdZhSc7qgWReHpNm1PkUD-Z8eeYSo8i9rnpcv2indYvuiqv1W-eG8uUa8GUtUf3fXH8uwCQaSNQkaFDA"
+    }
+  ]
+}

@@ -3823,6 +3823,7 @@ dependencies = [
  "quick-xml 0.42.0",
  "regex-syntax",
  "regress",
+ "ring",
  "rmcp",
  "rusqlite",
  "schemars 1.2.2",

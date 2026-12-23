@@ -16,6 +16,7 @@ Everything revolves around one daemon; every client reaches it only through the 
 | Desktop shell | Tauri 2 (Rust crate plus npm scripts), macOS and Windows |
 | Website | Nuxt 4 (Vue 3, Nuxt i18n, sitemap), generated as static files for GitHub Pages; serves a POSIX `install.sh` |
 | Documentation site | Astro 7 with Starlight, generated as static files and deployed under `/docs/` of the website's GitHub Pages site |
+| Push service (switched off) | Plain JavaScript modules for Cloudflare Workers, a SQLite-backed Durable Object, Web Crypto; no dependencies |
 | Tooling | Node scripts (`.mjs`), pnpm 10, ESLint (also formats), rustfmt, GitHub Actions |
 
 ## Workspaces
@@ -54,6 +55,8 @@ applies.
 - [Documentation site](structure/docs.md) — `apps/docs/` ([README](../apps/docs/README.md)): the Starlight how-to
   guides to installation, a first cross-project task, individual features and remote connections in the application's
   17 languages, served under `/docs/` and deployed with the website.
+- Push service — `apps/push-worker/` ([README](../apps/push-worker/README.md)): the Cloudflare Worker that would submit
+  alerts for suspended phones to Apple. It is switched off in code, and outside both workspaces.
 - [Tooling](structure/tooling.md) — `scripts/`, `.githooks/`, `.github/`, `config/`, `patches/`, `eslint.config.mjs`,
   `rustfmt.toml` and the other repository configuration: verification, hooks, CI, release (macOS, Windows and Linux).
 

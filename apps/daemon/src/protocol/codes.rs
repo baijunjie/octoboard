@@ -165,6 +165,10 @@ pub mod error_code {
     /// by the application's own window or, for browser access, by `octoboardd browser`; the server
     /// form has no window, so there `octoboardd browser` alone changes browser access.
     pub const REMOTE_ACCESS_REFUSED_TO_BROWSER: Code = Code("remote_access_refused_to_browser");
+    /// `create_push_binding` came to a daemon with no push service configured, or the service did
+    /// not give it a binding: it could not be reached, refuses this daemon, or the daemon holds as
+    /// many bindings as it keeps.
+    pub const PUSH_BINDING_UNAVAILABLE: Code = Code("push_binding_unavailable");
     /// Anything that is not meant for the user to read in detail: an unexpected failure with no
     /// meaning of its own. The text is carried as the `detail` param.
     pub const INTERNAL_ERROR: Code = Code("internal_error");

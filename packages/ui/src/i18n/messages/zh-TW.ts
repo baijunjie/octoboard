@@ -798,6 +798,7 @@ export const zhTW: Translation<"other"> = {
   "daemon.no_commits_to_push": "此分支還沒有可推送的提交。",
   "daemon.no_push_remote": "此分支沒有上游，也沒有可以推送到的唯一遠端。",
   "daemon.upstream_not_a_remote": "此分支的上游沒有指向此儲存庫的遠端，因此沒有推送。",
+  "daemon.push_binding_unavailable": "無法在此背景服務上設定遠端通知。請稍後再試。",
   "daemon.push_in_progress": "此專案的推送仍在進行，請等它完成。",
   "daemon.git_push_failed": "{git} 無法推送此分支：{detail}",
   "daemon.no_upstream_to_pull": "此分支沒有可提取的上游。",

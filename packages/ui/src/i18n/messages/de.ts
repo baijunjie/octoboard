@@ -802,6 +802,7 @@ export const de: Translation<"one" | "other"> = {
   "daemon.no_commits_to_push": "Dieser Branch hat noch keine Commits zum Pushen.",
   "daemon.no_push_remote": "Dieser Branch hat keinen Upstream, und es gibt kein eindeutiges Remote-Ziel für den Push.",
   "daemon.upstream_not_a_remote": "Der Upstream dieses Branches bezeichnet kein Remote dieses Repositorys. Es wurde daher nichts gepusht.",
+  "daemon.push_binding_unavailable": "Die Remote-Mitteilungen konnten auf diesem Hintergrunddienst nicht eingerichtet werden. Versuche es später erneut.",
   "daemon.push_in_progress": "Für dieses Projekt läuft noch ein Push. Warte, bis er abgeschlossen ist.",
   "daemon.git_push_failed": "{git} konnte diesen Branch nicht pushen: {detail}",
   "daemon.no_upstream_to_pull": "Dieser Branch hat keinen Upstream, von dem gepullt werden kann.",

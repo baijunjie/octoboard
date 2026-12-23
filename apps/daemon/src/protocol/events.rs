@@ -44,6 +44,7 @@ use super::page_content::SubmittedValue;
 use super::path_links::PathLink;
 use super::processes::{ProcessCount, ProcessTree, UnstoppedProcess};
 use super::providers::ProviderInfo;
+use super::push::{PushBindingState, PushOccurrenceState, PushSending, PushService};
 use super::questions::QuestionSet;
 use super::quotas::{AccountQuota, ResetCreditOutcome};
 use super::records::StandingNotice;
@@ -264,6 +265,12 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         message_queues: Option<Vec<super::SessionMessageQueue>>,
+        /// The push service the daemon sends alerts to phones through; absent from a daemon that
+        /// has none configured or predates them, and a client then offers no remote notifications
+        /// and sends none of their requests.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        push_service: Option<PushService>,
     },
     /// Availability or a default account's resolved directory changed for one or more agents —
     /// the whole three-entry list, like every other upsert. Broadcast when the daemon's one-time
@@ -1262,6 +1269,32 @@ pub enum Event {
     ConnectionDetails {
         id: Option<String>,
         connection: ConnectionDetails,
+    },
+    /// The reply to `create_push_binding`: the binding the push service made, which the app enrolls
+    /// with it before `grant_expires_at`.
+    PushBindingCreated {
+        id: Option<String>,
+        binding: String,
+        grant_expires_at: i64,
+    },
+    /// The reply to `update_push_binding` and `revoke_push_binding`: where the binding stands with
+    /// the daemon, and whether the daemon can send at the moment.
+    PushBinding {
+        id: Option<String>,
+        binding: String,
+        state: PushBindingState,
+        sending: PushSending,
+    },
+    /// The reply to `get_push_occurrence`: what the alert is about now. While `state` is `current`
+    /// or `over`, one of `session` and `task` names it and the other is null; both are null
+    /// otherwise.
+    PushOccurrence {
+        id: Option<String>,
+        binding: String,
+        occurrence: String,
+        state: PushOccurrenceState,
+        session: Option<String>,
+        task: Option<String>,
     },
     /// A failure, with a stable `code` and the `params` that fill it. A client words the failure from
     /// them in its own language and branches on the code where it has to act rather than just show;

@@ -158,8 +158,11 @@ export const VERIFY_READS_UI = ["packages/ui/src/test/failedFilesReporter.ts"];
 // check fails on a document an exception names that is not listed here.
 export const VERIFY_READS_DOCS = ["docs/product/launching-agents.md"];
 
-export const ALL_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "daemon", "native"];
-const JS_PACKAGES = ["verify", "ui", "web", "docs", "desktop"];
+// The signing vectors of the push contract, which a test of the push service holds its own signatures to.
+export const PUSH_READS_CONTRACT = ["contracts/push/v1-vectors.json"];
+
+export const ALL_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "daemon", "native", "push"];
+const JS_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "push"];
 const RUST_PACKAGES = ["daemon", "native"];
 
 // `match` entries are a prefix (ending in "/"), an exact path or a RegExp. A source rule names its own
@@ -175,6 +178,8 @@ export const RULES = [
   { match: [notMarkdown("apps/web/")], consumers: ["web"], why: "the website" },
   // The docs' pages are Markdown the docs build reads, so its content directory is matched whole.
   { match: [notMarkdown("apps/docs/"), "apps/docs/src/content/"], consumers: ["docs"], why: "the documentation site, its Markdown pages included" },
+  { match: [notMarkdown("apps/push-worker/")], consumers: ["push"], why: "the push service" },
+  { match: PUSH_READS_CONTRACT, consumers: ["verify", "push"], why: "a test of the push service checks the shared signing vectors" },
   { match: [notMarkdown("apps/daemon/")], consumers: ["daemon"], why: "the daemon crate" },
   { match: [notMarkdown("apps/desktop/src-tauri/")], consumers: ["native"], why: "the desktop shell crate" },
   { match: ["apps/desktop/scripts/"], consumers: ["desktop"], why: "the desktop build and release scripts and their tests" },

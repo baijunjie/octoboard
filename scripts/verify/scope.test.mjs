@@ -5,14 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import {
-  ALL_PACKAGES, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, MENU_KEYS_FILE, matchingRules, planScope, PROTOCOL_SCHEMA, RULES, SWEEP_SHARED, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, DESKTOP_READS_UI, UI_READS_DAEMON, UI_READS_ELSEWHERE,
+  ALL_PACKAGES, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, MENU_KEYS_FILE, matchingRules, planScope, PROTOCOL_SCHEMA, PUSH_READS_CONTRACT, RULES, SWEEP_SHARED, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, DESKTOP_READS_UI, UI_READS_DAEMON, UI_READS_ELSEWHERE,
   UI_IMPORTS_NATIVE, UI_READS_NATIVE, VERIFY_READS_DOCS, VERIFY_READS_UI, WEB_IMPORTS_FROM_UI, WEB_READS_DOCS, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, WIRE_PROTOCOL,
 } from "./scope.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const mode = (files, options) => planScope(files, options).mode;
-const JS = ["verify", "ui", "web", "docs", "desktop"];
+const JS = ["verify", "ui", "web", "docs", "desktop", "push"];
 const RUST = ["daemon", "native"];
 
 // One case per rule (a rule with several matchers has one per matcher worth distinguishing): the file
@@ -28,6 +28,8 @@ const CASES = [
   ["apps/web/nuxt.config.ts", ["web"]],
   ["apps/docs/astro.config.ts", ["docs"]],
   ["apps/docs/src/content/docs/index.md", ["verify", "web", "docs"]],
+  ["apps/push-worker/src/index.mjs", ["push"]],
+  ["contracts/push/v1-vectors.json", ["verify", "daemon", "push"]],
   ["apps/daemon/src/main.rs", ["daemon"]],
   // The scripts the daemon compiles in and the node tests beside them: the daemon's steps run those tests.
   ["apps/daemon/src/adapter/pi/extension.js", ["daemon"]],
@@ -169,7 +171,7 @@ test("the menu keys select the shell only when the caller reports a change to th
 });
 
 // Every relation list, so a new one is added in one place.
-const RELATION_LISTS = [WEB_IMPORTS_FROM_UI, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, DESKTOP_READS_UI, SWEEP_SHARED, WIRE_PROTOCOL, PROTOCOL_SCHEMA, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, UI_READS_DAEMON, UI_READS_NATIVE, UI_READS_ELSEWHERE, VERIFY_READS_UI, VERIFY_READS_DOCS, UI_IMPORTS_NATIVE, WEB_READS_DOCS];
+const RELATION_LISTS = [WEB_IMPORTS_FROM_UI, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, DESKTOP_READS_UI, SWEEP_SHARED, WIRE_PROTOCOL, PROTOCOL_SCHEMA, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, UI_READS_DAEMON, UI_READS_NATIVE, UI_READS_ELSEWHERE, VERIFY_READS_UI, VERIFY_READS_DOCS, UI_IMPORTS_NATIVE, WEB_READS_DOCS, PUSH_READS_CONTRACT];
 
 test("every file named in a relation list selects verify, so these tests run when it changes", () => {
   for (const file of RELATION_LISTS.flat()) assert.ok(planScope([file]).packages.includes("verify"), file);

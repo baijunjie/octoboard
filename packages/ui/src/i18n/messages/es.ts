@@ -784,6 +784,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "daemon.no_commits_to_push": "Esta rama aún no tiene commits que enviar.",
   "daemon.no_push_remote": "Esta rama no tiene una rama de seguimiento y no hay un único remoto al que enviarla.",
   "daemon.upstream_not_a_remote": "La rama de seguimiento no corresponde a un remoto de este repositorio, por lo que no se envió.",
+  "daemon.push_binding_unavailable": "No se pudieron configurar las notificaciones remotas en este servicio en segundo plano. Inténtalo de nuevo más tarde.",
   "daemon.push_in_progress": "Hay un envío de este proyecto en curso. Espera a que termine.",
   "daemon.git_push_failed": "{git} no pudo enviar esta rama: {detail}",
   "daemon.no_upstream_to_pull": "Esta rama no tiene una rama de seguimiento de la que traer cambios.",

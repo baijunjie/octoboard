@@ -295,6 +295,7 @@ mod tests {
             remote_access: None,
             attachments: None,
             message_queues: None,
+            push_service: None,
         })
         .unwrap();
         assert_eq!(snapshot["trusted_directories"][0], "/work");

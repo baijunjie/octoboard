@@ -784,6 +784,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "daemon.no_commits_to_push": "ليس لهذا الفرع إيداعات لدفعها بعد.",
   "daemon.no_push_remote": "ليس لهذا الفرع فرع تتبع، ولا يوجد مستودع بعيد وحيد لدفعه إليه.",
   "daemon.upstream_not_a_remote": "لا يشير فرع تتبع هذا الفرع إلى مستودع بعيد تابع لهذا المستودع، لذا لم يُدفع.",
+  "daemon.push_binding_unavailable": "تعذّر إعداد الإشعارات عن بُعد على هذه الخدمة الخلفية. حاول مرة أخرى لاحقًا.",
   "daemon.push_in_progress": "ما زالت عملية دفع لهذا المشروع تعمل. انتظر اكتمالها.",
   "daemon.git_push_failed": "تعذر على {git} دفع هذا الفرع: {detail}",
   "daemon.no_upstream_to_pull": "ليس لهذا الفرع فرع تتبع لسحب التغييرات منه.",

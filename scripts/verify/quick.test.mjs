@@ -149,7 +149,7 @@ test("without known changed files both suites stay in full, minus the builds", (
   const { steps, notes } = quickSteps({ mode: "full", packages: [] }, null);
   assert.deepEqual(steps.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "rust clippy", "ui tests", "rust tests",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "push lint", "push tests", "rust clippy", "ui tests", "rust tests",
   ]);
   assert.equal(notes.length, 2);
   assert.match(quickSteps({ mode: "full", reason: "base origin/x is not readable", packages: [] }, null).notes[0], /: base origin\/x is not readable$/);

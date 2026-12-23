@@ -4980,6 +4980,10 @@
               },
               "description": "The composer queue of every session that has queued messages, sent by every daemon\nthat keeps one; absent from one that predates it, and a client then offers no queue."
             },
+            "push_service": {
+              "description": "The push service the daemon sends alerts to phones through; absent from a daemon that\nhas none configured or predates them, and a client then offers no remote notifications\nand sends none of their requests.",
+              "$ref": "#/$defs/PushService"
+            },
             "type": {
               "type": "string",
               "const": "snapshot"
@@ -8373,6 +8377,113 @@
             "connection"
           ],
           "description": "The reply to `connection_details`: the connection details of this daemon at the host and\nport the request named, with no secret in them."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "binding": {
+              "type": "string"
+            },
+            "grant_expires_at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "type": {
+              "type": "string",
+              "const": "push_binding_created"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "binding",
+            "grant_expires_at"
+          ],
+          "description": "The reply to `create_push_binding`: the binding the push service made, which the app enrolls\nwith it before `grant_expires_at`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "binding": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/PushBindingState"
+            },
+            "sending": {
+              "$ref": "#/$defs/PushSending"
+            },
+            "type": {
+              "type": "string",
+              "const": "push_binding"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "binding",
+            "state",
+            "sending"
+          ],
+          "description": "The reply to `update_push_binding` and `revoke_push_binding`: where the binding stands with\nthe daemon, and whether the daemon can send at the moment."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "binding": {
+              "type": "string"
+            },
+            "occurrence": {
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/PushOccurrenceState"
+            },
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "task": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "push_occurrence"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "binding",
+            "occurrence",
+            "state",
+            "session",
+            "task"
+          ],
+          "description": "The reply to `get_push_occurrence`: what the alert is about now. While `state` is `current`\nor `over`, one of `session` and `task` names it and the other is null; both are null\notherwise."
         },
         {
           "type": "object",
@@ -12558,6 +12669,123 @@
         }
       ],
       "description": "What a `pull_project_branch` did to the project's current branch (`Event::ProjectBranchPulled`)."
+    },
+    "PushBindingState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "pending",
+          "description": "Created, and not reported as enrolled yet (`update_push_binding`): nothing is sent to it."
+        },
+        {
+          "type": "string",
+          "const": "active",
+          "description": "Alerts are sent to it."
+        },
+        {
+          "type": "string",
+          "const": "needs_token",
+          "description": "The service refused the phone's token: nothing is sent until a higher generation is\nreported."
+        },
+        {
+          "type": "string",
+          "const": "revoking",
+          "description": "Its revocation was asked for and the service has not confirmed it. Nothing is sent to it."
+        },
+        {
+          "type": "string",
+          "const": "revoked",
+          "description": "The service confirmed its revocation, which is final."
+        },
+        {
+          "type": "string",
+          "const": "expired",
+          "description": "The end the daemon was last told of has passed. A report of a later refresh makes it active\nagain."
+        },
+        {
+          "type": "string",
+          "const": "unknown",
+          "description": "The daemon holds no such binding: never created here, or forgotten since."
+        }
+      ],
+      "description": "Where a binding stands with the daemon. A client takes a state it does not know as a binding\nthat may not deliver, and revokes nothing because of it."
+    },
+    "PushEnvironment": {
+      "type": "string",
+      "enum": [
+        "sandbox",
+        "production"
+      ],
+      "description": "The APNs environment a push service sends to."
+    },
+    "PushOccurrenceState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "current",
+          "description": "Its session or task exists, and a wait is still the same wait."
+        },
+        {
+          "type": "string",
+          "const": "over",
+          "description": "Its session exists, and the wait it announced has ended."
+        },
+        {
+          "type": "string",
+          "const": "gone",
+          "description": "Its session was archived or deleted, or its task deleted."
+        },
+        {
+          "type": "string",
+          "const": "unknown",
+          "description": "The daemon sent no such occurrence to that binding, or no longer keeps it."
+        }
+      ],
+      "description": "What an alert's occurrence is about now."
+    },
+    "PushSending": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ready"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "degraded",
+          "description": "The service has failed repeatedly, so alerts may be late or missing for now."
+        },
+        {
+          "type": "string",
+          "const": "halted",
+          "description": "Nothing is sent until the daemon is configured again: none is configured, or the service\nrefuses this daemon."
+        }
+      ],
+      "description": "Whether the daemon can send alerts at the moment, whichever the binding."
+    },
+    "PushService": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "description": "The service's `https` origin: scheme, host and any port that is not the default, in\nlowercase with no trailing slash."
+        },
+        "topic": {
+          "type": "string",
+          "description": "The bundle ID of the app the service sends to. An app with another one cannot be enrolled."
+        },
+        "environment": {
+          "$ref": "#/$defs/PushEnvironment",
+          "description": "The APNs environment the service sends to, which has to be the app's own."
+        }
+      },
+      "required": [
+        "origin",
+        "topic",
+        "environment"
+      ],
+      "description": "The push service this daemon sends alerts through, as its own configuration names it\n(`snapshot.push_service`). A daemon with none, an older one included, sends no `push_service`,\nand a client then offers no remote notifications and sends none of their requests."
     },
     "Question": {
       "type": "object",

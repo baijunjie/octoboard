@@ -220,6 +220,7 @@ mod tests {
             remote_access: None,
             attachments: None,
             message_queues: None,
+            push_service: None,
         })
         .unwrap();
         assert_eq!(snapshot["account_quotas"][0]["plan"], "max");

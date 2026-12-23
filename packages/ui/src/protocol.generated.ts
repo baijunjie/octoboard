@@ -2588,6 +2588,12 @@ export type Event = {
    * that keeps one; absent from one that predates it, and a client then offers no queue.
    */
   message_queues?: Array<SessionMessageQueue>,
+  /**
+   * The push service the daemon sends alerts to phones through; absent from a daemon that
+   * has none configured or predates them, and a client then offers no remote notifications
+   * and sends none of their requests.
+   */
+  push_service?: PushService,
 }
 | {
   "type": "agent_availability_updated",
@@ -3445,6 +3451,28 @@ export type Event = {
   "type": "connection_details",
   id: string | null,
   connection: ConnectionDetails,
+}
+| {
+  "type": "push_binding_created",
+  id: string | null,
+  binding: string,
+  grant_expires_at: number,
+}
+| {
+  "type": "push_binding",
+  id: string | null,
+  binding: string,
+  state: Received<PushBindingState>,
+  sending: Received<PushSending>,
+}
+| {
+  "type": "push_occurrence",
+  id: string | null,
+  binding: string,
+  occurrence: string,
+  state: Received<PushOccurrenceState>,
+  session: string | null,
+  task: string | null,
 }
 | {
   "type": "error",
@@ -5750,6 +5778,48 @@ export type PullOutcome = {
 };
 
 /**
+ * Where a binding stands with the daemon. A client takes a state it does not know as a binding
+ * that may not deliver, and revokes nothing because of it.
+ */
+export type PushBindingState = "pending" | "active" | "needs_token" | "revoking" | "revoked" | "expired" | "unknown";
+
+/**
+ * The APNs environment a push service sends to.
+ */
+export type PushEnvironment = "sandbox" | "production";
+
+/**
+ * What an alert's occurrence is about now.
+ */
+export type PushOccurrenceState = "current" | "over" | "gone" | "unknown";
+
+/**
+ * Whether the daemon can send alerts at the moment, whichever the binding.
+ */
+export type PushSending = "ready" | "degraded" | "halted";
+
+/**
+ * The push service this daemon sends alerts through, as its own configuration names it
+ * (`snapshot.push_service`). A daemon with none, an older one included, sends no `push_service`,
+ * and a client then offers no remote notifications and sends none of their requests.
+ */
+export type PushService = {
+  /**
+   * The service's `https` origin: scheme, host and any port that is not the default, in
+   * lowercase with no trailing slash.
+   */
+  origin: string,
+  /**
+   * The bundle ID of the app the service sends to. An app with another one cannot be enrolled.
+   */
+  topic: string,
+  /**
+   * The APNs environment the service sends to, which has to be the app's own.
+   */
+  environment: Received<PushEnvironment>,
+};
+
+/**
  * One question.
  */
 export type Question = {
@@ -7470,6 +7540,35 @@ export type Request = {
   ssh_port?: number,
 }
   | {
+  "type": "create_push_binding",
+  /**
+   * The installation's Ed25519 public key, 32 bytes as base64url without padding: the
+   * binding can be enrolled with that key alone.
+   */
+  installation: string,
+}
+  | {
+  "type": "update_push_binding",
+  binding: string,
+  /**
+   * The generation the service gave: how often the phone's token has changed.
+   */
+  generation: number,
+  /**
+   * When the binding ends unless it is refreshed.
+   */
+  expires_at: number,
+}
+  | {
+  "type": "revoke_push_binding",
+  binding: string,
+}
+  | {
+  "type": "get_push_occurrence",
+  binding: string,
+  occurrence: string,
+}
+  | {
   "type": "refresh_git_status",
   console: string,
 }
@@ -8968,6 +9067,35 @@ export type RequestBody = {
   "type": "connection_details",
   host: string,
   ssh_port?: number,
+}
+| {
+  "type": "create_push_binding",
+  /**
+   * The installation's Ed25519 public key, 32 bytes as base64url without padding: the
+   * binding can be enrolled with that key alone.
+   */
+  installation: string,
+}
+| {
+  "type": "update_push_binding",
+  binding: string,
+  /**
+   * The generation the service gave: how often the phone's token has changed.
+   */
+  generation: number,
+  /**
+   * When the binding ends unless it is refreshed.
+   */
+  expires_at: number,
+}
+| {
+  "type": "revoke_push_binding",
+  binding: string,
+}
+| {
+  "type": "get_push_occurrence",
+  binding: string,
+  occurrence: string,
 }
 | {
   "type": "refresh_git_status",

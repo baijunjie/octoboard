@@ -388,6 +388,10 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   carry over, judged by `holder::compat::Range`; and `restart_impact`, the same read as a window asks the user about it,
   for `POST /restart-check`; each `ImpactSession` carries the session's agent and its account as a client names it,
   `ImpactSession::of`, which `testdata/session_account_cases.json` holds to the UI's `sessionAccount`),
+  `remote_push/` (alerts for phones with no client connected, which nothing starts yet: `mod.rs` follows the events
+  clients are sent and hands out the attempts, `ledger.rs` holds the bindings, waits, occurrences and queue as plain
+  bookkeeping given the time, `service.rs` signs the requests and reads the answers behind an injected `Transport`, and
+  `file.rs` keeps the ledger in a file of its own while there is a binding),
   `archive_cleanup.rs` (a daemon task) and `resume_on_start.rs` (a
   daemon task: at start, resumes the interrupted sessions when the `resume_sessions_on_start` setting is on, through the
   same path as resuming an interrupted session; the store lists them, `Store::list_interrupted_sessions`, and the
@@ -433,7 +437,9 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   daemon that follows the application, and, as browser access and its port alone, in the server form's daemon
   (`begin_server`: its socket and owner key are its own, so applying the setting opens or closes the port and leaves them); applying them opens or closes each way in apart, remote access's owner socket (macOS, Linux) or owner pipe (Windows) and browser access's browser port, each a `Way` whose connections are told when it closes (`browser::WayClosed`), holds the owner key while either is open (the server form's, whose owner socket serves a remote window, sends its connection details and server addresses while it holds it) and refuses it, closing what it admitted, once neither is, writes the owner
   record's `owner-key` and `browser-port=` tokens again and broadcasts `remote_access_updated`, all under one `changing`
-  lock that a rotation of the owner key, `rotate_key`, takes too; `connection_for` answers the `connection_details` request, the connection details at a host the client chose, over any connection since they hold no secret; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share).
+  lock that a rotation of the owner key, `rotate_key`, takes too; `connection_for` answers the `connection_details` request, the connection details at a host the client chose, over any connection since they hold no secret; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share); `push.rs` the
+  push service the snapshot names and the requests on push bindings, handed to the `AppState::remote_push` that
+  `remote_push/` starts, and answered as by a daemon with no push service while that is empty, which it always is yet.
 - `src/session_request/` — a session asking the user to approve something (`request_session`, `request_resume_session`,
   account switch, handoff, a change to a scheduled task, a change to the extension library, a claim on branches no session is responsible for): `mod.rs` the wait, `registry.rs` the requests the daemon
   holds, `request.rs` what a request is, `change.rs` the account switch and handoff variant, which also holds the

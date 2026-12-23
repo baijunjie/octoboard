@@ -154,6 +154,9 @@ pub struct AppState {
     /// Remote access to a daemon that follows the application (Allow remote access): the owner
     /// socket it opens while the setting is on. Offers nothing in any other daemon.
     pub remote_access: crate::coordinator::remote_access::RemoteAccess,
+    /// The alerts for phones with no client connected, once they were started; empty where no push
+    /// service is configured, which is every daemon so far.
+    pub remote_push: std::sync::OnceLock<Arc<crate::coordinator::remote_push::RemotePush>>,
     pub self_exe: String,
     /// The installation's entry point (`crate::cli::launch_path`), which the session git hook
     /// dispatchers start: unlike `self_exe` or the copy of the build a holder runs from, an update
@@ -525,6 +528,7 @@ impl AppState {
             key,
             owner_key: Arc::default(),
             remote_access: Default::default(),
+            remote_push: Default::default(),
             self_exe,
             install_exe,
             live: RwLock::new(LiveSessions::default()),

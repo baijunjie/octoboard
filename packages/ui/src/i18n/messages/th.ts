@@ -796,6 +796,7 @@ export const th: Translation<"other"> = {
   "daemon.no_commits_to_push": "แบรนช์นี้ยังไม่มีคอมมิตที่จะพุช",
   "daemon.no_push_remote": "แบรนช์นี้ไม่มีอัปสตรีม และไม่มีรีโมตเดียวที่ระบุได้ว่าจะพุชไปที่ใด",
   "daemon.upstream_not_a_remote": "อัปสตรีมของแบรนช์นี้ไม่ได้ชี้ไปยังรีโมตของที่เก็บนี้ จึงไม่ได้พุช",
+  "daemon.push_binding_unavailable": "ตั้งค่าการแจ้งเตือนระยะไกลบนดีมอนนี้ไม่ได้ ลองอีกครั้งในภายหลัง",
   "daemon.push_in_progress": "โปรเจ็กต์นี้ยังพุชอยู่ รอให้เสร็จก่อน",
   "daemon.git_push_failed": "{git} พุชแบรนช์นี้ไม่ได้: {detail}",
   "daemon.no_upstream_to_pull": "แบรนช์นี้ไม่มีอัปสตรีมให้พูล",

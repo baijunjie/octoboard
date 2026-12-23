@@ -86,6 +86,7 @@
     { "path": "coordinator/console_workdir.rs", "kind": "own", "writes": "A console's instruction file and the links to it, in the console's working directory." },
     { "path": "coordinator/unlinked.rs", "kind": "own", "writes": "Removes the scratch directory of a session whose process is gone." },
     { "path": "coordinator/remote_access/ways.rs", "kind": "own", "writes": "Removes `browser.sock` in `~/.octoboard`." },
+    { "path": "coordinator/remote_push/file.rs", "kind": "own", "writes": "The push ledger (phone bindings, waits and unconfirmed revocations), a private file of the daemon's own at the path its setup names, which nothing in production sets up yet; removed once empty." },
     { "path": "cli/background.rs", "kind": "own", "writes": "`~/.octoboard`, before the daemon is started in it." },
     { "path": "cli/update/mod.rs", "kind": "own", "writes": "`~/.octoboard` and `update.lock` in it." },
     { "path": "self_update/install.rs", "kind": "own", "writes": "`updates/`, `update-installed.json`, `daemon.version` and `update.lock` in `~/.octoboard`." },

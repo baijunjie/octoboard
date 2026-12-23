@@ -798,6 +798,7 @@ export const ko: Translation<"other"> = {
   "daemon.no_commits_to_push": "이 브랜치에는 아직 푸시할 커밋이 없습니다.",
   "daemon.no_push_remote": "이 브랜치에 업스트림이 없으며 푸시할 원격도 하나로 정해지지 않습니다.",
   "daemon.upstream_not_a_remote": "이 브랜치의 업스트림이 이 저장소의 원격을 가리키지 않아 푸시하지 않았습니다.",
+  "daemon.push_binding_unavailable": "이 데몬에서 원격 알림을 설정하지 못했습니다. 나중에 다시 시도해 주세요.",
   "daemon.push_in_progress": "이 프로젝트의 푸시가 아직 진행 중입니다. 완료될 때까지 기다려 주세요.",
   "daemon.git_push_failed": "{git}에서 이 브랜치를 푸시하지 못했습니다: {detail}",
   "daemon.no_upstream_to_pull": "이 브랜치에는 풀할 업스트림이 없습니다.",
