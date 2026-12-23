@@ -6,6 +6,7 @@ import { TooltipContext, TooltipTriggerStateContext, useSlottedContext } from "r
 
 import { type DataAttributes, definedProps } from "./props";
 import type { OverlayPlacement } from "./Popover";
+import { useTooltipFit } from "./tooltipFit";
 
 /** HeroUI's tooltip around its trigger and its `TooltipContent`, the parts `Tooltip` is assembled from. The trigger is a
  * single control (a `HeroUI` button, a `MenuTrigger`), which takes the tooltip's trigger behaviour from context with no
@@ -72,7 +73,9 @@ function PhrasingTrigger(props: React.ComponentProps<"span">): React.ReactElemen
  * app makes inert itself. The overlay covers the trigger without the pointer leaving it, so a pointer at rest sends no
  * `pointerleave`, and the tooltip would stay drawn over the overlay, naming a control that can no longer be reached,
  * until the pointer next moves. A combo box's open list hides the page with `aria-hidden` instead, which leaves it
- * usable, so it does not close the tooltip. */
+ * usable, so it does not close the tooltip.
+ *
+ * A tooltip whose text does not fit the height beside its trigger widens until it does (`useTooltipFit`). */
 export function TooltipContent({ placement, offset, anchor, className, children, ...data }: DataAttributes & {
   placement?: OverlayPlacement;
   offset?: number;
@@ -82,8 +85,10 @@ export function TooltipContent({ placement, offset, anchor, className, children,
 }): React.ReactElement {
   const trigger = useSlottedContext(TooltipContext);
   useCloseWhenInert(anchor ?? trigger?.triggerRef);
+  const fit = useTooltipFit();
   return (
     <HeroTooltip.Content
+      ref={fit}
       {...data}
       {...definedProps({
         placement: placement as React.ComponentProps<typeof HeroTooltip.Content>["placement"],

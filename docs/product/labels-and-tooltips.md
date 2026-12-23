@@ -53,6 +53,9 @@ keeps its own width, padding and text sizes, being a panel):
 - Text too long for the tooltip's width **wraps at word boundaries**. A single run with no boundary in it — a path, a
   long branch name — is broken within rather than widening the tooltip. A script written without spaces wraps between
   its characters, which is its word boundary.
+- **All of a tooltip's text is on its surface, inside the window.** Text too tall for the room above or below what
+  carries the tooltip, such as a process's long command in a short window, widens the tooltip as far as the text needs,
+  up to the window's width less a small margin. Text that fits keeps the usual width.
 - **A tooltip that is a value in full shows in the font family the value is drawn in.** Such a tooltip is a clipped
   label's full text (see "Names too long for their space" below), the full path of Settings' Default clone directory
   field (see "Default clone directory" in `docs/product/git-settings.md`) or an OSC 8 hyperlink's target in a terminal (see
