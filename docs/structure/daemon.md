@@ -1531,7 +1531,8 @@ them is `docs/README.md`, "Coding conventions".
   `src/providers/test_provider.rs` (such as `with_per_session_trust`).
 - Tests sit beside the code they test (`tests.rs`, `*_tests.rs`); shared fixtures come from `src/test_support/`
   (`mod.rs` re-exports `scratch.rs`, `app.rs`, `stand_in.rs`, `processes.rs`, `git.rs` for repositories, `sessions.rs`,
-  `owner_team.rs`, `screens.rs` for the terminal screens of a usage limit, `composer_agent.rs` (Unix only) for a stand-in
+  `owner_team.rs`, `screens.rs` for the terminal screens of a usage limit, `file_lock.rs` for taking a file lock whose
+  holder has just let go, `composer_agent.rs` (Unix only) for a stand-in
   agent that draws the test provider's input box and logs what it is given, and `port_probe.rs`, the
   daemon's own probe of a session's listening ports as it reaches a test's loopback stand-in (`accept_past_probes`,
   `accept_from`, `assert_only_probes_connected`), and `test_provider.rs`, the switches that
@@ -1687,6 +1688,7 @@ The helpers tests use rather than a hand-rolled version (the rules are in `docs/
 | A real-time exception | `next_millisecond` (`test_support/clock.rs`) | Real time is spent only inside a named helper |
 | The test-only provider's switches | `providers::test_provider`, `test_support::test_provider` | Never edit a real provider |
 | A free port | `test_support::ClosedPort` (`closed_port::let_go`, `platform::proc_table::listening_ports`) | Binding port 0 and dropping the listener leaves a child's copy until its `exec` |
+| Taking a file lock whose holder has just let go | `test_support::lock_once_free` | A process another test is starting shares the open lock file until its `exec` |
 | Skipping for a missing cgroup or old git | `cgroups::skip`, `grouped_launch`, `ChildCgroup::new`, `init_reftable`, `skip_without_reftable` | They fail under `OCTOBOARD_REQUIRE_CGROUP=1` / `OCTOBOARD_TEST_REQUIRE_REFTABLE` in CI; never a bare `eprintln!("skipped")` |
 | Holders | `holder::client::test_holders` | Code a test reaches takes the data directory from its caller |
 | A repository tracking a remote, with its upstream moved on (a bare `origin`, a project clone, a pusher clone; extra remotes, tracking branches, worktrees) | `test_support::tracked_repo::TrackedRepo`, `rev` | The remote, the clones and the worktrees are set up in one place with the same layout in every test |

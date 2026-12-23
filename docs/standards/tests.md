@@ -221,7 +221,9 @@ collection say on their doc comments when a test needs them.
 - **A test takes a free port from its crate's `test_support::ClosedPort`,** kept in a local and named through
   `closed.port()`, never by binding port 0 and dropping the listener. After a listener closes, assert the release with
   `platform::proc_table::listening_ports(...)` and wait with `test_support::closed_port::let_go(port)` before rebinding
-  or expecting a refusal: a child process holds a copy of the descriptor until its `exec`.
+  or expecting a refusal: a child process holds a copy of the descriptor until its `exec`. The same holds for a file
+  lock: after its holder lets go, in the test or in the code under test, wait up to `PATIENCE` for it before taking it
+  (`test_support::lock_once_free`) or asserting that it is free.
 - **A test that a `git` read leaves the repository alone uses a fixture with stale stat information and a positive
   control** (the same read with the guard off, asserted to write), built from `test_support/git.rs`
   (`move_modification_time_back` after every `git` the fixture runs, `git_dir_state`).

@@ -941,7 +941,7 @@ fn nothing_is_restarted_where_nothing_was_replaced() {
     let (status, _, _) = fixture.run(Task::Rollback, &Host::publishing("9.9.9", "0.0.0"));
     assert_eq!(status, 1);
 
-    let _held = fs::try_lock_file(&fixture.files.lock()).unwrap();
+    let _held = crate::test_support::lock_once_free(&fixture.files.lock());
     for task in [Task::Install, Task::Rollback] {
         let (status, _, _) = fixture.run_once(
             task,

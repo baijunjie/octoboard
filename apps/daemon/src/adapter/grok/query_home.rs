@@ -420,7 +420,7 @@ mod tests {
         let lock_file = home.dir.join(LOCK_FILE);
         assert!(matches!(try_lock_file(&lock_file), Err(Busy::Held)));
         drop(home);
-        assert!(try_lock_file(&lock_file).is_ok());
+        crate::test_support::lock_once_free(&lock_file);
     }
 
     /// What a kick left in its directory goes once the kick has ended, the copy of the account's

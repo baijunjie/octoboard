@@ -236,6 +236,24 @@ fn once_the_update_lock_is_free(take: impl FnMut() -> bool) -> bool {
     crate::session::wait::wait_for(PATIENCE, take)
 }
 
+/// Asks for an update, of `version` or of the one last found, again while it is refused as running: an
+/// earlier request's lock can stay held for a moment, as for [`once_the_update_lock_is_free`].
+async fn requested_once_the_lock_is_free(
+    state: &Arc<AppState>,
+    version: Option<&str>,
+) -> anyhow::Result<i64> {
+    let deadline = std::time::Instant::now() + PATIENCE;
+    loop {
+        let answer = super::update_requested(state, version.map(str::to_owned)).await;
+        let is_held =
+            matches!(&answer, Err(err) if code_of(err) == error_code::DAEMON_UPDATE_RUNNING);
+        if !is_held || std::time::Instant::now() >= deadline {
+            return answer;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
 /// Whether the process may write where a mode refuses it: as root it may, and a test of that
 /// refusal has nothing to show.
 #[cfg(unix)]
@@ -1807,7 +1825,7 @@ mod requests {
         })
         .await;
         // Another update, from the command line, holds the lock.
-        let lock = crate::platform::fs::try_lock_file(&installation.files.lock()).unwrap();
+        let lock = crate::test_support::lock_once_free(&installation.files.lock());
         let err = super::super::update_requested(&state, None)
             .await
             .unwrap_err();
@@ -1873,7 +1891,7 @@ mod requests {
         assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
 
         host.answer(ARCHIVE_URL, Answer::Body(ARCHIVE.to_vec()));
-        super::super::update_requested(&state, None).await.unwrap();
+        requested_once_the_lock_is_free(&state, None).await.unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })
@@ -2022,9 +2040,11 @@ mod requests {
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
         drop(lock);
 
-        super::super::learn_of_command_line_update(&state);
+        assert!(once_the_update_lock_is_free(|| {
+            super::super::learn_of_command_line_update(&state);
+            phase(&state.daemon_update) == DaemonUpdatePhase::Installed
+        }));
         let status = state.daemon_update.status().unwrap();
-        assert_eq!(status.phase, DaemonUpdatePhase::Installed);
         assert_eq!(status.installed.unwrap().version.as_deref(), Some(VERSION));
     }
 
@@ -2060,7 +2080,7 @@ mod requests {
         // `octoboardd update --rollback` put the running build back and forgot its record.
         ROLLED_BACK.store(true, Ordering::SeqCst);
         installation.files.forget_installed().unwrap();
-        let lock = crate::platform::fs::try_lock_file(&installation.files.lock()).unwrap();
+        let lock = crate::test_support::lock_once_free(&installation.files.lock());
         super::super::learn_of_command_line_update(&state);
         assert_eq!(
             phase(&state.daemon_update),
@@ -2069,10 +2089,11 @@ mod requests {
         );
         drop(lock);
 
-        super::super::learn_of_command_line_update(&state);
-        let status = state.daemon_update.status().unwrap();
-        assert_eq!(status.installed, None);
-        assert_ne!(status.phase, DaemonUpdatePhase::Installed);
+        assert!(once_the_update_lock_is_free(|| {
+            super::super::learn_of_command_line_update(&state);
+            phase(&state.daemon_update) != DaemonUpdatePhase::Installed
+        }));
+        assert_eq!(state.daemon_update.status().unwrap().installed, None);
     }
 
     /// Where the archive of the release the daemon's last check found is served, apart from where
@@ -5101,7 +5122,9 @@ mod targeted_install {
             FetchError::Failed("offline".to_owned()),
         ] {
             host.answer(&checksum, Answer::Error(failure));
-            let err = requested(&state, VERSION).await.unwrap_err();
+            let err = requested_once_the_lock_is_free(&state, Some(VERSION))
+                .await
+                .unwrap_err();
             assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_LOOKUP_FAILED);
             let status = state.daemon_update.status().unwrap();
             assert_eq!(status.phase, DaemonUpdatePhase::Idle);
@@ -5109,7 +5132,9 @@ mod targeted_install {
             assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
         }
         host.answer(&checksum, Answer::Body(good.into_bytes()));
-        requested(&state, VERSION).await.unwrap();
+        requested_once_the_lock_is_free(&state, Some(VERSION))
+            .await
+            .unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })

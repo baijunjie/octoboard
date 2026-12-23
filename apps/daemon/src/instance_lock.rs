@@ -153,7 +153,7 @@ mod tests {
         let path = dir.join("daemon.lock");
         assert!(!is_running_at(&path).unwrap(), "no daemon has run here yet");
 
-        let held = crate::platform::fs::try_lock_file(&path).expect("the lock was taken");
+        let held = crate::test_support::lock_once_free(&path);
         assert!(is_running_at(&path).unwrap());
         drop(held);
         // A process another test is starting may hold the descriptor between its fork and the

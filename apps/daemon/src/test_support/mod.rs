@@ -31,6 +31,7 @@
 //!   what it is given, for the tests of the composer requests; named as `composer_agent::agent`,
 //!   not re-exported.
 //! - [`closed_port`]: a loopback port that refuses connections.
+//! - [`file_lock`]: taking a file lock whose holder has just let go.
 //! - [`git`]: the environment a test's `git` runs in together with the repositories it builds
 //!   with it, the state a read must leave untouched and the stale stat that makes a read want to
 //!   write.
@@ -58,6 +59,7 @@ pub(crate) mod clock;
 pub(crate) mod closed_port;
 #[cfg(unix)]
 pub(crate) mod composer_agent;
+pub(crate) mod file_lock;
 #[cfg(windows)]
 pub(crate) mod fixture;
 pub(crate) mod git;
@@ -80,6 +82,7 @@ pub(crate) use background::perl_task_command;
 pub(crate) use background::Background;
 pub(crate) use clock::*;
 pub(crate) use closed_port::ClosedPort;
+pub(crate) use file_lock::lock_once_free;
 pub(crate) use git::*;
 #[cfg(unix)]
 pub(crate) use port_probe::{accept_from, accepted_from};
