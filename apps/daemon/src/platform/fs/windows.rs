@@ -692,8 +692,11 @@ pub fn is_volume_root(path: &Path) -> bool {
 }
 
 /// Makes `at` a junction to the absolute directory `target`: a new directory whose reparse data
-/// names `target`, as `mklink /J` makes it. Unlike a symbolic link it needs no privilege.
+/// names `target`, as `mklink /J` makes it. Unlike a symbolic link it needs no privilege. The file
+/// system takes the name literally, so `target` is spelled out first: a `/` or a `..` left in it
+/// would make a junction that leads nowhere.
 fn make_junction(target: &Path, at: &Path) -> io::Result<()> {
+    let target = std::path::absolute(target)?;
     std::fs::create_dir(at)?;
     let made = (|| {
         let directory = OpenOptions::new()
@@ -1078,5 +1081,24 @@ mod tests {
         assert!(!is_app_execution_alias(&program), "a program is no alias");
         assert!(!is_app_execution_alias(&junction), "a junction is no alias");
         assert!(!is_app_execution_alias(&dir.join("missing.exe")));
+    }
+
+    /// The file system takes a junction's name literally: a target spelled with `/` or holding a
+    /// `..` still leads to its directory.
+    #[test]
+    fn a_junction_leads_to_a_target_spelled_with_slashes_or_dot_dot() {
+        let dir = ScratchDir::new("fs-junction-spelling");
+        let folder = dir.join("folder");
+        std::fs::create_dir(&folder).expect("a folder is made");
+        std::fs::create_dir(dir.join("other")).expect("a folder is made");
+        std::fs::write(folder.join("inside"), "").expect("a file is made");
+        let slashed = folder.to_str().expect("a UTF-8 path").replace('\\', "/");
+        let dotted = dir.join("other").join("..").join("folder");
+        for (name, target) in [("slashed", PathBuf::from(slashed)), ("dotted", dotted)] {
+            let junction = dir.join(name);
+            let made = alias_dir(&target, &junction).expect("an alias is made");
+            assert_eq!(made, AliasKind::Junction, "{target:?}");
+            assert!(junction.join("inside").is_file(), "{target:?}");
+        }
     }
 }
