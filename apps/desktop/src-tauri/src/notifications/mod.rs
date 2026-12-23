@@ -78,7 +78,9 @@ pub struct Raiser<'a> {
     owner: &'a str,
 }
 
-/// Which notifications a withdrawal takes back, by their target.
+/// Which notifications a withdrawal takes back, by their target. Only the macOS half takes
+/// notifications back; elsewhere it is only read from the window's request.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Withdrawal {
@@ -91,6 +93,7 @@ pub enum Withdrawal {
 
 impl Withdrawal {
     /// Whether the withdrawal takes back a notification carrying `target`.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     fn covers(&self, target: &str) -> bool {
         match self {
             Withdrawal::Targets { targets } => targets.iter().any(|t| t == target),
