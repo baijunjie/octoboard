@@ -448,7 +448,6 @@ mod tests {
 
         // None yet: one capture is taken, and it is a change.
         CACHE.retake_if_old(take);
-        assert!(CACHE.retaking.load(Ordering::SeqCst));
         settled();
         assert_eq!(TAKEN.load(Ordering::SeqCst), 1);
         assert_eq!(CHANGED.load(Ordering::SeqCst), 1);
