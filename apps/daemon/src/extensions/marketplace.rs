@@ -497,10 +497,10 @@ mod tests {
         assert_eq!(
             kinds,
             vec![
-                "path plugins/alpha",
-                "path plugins/beta",
-                "unsupported local",
-                "git https://h/r.git"
+                format!("path {}", Path::new("plugins").join("alpha").display()),
+                format!("path {}", Path::new("plugins").join("beta").display()),
+                "unsupported local".to_string(),
+                "git https://h/r.git".to_string()
             ]
         );
         assert!(parse(&json!({"plugins": []}), &format_of(AgentId::CODEX).unwrap()).is_err());

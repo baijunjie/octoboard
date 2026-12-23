@@ -83,8 +83,10 @@ fn a_directory_with_a_skill_file_is_one_command() {
     write(&w.own("commands/tools/other.md"), "Other.");
     let found = w.found();
     assert_eq!(names(&found), ["tools:other", "tools:kit"]);
-    assert!(found[1].text.starts_with("Base directory for this skill: "));
-    assert!(found[1].text.ends_with("commands/tools/kit\n\nDo it."));
+    let (base, body) = found[1].text.split_once("\n\n").unwrap();
+    let dir = base.strip_prefix("Base directory for this skill: ");
+    assert!(Path::new(dir.unwrap()).ends_with("commands/tools/kit"));
+    assert_eq!(body, "Do it.");
     // What it says itself, not where it lies.
     assert_eq!(found[1].description.as_deref(), Some("Do it."));
 }

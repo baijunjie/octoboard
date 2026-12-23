@@ -1856,6 +1856,7 @@ fn skills_reach_opencode_1_through_the_plugin_and_opencode_2_through_the_index()
         description: Some("Lints.".to_string()),
         dir: std::path::PathBuf::from("/library/lint/v-1"),
     };
+    let skill_file = skill.skill_file().display().to_string();
     fixture.extensions.skills = vec![skill];
     OpenCodeProvider.plan(&fixture.spec()).expect("plan");
     let data: serde_json::Value = serde_json::from_str(
@@ -1868,7 +1869,7 @@ fn skills_reach_opencode_1_through_the_plugin_and_opencode_2_through_the_index()
     );
     let role =
         std::fs::read_to_string(injection_dir(&fixture).join("octoboard-role.md")).expect("role");
-    assert!(!role.contains("/library/lint/v-1/SKILL.md"));
+    assert!(!role.contains(&skill_file));
 
     fixture.agent_version = Some((2, 4, 1));
     OpenCodeProvider.plan(&fixture.spec()).expect("plan");
@@ -1879,7 +1880,7 @@ fn skills_reach_opencode_1_through_the_plugin_and_opencode_2_through_the_index()
     assert_eq!(data["skill_paths"], serde_json::json!([]));
     let role =
         std::fs::read_to_string(injection_dir(&fixture).join("octoboard-role.md")).expect("role");
-    assert!(role.contains("/library/lint/v-1/SKILL.md"));
+    assert!(role.contains(&skill_file));
 }
 
 /// On OpenCode 1 the library's connectors and plugin servers go to the plugin, which assigns each

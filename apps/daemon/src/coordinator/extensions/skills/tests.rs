@@ -11,7 +11,7 @@ use crate::protocol::{
     InspectedSkill, RequestBody,
 };
 use crate::state::AppState;
-use crate::test_support::{app_state, code_of, git, ScratchDir};
+use crate::test_support::{app_state, code_of, file_url, git, ScratchDir};
 
 fn skill(name: &str, description: &str) -> String {
     format!("---\nname: {name}\ndescription: {description}\n---\n# {name}\n")
@@ -419,10 +419,6 @@ fn repository(label: &str, files: &[(&str, &str)]) -> ScratchDir {
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "skills"]);
     dir
-}
-
-fn file_url(dir: &Path) -> String {
-    format!("file://{}", dir.to_string_lossy())
 }
 
 #[tokio::test]

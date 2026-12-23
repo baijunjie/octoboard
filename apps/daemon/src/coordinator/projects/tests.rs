@@ -1360,7 +1360,7 @@ async fn adding_a_missing_local_directory_creates_an_empty_repository_only_on_su
 async fn a_probe_a_person_asked_for_finds_a_git_installed_since_the_cached_snapshot() {
     let (state, _dir) = crate::test_support::app_state("coordinator-probe-git-remote");
     let remote = crate::test_support::repo_with("coordinator-probe-remote", &[(b"CLAUDE.md", b"")]);
-    let remote_url = format!("file://{}", remote.display());
+    let remote_url = crate::test_support::file_url(&remote);
     let probe = |asked_by_person| {
         handle(
             &state,

@@ -419,3 +419,14 @@ pub(crate) fn move_modification_time_back(path: &Path) {
     file.set_modified(std::time::SystemTime::now() - Duration::from_secs(60))
         .expect("its modification time is settable");
 }
+
+/// The `file:` URL of the directory `dir`, as git takes one on every host: with `/` for separator,
+/// and one before a drive.
+pub(crate) fn file_url(dir: &Path) -> String {
+    let path = dir.to_string_lossy();
+    if cfg!(windows) {
+        format!("file:///{}", path.replace('\\', "/"))
+    } else {
+        format!("file://{path}")
+    }
+}

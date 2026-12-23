@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::code_of;
+use crate::test_support::{code_of, host_path};
 
 fn git_source(given: &str) -> GitSource {
     match parse(given, Forms::Package).unwrap() {
@@ -59,9 +59,10 @@ fn every_form_of_a_package_source_is_read() {
 
 #[test]
 fn a_local_path_is_a_folder_where_it_is_absolute_or_starts_with_a_tilde() {
+    let absolute = host_path("/tmp/skills");
     assert!(matches!(
-        parse("/tmp/skills", Forms::Package).unwrap(),
-        Located::Path(path) if path == Path::new("/tmp/skills")
+        parse(&absolute, Forms::Package).unwrap(),
+        Located::Path(path) if path == Path::new(&absolute)
     ));
     assert!(matches!(
         parse("~/skills", Forms::Package).unwrap(),

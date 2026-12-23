@@ -1,14 +1,10 @@
 //! Fetching a plugin or a marketplace from a git repository, from local repositories only.
 
 use super::*;
-use crate::test_support::{code_of, git, param_of, system_git, ScratchDir};
+use crate::test_support::{code_of, file_url, git, param_of, system_git, ScratchDir};
 
 fn runner() -> Runner {
     super::runner(system_git().expect("git"))
-}
-
-fn url(dir: &Path) -> String {
-    format!("file://{}", dir.to_string_lossy())
 }
 
 /// Writes `text` to `name` in the repository at `dir` and commits it; returns the commit.
@@ -47,7 +43,7 @@ fn a_clone_keeps_the_files_of_the_commit_it_returns_and_no_git_directory() {
 
     let tip = scratch.join("tip");
     assert_eq!(
-        clone(&runner(), &url(&source), None, None, &tip).unwrap(),
+        clone(&runner(), &file_url(&source), None, None, &tip).unwrap(),
         second
     );
     assert_eq!(read(&tip), "two");
@@ -56,7 +52,7 @@ fn a_clone_keeps_the_files_of_the_commit_it_returns_and_no_git_directory() {
     for reference in ["release", "v1"] {
         let into = scratch.join(reference);
         assert_eq!(
-            clone(&runner(), &url(&source), Some(reference), None, &into).unwrap(),
+            clone(&runner(), &file_url(&source), Some(reference), None, &into).unwrap(),
             first,
             "{reference}"
         );
@@ -73,7 +69,7 @@ fn a_clone_at_a_sha_is_of_that_commit_whatever_the_tip_is() {
     let scratch = ScratchDir::new("extensions-fetch-sha-into");
     let into = scratch.join("at-sha");
     assert_eq!(
-        clone(&runner(), &url(&source), None, Some(&first), &into).unwrap(),
+        clone(&runner(), &file_url(&source), None, Some(&first), &into).unwrap(),
         first
     );
     assert_eq!(read(&into), "one");
@@ -88,10 +84,10 @@ fn a_clone_git_cannot_make_is_refused_naming_the_source_and_leaves_nothing() {
     let (source, _first, _second) = repository("extensions-fetch-refused");
     let scratch = ScratchDir::new("extensions-fetch-refused-into");
     let cases = [
-        (url(&scratch.join("no-such-repository")), None, None),
-        (url(&source), Some("no-such-branch"), None),
+        (file_url(&scratch.join("no-such-repository")), None, None),
+        (file_url(&source), Some("no-such-branch"), None),
         (
-            url(&source),
+            file_url(&source),
             None,
             Some("0123456789abcdef0123456789abcdef01234567"),
         ),
@@ -169,13 +165,13 @@ fn a_clone_at_a_sha_that_is_no_commit_id_is_refused() {
     let scratch = ScratchDir::new("extensions-fetch-bad-sha-into");
     for sha in ["--orphan", "release", "v1"] {
         let into = scratch.join(format!("at-{}", sha.trim_start_matches('-')));
-        let err = clone(&runner(), &url(&source), None, Some(sha), &into).unwrap_err();
+        let err = clone(&runner(), &file_url(&source), None, Some(sha), &into).unwrap_err();
         assert_eq!(
             code_of(&err),
             error_code::EXTENSION_MARKETPLACE_FETCH_FAILED,
             "{sha}"
         );
-        assert_eq!(param_of(&err, "source"), url(&source), "{sha}");
+        assert_eq!(param_of(&err, "source"), file_url(&source), "{sha}");
         assert!(param_of(&err, "detail").contains(sha), "{sha}");
         assert!(!into.exists(), "{sha}");
     }

@@ -14,7 +14,7 @@ use crate::protocol::{
 };
 use crate::state::AppState;
 use crate::test_support::{
-    code_of, console_session, console_with_project_and_accounts, git, ScratchDir,
+    code_of, console_session, console_with_project_and_accounts, file_url, git, ScratchDir,
 };
 
 fn write(dir: &Path, files: &[(&str, &str)]) {
@@ -376,10 +376,6 @@ fn commit(dir: &Path, files: &[(&str, &str)]) -> String {
         .unwrap()
         .trim()
         .to_string()
-}
-
-fn file_url(dir: &Path) -> String {
-    format!("file://{}", dir.to_string_lossy())
 }
 
 #[tokio::test]

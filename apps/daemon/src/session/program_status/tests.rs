@@ -1454,7 +1454,15 @@ async fn a_declared_cancel_closes_the_turn_at_once() {
     let (state, _dir, hub, live, _events) =
         hooked_child("program-status-declared-cancel", WAIT_AND_CANCEL);
     live.on_output(HOOKED_CANCEL);
-    until_status(&state, SessionStatus::Idle).await;
+    // The status moves before the turn is closed, so the wait is for the whole of the cancel.
+    until("the cancel is acted on", || {
+        live.signals.cancels_settled() == 1
+    })
+    .await;
+    assert_eq!(
+        state.session_record("s").unwrap().status,
+        SessionStatus::Idle
+    );
     assert!(state.last_turn_abnormal("s"), "paused");
     assert!(!state.turn_is_open("s"));
     let heard = crate::test_support::owner_team::hub_heard(&state, &hub).await;

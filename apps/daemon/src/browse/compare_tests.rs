@@ -891,7 +891,7 @@ fn a_shallow_clone_says_its_history_may_be_incomplete_rather_than_unrelated() {
     commit_on(&origin, "topic", "main", &[("a.txt", Some(b"topic\n"))]);
     // Each branch is cut to its tip, so the two share no commit in what the clone holds.
     let clone = ScratchDir::new("compare-shallow-clone");
-    let url = format!("file://{}", origin.display());
+    let url = crate::test_support::file_url(&origin);
     git(
         &origin,
         &[

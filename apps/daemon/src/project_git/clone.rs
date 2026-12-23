@@ -199,7 +199,7 @@ pub(crate) fn repo_name(remote_url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::ScratchDir;
+    use crate::test_support::{file_url, ScratchDir};
 
     /// The probe reads a repository's top-level names without checking it out, and says why an
     /// unreadable remote failed.
@@ -222,19 +222,19 @@ mod tests {
         git(&["init", "--quiet", "--bare", "empty.git"]);
         // The probe reads the process's own environment, not the user's login shell.
         let env: std::collections::HashMap<String, String> = std::env::vars().collect();
-        let url = format!("file://{}", dir.join("work").display());
+        let url = file_url(&dir.join("work"));
         assert_eq!(
             probe_remote_names(&url, UserGit::from_env(env.clone()).unwrap()).unwrap(),
             ["CLAUDE.md"]
         );
-        let empty = format!("file://{}", dir.join("empty.git").display());
+        let empty = file_url(&dir.join("empty.git"));
         assert!(
             probe_remote_names(&empty, UserGit::from_env(env.clone()).unwrap())
                 .unwrap()
                 .is_empty()
         );
 
-        let missing = format!("file://{}", dir.join("missing").display());
+        let missing = file_url(&dir.join("missing"));
         let err =
             probe_remote_names(&missing, UserGit::from_env(env.clone()).unwrap()).unwrap_err();
         let coded = err
@@ -258,7 +258,7 @@ mod tests {
                 .into_iter()
                 .map(|(key, value)| (key.to_string(), value)),
         );
-        let url = format!("file://{}", ours.display());
+        let url = file_url(&ours);
         assert_eq!(
             probe_remote_names(&url, UserGit::from_env(env.clone()).unwrap()).unwrap(),
             ["CLAUDE.md"]
