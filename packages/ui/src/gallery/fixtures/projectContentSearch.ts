@@ -61,7 +61,7 @@ const contentFiles: FixtureFiles = {
   "src/jobs/schedule.ts": { text: "export const schedule = {\n  // Runs the reindex job when traffic is lowest.\n  nightlyReindex: \"0 3 * * *\",\n};\n" },
 };
 
-/** Shows the session's project in the Files panel, once its header's Find in files button is there. */
+/** Shows the session's project in the Files panel, once its Find in files button is there. */
 const openFiles = [(ui: Ui) => ui.press(ui.session("Fix the summary layout")), (ui: Ui) => ui.showPanel("files"), (ui: Ui) => ui.waitForControl(ui.t("contentSearch.title"))];
 const openModal = (ui: Ui) => ui.press(ui.t("contentSearch.title"));
 
@@ -75,7 +75,7 @@ const resultsShown = (doc: Document): boolean => {
 };
 const waitForResults = (ui: Ui) => ui.waitUntil(resultsShown, "the results, with the selected one's file in the preview");
 
-/** Opens Find in files from the Files header and types `query`, then waits for what the search ends in (`settled`):
+/** Opens Find in files from the Files panel and types `query`, then waits for what the search ends in (`settled`):
  * by default its results. */
 const searchFor = (query: string, { between = [], settled = waitForResults }: { between?: ((ui: Ui) => Promise<void>)[]; settled?: (ui: Ui) => Promise<void> } = {}) => [
   ...openFiles,
@@ -91,7 +91,7 @@ export const projectContentSearchScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Find in files with its results and the file preview",
-    description: "The modal opened from the Files header, with \"reindex\" searched. Under the title, one line of small text: the scope \"In Website\" (the project named as a chip) at its start and the count (\"N matches in M files\", no incomplete mark) at its end. Below it, the query field with the Match case, Whole word and Use regular expression toggles at its end, then the File mask field and the Include ignored files toggle, with the same room above the fields and below them. The list holds one row per matching line, the matches marked as the viewer's current find match is, with the file name and line number at the row's end; one line is long, so its text is cut with an ellipsis where the daemon cut it. The first result is selected and, in the preview under the list, its file is shown read-only with line numbers, headed by the file name and its folder, scrolled to the result's line with its match marked. Arrow keys move the selection and the preview follows. Narrow the window with the width control to see the modal fill the screen and hold the list alone, with no preview.",
+    description: "The modal opened from the Files panel, with \"reindex\" searched. Under the title, one line of small text: the scope \"In Website\" (the project named as a chip) at its start and the count (\"N matches in M files\", no incomplete mark) at its end. Below it, the query field with the Match case, Whole word and Use regular expression toggles at its end, then the File mask field and the Include ignored files toggle, with the same room above the fields and below them. The list holds one row per matching line, the matches marked as the viewer's current find match is, with the file name and line number at the row's end; one line is long, so its text is cut with an ellipsis where the daemon cut it. The first result is selected and, in the preview under the list, its file is shown read-only with line numbers, headed by the file name and its folder, scrolled to the result's line with its match marked. Arrow keys move the selection and the preview follows. Narrow the window with the width control to see the modal fill the screen and hold the list alone, with no preview.",
     state,
     files: contentFiles,
     steps: searchFor("reindex"),

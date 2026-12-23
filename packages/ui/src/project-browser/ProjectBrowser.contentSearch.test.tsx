@@ -80,7 +80,7 @@ it("opens Find in files on the whole project from the button beside the filter",
   fakeTimers();
   const { fake } = await mount();
   expect(findButton()).not.toBeNull();
-  // The button follows the filter's toggle in the header.
+  // The button follows the filter's toggle in the tab row.
   const filter = document.querySelector<HTMLButtonElement>('button[aria-label="Filter by file name"]')!;
   expect(filter.compareDocumentPosition(findButton()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await act(async () => findButton()!.click());
@@ -173,7 +173,7 @@ it("offers no Find in files button, nor a folder's Find in folder, in the Git mo
   fakeTimers();
   await mount({ mode: "git" });
   expect(document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute("data-key")).not.toBe("files");
-  // The header's other controls are there, so the button is missing and not the header.
+  // The tab row's other controls are there, so the button is missing and not the row.
   expect(document.querySelector('button[aria-label="Filter by file name"]')).not.toBeNull();
   expect(findButton()).toBeNull();
 });

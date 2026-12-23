@@ -308,7 +308,7 @@ export function visibleChanges(items: readonly ChangeItem[], layout: ChangeLayou
   );
 }
 
-/** What the header's button that folds the folders acts on, in the tree layout: every directory
+/** What the tab row's button that folds the folders acts on, in the tree layout: every directory
  * of the sections and commits not folded away, at every depth (`keys`), and whether any of them is
  * open on screen (`anyOpen`): one whose own row shows and is unfolded. A section or commit folded
  * away keeps its directories as they are, since nothing of them is on screen; a directory folded

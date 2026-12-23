@@ -3,7 +3,7 @@ import React, { useLayoutEffect } from "react";
 
 import { useDisabled } from "./busy";
 import type { DataAttributes } from "./props";
-import { useTabScrollLabels } from "./tabScrollLabels";
+import { useTabScrollButtons } from "./tabScrollButtons";
 
 /** A tab strip and its panels: HeroUI's tabs. `filled` (the default) is HeroUI's filled strip; `underline` marks the
  * selected tab with a line under it. A key is a tab's and its panel's `id`; with `selectedKey` the selection is the
@@ -46,13 +46,12 @@ const CONTENT_LIST_CLASS = "w-max min-w-0 p-1";
 const STRIP_TAB_CLASS = "scroll-mx-1 whitespace-nowrap hover:text-foreground";
 const TAB_SIZE_CLASS = {
   content: `w-auto flex-none ${STRIP_TAB_CLASS}`,
-  // Short enough to sit in a pane header's row beside the pane's title with its focus ring, and narrow enough to leave
-  // the title its room.
+  // Short and narrow enough to share a panel's tab row with its icon buttons, focus ring included.
   compact: `h-6 px-1.5 ${STRIP_TAB_CLASS}`,
 };
 
 /** The scrolling container of a strip's list, with its scroll buttons named in the current language (see
- * `useTabScrollLabels`). `fit="content"` makes it as wide as its tabs, from its row's start, scrolling when they do not
+ * `useTabScrollButtons`). `fit="content"` makes it as wide as its tabs, from its row's start, scrolling when they do not
  * fit. `after` is placed behind the container's content, inside its element, for what is laid over the strip.
  * HeroUI lays its scroll buttons over the strip's ends. */
 export function TabListContainer({ fit, after, className, ...props }: Omit<React.HTMLAttributes<HTMLDivElement>, "children"> & DataAttributes & {
@@ -60,13 +59,13 @@ export function TabListContainer({ fit, after, className, ...props }: Omit<React
   after?: React.ReactNode;
   children?: React.ReactNode;
 }): React.ReactElement {
-  const tabScrollLabels = useTabScrollLabels();
+  const tabScrollButtons = useTabScrollButtons();
   const classes = [fit === "content" && CONTENT_CONTAINER_CLASS, className].filter(Boolean).join(" ");
   return (
     <HeroTabs.ListContainer
       {...props}
       className={classes || undefined}
-      render={(rendered) => <div {...rendered}>{tabScrollLabels(rendered.children)}{after}</div>}
+      render={(rendered) => <div {...rendered}>{tabScrollButtons(rendered.children)}{after}</div>}
     />
   );
 }
@@ -104,7 +103,7 @@ const TAB_CLASS = "[&:not([data-selected=true]):not([data-disabled=true]):is(:ho
  * `indicator={false}` and draws the fill on the tab with `ui-selected:` classes: the indicator's shared-element
  * transition sticks otherwise. `indicatorClassName` moves the indicator (an underline strip's to its list's edge).
  * `size` is a text strip's tab (see `TabList`'s `fit`): `content` at its content's width, `compact` for a strip in a
- * pane header. `label` replaces the accessible name its content gives it. */
+ * panel's tab row. `label` replaces the accessible name its content gives it. */
 export function Tab({ id, label, size, indicator = true, indicatorClassName, ref, className, onHoverChange, onFocus, onBlur, children, ...data }: DataAttributes & {
   id: string;
   label?: string;

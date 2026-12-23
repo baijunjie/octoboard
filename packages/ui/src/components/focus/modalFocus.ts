@@ -1,5 +1,5 @@
 import { ringForAutomaticFocus } from "../../input/lastInput";
-import { focusFirstIn, focusRegion, type Region } from "./regionFocus";
+import { focusLanding, focusRegion, regionElements, type Region } from "./regionFocus";
 import { MODAL_DIALOG } from "./selectors";
 
 /** Returns to the foremost modal instead of an inert window region. A remembered control is
@@ -91,11 +91,14 @@ export function cancelFocusAfterModalCloses(): void {
   modalLossTimer = undefined;
 }
 
-/** Where focus goes when something inside `region` goes while it (or a popover it opened) holds focus: the region's
- * first control. React suspends focus events during removal, so it waits until the surviving control can observe its
- * focus and draw its ring; another handoff in the same commit takes precedence. */
-export function handFocusToRegionStart(region: Region): void {
+/** Where focus goes when something inside `region` goes while it (or a popover it opened) holds focus: where the region
+ * lands F6 (`focusLanding`). React suspends focus events during removal, so it waits until the surviving control can
+ * observe its focus and draw its ring; another handoff in the same commit takes precedence. */
+export function handFocusToRegionLanding(region: Region): void {
   queueMicrotask(() => {
-    if (document.activeElement === document.body) focusAfterLoss(() => focusFirstIn(region));
+    if (document.activeElement === document.body) focusAfterLoss(() => {
+      const root = regionElements(region)[0];
+      if (root) focusLanding(root);
+    });
   });
 }

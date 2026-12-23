@@ -14,10 +14,12 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { PanelHeader } from "../../components/panel/PanelHeader";
 import { focusFellToPage } from "../../components/focus/regionFocus";
 import { ROW_ICON_BUTTON_CLASS, RowIconGroup } from "../../components/controls/RowControls";
+import { PanelTabRow } from "../../components/panel/PaneToolbar";
+import { useRevealedTab } from "../../components/tabs/useRevealedTab";
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { StatusBadge } from "../../components/status/StatusBadge";
 import { INACTIVE_VEIL_CLASS } from "../../components/status/inactiveVeil";
-import { Button, itemKeyOf, itemKeySelector, partSelector, Tab, TabList, TabListContainer, Tabs, useKeyboardModality, useTabPanelLink } from "../../primitives";
+import { Button, itemKeyOf, itemKeySelector, Tab, TabList, TabListContainer, Tabs, useKeyboardModality, useTabPanelLink } from "../../primitives";
 import { useLatest, useStableHandler } from "../../components/hooks/useLatest";
 import { useListMotion } from "../../components/motion/useListMotion";
 import { ConfirmDialog } from "../../components/dialog/ConfirmDialog";
@@ -34,7 +36,7 @@ import { registerShellTerminalBody } from "./shellTerminalGrid";
 import { shellTerminalTitle } from "./shellTerminalTitle";
 import { shellScopeKey, type ShellTerminalScope } from "./shellTerminalScope";
 import { setActiveShellTerminal, startShellTerminal, takeShellTerminalFocus, useActiveShellTerminal, useShellTerminals, useShellTerminalStarting } from "./shellTerminals";
-import { closeShellTerminal, revealInScroller, TabCloseMark, TabContextMenu } from "./shellTerminalTabs";
+import { closeShellTerminal, TabCloseMark, TabContextMenu } from "./shellTerminalTabs";
 import { ShellTerminalView, type ShellTerminalViewHandle } from "./ShellTerminalView";
 import { useShellTabFocus } from "./useShellTabFocus";
 
@@ -119,21 +121,8 @@ export function ShellTerminalPanel({
       });
     };
   });
-  // The shown tab scrolls into view in the strip as it arrives, and again whenever the strip is
-  // resized, as the panel or the row around it changes width. Scrolling the strip does not resize
-  // it: its scroll buttons are laid over its ends. Only the strip scrolls: `scrollIntoView` would
-  // scroll the page's ancestors too.
   const activeTab = activeId === undefined ? undefined : tabNodes.get(activeId);
-  useLayoutEffect(() => {
-    if (!activeTab) return;
-    const scroller = activeTab.closest<HTMLElement>(partSelector.tabScroller);
-    if (!scroller) return;
-    const reveal = () => revealInScroller(scroller, activeTab);
-    reveal();
-    const resize = new ResizeObserver(reveal);
-    resize.observe(scroller);
-    return () => resize.disconnect();
-  }, [activeTab]);
+  useRevealedTab(activeTab);
   const latest = useLatest({ activeId, keyboard: useKeyboardModality() });
 
   const { focusShown, focusShownTabNow, focusShownTab } = useShellTabFocus({ latest, views, tabs, newRef });
@@ -273,7 +262,7 @@ export function ShellTerminalPanel({
           {/* No start inset, by the user's decision: the list's 6px padding alone places the first tab, 6px from the
               card's edge as from the row's top. The end keeps the pane inset, less the controls' own 6px, so New
               terminal and the actions menu line up with the title bar's buttons. */}
-          <div className="flex min-h-11 min-w-0 items-center groove-b pe-[calc(var(--pane-inset)-6px)]">
+          <PanelTabRow className="pe-[calc(var(--pane-inset)-6px)]">
             {terminals.length > 0 && (
               <TabListContainer
                 className="min-w-0 flex-initial rounded-none bg-transparent">
@@ -319,7 +308,7 @@ export function ShellTerminalPanel({
                 />
               )}
             </RowIconGroup>
-          </div>
+          </PanelTabRow>
         </Tabs>
         {/* Outside `Tabs`, which renders a hidden copy of all it holds to build its collection: a
             terminal view in that copy would be a second emulator with a connection of its own to

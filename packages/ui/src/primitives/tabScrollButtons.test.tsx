@@ -12,24 +12,23 @@ type Orientation = "vertical" | "horizontal";
 const FIRST: PrimitiveLabels = { scrollTabs: { up: "Up 1", down: "Down 1", left: "Left 1", right: "Right 1" }, tooltip: "Hint 1", calendar: { open: "Open 1", previous: "Previous 1", next: "Next 1" }, suggestions: "Suggestions 1" };
 const SECOND: PrimitiveLabels = { scrollTabs: { up: "Up 2", down: "Down 2", left: "Left 2", right: "Right 2" }, tooltip: "Hint 2", calendar: { open: "Open 2", previous: "Previous 2", next: "Next 2" }, suggestions: "Suggestions 2" };
 
-function Strip({ orientation, labels }: { orientation: Orientation; labels: PrimitiveLabels }): React.ReactElement {
-  return (
-    <PrimitiveLabelsProvider labels={labels}>
-      <Tabs orientation={orientation} defaultSelectedKey="one">
-        <TabListContainer>
-          <TabList label="sections">
-            <Tab id="one">One</Tab>
-            <Tab id="two">Two</Tab>
-          </TabList>
-        </TabListContainer>
-      </Tabs>
-    </PrimitiveLabelsProvider>
+function Strip({ orientation, labels }: { orientation: Orientation; labels?: PrimitiveLabels }): React.ReactElement {
+  const tabs = (
+    <Tabs orientation={orientation} defaultSelectedKey="one">
+      <TabListContainer>
+        <TabList label="sections">
+          <Tab id="one">One</Tab>
+          <Tab id="two">Two</Tab>
+        </TabList>
+      </TabListContainer>
+    </Tabs>
   );
+  return labels ? <PrimitiveLabelsProvider labels={labels}>{tabs}</PrimitiveLabelsProvider> : tabs;
 }
 
-function mountStrip(orientation: Orientation, labels: PrimitiveLabels) {
+function mountStrip(orientation: Orientation, labels?: PrimitiveLabels) {
   const { container, render } = mount(<Strip orientation={orientation} labels={labels} />);
-  return { container, rerender: (next: Orientation, nextLabels: PrimitiveLabels) => render(<Strip orientation={next} labels={nextLabels} />) };
+  return { container, rerender: (next: Orientation, nextLabels?: PrimitiveLabels) => render(<Strip orientation={next} labels={nextLabels} />) };
 }
 
 it.each([
@@ -58,4 +57,21 @@ it.each([
   expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(
     orientation === "vertical" ? ["Left 2", "Right 2"] : ["Up 2", "Down 2"],
   );
+});
+
+it.each([
+  ["vertical", "the application's names", FIRST, ["Up 1", "Down 1"]],
+  ["horizontal", "the application's names", FIRST, ["Left 1", "Right 1"]],
+  ["vertical", "HeroUI's names", undefined, ["Scroll tabs up", "Scroll tabs down"]],
+  ["horizontal", "HeroUI's names", undefined, ["Scroll tabs left", "Scroll tabs right"]],
+] as const)("keeps a mouse press on a %s scroll button from taking focus, under %s", (orientation, _, labels, names) => {
+  const { container } = mountStrip(orientation, labels);
+  const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>(`${partSelector.tabListContainer} > button`));
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(names);
+  for (const button of buttons) {
+    // A press whose default is prevented moves no focus.
+    let allowed = true;
+    act(() => void (allowed = button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }))));
+    expect(allowed).toBe(false);
+  }
 });

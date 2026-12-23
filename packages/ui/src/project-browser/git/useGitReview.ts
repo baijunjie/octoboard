@@ -34,7 +34,7 @@ export interface GitReview {
   viewer?: { subject: ViewerSubject; onClose: () => void; navigation?: ViewerNavigation };
   /** Closes the change viewer without moving focus to its row. */
   dismissViewer: () => void;
-  /** The header's button that folds every folder of the changes on screen, or unfolds them all when
+  /** The tab row's button that folds every folder of the changes on screen, or unfolds them all when
    * none is open; only in the tree layout. Disabled while no folder is listed. */
   foldDirectories?: { collapse: boolean; disabled: boolean; onPress: () => void };
 }

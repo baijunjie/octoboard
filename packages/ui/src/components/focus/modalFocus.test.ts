@@ -5,7 +5,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
-import { cancelFocusAfterModalCloses, focusAfterLoss, focusAfterModalCloses, MODAL_CLOSE_SETTLE_MS, setFocusAfterModalLoss } from "./modalFocus";
+import { cancelFocusAfterModalCloses, focusAfterLoss, focusAfterModalCloses, handFocusToRegionLanding, MODAL_CLOSE_SETTLE_MS, setFocusAfterModalLoss } from "./modalFocus";
 import { useFocusVisibleProps } from "../../primitives";
 import { fakeTimers } from "../../test/clock";
 import { withModality } from "../dialog/dialogTestSupport";
@@ -104,6 +104,24 @@ it("marks no focus ring on a fallback control after a tap", () => {
   const button = container.querySelector("button")!;
   expect(document.activeElement).toBe(button);
   expect(button.hasAttribute("data-focus-visible")).toBe(false);
+});
+
+it.each([
+  ["its F6 landing, not its first control", " data-region-landing", "tab"],
+  ["its first control when it marks no landing", "", "close"],
+] as const)("hands a region's lost focus to %s", async (_name, landing, expected) => {
+  addToBody(`<div data-region="panel-files"><button id="close">close</button><button id="tab"${landing}>Files</button></div>`);
+  handFocusToRegionLanding("panel-files");
+  await Promise.resolve();
+  expect(document.activeElement?.id).toBe(expected);
+});
+
+it("leaves focus that another handoff placed where it is", async () => {
+  const holder = addToBody('<div data-region="panel-files"><button data-region-landing>Files</button></div><button id="elsewhere">elsewhere</button>');
+  handFocusToRegionLanding("panel-files");
+  holder.querySelector<HTMLElement>("#elsewhere")!.focus();
+  await Promise.resolve();
+  expect(document.activeElement?.id).toBe("elsewhere");
 });
 
 it("puts focus a closing modal left on the body on the target it was given, else on the registered fallback", () => {

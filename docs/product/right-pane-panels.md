@@ -57,21 +57,22 @@ size and weight, and icon buttons. Header heights and alignment are in "The wind
 
 - the panel's **title** — the project's name for the Files panel, "Processes" for the Processes panel, "Terminal" for
   the Terminal panel, "Report" for the report panel;
-- whatever the kind puts beside its title — the Files panel's Files and Changes tabs (see "Opening a project's files" in
-  `docs/product/project-pane.md`), the report panel's pager, page time and badges (see "Paging through the history"
-  in `docs/product/report-panel.md`);
+- whatever the kind puts beside its title — the report panel's pager, page time and badges (see "Paging through the
+  history" in `docs/product/report-panel.md`);
 - the kind's own icon buttons, at the trailing side;
 - in the Report and Terminal panels' headers, **Maximize panel**, or **Restore panel size** while it is maximized, there
   whenever the panel is docked, alone or not, and not while the whole group floats or while it floats alone at
   768 px and below (see "Maximizing a panel" below); Files and Processes have neither;
 - **Close panel** (see "Opening and closing panels" below).
 
+All the header's icon buttons, the kind's own and Maximize panel and Close panel alike, are evenly spaced.
+
 The title is at most 160 px wide; a longer one fades out, with its full text as its tooltip while it is cut (see
-"Names too long for their space" in `docs/product/labels-and-tooltips.md`). In the Files panel, **Files and Changes
-and Close panel stay fully visible**. As space tightens, the project title shrinks, fades and disappears before the
-other icon buttons lose room. Those buttons scroll horizontally within their own area, fading at edges with more
-beyond them; Close panel stays outside that area. Scrolling and moving keyboard focus through the buttons reveal
-them, and the area's fades disappear while a button has keyboard focus so its focus ring stays visible.
+"Names too long for their space" in `docs/product/labels-and-tooltips.md`).
+
+In the Files panel, the header holds only the project's name, the mark of a listing that was cut short (see "Rows and
+the keyboard" in `docs/product/project-pane.md`), Refresh and Close panel, at every width. Its Files and Changes tabs and
+its other icon buttons occupy a separate row below the header (see "Opening a project's files" in `docs/product/project-pane.md`).
 
 In the Terminal panel, the header holds its title, with only Maximize panel or Restore panel size when offered and
 Close panel on the same row. Its tabs, New terminal and the shown terminal's actions menu occupy a separate row below
@@ -83,8 +84,7 @@ With two columns, or a single-column card area narrower than **320 px**, the car
 their headers fit the narrower cards. The report pager, with the page's time and badges, and the kind's own icon
 buttons scroll horizontally in separate areas when needed; the page's time still shortens first. Maximize panel / Restore panel size and Close panel keep their width outside those
 scrolling areas. Scrolling or moving keyboard focus reveals controls beyond the edges; the fades disappear while a
-control in that area has keyboard focus. The Files panel keeps the Files and Changes tabs fully visible as
-described above. The Terminal panel keeps its tabs on their separate row.
+control in that area has keyboard focus. The Files and Terminal panels keep their tabs on their separate rows.
 
 Pressing a header button with the mouse leaves keyboard focus where it was.
 

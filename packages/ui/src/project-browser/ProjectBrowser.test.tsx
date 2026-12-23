@@ -9,6 +9,8 @@ import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { press as pressMark } from "../components/alerts/detailsTestSupport";
 import { isolate } from "../i18n/isolate";
 import { CodedError } from "../errors/codedError";
+import { PanelFrameProvider } from "../components/panel/PanelHeader";
+import { focusRegion } from "../components/focus/regionFocus";
 import { PlatformProvider } from "../platform/react";
 import type { ChangeEntry, Event, GitStatus, Project, ClientRequestBody } from "../protocol";
 import { DaemonProvider } from "../store";
@@ -90,12 +92,24 @@ async function mount(id: string, mode: "files" | "git"): Promise<() => Element> 
   await act(async () =>
     root.render(
       <DaemonProvider value={daemon}>
-        <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}><section data-region="panel-files"><Open /></section></PlatformProvider>
+        <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
+          {/* The stack's frame, so the header has Close panel, as every panel on screen does. */}
+          <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
+            <section data-region="panel-files"><Open /></section>
+          </PanelFrameProvider>
+        </PlatformProvider>
       </DaemonProvider>,
     ),
   );
   return () => document.querySelector(".lucide-refresh-cw")!;
 }
+/** The smallest element holding both: the row two controls share. */
+function rowOf(a: Element, b: Element): Element {
+  let row = a;
+  while (!row.contains(b)) row = row.parentElement!;
+  return row;
+}
+const selectedTab = () => document.querySelector('[role="tab"][aria-selected="true"]');
 const press = (icon: Element) => act(async () => void icon.closest("button")!.click());
 const spinning = (icon: Element) => icon.classList.contains("motion-safe:animate-spin-slow");
 const wait = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
@@ -384,20 +398,45 @@ it("marks a cut-short project folder with a warning mark right after the pane's 
   expect(mark).not.toBeNull();
   expect(title.textContent).toBe("cut-root");
   expect(title.parentElement!.contains(mark)).toBe(true);
+  expect(rowOf(title, document.querySelector('button[aria-label="Close panel"]')!).contains(mark)).toBe(true);
   expect(document.body.textContent).not.toContain("Not every entry");
 });
 
-it("hands focus to the header's first control when the root's cut-short mark it held goes with a complete listing", async () => {
-  const icon = await mount("cut-root-focus", "files");
-  await answer("list_project_dir", { ...dir("cut-root-focus"), entries: [{ name: "src", kind: "directory", size: null, version: null, target: null }], complete: false } as Event);
+it.each(["the mark", "its popover"])("hands focus to the selected tab, not Close panel, when the root's cut-short mark goes with a complete listing while %s holds it", async (holder) => {
+  const id = `cut-root-focus-${holder.replaceAll(" ", "-")}`;
+  const icon = await mount(id, "files");
+  await answer("list_project_dir", { ...dir(id), entries: [folder("src")], complete: false } as Event);
   const mark = document.body.querySelector<HTMLElement>("button[aria-label='Not every entry of this folder is shown.']")!;
   act(() => mark.focus());
   expect(document.activeElement).toBe(mark);
+  if (holder === "its popover") {
+    pressMark(mark);
+    const popover = document.body.querySelector<HTMLElement>("[role=dialog]")!;
+    expect(popover.textContent).toContain("Not every entry of this folder is shown.");
+    await act(async () => popover.focus());
+    expect(popover.contains(document.activeElement)).toBe(true);
+  }
   await press(icon());
-  await answer("list_project_dir", { ...dir("cut-root-focus"), entries: [{ name: "src", kind: "directory", size: null, version: null, target: null }] } as Event);
+  await answer("list_project_dir", { ...dir(id), entries: [folder("src")] } as Event);
   expect(document.body.querySelector("button[aria-label='Not every entry of this folder is shown.']")).toBeNull();
   await act(async () => {});
-  expect(document.activeElement).toBe(document.querySelector('[role="tab"][aria-selected="true"]'));
+  expect(selectedTab()?.textContent).toBe("Files");
+  expect(document.activeElement).toBe(selectedTab());
+});
+
+it("lands F6 on the selected tab in either mode, not on Close panel ahead of it", async () => {
+  await mount("f6-landing", "files");
+  await answer("list_project_dir", dir("f6-landing"));
+  const f6 = () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => void focusRegion("panel-files", () => {}));
+  };
+  for (const [key, name] of [["files", "Files"], ["changes", "Changes"]]) {
+    await act(async () => document.querySelector<HTMLElement>(`[role="tab"][data-key="${key}"]`)!.click());
+    f6();
+    expect(selectedTab()?.textContent).toBe(name);
+    expect(document.activeElement).toBe(selectedTab());
+  }
 });
 
 it("lists every ancestor of an unopened search match so its viewer can notice file changes", async () => {
@@ -482,19 +521,49 @@ it("keeps Files result folders collapsed through tab switches", async () => {
   expect(document.querySelector('[data-key="path:src/nested/target.txt"]')).toBeNull();
 });
 
-it("puts the Files / Changes switch right after the project name, and only icon buttons at the end of the header", async () => {
-  await mount("header-order", "files");
-  await answer("list_project_dir", dir("header-order"));
-  const header = document.querySelector<HTMLElement>("h2")!.closest(".groove-b")!;
-  const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-  const tabs = header.querySelector('[role="tablist"]')!;
-  const refresh = header.querySelector('button[aria-label="Refresh"]')!;
-  expect(follows(header.querySelector("h2")!, tabs)).toBe(true);
-  expect(follows(tabs, refresh)).toBe(true);
-  // The group pushed to the end holds the icon buttons alone.
-  const end = [...header.children].find((child) => child.contains(refresh))!;
-  expect(end.contains(tabs)).toBe(false);
-  expect(end.querySelector('[role="tab"]')).toBeNull();
+it.each([
+  ["files", ["Filter by file name", "Find in files", "Collapse all folders"]],
+  ["git", ["Filter by file name", "Group by folder"]],
+] as const)("puts Refresh before Close panel in the %s mode's title row, with the tabs and then the other icon buttons in a row below", async (mode, icons) => {
+  const id = `two-rows-${mode}`;
+  await mount(id, mode);
+  if (mode === "files") await answer("list_project_dir", dir(id));
+  else {
+    await answer("get_project_source", source(id));
+    await answer("list_project_changes", changes(id));
+  }
+  // The strip's own scroll buttons are part of the tabs.
+  const controls = (row: Element) => [...row.querySelectorAll('button, [role="tab"]')].filter((control) => !control.getAttribute("aria-label")?.startsWith("Scroll tabs"));
+  const name = (control: Element) => control.getAttribute("aria-label") ?? control.textContent;
+  const title = document.querySelector("h2")!;
+  const tabs = document.querySelector('[role="tablist"]')!;
+  const titleRow = rowOf(title, labelled("Close panel"));
+  const toolRow = rowOf(tabs, labelled("Filter by file name"));
+  expect(title.textContent).toBe(id);
+  expect(controls(titleRow).map(name)).toEqual(["Refresh", "Close panel"]);
+  expect(toolRow.contains(title)).toBe(false);
+  expect(toolRow.contains(labelled("Close panel"))).toBe(false);
+  expect(titleRow.compareDocumentPosition(toolRow)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(controls(toolRow).map(name)).toEqual(["Files", "Changes", ...icons]);
+  // Past the tabs come icon buttons alone.
+  expect(controls(toolRow).slice(2).map((button) => button.textContent)).toEqual(icons.map(() => ""));
+});
+
+it("scrolls the tab strip to the tab of the mode that is selected", async () => {
+  await mount("tab-reveal", "files");
+  await answer("list_project_dir", dir("tab-reveal"));
+  const tab = (key: string) => document.querySelector<HTMLElement>(`[role="tab"][data-key="${key}"]`)!;
+  const strip = document.querySelector<HTMLElement>(partSelector.tabScroller)!;
+  // jsdom lays nothing out: a strip too narrow for both tabs, Files off its start and Changes off its end.
+  Object.defineProperty(strip, "scrollLeft", { configurable: true, writable: true, value: 0 });
+  strip.getBoundingClientRect = () => new DOMRect(100, 0, 100, 30);
+  tab("files").getBoundingClientRect = () => new DOMRect(70, 0, 60, 30);
+  tab("changes").getBoundingClientRect = () => new DOMRect(170, 0, 80, 30);
+
+  await act(async () => tab("changes").click());
+  expect(strip.scrollLeft).toBe(50);
+  await act(async () => tab("files").click());
+  expect(strip.scrollLeft).toBe(20);
 });
 
 it("announces a files failure that appears after the panel painted, but not one already there when the tab is switched back to", async () => {
@@ -522,7 +591,7 @@ const typeKeyword = (value: string) => act(async () => {
 const rowKeys = () => [...document.querySelectorAll('[role="row"][data-key]')].map((row) => row.getAttribute("data-key"));
 const folder = (name: string) => ({ name, kind: "directory", size: null, version: null, target: null });
 
-it("folds every expanded folder from the header, and is disabled while none is open", async () => {
+it("folds every expanded folder from the tab row, and is disabled while none is open", async () => {
   await mount("collapse-all", "files");
   await answer("list_project_dir", { ...dir("collapse-all"), entries: [folder("src"), folder("docs")] } as Event);
   expect(labelled("Collapse all folders").disabled).toBe(true);
@@ -629,7 +698,7 @@ it("puts a fold button for the changes' folders left of the layout toggle in the
   const headerLabels = () => [...document.querySelectorAll<HTMLButtonElement>("button[aria-label]")].map((button) => button.getAttribute("aria-label"));
   const order = (fold: string) => {
     const labels = headerLabels();
-    return [labels.indexOf("Hide the filter") === -1 ? labels.indexOf("Filter by file name") : labels.indexOf("Hide the filter"), labels.indexOf(fold), labels.indexOf("Show as flat list"), labels.indexOf("Refresh")];
+    return [labels.indexOf("Hide the filter") === -1 ? labels.indexOf("Filter by file name") : labels.indexOf("Hide the filter"), labels.indexOf(fold), labels.indexOf("Show as flat list")];
   };
   expect(labelled("Collapse all folders").disabled).toBe(false);
   expect(labelled("Collapse all folders").querySelector(".lucide-chevrons-down-up")).not.toBeNull();
@@ -672,7 +741,7 @@ async function mountChangeTree(id: string, paths: string[]): Promise<void> {
 }
 const changeRow = (needle: string) => [...document.querySelectorAll<HTMLElement>('[role="row"][data-key]')].find((row) => row.getAttribute("data-key")!.includes(needle))!;
 
-it("hands focus to the outermost folder when the header folds a focused row away, and leaves focus that stays or sits outside the list alone", async () => {
+it("hands focus to the outermost folder when the tab row's button folds a focused row away, and leaves focus that stays or sits outside the list alone", async () => {
   await mountChangeTree("fold-focus", ["src/a.ts", "src/nested/deep/b.ts", "z.ts"]);
   const src = "dir:unstaged:src";
   const fold = async () => {
@@ -710,7 +779,7 @@ it("hands focus to the outermost folder when the header folds a focused row away
   expect(document.activeElement).toBe(changeRow("z.ts"));
   await unfold();
 
-  // Focus outside the list, on the header button itself, is not taken.
+  // Focus outside the list, on the tab row's button itself, is not taken.
   const button = labelled("Collapse all folders");
   await act(async () => button.focus());
   await fold();
@@ -718,7 +787,7 @@ it("hands focus to the outermost folder when the header folds a focused row away
   expect(document.activeElement?.closest('[role="row"]')).toBeNull();
 });
 
-it("has focus on the outermost folder before the header's fold removes the focused row, so the git view's handoff never sees focus fall", async () => {
+it("has focus on the outermost folder before the tab row's fold removes the focused row, so the git view's handoff never sees focus fall", async () => {
   await mountChangeTree("fold-focus-early", ["src/a.ts", "src/nested/deep/b.ts", "z.ts"]);
   const src = document.querySelector<HTMLElement>('[data-key="dir:unstaged:src"]')!;
   const focused = changeRow("src/nested/deep/b.ts");
@@ -733,7 +802,7 @@ it("has focus on the outermost folder before the header's fold removes the focus
   expect(document.activeElement).toBe(src);
 });
 
-it("brings an outermost folder the list has not rendered into view and focuses it before the header's fold, so the git view's handoff never takes focus", async () => {
+it("brings an outermost folder the list has not rendered into view and focuses it before the tab row's fold, so the git view's handoff never takes focus", async () => {
   // Forty changes in a folder inside another, in a list a hundred pixels tall: scrolled to the end, the folder's row is far above
   // what the virtualizer renders.
   sizedElements({ width: 300, height: 100 });

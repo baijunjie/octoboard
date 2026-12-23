@@ -38,7 +38,7 @@ export function canTakeFocus(element: Element | null | undefined): element is HT
 
 /** Puts focus on the first control a keyboard can reach in the region marked `data-region`; a
  * disabled control cannot hold focus and is skipped. */
-export function focusFirstIn(region: Region): void {
+function focusFirstIn(region: Region): void {
   document.querySelector<HTMLElement>(`[data-region=${region}] :is(${FOCUSABLE})`)?.focus();
 }
 

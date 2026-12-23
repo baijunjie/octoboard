@@ -161,7 +161,7 @@ export function ChangeSectionHeading({
   const hasOpenCommit = commitKeys.some((key) => !collapsed.has(key));
   const foldLabel = t(hasOpenCommit ? "git.commits.collapseAll" : "git.commits.expandAll");
   // A focused row that folds away with its commit hands focus to that commit's row, the nearest
-  // row that stays, scrolled into view, as the header's Collapse all folders does with a folder.
+  // row that stays, scrolled into view, as the tab row's Collapse all folders does with a folder.
   const foldCommits = () => {
     const list = button.current?.closest<HTMLElement>("[role=treegrid]") ?? null;
     const focused = hasOpenCommit ? focusedRowKey(list) : undefined;

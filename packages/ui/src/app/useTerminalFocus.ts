@@ -25,8 +25,8 @@ export function useTerminalFocus() {
   //
   // After a tap it lands on nothing that takes text (`interactionIsTouch`): the terminal, or a
   // shell terminal covering it, would raise the on-screen keyboard over what was just shown. It
-  // lands on a covering panel's first control that takes none, else on the top bar's first control,
-  // so focus still never falls to `<body>` from what is going away.
+  // lands on a covering panel's landing, or its first control that takes none, else on the top bar's
+  // first control, so focus still never falls to `<body>` from what is going away.
   const focusTerminal = () => {
     const touch = interactionIsTouch();
     // The Remote devices or Scheduled tasks page, while it shows, takes the place of the terminal and of what focus meant

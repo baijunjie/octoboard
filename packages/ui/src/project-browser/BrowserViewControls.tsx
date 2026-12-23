@@ -8,7 +8,7 @@ import type { ChangeLayout } from "./git/changeLayout";
 import type { FileFilterState } from "./FileFilterField";
 import { Button } from "../primitives";
 
-/** The header's controls for the tab on screen: the filter field's toggle, then, for the Files tree
+/** The tab row's controls for the tab on screen: the filter field's toggle, then, for the Files tree
  * alone, the button that opens Find in files on the whole project (`findInFiles`) and the button that folds every
  * folder (`collapseAll`) and, for the Git mode's changes
  * alone, the button that folds every folder or, with none open, unfolds them all (`foldDirectories`,

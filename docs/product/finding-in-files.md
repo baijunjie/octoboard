@@ -10,7 +10,7 @@ Simplified Chinese, so that it is never named like Find in file.
 
 ## Opening it
 
-- **The header's Find in files button**, an icon button in the Files panel's header after the file-name filter toggle,
+- **The Find in files button**, an icon button in the Files panel's tab row after the file-name filter toggle,
   in the Files mode only (see "Opening a project's files" in `docs/product/project-pane.md`), searches the whole
   project.
 - **The Find in files shortcut**, `Shift+Cmd+F` on a Mac and `Ctrl+Shift+F` elsewhere unless the user has changed it
@@ -158,7 +158,7 @@ Opening a result closes the modal and opens the file in the file viewer at the r
 (see "Opening at a line" in `docs/product/file-viewer.md`). The viewer is shown over the window, as one opened from a
 terminal link is: the Files panel is left as it is, no tree row is selected, there is no Previous file or Next file,
 and the file is not read again as it changes on disk (see "Opened from the terminal" in
-`docs/product/file-viewer.md`). Closing the viewer returns keyboard focus to the header's Find in files button, while the
+`docs/product/file-viewer.md`). Closing the viewer returns keyboard focus to the panel's Find in files button, while the
 Files panel still shows it.
 
 ## What the modal says

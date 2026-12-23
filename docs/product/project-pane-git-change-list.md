@@ -363,7 +363,7 @@ keyboard focus or as the viewer's selected change stays clear of both (see "The 
 
 ## Flat or grouped by folder
 
-**Group by folder**, the second of the Git toggles in the pane's header, switches the change list between one row per
+**Group by folder**, the second of the Git toggles in the pane's tab row, switches the change list between one row per
 change and the changes grouped under the folders they are in. It is a single icon button whose icon shows which form
 the list is in and whose name says what pressing it will do, so the name alternates between "Group by folder" and
 "Show as flat list" (see "Two-state icon toggles" in `docs/product/labels-and-tooltips.md`). Each project keeps the
@@ -385,7 +385,7 @@ folders — with Group by commit on, the committed changes under the folders ins
 - Folders start open, and which ones the user folded away is kept per project for as long as the window is open: a
   reload or a restart opens them all again. A fold survives switching to Files and back, and belongs to the section,
   or the commit, it was made in, so the same folder under another section or another commit stays open.
-- **A button folding or unfolding every folder** sits in the pane's header immediately before Group by folder, only
+- **A button folding or unfolding every folder** sits in the pane's tab row immediately before Group by folder, only
   while the list is grouped by folder. It reaches the folders of the list as the filter leaves it, at every depth, in
   the sections and commit rows not folded away; the folders inside a folded section or a folded commit keep their
   state, and no section or commit row is folded or unfolded by it. While any of those folders is open on screen — its
@@ -410,11 +410,11 @@ changes" in `docs/product/project-pane-git-change-viewer.md`).
 
 The **filter field** narrows the change list to the changes whose file name contains its text, in every section and
 both forms of the list, flat or grouped by folder. It is not on screen to begin with: the **first of the Git toggles in
-the pane's header** shows and hides it, its name saying what pressing it will do — "Filter by file name" while the
+the pane's tab row** shows and hides it, its name saying what pressing it will do — "Filter by file name" while the
 field is hidden, "Hide the filter" while it is shown (see "Two-state icon toggles" in
 `docs/product/labels-and-tooltips.md`). Assistive technology is also told whether the field is on screen.
 
-- **Opening it from the toggle puts the field directly below the pane's header**, above the branch selector, and
+- **Opening it from the toggle puts the field directly below the pane's tab row**, above the branch selector, and
   **keyboard focus in the field**. The field is there in every state of the view, over the lines that say the changes
   are being read, that reading them failed, that there is nothing to list, or that a branch has still to be chosen (see
   "What the list says instead" below), so the toggle always has a field to open.

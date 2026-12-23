@@ -21,7 +21,7 @@ function WhenPainted({ children }: { children: (painted: boolean) => React.React
 }
 
 /**
- * What the Files mode shows under the header: the project's tree, or the filter's results as one,
+ * What the Files mode shows under the tab row: the project's tree, or the filter's results as one,
  * or why there is none yet (still loading, failed, nothing to list). A failure's Try again hands
  * keyboard focus to `refreshRef`, the header's Refresh, since the failure and its button go as the
  * request starts again.
@@ -35,7 +35,7 @@ export function FilesPanel({
   project: string;
   files: FilesMode;
   refreshRef: React.RefObject<HTMLElement | null>;
-  /** The focus handoff of the header's controls, which covers this panel as well. */
+  /** The focus handoff of the tab row's controls, which covers this panel as well. */
   focusHandoff: ReturnType<typeof useFocusHandoff>;
 }): React.ReactElement {
   const t = useT();

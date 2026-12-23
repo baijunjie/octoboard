@@ -40,23 +40,6 @@ export function TabContextMenu({ label, items, tab, onGone }: { label: string; i
   );
 }
 
-/** Scrolls `scroller` just far enough to bring `tab` into view, honouring the scroll padding and
- * margins the strip and the tab set. The pixel difference is between rects, so it holds in a
- * right-to-left strip, where `scrollLeft` counts from the right edge. */
-export function revealInScroller(scroller: HTMLElement, tab: HTMLElement): void {
-  const px = (value: string) => parseFloat(value) || 0;
-  const strip = getComputedStyle(scroller);
-  const own = getComputedStyle(tab);
-  const box = scroller.getBoundingClientRect();
-  const rect = tab.getBoundingClientRect();
-  const beforeEdge = box.left + px(strip.scrollPaddingLeft);
-  const afterEdge = box.right - px(strip.scrollPaddingRight);
-  const behind = rect.left - px(own.scrollMarginLeft) - beforeEdge;
-  const ahead = rect.right + px(own.scrollMarginRight) - afterEdge;
-  if (behind < 0) scroller.scrollLeft += behind;
-  else if (ahead > 0) scroller.scrollLeft += Math.min(ahead, behind);
-}
-
 /** A tab's close mark, for the pointer only and kept out of the tab's own press so it closes rather
  * than selects: the keyboard closes a tab from the tab row's menu or the tab's context menu, as a
  * tab holds no control of its own. Drawn at 16 and hit at

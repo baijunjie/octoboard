@@ -28,8 +28,7 @@ alone, are in "The surfaces that fade" below.
   `docs/product/settings.md`).
 - Only the **top and bottom** edges fade, apart from the strips that scroll sideways and fade at their sideways
   edges: focus mode's strip of console session chips (see "The switch strip" in `docs/product/focus-mode.md`), a
-  strip of tabs, the Files panel's header controls (see "A panel's header" in
-  `docs/product/right-pane-panels.md`) and a report page's blocks that scroll sideways. The file viewer's long lines,
+  strip of tabs and a report page's blocks that scroll sideways. The file viewer's long lines,
   read by scrolling sideways while wrapping is off, fade at neither side (see "Wrapping long lines" in
   `docs/product/file-viewer.md`).
 
@@ -39,12 +38,12 @@ it leaves, over a band that grows with the displacement up to 24 px. Its backgro
 scrolling beneath it. This applies to nested headings as well: each fades when pushed above its own pinned position.
 
 **Some surfaces draw no scrollbar at all**, so the fade is what says there is more: the rail's column of console
-avatars, too narrow for a scrollbar (see "The rail" in `docs/product/window-layout.md`), focus mode's strip of chips,
-a strip of tabs, which also shows a small chevron at each end that has
-more beyond it, pressed to scroll the strip that way (the chevrons are not keyboard stops), and Settings' column of
-sections, which shows no chevrons. The chevrons are laid over the strip's ends, with no room kept for them, so the
-tabs do not shift as one appears or goes; a tab scrolled into view, by keyboard focus or by the strip revealing it,
-stops clear of the chevron at that end.
+avatars, too narrow for a scrollbar (see "The rail" in `docs/product/window-layout.md`), focus mode's strip of chips, a
+strip of tabs, which also shows a small chevron at each end that has more beyond it, pressed to scroll the strip that
+way (the chevrons are not keyboard stops, and pressing one with the mouse leaves keyboard focus where it was), and
+Settings' column of sections, which shows no chevrons. The chevrons are laid over the strip's ends, with no room kept
+for them, so the tabs do not shift as one appears or goes; a tab scrolled into view, by keyboard focus or by the strip
+revealing it, stops clear of the chevron at that end.
 
 The **New conversation / Resume conversation**, console **Advanced**, Settings **agent**, rail **quota agent** and
 narrow Settings **section navigation** tab lists fit their tabs' combined content and inner padding, bounded by the
@@ -66,8 +65,6 @@ Once it holds more than it can show, each of these fades at its edge:
 - **every dialog's body**, and in Settings the panel holding the section on screen (see `docs/product/settings.md`);
 - the **project pane's** file tree (see "The file tree" in `docs/product/project-pane.md`), and the Git mode's change
   list (see `docs/product/project-pane-git-change-list.md`);
-- the **Files panel's header controls** other than Close panel (see "A panel's header" in
-  `docs/product/right-pane-panels.md`);
 - the **file viewer's** reading surfaces — a file shown as plain text, a highlighted file, a diff and a rendered
   Markdown document (see "What it shows" in `docs/product/file-viewer.md` and `docs/product/markdown-documents.md`);
 - a **report page** in the report panel, and inside it the blocks that scroll sideways rather than wrap — a code block,
@@ -150,8 +147,7 @@ edge, clear of the fade, rather than arriving underneath. In focus mode's lists 
 space is measured below the section heading (see "What both views show" in `docs/product/focus-mode.md` and "Folding a
 section" in `docs/product/project-pane-git-change-list.md`), in Settings' Agent accounts section below the agent tab
 strip, and in its sections whose rows fall into groups below a group's heading. A strip of tabs and Settings' column of
-sections instead suppress their fade while a tab has visible keyboard focus, as above. For focus visibility in the Files panel's header controls, see "A
-panel's header" in `docs/product/right-pane-panels.md`.
+sections instead suppress their fade while a tab has visible keyboard focus, as above.
 
 **A control in a section heading pinned at the top is not scrolled to**: in the sidebar, in focus mode and in
 Settings' Agent accounts section, a heading that stays at the top of its list is in view already, so moving keyboard

@@ -4,13 +4,15 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { StatusMark } from "../components/status/StatusMark";
 import { handFocusOff } from "../components/focus/handFocusOff";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
-import { handFocusToRegionStart } from "../components/focus/modalFocus";
+import { handFocusToRegionLanding } from "../components/focus/modalFocus";
 import { Button, Tab, TabList, TabListContainer, TabPanel, Tabs } from "../primitives";
-import { ROW_ICON_BUTTON_CLASS } from "../components/controls/RowControls";
+import { ROW_ICON_BUTTON_CLASS, RowIconGroup } from "../components/controls/RowControls";
 import { useMinimumSpin } from "../components/controls/useMinimumSpin";
 import { useFocusHandoff } from "../components/focus/useFocusHandoff";
 import { useT } from "../i18n/react";
 import { PanelHeader } from "../components/panel/PanelHeader";
+import { PanelTabRow } from "../components/panel/PaneToolbar";
+import { useRevealedTab } from "../components/tabs/useRevealedTab";
 import { useLatest } from "../components/hooks/useLatest";
 import type { Project } from "../protocol";
 import { useDaemonStore } from "../store";
@@ -41,7 +43,7 @@ import { useContentSearchState } from "./files/contentSearch/useContentSearchSta
  * another's; what belongs to the project across mounts — the mode, the expanded directories, the
  * selections — is in `browserState.ts`. Only the mode on screen is refreshed on its own.
  *
- * This is the shell: the tabs, the header, the refresh and the viewers. The Files mode is
+ * This is the shell: the header with its Refresh, the tab row and the viewers. The Files mode is
  * `useFilesMode` and `FilesPanel`, the Git mode `useGitReview` and `GitView`.
  */
 export function ProjectBrowser({
@@ -81,16 +83,16 @@ export function ProjectBrowser({
   useEffect(() => setGitModeWorktree(project.id, mode === "git" ? git.worktree : undefined), [project.id, mode, git.worktree]);
   const refreshRef = useRef<HTMLButtonElement>(null);
   const partialMarkId = useId();
-  // The handoff covers the header's controls too: Collapse all disables itself as it is pressed,
-  // which blurs it to `<body>`, and it hands focus to Refresh beside it.
+  // The handoff covers the tab row's controls too: Collapse all disables itself as it is pressed,
+  // which blurs it to `<body>`, and it hands focus to Refresh in the header.
   const filesFocus = useFocusHandoff(() => refreshRef.current?.focus());
   useEffect(() => browser.touch(), []);
 
-  // Find in files: the header's button, a folder's Find in folder and the window's shortcut open it; what it searched
+  // Find in files: the tab row's button, a folder's Find in folder and the window's shortcut open it; what it searched
   // for last is kept while the browser is mounted.
   const contentSearch = useContentSearchState();
   const findButtonRef = useRef<HTMLButtonElement>(null);
-  // The shortcut in the Git mode switches to the Files mode first, whose header holds the button focus comes back to
+  // The shortcut in the Git mode switches to the Files mode first, whose tab row holds the button focus comes back to
   // once a result is opened.
   const showFromShortcut = useLatest(() => {
     if (mode !== "files") browser.setMode("files");
@@ -120,6 +122,10 @@ export function ProjectBrowser({
     refresh();
   }, [active, branch, mode]);
 
+  const [filesTab, setFilesTab] = useState<HTMLDivElement | null>(null);
+  const [changesTab, setChangesTab] = useState<HTMLDivElement | null>(null);
+  useRevealedTab(mode === "files" ? filesTab : changesTab);
+
   // Only the button's own refreshes spin its icon (`useMinimumSpin`): the periodic ones would keep it turning.
   const { spinning, spin } = useMinimumSpin();
   const pressRefresh = () => spin(refresh(true));
@@ -133,17 +139,31 @@ export function ProjectBrowser({
           className="flex min-h-0 flex-1 flex-col gap-0"
         >
           <PanelHeader
-            prioritizeChildren
             title={project.name}
             titleMark={mode === "files" && !files.searching && files.root?.state === "loaded" && !files.root.complete ? (
               <>
-                {/* The mark goes when the root lists completely; focus it or its popover held goes to the header's first control. */}
-                <HandoffOnUnmount from={`[data-status-mark-id="${partialMarkId}"]`} to={() => handFocusToRegionStart("panel-files")} />
+                {/* The mark goes when the root lists completely; focus it or its popover held goes to the selected tab. */}
+                <HandoffOnUnmount from={`[data-status-mark-id="${partialMarkId}"]`} to={() => handFocusToRegionLanding("panel-files")} />
                 <StatusMark tone="warning" markId={partialMarkId} label={t("browser.partial")} />
               </>
             ) : undefined}
             actions={
-              <div className="contents" onFocus={filesFocus.onFocus} onBlur={filesFocus.onBlur}>
+              <Button tooltip={t("browser.refresh")} ref={refreshRef} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={t("browser.refresh")} focusOnPress={false} onPress={pressRefresh}>
+                <RefreshCw className={spinning ? "size-4 motion-safe:animate-spin-slow" : "size-4"} />
+              </Button>
+            }
+          />
+          {/* The selected tab's pill starts at the title's edge, past the list's own 4px padding, which also sets the tabs
+              apart from the icons. The icons stay whole, in line with the title bar's; the tabs scroll when they do not fit. */}
+          <PanelTabRow className="justify-between ps-[calc(var(--pane-inset)-4px)] pe-(--pane-inset)">
+            <TabListContainer className="min-w-0 flex-initial rounded-none bg-transparent">
+              <TabList label={t("browser.modes")} fit="content">
+                <Tab ref={setFilesTab} id="files" size="compact" data-region-landing={mode === "files" ? "" : undefined}>{t("browser.mode.files")}</Tab>
+                <Tab ref={setChangesTab} id="changes" size="compact" data-region-landing={mode === "git" ? "" : undefined}>{t("git.view.changes")}</Tab>
+              </TabList>
+            </TabListContainer>
+            <div className="contents" onFocus={filesFocus.onFocus} onBlur={filesFocus.onBlur}>
+              <RowIconGroup>
                 <BrowserViewControls
                   filter={activeFilter}
                   findInFiles={mode === "files" ? () => contentSearch.show() : undefined}
@@ -152,19 +172,9 @@ export function ProjectBrowser({
                   foldDirectories={mode === "git" ? git.foldDirectories : undefined}
                   layout={mode === "git" ? { value: browser.layout, onChange: browser.setLayout } : undefined}
                 />
-                <Button tooltip={t("browser.refresh")} ref={refreshRef} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={t("browser.refresh")} focusOnPress={false} onPress={pressRefresh}>
-                  <RefreshCw className={spinning ? "size-4 motion-safe:animate-spin-slow" : "size-4"} />
-                </Button>
-              </div>
-            }
-          >
-            <TabListContainer className="shrink-0 rounded-none bg-transparent">
-              <TabList label={t("browser.modes")} fit="content">
-                <Tab id="files" size="compact">{t("browser.mode.files")}</Tab>
-                <Tab id="changes" size="compact">{t("git.view.changes")}</Tab>
-              </TabList>
-            </TabListContainer>
-          </PanelHeader>
+              </RowIconGroup>
+            </div>
+          </PanelTabRow>
           <FileFilterField contextKey={tab} state={activeFilter} ignoredToggle={mode === "files"} incomplete={mode === "files" && files.searchIncomplete} label={t("browser.filter.label")} />
           {mode === "files" ? <TabPanel key="files" id="files" className="mt-0 flex min-h-0 flex-1 flex-col p-0">
             <FindInDirectory.Provider value={contentSearch.show}>
@@ -200,7 +210,7 @@ export function ProjectBrowser({
           onClose={contentSearch.close}
           onOpen={(match) => {
             contentSearch.close();
-            // The viewer gives focus back to the header's button as it closes, while the browser still shows it.
+            // The viewer gives focus back to the tab row's button as it closes, while the browser still shows it.
             onViewFile({ project: project.id, path: match.path, line: match.line, marks: match.ranges }, () => {
               const button = findButtonRef.current;
               if (!button?.isConnected) return false;

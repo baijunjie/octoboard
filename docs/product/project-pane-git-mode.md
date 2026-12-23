@@ -7,8 +7,8 @@ the repository's main working copy has checked out (for that branch itself, what
 branch), in one Committed section, either all together or under its commits. The **change list** that shows them is
 in `docs/product/project-pane-git-change-list.md`. Each change opens in the project pane's read-only file viewer (see
 `docs/product/project-pane-git-change-viewer.md`). Git is one of the project pane's two modes: opening the pane, its
-header and switching modes are in `docs/product/project-pane.md` (see "Files and Git" there), and the file viewer in
-general in `docs/product/file-viewer.md`.
+header and tab row, and switching modes are in `docs/product/project-pane.md` (see "Files and Git" there), and the
+file viewer in general in `docs/product/file-viewer.md`.
 
 Failures to read the repository, load branches, list changes or compare commits are shown in the pane alone: one
 that leaves nothing to show takes the place of what failed as an empty-state failure, and one of a part while the rest
@@ -43,13 +43,13 @@ mode.
 
 ## The Changes view
 
-The project pane's single header row holds two peer tabs, **Files** and **Changes** (see "Files and Git" in
+The Files panel's tab row, below its header, holds two peer tabs, **Files** and **Changes** (see "Files and Git" in
 `docs/product/project-pane.md`); choosing Changes shows the Git mode. The tabs stay available while the repository is
-being read, cannot be read, or is not a repository. The icon buttons before Refresh, at the header's trailing side,
-stay in every state of the Git mode, in this order: the one that shows and hides the file-name filter field, then,
-while the list is grouped by folder, **Expand all folders** or **Collapse all folders**, then **Group by folder** (see
-"Filtering by file name" and "Flat or grouped by folder" in `docs/product/project-pane-git-change-list.md`). **Group
-by commit** is on the Committed section's heading (see "Grouped by commit" in that doc).
+being read, cannot be read, or is not a repository. The icon buttons at the row's trailing side stay in every state of
+the Git mode, in this order: the one that shows and hides the file-name filter field, then, while the list is grouped by
+folder, **Expand all folders** or **Collapse all folders**, then **Group by folder** (see "Filtering by file name" and
+"Flat or grouped by folder" in `docs/product/project-pane-git-change-list.md`). **Group by commit** is on the Committed
+section's heading (see "Grouped by commit" in that doc).
 
 At the top of the view, the **branch selector** (see "The branch selector" below), the **Worktree line** when shown,
 then the lines saying what the list is made of and what could not be read share one area, with no divider between them.

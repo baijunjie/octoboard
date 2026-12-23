@@ -83,7 +83,7 @@ Where focus lands in each region:
 | Conversation view | the conversation view itself, so typing reaches the agent; instead its cover while the session's process cannot be reached (see "While the session's process cannot be reached" in `docs/product/conversation-view-reconnecting-and-loading.md`), or the button its area offers in the conversation view's place while there is one — its cover's Reconnect, or its empty state's Add project, New session or New console session (see "Reconnecting" in `docs/product/conversation-view-reconnecting-and-loading.md` and "A console with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); for an archived session, its history in the conversation view's place (see "Keyboard focus" in `docs/product/session-history.md`) |
 | Message composer | its editor |
 | Report panel | the pager's first enabled button in its header, else Maximize panel or Restore panel size while docked, else Close panel; Tab goes through the remaining header controls to the report page |
-| Files panel | its header's selected tab, Files or Changes, preserving the current mode; the arrow keys move between Files and Changes, and Tab goes through the tab's controls (the filter toggle, in Files Find in files and Collapse all folders while it is enabled, and in Changes Expand all folders or Collapse all folders while the list is grouped by folder and the button is enabled, then Group by folder), then Refresh, the panel's own buttons (see "A panel's header" in `docs/product/right-pane-panels.md`) and the content below; Try again while the panel failed to load (see "Loading the project pane" in `docs/product/project-pane.md`) |
+| Files panel | its selected tab, Files or Changes, preserving the current mode, although Refresh and Close panel come before it in Tab order; the arrow keys move between Files and Changes, and Tab goes through the tab's controls (the filter toggle, in Files Find in files and Collapse all folders while it is enabled, and in Changes Expand all folders or Collapse all folders while the list is grouped by folder and the button is enabled, then Group by folder), then the content below; Try again while the panel failed to load (see "Loading the project pane" in `docs/product/project-pane.md`) |
 | Processes panel | Try again while the first reading of its list failed (see "Loading, refreshing and failures" in `docs/product/processes-panel.md`); otherwise, in a project's panel, its session filter while the field is shown, or its header's filter toggle while the field is hidden; in a console session's, the first tree's Stop, else its Close panel |
 | Terminal panel | the shown tab's shell terminal, so typing reaches the shell; instead its cover's Reconnect while that is offered, its cover while the shell's process cannot be reached, and New terminal on its tab row while its project or console has no terminal (see "Keyboard focus" in `docs/product/terminal-panel.md`) |
 | Update notice | its first button: What is new while a newer version is offered, including one the daemon cannot install itself; Restart now once the update is installed; Reload when the page is asked to reload into the version the daemon now runs (see "What the browser shows" in `docs/product/server-form-updates.md`); it has none while the update downloads, and F6 then skips it |
@@ -133,9 +133,10 @@ hover, such as a phone, as if the last interaction were a tap.
 - **Focus handed to the conversation view when what held it goes away or is hidden** — a panel closing, a pane going — is not put
   in the conversation view. While a maximized panel or a panel floating over the conversation view covers it (see "Maximizing a panel" and
   "At 768 px and below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`), focus goes to that
-  panel's first control that takes no text; otherwise to the archive view while it is open (see "The archive view" in
-  `docs/product/archive-view.md`), and else to the top bar's first enabled control.
-- **A panel that floats over the conversation view opened by a tap** takes focus on its first control that takes no text: in the
-  Terminal panel a control of its header, not the shell.
+  panel's landing in the table above, or to its first control that takes no text where the landing takes text;
+  otherwise to the archive view while it is open (see "The archive view" in `docs/product/archive-view.md`), and else to the
+  top bar's first enabled control.
+- **A panel that floats over the conversation view opened by a tap** takes focus by the same rule: in the Files
+  panel its selected tab, in the Terminal panel a control of its header, not the shell.
 
 `F6`, `Tab` and the controls themselves work as everywhere else.

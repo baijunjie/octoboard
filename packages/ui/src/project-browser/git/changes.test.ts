@@ -266,7 +266,7 @@ it("lays a filtered list out as sections that count what is left, flat or as a t
 
 const sorted = (keys: readonly string[]) => [...keys].sort();
 
-it("names every directory of the tree at every depth for the header's fold button, and says whether any is open", () => {
+it("names every directory of the tree at every depth for the tab row's fold button, and says whether any is open", () => {
   const items = changeItems(treeEntries);
   const all = sorted([directoryKey("unstaged", "src"), directoryKey("unstaged", "src/utils/kickback"), directoryKey("unstaged", "tools/release")]);
   const fold = directoryFold(items, new Set());

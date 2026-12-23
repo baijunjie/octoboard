@@ -41,23 +41,30 @@ When the right pane passes to another project while the Files panel is on screen
 where they stand
 (see "Switching owners under an open panel" in `docs/product/right-pane-panels.md`).
 
-The Files panel has **one header row**, its panel header (see "A panel's header" in
-`docs/product/right-pane-panels.md`). At its leading side are the visible project name as the panel's title and, right
-after the name, two peer tabs — **Files** and **Changes**; at its trailing side are icon buttons alone: the controls for
-the chosen tab, then **Refresh**, then the panel's own **Close panel**. Spare width stays between the tabs and those
-buttons. The tabs are compact, with a pill behind the selected tab and muted labels on the others, and no filled track
-behind them. The tabs and Close panel have priority over the project title and other icon buttons; their behavior in a
-narrow header is in "A panel's header" in `docs/product/right-pane-panels.md`. Files offers the file-name filter toggle
-(see "Filtering by file name" below), then **Find in files**, which searches the project's file contents (see
-`docs/product/finding-in-files.md`), and then **Collapse all folders** (see "Collapse all folders" below); Changes
-offers its filter toggle, then, while its list is grouped by folder, Expand all folders or Collapse all folders, then
-Group by folder (see "The Changes view" in `docs/product/project-pane-git-mode.md`). The buttons keep that place in
-loading, empty and error states too. Pressing Refresh or either tab's button that folds the folders with the mouse
-leaves keyboard focus where it was.
+The Files panel has **two rows** at its top, at every width: its panel header, with the project's name as the panel's
+title and, at its trailing side, **Refresh** and then **Close panel** (see "A panel's header" in
+`docs/product/right-pane-panels.md`), and below it the **tab row**, as tall as the Terminal panel's. At the tab row's
+leading side are two peer tabs — **Files** and **Changes**; at its trailing side are icon buttons alone, the controls
+for the chosen tab, the last lined up under Close panel. Spare width stays between the tabs and those buttons. The tabs
+are compact, with a pill behind the selected tab and muted labels on the others, and no filled track behind them; the
+pill of the Files tab starts level with the panel's title, 16 px from the card's edge.
+
+**The tab row's icon buttons always stay whole.** When they leave too little room for the tabs, as they can in a narrow
+card with long tab labels, the tabs scroll sideways as any strip of tabs does, with its scroll buttons and edge fades
+(see "The edge that hides content fades" in `docs/product/scrolling-surfaces.md`). The selected tab is scrolled into
+view however it was chosen, when the panel opens and whenever the row changes width; otherwise the tabs stay where the
+user scrolled them.
+
+Files offers the file-name filter toggle (see "Filtering by file name" below), then **Find in files**, which searches
+the project's file contents (see `docs/product/finding-in-files.md`), and then **Collapse all folders** (see "Collapse
+all folders" below); Changes offers its filter toggle, then, while its list is grouped by folder, Expand all folders or
+Collapse all folders, then Group by folder (see "The Changes view" in `docs/product/project-pane-git-mode.md`). The
+buttons keep that place in loading, empty and error states too. Pressing Refresh or either tab's button that folds the
+folders with the mouse leaves keyboard focus where it was.
 
 ## Files and Git
 
-The **Files** and **Changes** tabs in the header switch directly between the project's directory and its Git review (see
+The **Files** and **Changes** tabs switch directly between the project's directory and its Git review (see
 "The Changes view" in `docs/product/project-pane-git-mode.md`): Changes is the Git mode. A project's pane first opens in
 Files. The mode is remembered per project (see "What is remembered" below), so selecting a session shows a project in
 the mode it was last left in. Files under Open panel explicitly chooses Files. Both tabs remain available while content is
@@ -193,7 +200,7 @@ assistive technology, an empty panel saying the project folder is empty (see "Th
 `docs/product/empty-states.md`), when it is cut short an amber warning mark right after the pane's title, named and
 saying that not every entry of this folder is shown (not while a file name filter is active, whose results have their
 own mark; see "Filtering by file name" below) — when the mark goes while it or its popover held keyboard focus, focus
-goes to the header's first control — and, when it cannot be read at all, an empty-state failure in place of the tree,
+goes to the selected tab, Files — and, when it cannot be read at all, an empty-state failure in place of the tree,
 headed that the project's files could not be listed, with the reason (the folder shown as its path, `~` standing for the
 home directory) and **Try again**; it is announced to assistive technology when it appears after the panel was drawn.
 Try again pressed from the keyboard hands keyboard focus to the header's Refresh, which stays while the error and its
@@ -215,7 +222,7 @@ tree. The viewer navigates only through the displayed file rows, skipping folded
 
 ### Collapse all folders
 
-**Collapse all folders**, the header's icon button after the filter toggle in Files, folds every folder at once (the
+**Collapse all folders**, the tab row's icon button after the filter toggle in Files, folds every folder at once (the
 Changes tab's own, which also expands, is in "Flat or grouped by folder" in
 `docs/product/project-pane-git-change-list.md`). In the unfiltered tree it closes every expanded folder, including
 those inside folders already closed, so each opens again with its subfolders closed, and each counts as folded for
@@ -225,8 +232,8 @@ top-level folder that row was under; when it was on the button itself, which is 
 
 ## Filtering by file name
 
-In Files, the **filter toggle**, the first of the header's controls, shows and hides a field directly below the
-header. It starts hidden. Opening it puts keyboard focus in the field; closing it clears its text and returns focus
+In Files, the **filter toggle**, the first of the tab row's icon buttons, shows and hides a field directly below
+that row. It starts hidden. Opening it puts keyboard focus in the field; closing it clears its text and returns focus
 to the toggle if the field held it. An empty field closes when focus leaves it, with whitespace alone counting as
 empty; focus moving to the incomplete-search mark or the include-ignored toggle beside it (see below) is not leaving
 it, and the window itself losing focus leaves it in place. A field with text stays visible. The toggle follows the
@@ -491,11 +498,11 @@ commits and a change — but for the read of the lines a diff is expanded from, 
 ## Loading the project pane
 
 The Files panel's own code loads the first time a Files panel is shown in the window. Meanwhile its card is in place,
-empty. A load that fails shows, in the Files panel only, under its header — the project's name as its title, and the
-panel's own controls — an empty-state failure headed that the project pane could not be loaded, with **Try again**; the
-rest of the window is unaffected. Try again pressed from the keyboard hands keyboard focus to the conversation view while the
-next load runs. A project pane that fails while it is shown, with keyboard focus inside it, shows the same failure and
-puts keyboard focus on its Try again.
+empty. A load that fails shows, in the Files panel only, under its header — the project's name as its title, and Close
+panel, without Refresh — an empty-state failure headed that the project pane could not be loaded, with **Try again**;
+the rest of the window is unaffected. Try again pressed from the keyboard hands keyboard focus to the conversation view
+while the next load runs. A project pane that fails while it is shown, with keyboard focus inside it, shows the same
+failure and puts keyboard focus on its Try again.
 
 In a page the daemon serves, talking to the daemon at the address it was loaded from (see "The UI the daemon serves" in
 `docs/product/server-form.md`), the failure says instead to reload the page to load the project pane, and its button is

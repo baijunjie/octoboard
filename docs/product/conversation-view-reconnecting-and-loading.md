@@ -83,9 +83,10 @@ on a Reconnect button that goes away with it, moves to the cover, its focus ring
 key; whatever hands keyboard focus to the conversation view — `F6` reaching the conversation view's region, for one (see "Moving focus
 between regions with F6" in `docs/product/moving-focus-between-regions.md`) — puts it on the cover; focus anywhere else
 in the window is left where it is. When the cover goes, focus moves on only if it is still on the cover: back to the
-conversation view, its focus ring showing only when the last input was a key, or, when the last interaction was a tap, to the
-first control that takes no text, so that no on-screen keyboard comes up — the first such control of a maximized or
-floating panel covering the conversation view, otherwise the top bar's — with no focus ring. Either way the reattach counts as
+conversation view, its focus ring showing only when the last input was a key, or, when the last interaction was a tap, to a
+control that takes no text, so that no on-screen keyboard comes up — one of a maximized or floating panel covering the
+conversation view (see "Focus after a tap" in `docs/product/moving-focus-between-regions.md`), otherwise the top bar's
+first — with no focus ring. Either way the reattach counts as
 turning to the conversation view (see "The most recently active client" in `docs/product/terminals-on-several-clients.md`). A
 recovery never moves focus that is elsewhere.
 

@@ -31,19 +31,17 @@ const SCROLLING_SLOT_CLASS = "min-w-0 p-1.5 -m-1.5 has-ui-keyboard-focus:mask-no
 /**
  * The header every panel's content starts with, laid out as the header of the sidebar's floating
  * card is (the same height, `--pane-header-height-floating`, inset, gap, title size and weight, and
- * icon controls): the title, whatever the kind puts beside it (`children`, such as a tab list) and
+ * icon controls): the title, whatever the kind puts beside it (`children`, such as a pager) and
  * its own actions at the end, then the stack's maximize / restore, for a kind that offers it, and
- * close, which every kind has. When the pane is too narrow for all of it the children give way (a tab list scrolls),
+ * close, which every kind has. When the pane is too narrow for all of it the children give way (they scroll),
  * never the title or the controls at the end. A header outside a stack (a test)
- * has neither of the stack's controls. `prioritizeChildren` keeps a mode switch whole instead:
- * the title gives way first, then the kind's actions scroll, with close always outside the clip.
+ * has neither of the stack's controls.
  */
 export function PanelHeader({
   title,
   titleMark,
   actions,
   children,
-  prioritizeChildren = false,
   growChildren = false,
 }: {
   title: string;
@@ -52,8 +50,6 @@ export function PanelHeader({
   /** The kind's own icon controls. */
   actions?: React.ReactNode;
   children?: React.ReactNode;
-  /** Keep the mode switch and close visible, giving up the title before the scrollable actions. */
-  prioritizeChildren?: boolean;
   /** Let a narrow card's children slot take the room the title and the controls leave free, for children that stretch
    * to fill it (a label that shortens before anything else does) and so have no width of their own to claim it with. */
   growChildren?: boolean;
@@ -61,16 +57,10 @@ export function PanelHeader({
   const t = useT();
   const frame = useContext(PanelFrameContext);
   const compact = frame?.compact === true;
-  const layout = compact
-    ? prioritizeChildren
-      ? "grid min-w-0 grid-cols-[minmax(48px,1fr)_minmax(0,max-content)]"
-      : "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,max-content)]"
-    : prioritizeChildren
-      ? "grid min-w-0 grid-cols-[minmax(min-content,1fr)_minmax(0,max-content)]"
-      : "flex";
+  const layout = compact ? "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,max-content)]" : "flex";
 
   const headingOnly = (
-    <h2 className={`flex min-w-0 max-w-40 ${prioritizeChildren || compact ? "overflow-hidden" : "shrink-0"} text-base font-semibold`}>
+    <h2 className={`flex min-w-0 max-w-40 ${compact ? "overflow-hidden" : "shrink-0"} text-base font-semibold`}>
       <FadeOverflow as="span" dir="auto" className="min-w-0 flex-1" titleWhenClipped={title}>{title}</FadeOverflow>
     </h2>
   );
@@ -82,22 +72,15 @@ export function PanelHeader({
   ) : headingOnly;
   return (
     <div className={`${layout} h-(--pane-header-height-floating) shrink-0 items-center gap-2 groove-b bg-panel-sidebar px-(--pane-inset)`}>
-      {prioritizeChildren ? (
-        <div className={compact ? "grid min-w-0 grid-cols-[minmax(0,max-content)_minmax(0,max-content)] items-center gap-2" : "grid grid-cols-[minmax(0,max-content)_max-content] items-center gap-2"}>
-          {heading}
-          <FadedScroller orientation="horizontal" fade={compact} className={compact ? SCROLLING_SLOT_CLASS : "contents"}>{children}</FadedScroller>
-        </div>
-      ) : (
-        <div className={compact ? "flex min-w-0 items-center gap-2" : "contents"}>
-          {heading}
-          {children && <FadedScroller orientation="horizontal" fade={compact} className={compact ? (growChildren ? `${SCROLLING_SLOT_CLASS} flex-1` : SCROLLING_SLOT_CLASS) : "contents"}>{children}</FadedScroller>}
-        </div>
-      )}
+      <div className={compact ? "flex min-w-0 items-center gap-2" : "contents"}>
+        {heading}
+        {children && <FadedScroller orientation="horizontal" fade={compact} className={compact ? (growChildren ? `${SCROLLING_SLOT_CLASS} flex-1` : SCROLLING_SLOT_CLASS) : "contents"}>{children}</FadedScroller>}
+      </div>
       {/* One group, so the kind's actions and the frame controls are spaced alike. */}
-      <RowIconGroup className={prioritizeChildren || compact ? "min-w-0" : "ms-auto"}>
+      <RowIconGroup className={compact ? "min-w-0" : "ms-auto"}>
         {actions && (
-          <FadedScroller orientation="horizontal" fade={prioritizeChildren || compact} className={prioritizeChildren || compact ? SCROLLING_SLOT_CLASS : "contents"}>
-            <RowIconGroup className={prioritizeChildren || compact ? "w-max" : ""}>{actions}</RowIconGroup>
+          <FadedScroller orientation="horizontal" fade={compact} className={compact ? SCROLLING_SLOT_CLASS : "contents"}>
+            <RowIconGroup className={compact ? "w-max" : ""}>{actions}</RowIconGroup>
           </FadedScroller>
         )}
         {/* Positioned, to stay above the scrolling slot, whose focus-ring padding reaches over the gap. */}

@@ -9,7 +9,7 @@ import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { RetryStatusMark } from "../components/status/RetryStatusMark";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
-import { handFocusToRegionStart } from "../components/focus/modalFocus";
+import { handFocusToRegionLanding } from "../components/focus/modalFocus";
 import { PanelHeader } from "../components/panel/PanelHeader";
 import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
 import { FadeOverflow } from "../components/text/FadeOverflow";
@@ -103,7 +103,7 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   const listingFailureMark = listFailure !== undefined && showsPages && (
     <>
       {/* The mark goes as the listing answers; focus it or its popover held goes to the header's first control. */}
-      <HandoffOnUnmount from={`[data-status-mark-id="${markId}"]`} to={() => handFocusToRegionStart("panel-report")} />
+      <HandoffOnUnmount from={`[data-status-mark-id="${markId}"]`} to={() => handFocusToRegionLanding("panel-report")} />
       <RetryStatusMark tone="warning" markId={markId} label={t("report.listFailed")} error={listFailure} retrying={retrying} onRetry={retryList}>
         <p>{t("report.listFailed.sentence")}</p>
       </RetryStatusMark>
@@ -211,7 +211,7 @@ function FailureGoes({ className, children }: { className: string; children: Rea
   const id = useId();
   return (
     <>
-      <HandoffOnUnmount from={`[id="${id}"]`} to={() => handFocusToRegionStart("panel-report")} />
+      <HandoffOnUnmount from={`[id="${id}"]`} to={() => handFocusToRegionLanding("panel-report")} />
       <div id={id} className={className}>{children}</div>
     </>
   );
@@ -232,7 +232,7 @@ function PageSection({ sessionId, page }: { sessionId: string; page: Page }): Re
   const epoch = useDaemonStore((s) => s.snapshotEpoch);
   return (
     <>
-      <HandoffOnUnmount from={`[id="${pageId}"]`} to={() => handFocusToRegionStart("panel-report")} />
+      <HandoffOnUnmount from={`[id="${pageId}"]`} to={() => handFocusToRegionLanding("panel-report")} />
       <PageChange key={epoch} page={page} />
       <SelectablePage id={pageId} label={page.content.title ?? t("panel.report.name")} className="min-h-0 flex-1">
         <PageView content={page.content} submission={page.submission} />
