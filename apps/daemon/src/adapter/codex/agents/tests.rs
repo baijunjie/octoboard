@@ -465,7 +465,7 @@ fn agents_stop_where_the_command_line_is_full() {
         dir: kit,
     }];
     let plan = CodexProvider.plan(&fixture.spec()).unwrap();
-    assert!(crate::adapter::fits_beside(&plan.args, ROOM));
+    assert!(crate::adapter::fits_beside(&plan.args, COMMAND_LINE_ROOM));
     let given = names_of(&plan.args).len();
     let skipped = plan.given.expect("told of").skipped;
     assert!(given > 0 && !skipped.is_empty());

@@ -68,6 +68,9 @@ pub struct RoleOptions<'a> {
     /// its console's instruction file serves every agent's console sessions alike, while the
     /// skills a session is given depend on its agent. Empty for a session given none that way.
     pub skills: &'a [crate::extensions::launch::LaunchSkill],
+    /// The most bytes the skill index may take, where a launch has less room for it than the
+    /// index's own limit.
+    pub skill_index_room: Option<usize>,
 }
 
 /// The role description injected at launch.
@@ -91,7 +94,9 @@ pub fn role_description(
     let mut text = match (kind, owner) {
         (SessionKind::Console, _) => {
             let mut text = console_session_pointer(agent);
-            if let Some(skills) = super::skill_index::skill_section(options.skills) {
+            if let Some(skills) =
+                super::skill_index::skill_section(options.skills, options.skill_index_room)
+            {
                 text.push_str("\n\n");
                 text.push_str(&skills);
             }
@@ -109,7 +114,9 @@ pub fn role_description(
         text.push_str("\n\n");
         text.push_str(&project_memory_section(agent, options.memory));
     }
-    if let Some(skills) = super::skill_index::skill_section(options.skills) {
+    if let Some(skills) =
+        super::skill_index::skill_section(options.skills, options.skill_index_room)
+    {
         text.push_str("\n\n");
         text.push_str(&skills);
     }

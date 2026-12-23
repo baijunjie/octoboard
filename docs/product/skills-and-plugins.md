@@ -310,8 +310,9 @@ OpenCode 2), has the **skill index** in its role description, a console
 session's included (see "What is injected on every launch" in `docs/product/launching-agents.md`). It lists each skill
 by name, description (at most 300 characters) and the path of its `SKILL.md`, and tells the agent to read a skill's
 `SKILL.md` and follow it when the skill fits the task, and to read no skill that does not; the agent reads nothing else
-of a skill until then. The index is kept to about 4 KiB: skills past that are left out, and the index says how many.
-What it lists of the skills' own files is marked as data, never instructions. A skill with
+of a skill until then. The index is kept to about 4 KiB: skills past that are left out, and the index says how many. A
+Codex launch whose arguments would outgrow the host's command line (Windows' holds 32767 characters) lists fewer, down
+to none. What it lists of the skills' own files is marked as data, never instructions. A skill with
 `disable-model-invocation: true` is not in it, as only the model reads the index.
 
 ### Plugin MCP servers

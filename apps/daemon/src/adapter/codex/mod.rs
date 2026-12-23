@@ -187,6 +187,15 @@ pub(crate) fn action_required_title(title: &str) -> bool {
 /// The option that lets Octoboard's generated hooks run without Codex's hook review.
 const HOOK_TRUST_BYPASS: &str = "--dangerously-bypass-hook-trust";
 
+/// What the command line keeps free beside the overrides, in the host's units: for the program's
+/// path, the working directory (`--cd`), the private server's endpoint and token, and the trust of
+/// the hooks a resume states (about 170 for each hook).
+const COMMAND_LINE_ROOM: usize = 3 * 1024;
+
+/// How many bytes the skill index gives up at a time where the command line has no room for it:
+/// about one skill with a long description.
+const SKILL_INDEX_STEP: usize = 512;
+
 /// The events Octoboard's session states are derived from. `Interrupt` is included because it is
 /// mutually exclusive with `Stop` and is the only signal of a cancelled turn Claude Code, Codex or
 /// Grok Build gives. `SubagentStart` / `SubagentStop` are deliberately not injected: they are noise
@@ -793,6 +802,22 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
             args.push("-c".to_string());
             args.push(format!("{key}={}", toml_string(value)));
         }
+    }
+
+    // The skill index gives way where the whole would outgrow the host's command line (Windows'),
+    // which the longest role text comes near by itself: a launch that lists fewer skills runs, one
+    // past the limit does not start.
+    while !super::fits_beside(&args, COMMAND_LINE_ROOM) {
+        let room = options_with_index
+            .skill_index_room
+            .unwrap_or(session_tools::skill_index::SKILL_INDEX_LIMIT);
+        if options_with_index.skills.is_empty() || room == 0 {
+            tracing::warn!(session = %spec.session_id, "Codex's arguments leave less room on the command line than a launch keeps free, with no skill index left to shorten");
+            break;
+        }
+        options_with_index.skill_index_room = Some(room.saturating_sub(SKILL_INDEX_STEP));
+        ordinary_instructions = instructions(&options_with_index, ordinary);
+        replace_instructions(&mut args, &ordinary_instructions);
     }
 
     // Last of the overrides, as they take what room the others leave on the command line.

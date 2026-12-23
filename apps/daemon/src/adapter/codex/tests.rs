@@ -2165,3 +2165,81 @@ fn commands_go_through_the_server_after_the_skills_of_their_place() {
     assert!(!holds(&private.args, FIND));
     assert!(holds(&on.args, FIND) && holds(&skills.fallback_args(&private.args), FIND));
 }
+
+/// Where the arguments would outgrow the host's command line, the skill index in the developer
+/// instructions, of the library's skills or of the launch's own, is shortened until they fit, or
+/// to nothing, and says how many skills it leaves out; the rest of the instructions stays whole.
+#[test]
+fn the_skill_index_gives_way_to_the_command_lines_room() {
+    use crate::platform::proc::COMMAND_LINE_LIMIT;
+    use crate::platform::term::argument_length;
+    use crate::session_tools::skill_index::SKILL_INDEX_LIMIT;
+
+    let skills: Vec<_> = (0..200)
+        .map(|at| crate::extensions::launch::LaunchSkill {
+            plugin: None,
+            name: format!("skill-{at:03}"),
+            description: Some("d".repeat(400)),
+            dir: format!("/library/skill-{at:03}").into(),
+        })
+        .collect();
+    // The developer instructions around the index's lines, and those lines.
+    let instructions = |args: &[String]| {
+        let line = overrides(args)
+            .into_iter()
+            .find(|line| line.starts_with("developer_instructions="))
+            .expect("the developer instructions");
+        let table: toml::Table = toml::from_str(&line).unwrap();
+        let text = table["developer_instructions"].as_str().unwrap();
+        let (head, rest) = text.split_once("<skills>\n").expect("the index");
+        let (index, tail) = rest.split_once("</skills>").unwrap();
+        (head.to_string(), index.to_string(), tail.to_string())
+    };
+
+    for from_library in [true, false] {
+        let mut fixture = spec_fixture();
+        // A console session's role text is short, so the base arguments fit on every host.
+        fixture.kind = crate::protocol::SessionKind::Console;
+        if from_library {
+            fixture.extensions.skills = skills.clone();
+        } else {
+            fixture.skill_index = skills.clone();
+        }
+        // A long model name takes the command line's room: `spare` more than one letter leaves
+        // the whole index exactly its place.
+        let mut planned = |letters: usize| {
+            fixture.model = Some("m".repeat(letters));
+            CodexProvider.plan(&fixture.spec()).unwrap().args
+        };
+        let short = planned(1);
+        let spare = (COMMAND_LINE_LIMIT - COMMAND_LINE_ROOM)
+            .checked_sub(argument_length(&short))
+            .expect("room beside the whole index");
+        let (head, index, tail) = instructions(&short);
+        let listed = index.lines().count();
+        assert_eq!(
+            instructions(&planned(1 + spare)),
+            (head.clone(), index.clone(), tail.clone())
+        );
+
+        // Over by a part of the index, then by all of it.
+        for (over, some_listed) in [(SKILL_INDEX_LIMIT / 4, true), (index.len(), false)] {
+            let args = planned(1 + spare + over);
+            assert!(
+                crate::adapter::fits_beside(&args, COMMAND_LINE_ROOM),
+                "{over}"
+            );
+            let (held_head, held_index, held_tail) = instructions(&args);
+            let held = held_index.lines().count();
+            assert!(held < listed && (held > 0) == some_listed, "{held_index}");
+            assert!(index.starts_with(&held_index), "{held_index}");
+            assert_eq!(held_head, head);
+            let expected_tail = tail.replace(
+                &format!("{} more skills", skills.len() - listed),
+                &format!("{} more skills", skills.len() - held),
+            );
+            assert_ne!(expected_tail, tail);
+            assert_eq!(held_tail, expected_tail);
+        }
+    }
+}

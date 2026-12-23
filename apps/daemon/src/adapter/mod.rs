@@ -280,6 +280,7 @@ impl LaunchSpec<'_> {
             memory: self.memory,
             memory_enabled: self.memory_enabled,
             skills: self.skill_index,
+            skill_index_room: None,
         }
     }
 }
@@ -2293,7 +2294,12 @@ pub mod tests {
 
     /// Whether `needle` is anywhere a plan puts what it gives the agent: its arguments, its
     /// environment, or a file it wrote under the fixture's scratch directory (where its home is).
+    /// Backslashes are left out of the comparison: a Windows path has its own doubled wherever it
+    /// is written as a JSON or TOML string.
     fn plan_gives(plan: &super::LaunchPlan, scratch: &Path, needle: &str) -> bool {
+        fn holds(text: &str, needle: &str) -> bool {
+            text.replace('\\', "").contains(needle)
+        }
         fn in_files(dir: &Path, needle: &str) -> bool {
             let Ok(entries) = std::fs::read_dir(dir) else {
                 return false;
@@ -2303,13 +2309,14 @@ pub mod tests {
                 match std::fs::symlink_metadata(&path) {
                     Ok(meta) if meta.is_dir() => in_files(&path, needle),
                     Ok(meta) if meta.is_file() => std::fs::read(&path)
-                        .is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains(needle)),
+                        .is_ok_and(|bytes| holds(&String::from_utf8_lossy(&bytes), needle)),
                     _ => false,
                 }
             })
         }
-        plan.args.iter().any(|arg| arg.contains(needle))
-            || plan.env.iter().any(|(_, value)| value.contains(needle))
+        let needle = &needle.replace('\\', "");
+        plan.args.iter().any(|arg| holds(arg, needle))
+            || plan.env.iter().any(|(_, value)| holds(value, needle))
             || in_files(scratch, needle)
     }
 

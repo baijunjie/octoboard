@@ -16,7 +16,7 @@ use super::compatibility::trusted_dirs;
 use super::config::ConfigFile;
 use super::role_models::Models;
 use super::role_sources::{layers, walk_budget, Layer, Reading, AGENTS, SETTINGS};
-use super::toml_string;
+use super::{toml_string, COMMAND_LINE_ROOM};
 use crate::adapter::{fits_beside, snapshot_home, AgentDefinition, LaunchSpec, Upheld};
 use crate::extensions::outcome::{GivenExtensions, UnmatchedModel};
 use crate::protocol::{AgentId, ItemSource, SkipReason};
@@ -24,11 +24,6 @@ use crate::session_tools::role::spawned_agent_description;
 
 /// The directory of the role files in the session's scratch directory.
 const ROLES_DIR: &str = "octoboard-agents";
-
-/// What the command line keeps free beside the agents, in the host's units: for the program's path, the
-/// working directory (`--cd`), the private server's endpoint and token, and the trust of the hooks
-/// a resume states (about 170 for each hook).
-const ROOM: usize = 3 * 1024;
 
 /// The roles Codex has without any configuration.
 const BUILT_IN: [&str; 3] = ["default", "explorer", "worker"];
@@ -114,7 +109,7 @@ pub(super) fn give(
         let with_it = format!("{AGENTS}={{{}}}", entries.join(","));
         let without_it = line.pop();
         line.push(with_it);
-        if !fits_beside(&line, ROOM) {
+        if !fits_beside(&line, COMMAND_LINE_ROOM) {
             entries.pop();
             line.pop();
             line.extend(without_it);
