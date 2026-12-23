@@ -63,12 +63,10 @@ export function PanelHeader({
   const compact = frame?.compact === true;
   const layout = compact
     ? prioritizeChildren
-      ? "grid min-w-0 grid-cols-[minmax(48px,1fr)_minmax(0,max-content)_max-content]"
-      : actions
-        ? "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,max-content)_max-content]"
-        : "grid min-w-0 grid-cols-[minmax(0,1fr)_max-content]"
+      ? "grid min-w-0 grid-cols-[minmax(48px,1fr)_minmax(0,max-content)]"
+      : "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,max-content)]"
     : prioritizeChildren
-      ? "grid min-w-0 grid-cols-[minmax(min-content,1fr)_minmax(0,max-content)_max-content]"
+      ? "grid min-w-0 grid-cols-[minmax(min-content,1fr)_minmax(0,max-content)]"
       : "flex";
 
   const headingOnly = (
@@ -95,22 +93,26 @@ export function PanelHeader({
           {children && <FadedScroller orientation="horizontal" fade={compact} className={compact ? (growChildren ? `${SCROLLING_SLOT_CLASS} flex-1` : SCROLLING_SLOT_CLASS) : "contents"}>{children}</FadedScroller>}
         </div>
       )}
-      {actions && (
-        <FadedScroller orientation="horizontal" fade={prioritizeChildren || compact} className={prioritizeChildren || compact ? SCROLLING_SLOT_CLASS : "contents"}>
-          <RowIconGroup className={prioritizeChildren || compact ? "w-max" : "ms-auto"}>{actions}</RowIconGroup>
-        </FadedScroller>
-      )}
-      <RowIconGroup className={prioritizeChildren || compact || actions ? "" : "ms-auto"}>
-        {frame?.canMaximize && (
-          <Button tooltip={t(frame.maximized ? "panel.restore" : "panel.maximize")} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={t(frame.maximized ? "panel.restore" : "panel.maximize")} focusOnPress={false} onPress={frame.onToggleMaximized}>
-            {frame.maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-          </Button>
+      {/* One group, so the kind's actions and the frame controls are spaced alike. */}
+      <RowIconGroup className={prioritizeChildren || compact ? "min-w-0" : "ms-auto"}>
+        {actions && (
+          <FadedScroller orientation="horizontal" fade={prioritizeChildren || compact} className={prioritizeChildren || compact ? SCROLLING_SLOT_CLASS : "contents"}>
+            <RowIconGroup className={prioritizeChildren || compact ? "w-max" : ""}>{actions}</RowIconGroup>
+          </FadedScroller>
         )}
-        {frame && (
-          <Button tooltip={frame.closeLabel ?? t("panel.close")} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={frame.closeLabel ?? t("panel.close")} focusOnPress={false} onPress={frame.onClose}>
-            {frame.CloseIcon ? <frame.CloseIcon className="size-4" /> : <X className="size-4" />}
-          </Button>
-        )}
+        {/* Positioned, to stay above the scrolling slot, whose focus-ring padding reaches over the gap. */}
+        <RowIconGroup className="relative">
+          {frame?.canMaximize && (
+            <Button tooltip={t(frame.maximized ? "panel.restore" : "panel.maximize")} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={t(frame.maximized ? "panel.restore" : "panel.maximize")} focusOnPress={false} onPress={frame.onToggleMaximized}>
+              {frame.maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </Button>
+          )}
+          {frame && (
+            <Button tooltip={frame.closeLabel ?? t("panel.close")} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={frame.closeLabel ?? t("panel.close")} focusOnPress={false} onPress={frame.onClose}>
+              {frame.CloseIcon ? <frame.CloseIcon className="size-4" /> : <X className="size-4" />}
+            </Button>
+          )}
+        </RowIconGroup>
       </RowIconGroup>
     </div>
   );
