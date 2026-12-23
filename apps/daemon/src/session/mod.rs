@@ -745,18 +745,19 @@ impl LiveSession {
     /// reading of what the box holds takes its screen from here, so none knows which provider
     /// reads which.
     pub(crate) fn box_screen(&self) -> String {
-        self.screen_as(
-            crate::adapter::provider(self.agent)
-                .screen()
-                .input_box_screen(),
-        )
+        let reader = crate::adapter::provider(self.agent).screen();
+        self.screen_as(reader.input_box_screen(), reader.input_cursor_hint())
     }
 
     /// The visible rows of the screen now, as the text a reader asked for. The one place a
     /// [`screen::ScreenText`] becomes a rendering, for every reader that declares one.
-    pub(crate) fn screen_as(&self, text: screen::ScreenText) -> String {
+    pub(crate) fn screen_as(
+        &self,
+        text: screen::ScreenText,
+        hint: Option<crate::terminal::snapshot::CursorHint>,
+    ) -> String {
         match text {
-            screen::ScreenText::FaintBlanked => self.screen_text_undimmed(),
+            screen::ScreenText::FaintBlanked => self.screen_text_without_hint(hint),
             screen::ScreenText::AsDrawn => self.screen_text(),
         }
     }

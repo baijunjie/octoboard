@@ -75,3 +75,17 @@ The scroll pill of the fullscreen TUI was not captured: that needs a conversatio
 
 The screens of the dialogs about the account a resumed session belongs to, with no input box on them, are in
 `claude-interaction-captures.md`; they are near misses for the box reading.
+
+## Light and dark hints in 2.1.357
+
+Recorded on 2026-12-23 in a 30-row PTY with a scratch home. The scratch path and test key display are redacted.
+Replay the raw output at the width listed for each file.
+
+- `claude_light_rgb_suggestion_2.1.357.bin` (112 columns) shows `Once fixed, send a message` after a turn.
+  Losing focus repaints the inverse first letter in the same grey as the rest of the hint. Regaining focus restores
+  the inverse letter. Typing `sandbox draft` replaces the hint, and Ctrl-A puts the cursor back on the first letter.
+  The rest of the draft keeps the default foreground.
+- `claude_light_rgb_placeholder_2.1.357.bin` (36 columns), `claude_light_indexed_placeholder_2.1.357.bin`
+  (39 columns) and `claude_light_ansi_placeholder_2.1.357.bin` (40 columns) show the initial example prompt in
+  RGB (95, 95, 95), palette index 240 and bright black respectively.
+- `claude_dark_placeholder_2.1.357.bin` (37 columns) shows a dark theme's faint example prompt (SGR 2).

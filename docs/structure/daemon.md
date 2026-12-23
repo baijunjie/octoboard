@@ -850,12 +850,16 @@ and deadline in `adapter/copilot/models.rs`.
   empty input box shows; `clears_input_box_with_ctrl_u` and `collapsed_paste` what a provider's Ctrl-U does to its box
   and the placeholder it shows for a long paste; `image_placeholders` and `without_image_placeholders` how many images the box holds as attachments and the box without them, `shows_pasted_image` whether the box shows the image just pasted, by default once it counts that many placeholders, which a provider whose box can scroll earlier ones out of sight (Pi) overrides by looking for the pasted path itself, `keeps_pasted_images_in_place` whether an image pasted between texts reaches the model where it was pasted, which decides whether a message with images is written in its order or images first, `command_completion` the slash command the agent's completion offers, `writes_lone_command_with_trailing_space` whether a lone command gets a space typed after it (once its completion is looked at) because a first Enter on `/name` only takes the completion, `leading_slash_guard` what keeps a message's leading slash from running as a command, `completion_guard` what goes after a message or a command whose last word would open the agent's completion list, so that its Enter sends it, `Interrupt` how a provider's turn is interrupted (`InterruptKey`: one Esc, Esc twice, one Ctrl-C, or Ctrl-C after clearing the box), including the wording
   of messages left waiting in its own queue past a cancel; `reads_input_box` whether the reader reads its input box wherever the agent is at its prompt, which the title-read idle waits on, `input_box_screen` which `ScreenText` the box is read from, the
-  screen with faint cells blanked or as drawn; `same_as_submitted` whether a prompt the provider reports sending is one
+  screen with faint cells blanked or as drawn. `input_cursor_hint` supplies a provider's `CursorHint`
+  (`src/terminal/snapshot/mod.rs`) for a coloured hint at the cursor. Claude Code's matcher lives in
+  `src/adapter/claude/screen.rs`. `same_as_submitted` checks whether a prompt the provider reports sending is one
   recorded as submitted; `cancel_restores_held_messages` whether a cancel puts the messages the agent held back in its
   box; `cancel_drops_held_messages` whether a cancel can drop them, which the provider can answer otherwise for one
-  launch, `AgentProvider::launch_cancel_drops_held_messages`, kept in the launch's meta for a daemon that adopts it); `ScreenText` becomes screen text only in `LiveSession::screen_as` (`src/session/mod.rs`), for `input_box_screen`
-  and `InteractionReader::prompt_screen` alike; the modules above keep only what is done with a reading (the
-  dialogs are kept as `DialogPattern` and `DialogKind`), and read it through the session's provider.
+  launch, `AgentProvider::launch_cancel_drops_held_messages`, kept in the launch's meta for a daemon that adopts it).
+  `LiveSession::screen_as` (`src/session/mod.rs`) renders the `ScreenText` requested by `input_box_screen` or
+  `InteractionReader::prompt_screen`. `LiveSession::box_screen` also passes the optional `CursorHint` to the
+  faint-blanked rendering, where `TerminalSnapshot::visible_text_without_hint` matches and blanks the hint from the
+  same snapshot. The modules above read through the session's provider and decide how to act on each reading.
 - `src/titles/` — the title a session shows, from the agent's records, the terminal title and the first prompt.
 - [`src/processes/ledger/`](../../apps/daemon/src/processes/ledger/README.md) — attributing, listing, stopping, keeping
   and carrying over the processes an agent launch started, and telling which of an agent's background tasks run only a service on a listening port.

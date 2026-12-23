@@ -127,10 +127,8 @@ during an interrupt" below).
 - **Text left in the box afterwards** — what the agent put back at the cancel that could not be cleared, text that was
   there before, or a box that could not be found on the screen when last looked at — is reported in the note, which
   asks for the user to clear the input box before anything more is sent.
-- The input box is read off the same screen as for draft preservation (see "Draft preservation has a bounded wait" in
-  `docs/product/draft-preservation.md`): with faint text left out, so the placeholder Claude Code shows in a fresh
-  session's empty box, and its "Press up to edit queued messages" hint while a message waits for the turn to end, do
-  not count as text.
+- Claude Code's hints in an empty input box do not count as text to clear. Octoboard reads the box as described
+  in "Draft preservation has a bounded wait" in `docs/product/draft-preservation.md`.
 - Codex leaves its composer empty after an Esc, and nothing is cleared there.
 
 A cancel the user makes in the conversation view is left as the agent leaves it; only an interrupt made with

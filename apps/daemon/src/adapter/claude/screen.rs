@@ -4,6 +4,8 @@
 
 use std::ops::Range;
 
+use alacritty_terminal::term::cell::Cell;
+
 use crate::adapter::{LaunchPlan, LaunchSpec};
 use crate::session::dialogs::{DialogKind, DialogPattern, WrittenMessage};
 use crate::session::input_box::box_rows;
@@ -27,6 +29,10 @@ impl ScreenReader for ClaudeScreen {
 
     fn input_box_rows(&self, screen: &str) -> Option<Vec<String>> {
         input_box_rows(screen)
+    }
+
+    fn input_cursor_hint(&self) -> Option<crate::terminal::snapshot::CursorHint> {
+        Some(light_theme_hint)
     }
 
     fn input_placeholder(&self, row: &str) -> bool {
@@ -380,7 +386,51 @@ fn command_completion(screen: &str) -> Option<String> {
     found
 }
 
-/// Whether `row` is a hint Claude Code shows in its empty input box, both written faint (see
+/// In light themes Claude Code 2.1.357 paints the whole suggestion grey. With
+/// focus it draws the first character in inverse video instead. A real draft
+/// with the cursor moved home has the same inverse cell but plain text after it.
+fn light_theme_hint(before: &[Cell], tail: &[Cell], below: &[Cell]) -> bool {
+    use alacritty_terminal::term::cell::Flags;
+    use alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb};
+
+    if before.len() != 2
+        || before[0].c != PROMPT_MARK
+        || !before[1].c.is_whitespace()
+        || !is_rule(&below.iter().map(|cell| cell.c).collect::<String>())
+    {
+        return false;
+    }
+    let Some((cursor, rest)) = tail.split_first() else {
+        return false;
+    };
+    if cursor.c.is_whitespace() {
+        return false;
+    }
+    let body = if cursor.flags.contains(Flags::INVERSE) {
+        rest
+    } else {
+        tail
+    };
+    let mut text = body
+        .iter()
+        .filter(|cell| !cell.c.is_whitespace() && !cell.flags.contains(Flags::WIDE_CHAR_SPACER));
+    let Some(first) = text.next() else {
+        return false;
+    };
+    matches!(
+        first.fg,
+        Color::Spec(Rgb {
+            r: 95,
+            g: 95,
+            b: 95
+        }) | Color::Indexed(240)
+            | Color::Named(NamedColor::BrightBlack)
+    ) && std::iter::once(first)
+        .chain(text)
+        .all(|cell| cell.fg == first.fg && !cell.flags.contains(Flags::INVERSE))
+}
+
+/// Whether `row` is a hint Claude Code shows in its empty input box, both seen drawn faint (see
 /// `testdata/claude-input-box.md`): a fresh session's suggestion, `Try "…"` with an example prompt
 /// that varies (`Try "write a test for <filepath>"`, 2.1.310), and `Press up to edit queued
 /// messages` while a message waits for the turn to end (2.1.316).
@@ -640,6 +690,144 @@ const DIALOGS: &[DialogPattern] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_placeholders_read_empty_in_light_and_dark_themes() {
+        use crate::protocol::AgentId;
+        use crate::test_support::{fake_live_session_running, programs};
+
+        for (cols, capture, text) in [
+            (
+                36,
+                &include_bytes!("../../../testdata/claude_light_rgb_placeholder_2.1.357.bin")[..],
+                r#"Try "fix lint errors""#,
+            ),
+            (
+                37,
+                &include_bytes!("../../../testdata/claude_dark_placeholder_2.1.357.bin")[..],
+                r#"Try "fix typecheck errors""#,
+            ),
+            (
+                39,
+                &include_bytes!("../../../testdata/claude_light_indexed_placeholder_2.1.357.bin")[..],
+                r#"Try "fix lint errors""#,
+            ),
+            (
+                40,
+                &include_bytes!("../../../testdata/claude_light_ansi_placeholder_2.1.357.bin")[..],
+                r#"Try "fix lint errors""#,
+            ),
+        ] {
+            let live = fake_live_session_running(
+                "placeholder",
+                AgentId::CLAUDE,
+                cols,
+                30,
+                &programs::sleep(30),
+            );
+            live.on_output(capture);
+            assert!(live.screen_text().contains(text), "{cols} columns");
+            assert_eq!(
+                live.input_box(&live.box_screen()).as_deref(),
+                Some(""),
+                "{cols} columns"
+            );
+        }
+    }
+
+    #[test]
+    fn claude_light_suggestion_reads_empty_with_and_without_focus() {
+        use crate::protocol::AgentId;
+        use crate::test_support::{fake_live_session_running, programs};
+
+        // Claude Code 2.1.357 at 112×30. The recording has the suggestion, focus loss,
+        // focus regain and typing followed by moving the cursor home, in that order.
+        let capture = include_str!("../../../testdata/claude_light_rgb_suggestion_2.1.357.bin");
+        let frame_start = |paint| {
+            let body = capture.find(paint).expect("recorded paint");
+            capture[..body]
+                .rfind("\x1b[2D\x1b[5B\r")
+                .expect("start of recorded paint")
+        };
+        let focus_lost = frame_start("\x1b[38;2;95;95;95mO\x1b[39m");
+        let focus_gained = focus_lost
+            + capture[focus_lost..]
+                .find("\x1b[2D\x1b[5B\r\x1b[2C\x1b[5A\x1b[7mO")
+                .expect("recorded focus regain");
+        let typed = frame_start("sandbox draft\x1b[7m ");
+        let live =
+            fake_live_session_running("suggestion", AgentId::CLAUDE, 112, 30, &programs::sleep(30));
+        let capture = capture.as_bytes();
+
+        live.on_output(&capture[..focus_lost]);
+        assert!(live.screen_text().contains("Once fixed, send a message"));
+        assert_eq!(live.input_box(&live.box_screen()).as_deref(), Some(""));
+
+        live.on_output(&capture[focus_lost..focus_gained]);
+        assert!(live.screen_text().contains("Once fixed, send a message"));
+        assert_eq!(live.input_box(&live.box_screen()).as_deref(), Some(""));
+
+        live.on_output(&capture[focus_gained..typed]);
+        assert_eq!(live.input_box(&live.box_screen()).as_deref(), Some(""));
+
+        live.on_output(&capture[typed..]);
+        assert_eq!(
+            live.input_box(&live.box_screen()).as_deref(),
+            Some("sandbox draft")
+        );
+
+        let other = fake_live_session_running(
+            "other-provider",
+            AgentId::TEST,
+            112,
+            30,
+            &programs::sleep(30),
+        );
+        other.on_output(&capture[..focus_lost]);
+        assert!(other.box_screen().contains("Once fixed, send a message"));
+    }
+
+    #[test]
+    fn claude_light_suggestion_text_is_kept_once_it_is_entered() {
+        use crate::protocol::AgentId;
+        use crate::test_support::{fake_live_session_running, programs};
+
+        // Repaint the measured suggestion and draft styles with the two reported texts.
+        let live = fake_live_session_running(
+            "suggestion-text",
+            AgentId::CLAUDE,
+            48,
+            24,
+            &programs::sleep(30),
+        );
+        let rule = "─".repeat(48);
+        for (head, rest) in [
+            ("s", "andbox 部署验证怎么样了"),
+            ("p", "npm i 然后跑起来看看"),
+        ] {
+            for (style, is_draft) in [("\x1b[38;2;95;95;95m", false), ("\x1b[39m", true)] {
+                let text = format!("{head}{rest}");
+                let paint = format!(
+                    "\x1b[2J\x1b[H{rule}\r\n❯\u{a0}\x1b[7m{head}\x1b[27m{style}{rest}\x1b[0m\r\n{rule}\x1b[2;3H"
+                );
+                live.on_output(paint.as_bytes());
+                assert!(live.screen_text().contains(&text));
+                assert_eq!(
+                    live.input_box(&live.box_screen()).as_deref(),
+                    Some(if is_draft { text.as_str() } else { "" }),
+                );
+            }
+        }
+
+        let paint = format!(
+            "\x1b[2J\x1b[H{rule}\r\n❯\u{a0}\x1b[7mp\x1b[27m\x1b[38;2;95;95;95mnp\x1b[39mm i\r\n{rule}\x1b[2;3H"
+        );
+        live.on_output(paint.as_bytes());
+        assert_eq!(
+            live.input_box(&live.box_screen()).as_deref(),
+            Some("pnpm i")
+        );
+    }
 
     /// The reader declares that it reads its input box wherever the agent is at its prompt, so a turn
     /// opened off the title closes only while the box is drawn (`crate::session::title_status`);

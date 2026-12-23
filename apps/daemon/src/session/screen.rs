@@ -42,6 +42,11 @@ pub trait ScreenReader: Send + Sync {
         ScreenText::FaintBlanked
     }
 
+    /// A hint drawn in colour instead of faint in an empty input box.
+    fn input_cursor_hint(&self) -> Option<crate::terminal::snapshot::CursorHint> {
+        None
+    }
+
     /// Whether `row`, the first row of the input box as [`Self::input_box_rows`] gives it and the
     /// only one with text, is a placeholder the provider shows in an empty box, read as such where
     /// the attribute it is drawn with may be lost (`crate::session::input_box`).

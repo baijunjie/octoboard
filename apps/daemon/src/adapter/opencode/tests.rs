@@ -1347,7 +1347,7 @@ fn a_message_written_into_a_dialog_not_recognised_is_told_not_delivered() {
     live.on_output(&DIALOGS_AT_30_COLUMNS[..AT_AGENTS_30]);
     // Still since well after it drew the list, so the screen reads as a whole frame.
     live.settle_input();
-    let drawn = live.screen_as(crate::session::screen::ScreenText::AsDrawn);
+    let drawn = live.screen_as(crate::session::screen::ScreenText::AsDrawn, None);
     assert!(
         drawn.contains("Select agent     esc"),
         "the agent list is open: {drawn}"

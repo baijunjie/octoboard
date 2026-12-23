@@ -30,6 +30,10 @@ pub(crate) use answers::TakenIn;
 #[cfg(test)]
 pub(crate) use paint::tests::assert_same_state;
 
+/// Recognises a hint from the cursor to the end of its row, given the cells before
+/// the cursor, those from the cursor on and the row immediately below.
+pub type CursorHint = fn(&[Cell], &[Cell], &[Cell]) -> bool;
+
 /// The UI retains this many lines too. Complete cells and their attributes survive even when
 /// the escape sequence that established them is no longer in the raw replay ring.
 const SCROLLBACK_LINES: usize = 10_000;
@@ -383,7 +387,7 @@ impl TerminalSnapshot {
     /// places words with cursor moves and Codex redraws only the cells that changed, so the bytes
     /// hold no whole phrase.
     pub fn visible_text(&self) -> String {
-        self.visible_text_where(|_, _| true)
+        self.visible_text_where(None, |_, _| true)
     }
 
     /// [`Self::visible_text`] with every faint (SGR 2) cell shown as a space: what an agent
@@ -392,8 +396,25 @@ impl TerminalSnapshot {
     /// cursor as an inverse cell, and over a hint it covers the hint's first character, which it
     /// leaves out of the faint run (`❯ Press up to edit queued messages`, 2.1.316).
     pub fn visible_text_undimmed(&self) -> String {
+        self.visible_text_without_hint(None)
+    }
+
+    /// Read the cursor and the text from the same frame. A focus change or a typed
+    /// character can replace a hint with real text between consecutive frames.
+    pub fn visible_text_without_hint(&self, hint: Option<CursorHint>) -> String {
+        let grid = self.terminal.grid();
+        let point = grid.cursor.point;
+        let hide = hint.is_some_and(|recognise| {
+            let below = point.line.0 + 1;
+            below < grid.screen_lines() as i32
+                && recognise(
+                    &grid[point.line][..point.column],
+                    &grid[point.line][point.column..],
+                    &grid[Line(below)][..],
+                )
+        });
         let faint = |cell: &Cell| cell.flags.contains(Flags::DIM);
-        self.visible_text_where(|cell, next| {
+        self.visible_text_where(hide.then_some((point.line, point.column)), |cell, next| {
             !faint(cell) && !(cell.flags.contains(Flags::INVERSE) && next.is_some_and(faint))
         })
     }
@@ -402,12 +423,16 @@ impl TerminalSnapshot {
     /// what a menu marks as its selected row by swapping foreground and background, as Codex
     /// marks the option its cursor is on.
     pub fn visible_text_inverse(&self) -> String {
-        self.visible_text_where(|cell, _| cell.flags.contains(Flags::INVERSE))
+        self.visible_text_where(None, |cell, _| cell.flags.contains(Flags::INVERSE))
     }
 
     /// The visible rows, a cell `shown` rejects written as a space. `shown` is given the cell
     /// and the next one drawn on its row.
-    fn visible_text_where(&self, shown: impl Fn(&Cell, Option<&Cell>) -> bool) -> String {
+    fn visible_text_where(
+        &self,
+        blank_from: Option<(Line, Column)>,
+        shown: impl Fn(&Cell, Option<&Cell>) -> bool,
+    ) -> String {
         let spacer = |cell: &Cell| {
             cell.flags
                 .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
@@ -416,12 +441,16 @@ impl TerminalSnapshot {
         let mut text = String::new();
         for row in 0..grid.screen_lines() as i32 {
             let cells = &grid[Line(row)];
-            for col in 0..grid.columns() {
+            let end = match blank_from {
+                Some((line, column)) if line == Line(row) => column.0,
+                _ => grid.columns(),
+            };
+            for col in 0..end {
                 let cell = &cells[Column(col)];
                 if spacer(cell) {
                     continue;
                 }
-                let next = (col + 1..grid.columns())
+                let next = (col + 1..end)
                     .map(|col| &cells[Column(col)])
                     .find(|cell| !spacer(cell));
                 if !shown(cell, next) {
@@ -433,6 +462,7 @@ impl TerminalSnapshot {
                     text.extend(chars);
                 }
             }
+            text.extend(std::iter::repeat_n(' ', grid.columns() - end));
             text.push('\n');
         }
         text

@@ -163,7 +163,7 @@ pub(crate) fn screen_of(
     live: &crate::session::LiveSession,
     reader: &dyn InteractionReader,
 ) -> String {
-    live.screen_as(reader.prompt_screen())
+    live.screen_as(reader.prompt_screen(), None)
 }
 
 /// The prompt published for a session, and what it was published from.

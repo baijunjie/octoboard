@@ -9,9 +9,9 @@
 //! The screen given is the one the provider's reader asks for
 //! (`crate::session::screen::ScreenReader::input_box_screen`, which
 //! `crate::session::LiveSession::box_screen` reads). By default it is the one with faint cells
-//! blanked (`crate::terminal::snapshot::TerminalSnapshot::visible_text_undimmed`): Claude Code
-//! writes the hints of an empty box faint (a fresh session's `❯ Try "…"`, `❯ Press up to edit
-//! queued messages` while a message waits for the turn to end), and they are no text of the box.
+//! blanked. A provider can also recognise a coloured hint at the cursor
+//! (`crate::session::screen::ScreenReader::input_cursor_hint`). Both are read from
+//! the same terminal frame so a newly typed draft keeps its own styling.
 //! Grok Build writes nothing in its composer faint (1.0.70). A reader whose box can only be found
 //! by what the provider draws faint, such as the rules that frame it, asks for the screen as drawn.
 //!

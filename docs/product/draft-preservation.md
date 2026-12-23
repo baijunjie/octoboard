@@ -42,11 +42,14 @@ draft, without waiting for the user to finish typing:
 - **A launch of any agent started without Octoboard's additions** (see `docs/product/launching-without-octoboards-additions.md`) uses no native stash either, whatever its version, and takes the guarded terminal
   delivery below.
 
-Octoboard reads the composer off the session's screen with faint text left out, so Claude Code's hints in an empty
-box — a fresh session's placeholder, and "Press up to edit queued messages" while a message waits for the turn to
-end — read as an empty composer; text typed there replaces the hint and reads as a draft. An agent whose composer can
-only be found by something it draws faint, such as the rules framing it, has its composer read off the screen as
-drawn instead, and the placeholder it shows in an empty box is then read as an empty composer on every host. Every
+Octoboard reads the composer off the session's screen and normally leaves out faint text. In Claude Code, a fresh
+session's example prompt, a suggested next message and the hint for editing queued messages all count as an empty
+composer. This includes a single line of grey suggestion text at the start of the input in a light theme, whether
+the terminal has focus or not. Once the user accepts the suggestion or types the same text, it counts as a draft
+even if they move the cursor back to the start.
+
+For an agent whose composer can only be found by something it draws faint, such as the rules framing it, Octoboard
+reads the screen as drawn and treats the placeholder in an empty box as an empty composer on every host. Every
 reading of what the composer holds — the checks for a draft, the stash, the clearing below, the interrupt's (see "The
 input box afterwards" in `docs/product/interrupting-turns.md`) — reads it off the same screen. A message Octoboard has
 just written into an empty composer can still be drawn there for a moment before the agent takes it, so before the

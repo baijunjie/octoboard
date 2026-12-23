@@ -21,3 +21,8 @@ claude_named_subagent_view_*	Report from the parent session, the project session
 claude_named_short_*	short name	
 claude_subagent_view_2.1.340.bin	Claude Code	
 claude_account_*	Claude Code	
+# Claude Code 2.1.357 sets the title without a glyph before drawing the initial input box.
+claude_dark_placeholder_2.1.357.bin	Claude Code
+claude_light_ansi_placeholder_2.1.357.bin	Claude Code
+claude_light_indexed_placeholder_2.1.357.bin	Claude Code
+claude_light_rgb_placeholder_2.1.357.bin	Claude Code

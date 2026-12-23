@@ -512,6 +512,13 @@ impl PtyCore {
         self.fan.screen_text_undimmed()
     }
 
+    pub fn screen_text_without_hint(
+        &self,
+        hint: Option<crate::terminal::snapshot::CursorHint>,
+    ) -> String {
+        self.fan.screen_text_without_hint(hint)
+    }
+
     /// [`Self::screen_text`] with only the cells drawn in inverse video; see
     /// [`crate::terminal::snapshot::TerminalSnapshot::visible_text_inverse`].
     pub fn screen_text_inverse(&self) -> String {

@@ -587,6 +587,13 @@ impl Fan {
         self.lock().terminal.visible_text_undimmed()
     }
 
+    pub fn screen_text_without_hint(
+        &self,
+        hint: Option<crate::terminal::snapshot::CursorHint>,
+    ) -> String {
+        self.lock().terminal.visible_text_without_hint(hint)
+    }
+
     pub fn screen_text_inverse(&self) -> String {
         self.lock().terminal.visible_text_inverse()
     }
