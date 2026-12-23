@@ -159,10 +159,10 @@ The menu bar icon's menu always includes an update entry immediately above the e
 - otherwise it offers to check for updates, naming the version running once the desktop application has reported it,
   and without a version until then.
 
-In English these labels are in title case in the macOS menu ("Check for Updates (Current Version 0.2.1)", "Check for
-Updates" before the running version is known, "Version 1.4.0 Available", "Downloading Version 1.4.0…") and in sentence
-case in the Windows flyout ("Check for updates (current version 0.2.1)"), as the rest of each menu is (see "The icon's
-menu" in `docs/product/menu-bar-icon.md`). Hiding the update notice does not hide this entry or the
+In English these labels are in title case in the macOS menu ("Check for Updates (0.2.1)", "Check for Updates" before
+the running version is known, "Version 1.4.0 Available", "Downloading Version 1.4.0…") and in sentence case in the
+Windows flyout ("Check for updates (0.2.1)"), as the rest of each menu is (see "The icon's menu" in
+`docs/product/menu-bar-icon.md`). Hiding the update notice does not hide this entry or the
 available version it names. After installation Settings still shows the pending restart, and no further check runs
 until Octoboard restarts.
 

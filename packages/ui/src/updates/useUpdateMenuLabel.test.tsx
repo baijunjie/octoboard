@@ -25,9 +25,9 @@ it.each<[string, LabelState, string, string]>([
   ["installed, whatever else is known", { phase: "installed", update: FOUND, currentVersion: "1.2.3" }, "Updates", "Updates"],
   ["downloading, over the update found", { phase: "downloading", update: FOUND, currentVersion: "1.2.3" }, `Downloading version ${isolate("9.9.9")}…`, `Downloading Version ${isolate("9.9.9")}…`],
   ["an update found, over the version running", { phase: "idle", update: FOUND, currentVersion: "1.2.3" }, `Version ${isolate("9.9.9")} available`, `Version ${isolate("9.9.9")} Available`],
-  ["nothing newer, the version running known", { phase: "idle", currentVersion: "1.2.3" }, `Check for updates (current version ${isolate("1.2.3")})`, `Check for Updates (Current Version ${isolate("1.2.3")})`],
+  ["nothing newer, the version running known", { phase: "idle", currentVersion: "1.2.3" }, `Check for updates (${isolate("1.2.3")})`, `Check for Updates (${isolate("1.2.3")})`],
   ["nothing newer, the version running not yet known", { phase: "idle" }, "Check for updates", "Check for Updates"],
-  ["a check running, the version running known", { phase: "checking", currentVersion: "1.2.3" }, `Check for updates (current version ${isolate("1.2.3")})`, `Check for Updates (Current Version ${isolate("1.2.3")})`],
+  ["a check running, the version running known", { phase: "checking", currentVersion: "1.2.3" }, `Check for updates (${isolate("1.2.3")})`, `Check for Updates (${isolate("1.2.3")})`],
 ])("words the menu's update entry for %s", (_name, state, shared, macos) => {
   expect(updateMenuLabel(t, state)).toBe(shared);
   expect(updateMenuLabel(t, state, menuKeyOf(true))).toBe(macos);
