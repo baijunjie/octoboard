@@ -2,6 +2,9 @@
 export interface TerminalCovers {
   /** Clears the panels over the terminal's area that the layout says cover it (`usePaneLayout`'s `revealArchive`). */
   uncoverPanels: () => void;
+  /** Whether the Questions card covers the message composer, and the way the user collapses it. */
+  questionsCover: boolean;
+  collapseQuestions: () => void;
   /** Whether the archive view is open, and the way the user closes it. */
   archiveOpen: boolean;
   closeArchive: () => void;
@@ -13,10 +16,12 @@ export interface TerminalCovers {
   pageLeft: () => void;
 }
 
-/** Brings the session terminal back into view, for a quote written into its input: each cover goes through its owner's
- * own action. A page kept at the question of changes not saved stays over the terminal, and focus stays with it. */
-export function uncoverTerminal({ uncoverPanels, archiveOpen, closeArchive, pageShown, leavePage, pageLeft }: TerminalCovers): void {
+/** Brings the session terminal back into view, for a quote written into its input or the composer: each cover goes
+ * through its owner's own action. A page kept at the question of changes not saved stays over the terminal, and focus
+ * stays with it. */
+export function uncoverTerminal({ uncoverPanels, questionsCover, collapseQuestions, archiveOpen, closeArchive, pageShown, leavePage, pageLeft }: TerminalCovers): void {
   uncoverPanels();
+  if (questionsCover) collapseQuestions();
   if (archiveOpen) closeArchive();
   if (pageShown) leavePage(pageLeft);
 }

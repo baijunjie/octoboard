@@ -204,15 +204,21 @@ cards" in `docs/product/right-pane-panels.md`). The card leaves the conversation
   `docs/product/standing-session-notices.md`, "The upload notice" in
   `docs/product/dropping-files-onto-a-terminal.md` and "The queue line" in `docs/product/composer-queue.md`).
 - **Automatic height** fits the question shown, usually the first one when the card opens, and adjusts as the user
-  pages through the set. The card leaves room for the notices and terminal input below it and stays above the message
-  composer. When the question needs more space than is available, its content scrolls inside the card while the header
+  pages through the set. The card grows to fit even when that covers the terminal's input and the message composer. Only
+  when the question needs more than the maximum height below does its content scroll inside the card, while the header
   and footer stay in place.
-- **Drag the bottom edge** up or down to set a height that holds across pages. The grip can reach the bottom of the
-  window, over the message composer. At maximum height the card leaves **10 px** below it above 768 px and **4 px**
-  at 768 px and below. The notices below it can require a larger gap. With the grip focused, Up and Down move it
-  **16 px** at a time (**64 px** with Shift). Home and End take it to the minimum and maximum heights.
-  The minimum keeps the header, a few lines of the page and the footer visible even when that takes more than the
-  automatic share in a short window.
+- **While the message composer has focus**, the automatic height stops above it, with the same gap and room for notices
+  as at the maximum height below, and the content scrolls if it needs more. The card grows back once focus moves to
+  another part of the window; when a pointer press moves it, once the press ends. A menu the composer opens does not
+  count as leaving it. A dragged height is unaffected. The terminal's input has no such exception: the card goes on
+  covering it while it has focus.
+- **The maximum height** is otherwise the same for automatic and dragged heights: it leaves a gap of **10 px** above
+  the bottom of the conversation area, which includes the message composer, above 768 px, and **4 px** at 768 px and
+  below. The notices below the card stay fully visible, with the same gap below the last of them.
+- **Drag the bottom edge** up or down to set a height that holds across pages, up to the maximum. With the grip focused,
+  Up and Down move it **16 px** at a time (**64 px** with Shift). Home and End take it to the minimum and maximum
+  heights. The minimum keeps the header, a few lines of the page and the footer visible, even in a window too short to
+  leave the gap or room for the notices, or to keep a focused composer uncovered.
 - **Double-click the grip** to restore automatic height. A reopened card and a new question set also start at automatic
   height. Moving focus or typing in the terminal or composer leaves the chosen height in place.
 
@@ -236,6 +242,9 @@ unanswered — counting the questions shown under the answers entered so far (se
 which expands the card again. On a narrow conversation view the sentence fades where it is clipped, with
 its full text as its tooltip, before the button gives way. To assistive technology the sentence is the button's
 description, not text of its own.
+
+A quote written into the message composer can also collapse the card, when the card covers the composer (see "Clearing
+what covers the conversation view's area" in `docs/product/right-pane-panels.md`).
 
 **Each question set opens expanded by default**, including a set that replaces a collapsed one. If the user
 collapses the new card, it stays collapsed until reopened, even when the session updates, the user switches

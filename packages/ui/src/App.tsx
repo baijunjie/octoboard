@@ -65,6 +65,7 @@ import { sessionDisplayTitle } from "./sessions/sessionLabel";
 import { landInCard } from "./panels/panelLanding";
 import { PANEL_ENTRIES } from "./panels/panelRegistry";
 import { QuestionsAnnouncer } from "./questions/QuestionsAnnouncer";
+import { coversComposer } from "./questions/composerCover";
 import { QuestionsBanner } from "./questions/QuestionsBanner";
 import { QUESTIONS_CARD_ID, QuestionsCard } from "./questions/QuestionsCard";
 import { useQuestionReplacements } from "./questions/questionReplacements";
@@ -372,7 +373,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
 
   // The archive is closed with `setArchiveScopeByUser`, not `closeArchive`, which is itself a `flushSync`: this runs inside one.
   const quoteTarget = useTerminalQuoteTarget(terminalRef, focusTerminal, () =>
-    uncoverTerminal({ uncoverPanels: revealArchive, archiveOpen, closeArchive: () => setArchiveScopeByUser(undefined), pageShown, leavePage, pageLeft: () => { terminalFocusPending.current = true; } }));
+    uncoverTerminal({ uncoverPanels: revealArchive, questionsCover: questionsCardShown && coversComposer(QUESTIONS_CARD_ID), collapseQuestions, archiveOpen, closeArchive: () => setArchiveScopeByUser(undefined), pageShown, leavePage, pageLeft: () => { terminalFocusPending.current = true; } }));
 
   useFirstConsoleHandoff(!offline && noConsoles, dialogRequest?.kind === "new-console");
 

@@ -2,13 +2,15 @@ import { expect, it } from "vitest";
 
 import { uncoverTerminal, type TerminalCovers } from "./uncoverTerminal";
 
-function covers(shown: { archiveOpen?: boolean; pageShown?: boolean; leavePage?: TerminalCovers["leavePage"] } = {}) {
+function covers(shown: { questionsCover?: boolean; archiveOpen?: boolean; pageShown?: boolean; leavePage?: TerminalCovers["leavePage"] } = {}) {
   const calls: string[] = [];
   const leaveGuarded = (go: () => void) => { calls.push("leavePage"); go(); };
   const parts: TerminalCovers = {
     uncoverPanels: () => calls.push("uncoverPanels"),
     archiveOpen: false,
     closeArchive: () => calls.push("closeArchive"),
+    questionsCover: false,
+    collapseQuestions: () => calls.push("collapseQuestions"),
     pageShown: false,
     leavePage: leaveGuarded,
     pageLeft: () => calls.push("pageLeft"),
@@ -21,6 +23,12 @@ it("clears the panels and nothing else where nothing else covers the terminal", 
   const { parts, calls } = covers();
   uncoverTerminal(parts);
   expect(calls).toEqual(["uncoverPanels"]);
+});
+
+it("collapses the Questions card when it covers the composer", () => {
+  const { parts, calls } = covers({ questionsCover: true });
+  uncoverTerminal(parts);
+  expect(calls).toEqual(["uncoverPanels", "collapseQuestions"]);
 });
 
 it("closes the archive view when it is open, after the panels", () => {

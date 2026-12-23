@@ -104,8 +104,10 @@ and a drop made while others are under way waits for them to end.
 ### The upload notice
 
 While files dropped onto the selected session's conversation view are queued or under way, a one-line notice floats centred over
-the top of the conversation view, which leaves its last rows, where an agent's input and cursor are, clear. It is not
-shown for a session without a running process, which shows its own notice at the bottom instead.
+the top of the conversation view, which leaves its last rows, where an agent's input and cursor are, clear, unless the
+Questions card is expanded above it: the notice then sits below the card, however far down that reaches (see "Where the
+card shows" in `docs/product/questions-card.md`). It is not shown for a session without a running process, which shows
+its own notice at the bottom instead.
 
 - **A progress ring** shows the share of the file under way that the daemon has acknowledged, part by part. It spins
   where that cannot be told: for an image saved as a pasted image, which goes in one message, and while the session's

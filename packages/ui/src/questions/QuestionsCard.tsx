@@ -1,5 +1,5 @@
 import { ChevronUp } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { PanelFlash } from "../components/panel/PanelFlash";
@@ -9,6 +9,7 @@ import { useT } from "../i18n/react";
 import { PANEL_CARD_CLASS } from "../layout/paneOverlay";
 import type { Session } from "../protocol";
 import type { ViewedFile } from "../viewer/viewedFile";
+import { COMPOSER_SELECTOR, useComposerInUse } from "./composerCover";
 import { QuestionsPanel } from "./QuestionsPanel";
 
 const noop = () => {};
@@ -21,9 +22,11 @@ export const QUESTIONS_CARD_ID = "questions-card";
  * header), in the panels' card look, floating over the top of the conversation view's terminal, over its older output,
  * with the floating card inset and the stack gap beside a docked panel. The caller hands it to the terminal
  * (`TerminalPane`'s `questionsCard`), which draws it first in its top notice slot, `--peek-gap` below the terminal's
- * top like the panel cards. The card fits the shown question while leaving space for the bars and the terminal input
- * below it. A manual height can cover the composer too, leaving a bottom gap for the resize grip and space for any
- * bars below the card.
+ * top like the panel cards. The card fits the shown question unless the user sets a height. Either way it can cover the
+ * terminal's input and the composer, leaving room for any bars below the card and a gap at the bottom, where the resize
+ * grip is. While the user is in the composer (`useComposerInUse`), the automatic height stops above it, so that they do
+ * not type out of sight. The terminal's input has no such exception by the user's decision: it stays covered while it has
+ * focus, and collapsing the card uncovers it.
  *
  * The header's Close collapses the card into the terminal's banner (`QuestionsBanner`), which expands it again; the set
  * is not dismissed, and the drafts are kept. The card is the F6 region `questions`, as the banner is while it stands in
@@ -59,35 +62,51 @@ export function QuestionsCard({
   const dragStart = useRef<number | undefined>(undefined);
   const [manual, setManual] = useState<{ setId: string; height: number }>();
   const height = manual?.setId === setId ? manual.height : undefined;
-  const [size, setSize] = useState({ value: 0, min: 0, max: 0, available: 0 });
-  // The area ref belongs to an ancestor and is attached after the card's layout effects.
-  useEffect(() => {
+  const composerInUse = useComposerInUse();
+  // All zero until measured. `aboveComposer` is the maximum that leaves the composer clear.
+  const [size, setSize] = useState({ value: 0, min: 0, max: 0, aboveComposer: 0, available: 0 });
+  const measure = () => {
     const card = ref.current;
     const slot = card?.parentElement;
     const bounds = area.current;
     if (!card || !slot || !bounds) return;
-    const measure = () => {
-      const rect = card.getBoundingClientRect();
-      const value = Math.round(rect.height);
-      const style = getComputedStyle(card);
-      const min = Math.ceil(parseFloat(style.minHeight) || 0);
-      const bars = slot.getBoundingClientRect().height - rect.height;
-      const box = bounds.getBoundingClientRect();
-      const available = box.bottom - rect.top;
-      const bottomGap = parseFloat(style.getPropertyValue("--questions-bottom-gap")) || rect.top - box.top;
-      const max = Math.max(min, Math.floor(available - Math.max(bottomGap, bars)));
-      setSize((old) => old.value === value && old.min === min && old.max === max && old.available === available ? old : { value, min, max, available });
-    };
+    const rect = card.getBoundingClientRect();
+    const value = Math.round(rect.height);
+    const style = getComputedStyle(card);
+    const min = Math.ceil(parseFloat(style.minHeight) || 0);
+    const bars = slot.getBoundingClientRect().height - rect.height;
+    const box = bounds.getBoundingClientRect();
+    const available = box.bottom - rect.top;
+    const bottomGap = parseFloat(style.getPropertyValue("--questions-bottom-gap")) || rect.top - box.top;
+    const maxWithin = (room: number) => Math.max(min, Math.floor(room - bars - bottomGap));
+    const max = maxWithin(available);
+    const composer = bounds.querySelector(COMPOSER_SELECTOR);
+    const aboveComposer = composer ? maxWithin(composer.getBoundingClientRect().top - rect.top) : max;
+    setSize((old) => old.value === value && old.min === min && old.max === max && old.aboveComposer === aboveComposer && old.available === available
+      ? old
+      : { value, min, max, aboveComposer, available });
+  };
+  // Before the first paint, which would otherwise show a long question past the maximum height.
+  useLayoutEffect(measure);
+  // Again after paint: the area ref belongs to an ancestor, and is not attached yet in the layout effects of a card that
+  // mounts together with it.
+  useEffect(() => {
     measure();
-    if (typeof ResizeObserver === "undefined") return;
+    const card = ref.current;
+    const slot = card?.parentElement;
+    const bounds = area.current;
+    if (!card || !slot || !bounds || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(card);
     observer.observe(slot);
     observer.observe(bounds);
+    const composer = bounds.querySelector(COMPOSER_SELECTOR);
+    if (composer) observer.observe(composer);
     return () => observer.disconnect();
   });
   const clamp = (next: number) => Math.min(size.max, Math.max(size.min, next));
   const displayed = height === undefined ? undefined : clamp(height);
+  const maxHeight = displayed === undefined && composerInUse ? size.aboveComposer : size.max;
   // Move the hit target up at the window edge. The visible grip stays in the gap below the card.
   const room = Math.max(0, size.available - (displayed ?? size.value));
   const gripCenter = `min(calc(var(--panel-stack-gap) / 2), ${Math.max(2, room - 2)}px)`;
@@ -101,8 +120,7 @@ export function QuestionsCard({
       <section
         ref={ref}
         id={QUESTIONS_CARD_ID}
-        data-card-resized={displayed === undefined ? undefined : ""}
-        style={{ height: displayed }}
+        style={{ height: displayed, maxHeight: maxHeight || undefined }}
         data-region="questions"
         role="region"
         aria-label={t("panel.questions.name")}

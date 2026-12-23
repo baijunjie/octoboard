@@ -406,6 +406,11 @@ What is cleared depends on the layout as it stands, and nothing else changes:
 - **at 768 px and below**: the panel floating over the conversation view is closed, and the remembered stacks are left as they
   are (see "At 768 px and below: one panel floats over the conversation view" above).
 
+**The Questions card** is not part of the right pane, but a successful Quote from one of the places above, made while the
+message composer shows, also collapses the card when it covers the composer's editor. The answers entered are kept, and
+the banner expands the card again (see "Expanded and collapsed" in `docs/product/questions-card.md`). Opening an archive
+view does not collapse it.
+
 ## A project session's Report panel
 
 While a project owns the right pane and one of its project sessions is selected, the project's stack can carry that

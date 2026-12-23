@@ -49,7 +49,7 @@ const retryQuestions: QuestionSpec[] = [
 const retrySession = sessionOf("s-q-retry", console_.id, project.id, "Choose the retry strategy", "idle");
 const retrySet = questionSetOf("qs-retry", retrySession.id, questionSetContent(retryQuestions));
 
-// One question with ten options, each with a description, to show scrolling when the terminal is shorter than the page.
+// One question with ten options, each with a description, to show scrolling when the window is too short for the page.
 const longSession = sessionOf("s-q-long", console_.id, project.id, "Choose the rollout regions", "idle");
 const longSet = questionSetOf(
   "qs-long",
@@ -274,7 +274,7 @@ const stateOf = (sessions: ReturnType<typeof sessionOf>[], extra: Partial<Parame
 const TERMINAL_ONLY: Preferences = { panelStacks: { project: { open: ["terminal"], shares: {} } } };
 // No panel beside the conversation: the card spans the terminal's width.
 const NO_PANELS: Preferences = { panelStacks: { project: { open: [], shares: {} } } };
-// The same with the message composer on, which the card leaves usable beneath it: for the scenarios that show the card's place.
+// The same with the message composer on, which the card may cover: for the scenarios that show the card's place.
 const WITH_COMPOSER: Preferences = { ...NO_PANELS, sessionComposer: true };
 
 export const questionsScenarios: Scenario[] = [
@@ -284,7 +284,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "The Questions card over the top of the terminal",
     description:
-      "The Questions card floats at the top of the conversation view, inset from the terminal's edges. It opens at the first page's content height when space allows, with the composer usable below the terminal. The header shows the name, the position (1 / 3) with no arrows, and Collapse questions; there is no Questions toggle in the top bar, and the card is not a panel, so the other panels open beside it as usual. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; the recommended retry strategy is selected from the start, with its badge and an optional note field below the options. Go to the next page to see 5 attempts selected even though it comes second. Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. The card is on the sidebar's colour, as every panel card is; the radios keep their outline on it in both themes. Right-click the heading for Select all, then select part of the description and open the menu again for Copy, Quote and Select all. Quote appends a block quote to the note and focuses it. The message composer below stays unchanged.",
+      "The Questions card floats at the top of the conversation view, inset from the terminal's edges. It opens at the first page's full content height, over the terminal's input, and may cover the message composer too: at a preview height of 900 the composer is clear below the card, and at 700 the card covers its editor, still with no scrollbar. At 700, click in the card, then press F6 until the composer's editor has focus: the card shrinks to end 10 px above the composer (4 px at 768 px and narrower) and its content scrolls. Click the card again: it grows back. A height you dragged the grip to stays when the composer takes focus. The header shows the name, the position (1 / 3) with no arrows, and Collapse questions; there is no Questions toggle in the top bar, and the card is not a panel, so the other panels open beside it as usual. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; the recommended retry strategy is selected from the start, with its badge and an optional note field below the options. Go to the next page to see 5 attempts selected even though it comes second. Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. The card is on the sidebar's colour, as every panel card is; the radios keep their outline on it in both themes. Right-click the heading for Select all, then select part of the description and open the menu again for Copy, Quote and Select all. Quote appends a block quote to the note, not to the message composer, and focuses it.",
     state: stateOf([retrySession]),
     questionSets: [retrySet],
     preferences: WITH_COMPOSER,
@@ -294,9 +294,9 @@ export const questionsScenarios: Scenario[] = [
     id: "questions-card-scrolling",
     group: GROUP,
     category: "normal",
-    title: "A long page scrolling inside the card",
+    title: "A long page scrolling inside the card in a short window",
     description:
-      "Choose a short preview height to see the card fit within the terminal while the composer stays visible. Scroll through all ten options and check the edge fades, scrollbar and fixed header and footer. Drag the bottom grip down over the composer. At maximum height the card leaves 10 px below it, or 4 px at 768 px and narrower. Check that moving focus into the card keeps its height. Drag the grip back up. With the grip focused, try Up and Down to resize, Home for the minimum height and End for the maximum. Double-click the grip to restore automatic sizing.",
+      "At a preview height of 900 the card opens with all ten options and no scrollbar, ending just above the composer; drag its bottom grip down over the composer. Choose the Short height to see it open over the composer at its maximum, 10 px above the bottom of the window (4 px at 768 px and narrower), with its content scrolling: check the edge fades, scrollbar and fixed header and footer through all ten options. Check that moving focus into the card keeps its height. Drag the grip up and back down: it stops at the same maximum. With the grip focused, try Up and Down to resize, Home for the minimum height and End for the maximum. Double-click the grip to restore automatic sizing.",
     state: stateOf([longSession]),
     questionSets: [longSet],
     preferences: WITH_COMPOSER,
@@ -412,7 +412,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "The Questions card with the other top bars stacked below it",
     description:
-      "The card starts level with the panel cards. A standing notice with a dismiss button and the message queue line sit below it. At a short preview height, the card's content scrolls to leave space for both bars. Drag its bottom grip as far down as it goes and check that both bars stay visible at their full height. Dismiss the notice to move the queue line up under the card.",
+      "The card starts level with the panel cards. A standing notice with a dismiss button and the message queue line sit below it. At a preview height of 600 or less, the card's content scrolls to leave space for both bars, with 10 px below the lower one (4 px at 768 px and narrower). Drag its bottom grip as far down as it goes and check that both bars stay visible at their full height. Dismiss the notice to move the queue line up under the card.",
     state: stateOf([noticeSession], { messageQueues: { [noticeSession.id]: [queuedMessage({ id: "q-notice-1", text: "Then regenerate the lockfile." }), queuedMessage({ id: "q-notice-2", text: "Run the test suite afterwards.", mode: "manual" })] } }),
     questionSets: [noticeSet],
     preferences: { ...NO_PANELS, sessionComposer: false },
@@ -437,9 +437,10 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A console session's Questions card beside its Report panel",
     description:
-      "In a wide window, the Questions card and the docked Report card start at the same height, with a 10 px gap between them. At 768 px and narrower, the Report card floats over the conversation area and covers the Questions card.",
+      "In a wide window, the Questions card and the docked Report card start at the same height, with a 10 px gap between them. At 768 px and narrower, the Report card floats over the conversation area and covers the Questions card. In a wide window at a preview height of 700 the card covers the message composer's editor: select words of the report, right-click them and choose Quote. The card collapses into its banner and the composer, focused, holds the words as a block quote.",
     state: stateOf([hub], { pages: { [hub.id]: [pageOf("p-q-hub", hub.id, markdownContent("Two sessions finished since the last report.", "Release status"), 20)] } }),
     questionSets: [hubSet],
+    preferences: { sessionComposer: true },
     steps: [(ui) => ui.press(ui.session(hub.title)), (ui) => ui.showPanel("report")],
   },
   {

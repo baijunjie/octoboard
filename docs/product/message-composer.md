@@ -382,7 +382,9 @@ the composer instead of the conversation view, without sending anything:
   dialog has closed and the conversation view is uncovered, keyboard focus goes to the composer's editor. It is offered
   whenever text is selected.
 - **Quote** on a report page (see "Selecting and quoting report text" in `docs/product/report-panel.md`) writes
-  the selection into the composer and focuses its editor, uncovering it if necessary.
+  the selection into the composer and focuses its editor, uncovering it if necessary. This Quote and the file viewer's
+  and preview's also collapse a Questions card that covers the editor (see "Clearing what covers the conversation view's
+  area" in `docs/product/right-pane-panels.md`).
 - **Add as context** on a file or folder of the Files mode (see "A row's actions" in `docs/product/project-pane.md`)
   writes the entry's path as text, relative to the project's root and quoted as a file mention's path is sent.
 

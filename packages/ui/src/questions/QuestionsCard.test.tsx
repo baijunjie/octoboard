@@ -132,6 +132,51 @@ it("sizes from the displayed page, stops 10 px above the conversation bottom and
   expect(grip.getAttribute("aria-valuenow")).toBe("300");
 });
 
+it.each([
+  { bars: 0, narrow: false, max: 702 },
+  { bars: 64, narrow: false, max: 638 },
+  { bars: 0, narrow: true, max: 712 },
+])("caps the automatic height at the manual maximum of $max px with $bars px of notices (narrow: $narrow)", ({ bars, narrow, max }) => {
+  const { element, key } = sizedCard(bars, { narrow });
+  expect(element.style.height).toBe("");
+  expect(element.style.maxHeight).toBe(`${max}px`);
+  key("End");
+  expect(element.style.height).toBe(`${max}px`);
+});
+
+it("lowers the automatic maximum when the conversation area gets shorter", () => {
+  const { element, area, render } = sizedCard();
+  area.getBoundingClientRect = () => new DOMRect(0, 40, 500, 510);
+  render({});
+  expect(element.style.height).toBe("");
+  expect(element.style.maxHeight).toBe("492px");
+});
+
+it.each([
+  { bars: 0, aboveComposer: 542, full: 702 },
+  { bars: 64, aboveComposer: 478, full: 638 },
+])("stops the automatic height above the focused composer with $bars px of notices, until another region takes focus", ({ bars, aboveComposer, full }) => {
+  const { element, area } = sizedCard(bars);
+  const composer = area.querySelector<HTMLElement>('[data-region="composer"]')!;
+  composer.getBoundingClientRect = () => new DOMRect(0, 600, 500, 160);
+  act(() => composer.querySelector("textarea")!.focus());
+  expect(element.style.height).toBe("");
+  expect(element.style.maxHeight).toBe(`${aboveComposer}px`);
+  act(() => area.querySelector<HTMLElement>('[data-region="terminal"] textarea')!.focus());
+  expect(element.style.maxHeight).toBe(`${full}px`);
+});
+
+it("returns to the full automatic maximum when the focused composer goes away", () => {
+  const { element, area, render } = sizedCard();
+  const composer = area.querySelector<HTMLElement>('[data-region="composer"]')!;
+  composer.getBoundingClientRect = () => new DOMRect(0, 600, 500, 160);
+  act(() => composer.querySelector("textarea")!.focus());
+  expect(element.style.maxHeight).toBe("542px");
+  composer.remove();
+  render({});
+  expect(element.style.maxHeight).toBe("702px");
+});
+
 function gripPointer(grip: HTMLElement) {
   grip.setPointerCapture = vi.fn();
   return (type: string, clientY: number) => grip.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientY }));
@@ -163,7 +208,7 @@ it("snaps to the bottom on the last pointer pixel in a narrow window, but lets t
 
 it.each([
   { bars: 0, bottomGap: 10 },
-  { bars: 64, bottomGap: 64 },
+  { bars: 64, bottomGap: 74 },
 ])("follows a vertical drag and stops $bottomGap px from the bottom with $bars px of notices", ({ bars, bottomGap }) => {
   const { area, element, grip } = sizedCard(bars);
   dragGrip(grip, 353, 453);
@@ -193,12 +238,6 @@ it("keeps a manual height while showing the same set and starts a replacement at
   expect(element.style.height).toBe("");
 });
 
-it("stops 4 px above the conversation bottom on a small screen", () => {
-  const { area, element, key } = sizedCard(0, { narrow: true });
-  key("End");
-  expect(area.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom).toBe(4);
-});
-
 it.each(["terminal", "composer"])("keeps the chosen height when focusing and typing in the covered %s", (name) => {
   const { element, grip, key, area } = sizedCard();
   const region = area.querySelector<HTMLElement>(`[data-region="${name}"]`)!;
@@ -208,6 +247,11 @@ it.each(["terminal", "composer"])("keeps the chosen height when focusing and typ
   key("End");
   act(() => editor.focus());
   expect(document.activeElement).toBe(editor);
+  expect(element.style.height).toBe("702px");
+  expect(element.style.maxHeight).toBe("702px");
+  // Nor does the focused composer limit how far the height can be set.
+  key("Home");
+  key("End");
   expect(element.style.height).toBe("702px");
   act(() => void editor.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })));
   expect(element.style.height).toBe("702px");
