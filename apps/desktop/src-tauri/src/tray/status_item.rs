@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use super::icon;
 use super::model::TrayMenu;
 use super::names;
-use super::platform::{picture, set_icon_label, show_layers, TEMPLATE};
+use super::platform::{fit_picture, picture, set_icon_label, show_layers};
 use crate::menu::APP_NAME;
 
 /// What the icon is to show.
@@ -78,12 +78,14 @@ pub(super) fn show_look(
     }
     set_icon_label(tray, &look.label);
     let (attention, awake, quota) = (look.attention, look.awake, look.quota);
-    tray.set_icon_with_as_template(Some(picture(attention, awake, quota)), TEMPLATE)
+    tray.set_icon_templated(Some(picture(attention, awake, quota)))
         .map_err(|err| err.to_string())?;
+    fit_picture(tray);
     let layers_up = show_layers(tray, attention, awake);
     if (attention || awake) && !layers_up {
-        tray.set_icon_with_as_template(Some(picture(false, false, quota)), TEMPLATE)
+        tray.set_icon_templated(Some(picture(false, false, quota)))
             .map_err(|err| err.to_string())?;
+        fit_picture(tray);
         show_layers(tray, false, false);
         *shown = None;
         return Ok(());

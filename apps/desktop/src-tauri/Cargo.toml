@@ -32,7 +32,7 @@ embed-resource = "3"
 # The tilde requirement holds the release line to the `@tauri-apps/api` the UI pins: the
 # Tauri CLI refuses to build when a crate and its NPM package differ in major or minor version. The
 # plugins below that have an NPM package in the UI are held the same way.
-tauri = { version = "~2.12.4", features = ["tray-icon", "macos-private-api", "image-png"] }
+tauri = { version = "~2.13.1", features = ["tray-icon", "macos-private-api", "image-png"] }
 # Held to the UI's `@tauri-apps/plugin-shell` release line like `tauri` above. The UI opens a Markdown
 # link through its `open` command (`links` in `packages/ui/src/platform/tauri.ts`), and a platform
 # whose command does not resolve silently shows links as plain text.
@@ -53,9 +53,9 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 # For `menu::usable_accelerator`, which parses an accelerator the way the menu items do: tauri drops one that
 # does not parse without a word. The release line `tauri` already resolves, without the features it
 # brings along.
-muda = { version = "0.20", default-features = false }
+muda = { version = "0.22", default-features = false }
 # Decodes the tray menu's icons, which the UI sends as base64 PNGs (`tray/`). The release line
-# `tauri` and the daemon already resolve, so the workspace builds it once.
+# the daemon already resolves, so the two share one build.
 base64 = "0.22"
 # For the saved window state in `window_state.rs`.
 serde = { version = "1", features = ["derive"] }
@@ -66,8 +66,19 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # The SSH client a remote daemon is reached through (`remote/`): one connection authenticates, runs
 # `octoboardd address --json` and carries each proxied connection of the remote window. Its `ring`
 # backend, which the TLS stack already builds, instead of the default `aws-lc-rs`, which needs CMake
-# and NASM on Windows; `rsa` keeps RSA host and user keys usable.
-russh = { version = "0.65", default-features = false, features = ["ring", "rsa"] }
+# and NASM on Windows. The algorithms are features the crate leaves out without its defaults, so each one
+# used is named: a server or a key that needs a missing one fails to connect, and without `key-encryption` a key
+# with a passphrase is reported unreadable.
+russh = { version = "0.67", default-features = false, features = [
+  "ring",
+  "cipher-aes-ctr",
+  "cipher-aes-gcm",
+  "kex-dh",
+  "kex-mlkem",
+  "key-ecdsa",
+  "key-encryption",
+  "key-rsa",
+] }
 # The runtime `russh` runs on, the one Tauri's async runtime already is; for the remote window's
 # loopback listener and the bytes it carries (`remote/tunnel.rs`).
 tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt", "macros"] }

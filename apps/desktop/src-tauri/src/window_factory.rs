@@ -218,10 +218,10 @@ fn build_window(
     chrome::install(&window);
     menu::install_window(&window);
     // Not the builder's `.maximized`. AppKit first puts a new window's frame on the main display,
-    // and the builder's position is applied afterwards, queued on the main thread; tao queues a
-    // builder-requested zoom while creating the window, ahead of that move, so the zoom would
-    // happen on the main display and record that frame as the one to un-zoom to. Asked for here,
-    // the zoom is queued behind the move and happens on the display the window belongs on.
+    // and the builder's position is applied afterwards; tao asks for a builder-requested zoom while
+    // creating the window, ahead of that move, so the zoom could happen on the main display and
+    // record that frame as the one to un-zoom to. Asked for here, the zoom comes after the move and
+    // happens on the display the window belongs on.
     if initial.maximized {
         if let Err(err) = window.maximize() {
             diagnostic!("cannot maximize the window: {err}");

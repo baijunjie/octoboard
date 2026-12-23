@@ -63,6 +63,84 @@ bxQui/Lqr0u2MGGA==
 -----END OPENSSH PRIVATE KEY-----
 ";
 
+/// Keys of the other types a host or a user may have (Ed25519 ones are `host_key` and `user_key`),
+/// each with its type's name, made by `ssh-keygen` for these tests alone.
+pub const OTHER_KEY_TYPES: [(&str, &str); 4] = [
+    (
+        "RSA",
+        "-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAABFwAAAAdzc2gtcn
+NhAAAAAwEAAQAAAQEAv9VV4niOwnSGYwg5gdJtutBdx/A1+Xfnz9ekNR5p64ixLdsvQ0sm
+O0w/JXu3mP6MbBKwN5sOD0PYj6E6VPmFuSiJ9UcHn9dwO2g8kONiu6QgUvU08VaD1Y6gfp
+N2vzW464V6FZa9ZFBEh1EccfsWl/XygqfXQyX+EulifTvKcqTKMcv2dhVU7LbI/1sgHlmQ
+bmTJ1GibGfgZAeO2983gHBAXklJbCGucGiIGS0YZHJyS9LRB/KKNhWCqaa9eoHsq0UeYqx
+i12L+Aum1LMDb5aRnXZVG7ixy8O3V20Fvn0rx5L1nZVTZmAPko0xN/Ea86LgcfzquxmUtG
+CDPaOAnOgQAAA7hv8Mldb/DJXQAAAAdzc2gtcnNhAAABAQC/1VXieI7CdIZjCDmB0m260F
+3H8DX5d+fP16Q1HmnriLEt2y9DSyY7TD8le7eY/oxsErA3mw4PQ9iPoTpU+YW5KIn1Rwef
+13A7aDyQ42K7pCBS9TTxVoPVjqB+k3a/NbjrhXoVlr1kUESHURxx+xaX9fKCp9dDJf4S6W
+J9O8pypMoxy/Z2FVTstsj/WyAeWZBuZMnUaJsZ+BkB47b3zeAcEBeSUlsIa5waIgZLRhkc
+nJL0tEH8oo2FYKppr16geyrRR5irGLXYv4C6bUswNvlpGddlUbuLHLw7dXbQW+fSvHkvWd
+lVNmYA+SjTE38RrzouBx/Oq7GZS0YIM9o4Cc6BAAAAAwEAAQAAAQEAhNBxO/D39g2zFVGW
+bxl/uz2UEF9xHx0zM6U7HUPHVbk34mXEXTTkbV2mwo7bWGO0WQa/VmBV5Z+1igu4VSjEuq
+MkkNrynmoMXDUY6b9klkFV19nJI+YgNHUhDUGPj2bkdrvdAKFy0sb4Cy/PH+MVi3ROyMLn
+uKfPNsy60bXZvnDCPl3rFmvpD2AGzrXDf+Ma9jyIw7egCfcIMe4IwW8UcVJtVVfbBlLSlO
+cG7JcJCK7G5caiply+hD0vVZLRBgQw/1nhpc96Hshkmkw5DWDa+C5IUXCTmih8iG2UL29g
+KE867Sw9VvvPndrIoVvMI3K+Ksp421j+ZgZAPqzNxgkAAQAAAIAmMbZi8A39gPDGeoE+MP
+TUYU/jvRG4PRv1+HqIsnrJJbinpX8qLUEV10ZNQfE32V4UXYed/igwTOkFs65tOe8pXzH3
+G6RUmwIAwSgEgSRSZ+PBj8cY0pokrC0bUcW2sHTEeUWXmEhDeBC7mfkQT8kNUDGF/+ndGR
+YVP10X9HTD6gAAAIEA5QAX8HEa0jPig6WZCrzKhgDHFknkOgNqCMDxUK75QuPGB/tb8XRg
+GQupUI1ruZsiev02nJaCRdQVzgnftmHDC5u+l0/zPBTPimXVrB8BMWAIq4k+/IPxXHTdWC
+UkmbbQlJmQj+9Ce6u5A6N/X9SBLSDS68xK3N9C5STizU4quIEAAACBANZzbnu7b2Snd+Bj
+eG6D7SffMTj+13QR8e0KzhKPbJOO+rVJAYlO0Yp7opX30bKi9SXgdnp1K8vJ6nEGfHfdpb
+7vyKn5eiDp6pgyCTiTst+xLiVT6l2+mf+eow/TG4DvF/YSsYrTxf9VnAFqL20uiiFr/GIa
+/U68GvYxS1xcBBYBAAAAAAEC
+-----END OPENSSH PRIVATE KEY-----
+",
+    ),
+    (
+        "ECDSA nistp256",
+        "-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAaAAAABNlY2RzYS
+1zaGEyLW5pc3RwMjU2AAAACG5pc3RwMjU2AAAAQQQkzr+QDcCSaIBnWsiVuqeSoIpwaiQd
+GXox9VjmpeovlJKPA2koYPvhpmVXtZc5Q2odiZUwgVo1gNb25kIUB+E8AAAAmO8euWfvHr
+lnAAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCTOv5ANwJJogGda
+yJW6p5KginBqJB0ZejH1WOal6i+Uko8DaShg++GmZVe1lzlDah2JlTCBWjWA1vbmQhQH4T
+wAAAAgU63R1r2ueWdJNOasWvPqntDQyEj5ONG9wyqCURUDtgAAAAAA
+-----END OPENSSH PRIVATE KEY-----
+",
+    ),
+    (
+        "ECDSA nistp384",
+        "-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAiAAAABNlY2RzYS
+1zaGEyLW5pc3RwMzg0AAAACG5pc3RwMzg0AAAAYQRS6gzWyQpblB2MaRNDTimoHZ166ZIy
+L0vi6FgPs5q/beyLLyUerYU++3Yuxmhz7Aj/axpbpsi/8z4il5jeztrQYDp/nLdS1Cwt9a
+6TWsgefe+Bl41aq7kH4i+tH/k6M+oAAADImG3ufZht7n0AAAATZWNkc2Etc2hhMi1uaXN0
+cDM4NAAAAAhuaXN0cDM4NAAAAGEEUuoM1skKW5QdjGkTQ04pqB2deumSMi9L4uhYD7Oav2
+3siy8lHq2FPvt2LsZoc+wI/2saW6bIv/M+IpeY3s7a0GA6f5y3UtQsLfWuk1rIHn3vgZeN
+Wqu5B+IvrR/5OjPqAAAAMG7EB1FldO4R11Q3l4FwEQYqEmZbNMUxRbMrJOLj40k59ET7NB
+y2pc1/PAdiyd+o+AAAAAA=
+-----END OPENSSH PRIVATE KEY-----
+",
+    ),
+    (
+        "ECDSA nistp521",
+        "-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAArAAAABNlY2RzYS
+1zaGEyLW5pc3RwNTIxAAAACG5pc3RwNTIxAAAAhQQBCCRwnhkqrYheCNIZPOP7AyqxEwsO
+sWh0tddiEmao7gePHq/KjHzLRjhbNP8Gy/HPo0URgPbNTIAZLrwGmXgedRcAhFRy0LhvIr
+YrQiWt0gHpaD0g40xJBIbi8isRiZhSRUV1FoX1FcZ9Y5WVVmgCgdoMbA3O4fuIvdmAtHP8
+BK+vLScAAAEAQ+viUkPr4lIAAAATZWNkc2Etc2hhMi1uaXN0cDUyMQAAAAhuaXN0cDUyMQ
+AAAIUEAQgkcJ4ZKq2IXgjSGTzj+wMqsRMLDrFodLXXYhJmqO4Hjx6vyox8y0Y4WzT/Bsvx
+z6NFEYD2zUyAGS68Bpl4HnUXAIRUctC4byK2K0IlrdIB6Wg9IONMSQSG4vIrEYmYUkVFdR
+aF9RXGfWOVlVZoAoHaDGwNzuH7iL3ZgLRz/ASvry0nAAAAQgGYX+9UmAc15iJk8pJPn7+C
+AjjKJDbJE/Qi4QRdTnXEmzNZVhAadAC7uyviKgifaJPAxhc18bmqUJ/MYQIKa6ZvNgAAAA
+ABAg==
+-----END OPENSSH PRIVATE KEY-----
+",
+    ),
+];
+
 fn host_key() -> PrivateKey {
     PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))
 }
@@ -117,6 +195,10 @@ pub struct Behaviour {
     /// How many public keys a connection may offer before the host closes it, as OpenSSH does at
     /// its `MaxAuthTries`; `None` never closes it.
     pub key_attempts: Option<usize>,
+    /// The algorithms the host offers: russh's own choice unless a test narrows it.
+    pub preferred: russh::Preferred,
+    /// The key the host shows; its fixed Ed25519 one where `None`.
+    pub host_key: Option<PrivateKey>,
 }
 
 /// When the host answers a `direct-tcpip` channel to where nothing listens. A host that takes its
@@ -227,16 +309,16 @@ impl TestServer {
     pub async fn start(behaviour: Behaviour) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let key = host_key();
+        let key = behaviour.host_key.clone().unwrap_or_else(host_key);
         let fingerprint = key.public_key().fingerprint(HashAlg::Sha256).to_string();
         let methods = methods(&behaviour);
-        let config = Arc::new(server::Config {
-            keys: vec![key],
-            methods,
-            auth_rejection_time: std::time::Duration::from_millis(10),
-            auth_rejection_time_initial: Some(std::time::Duration::ZERO),
-            ..Default::default()
-        });
+        let mut config = server::Config::default();
+        config.keys = vec![key];
+        config.methods = methods;
+        config.preferred = behaviour.preferred.clone();
+        config.auth_rejection_time = std::time::Duration::from_millis(10);
+        config.auth_rejection_time_initial = Some(std::time::Duration::ZERO);
+        let config = Arc::new(config);
         let shared = Arc::new(Mutex::new(Shared {
             behaviour,
             ..Shared::default()

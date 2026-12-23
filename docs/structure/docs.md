@@ -1,6 +1,6 @@
 # Documentation site structure (`apps/docs/`)
 
-Starlight (Astro 6) builds `@octoboard/docs` as a static site in the application's 17 languages. Its guides cover
+Starlight (Astro 7) builds `@octoboard/docs` as a static site in the application's 17 languages. Its guides cover
 a first cross-project task, system changes, installation, the command line, individual features and remote access.
 It has no backend and never connects to `octoboardd`. It is served under `/docs/` of the website's address and is deployed in the
 same GitHub Pages deployment as the website ([`web.md`](web.md)), which links into it and keeps only summaries of this

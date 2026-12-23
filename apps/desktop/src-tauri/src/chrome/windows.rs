@@ -18,8 +18,7 @@ pub fn decorate(builder: MainWindowBuilder<'_>) -> MainWindowBuilder<'_> {
 }
 
 /// Turns WebView2's browser accelerator keys off in a release build (`browser_accelerator_keys`
-/// says why). Tauri's builder has no setting for them, so they are set on the built webview. A
-/// failure is logged and the window keeps the keys.
+/// says why), on the built webview. A failure is logged and the window keeps the keys.
 #[cfg(windows)]
 pub fn install(window: &tauri::WebviewWindow) {
     use crate::diagnostics::diagnostic;

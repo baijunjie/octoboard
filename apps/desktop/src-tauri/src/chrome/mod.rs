@@ -1,7 +1,6 @@
 //! The main window's frame: what the platform draws around the page and behind it, put on the
 //! window's builder by `decorate`, what the system frame adds around the page (`system_frame`), and
-//! the webview's own window-level behaviour that the builder cannot set, put on the built window by
-//! `install`.
+//! the webview's own window-level behaviour, put on the built window by `install`.
 
 #[cfg(target_os = "macos")]
 mod macos;

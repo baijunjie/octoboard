@@ -180,11 +180,10 @@ mod windows {
     /// Tauri's own: on Windows the window's title bar (DWM) and its WebView2 take the theme, each
     /// per window; on Linux GTK's `gtk-application-prefer-dark-theme` is the application's, so a
     /// pinned window there restyles its siblings (and with none, the window follows that setting).
-    /// The local window's choice is announced, as it is what the menu follows. On Windows tao also sends
-    /// `ThemeChanged` as the theme is set, so the announcement is made twice there, which the UI takes
-    /// as one (the same appearance); on Linux tao's `ThemeChanged` carries a dummy window id and so never
-    /// reaches `on_window_event`, which makes this the only announcement. A change of the system's theme
-    /// while the local window follows it is therefore announced on Windows only (unverified on Linux).
+    /// The local window's choice is announced, as it is what the menu follows. tao also sends
+    /// `ThemeChanged` as the theme is set, so the announcement is made twice, which the UI takes as one
+    /// (the same appearance). A change of the system's theme while the local window follows it is
+    /// announced through that event alone (unverified on Linux).
     pub fn set_window_theme(window: &WebviewWindow, theme: Option<Theme>) -> Result<(), String> {
         window
             .set_theme(theme.map(|theme| match theme {

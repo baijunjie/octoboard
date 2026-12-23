@@ -400,7 +400,7 @@ static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 /// (`way_out_under_way`) is cancelled: that way out ends the process itself, and letting this one
 /// through would end it mid-restart.
 ///
-/// tao 0.35.3's `TaoAppDelegateParent` does not implement this selector (verified against its
+/// tao 0.38.0's `TaoAppDelegateParent` does not implement this selector (verified against its
 /// source: it registers `applicationDidFinishLaunching:`, `applicationWillTerminate:`, and a
 /// handful of others, not this one), so the `class_addMethod` call below adds a method rather than
 /// overriding one — there is no existing implementation for it to disagree with.

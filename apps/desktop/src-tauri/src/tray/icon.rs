@@ -9,7 +9,7 @@
 use image::{ImageFormat, Rgba, RgbaImage};
 use tauri::image::Image;
 
-const SIDE: u32 = 36;
+pub(super) const SIDE: u32 = 36;
 const PILL_X: f64 = 0.0;
 /// The single capsule: its outline is a quarter of its height, as in
 /// `docs/product/menu-bar-icon.md`, "The icon's look".

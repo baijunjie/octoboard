@@ -308,12 +308,11 @@ where
         Secret::DeviceKey(key) | Secret::Pasted(key) => Some(key.clone()),
         Secret::Password(_) | Secret::Auto(_) => None,
     };
-    let config = Arc::new(client::Config {
-        keepalive_interval: Some(KEEPALIVE_INTERVAL),
-        keepalive_max: KEEPALIVE_MAX,
-        nodelay: true,
-        ..Default::default()
-    });
+    let mut config = client::Config::default();
+    config.keepalive_interval = Some(KEEPALIVE_INTERVAL);
+    config.keepalive_max = KEEPALIVE_MAX;
+    config.nodelay = true;
+    let config = Arc::new(config);
     let seen = Arc::new(Mutex::new(None));
     let (ended_flag, ended) = tokio::sync::watch::channel(false);
     let handler = HostCheck {
@@ -662,7 +661,7 @@ pub mod test_server;
 
 #[cfg(test)]
 mod tests {
-    use super::test_server::{Behaviour, Methods, TestServer, ENCRYPTED_USER_KEY};
+    use super::test_server::{Behaviour, Methods, TestServer, ENCRYPTED_USER_KEY, OTHER_KEY_TYPES};
     use super::*;
     use crate::config_dir::test_support::Scratch;
     use crate::test_support::ClosedPort;
@@ -806,6 +805,74 @@ mod tests {
             .err(),
             Some(ConnectError::KeyUnreadable(_))
         ));
+    }
+
+    // russh builds an algorithm only when `Cargo.toml` names its feature, so each one a server may
+    // insist on is connected with, through a host that offers nothing else of its kind.
+    #[tokio::test]
+    async fn a_host_that_offers_only_one_cipher_or_key_exchange_is_reached() {
+        let cipher = |name: &str| russh::Preferred {
+            cipher: vec![russh::cipher::Name::try_from(name)
+                .unwrap_or_else(|()| panic!("russh is built without {name}"))]
+            .into(),
+            ..Default::default()
+        };
+        let kex = |name: &str| russh::Preferred {
+            kex: vec![russh::kex::Name::try_from(name)
+                .unwrap_or_else(|()| panic!("russh is built without {name}"))]
+            .into(),
+            ..Default::default()
+        };
+        let ciphers = [
+            "aes256-gcm@openssh.com",
+            "aes256-ctr",
+            "aes192-ctr",
+            "aes128-ctr",
+        ]
+        .map(|name| (name, cipher(name)));
+        let exchanges = [
+            "mlkem768x25519-sha256",
+            "diffie-hellman-group-exchange-sha256",
+            "diffie-hellman-group14-sha256",
+        ]
+        .map(|name| (name, kex(name)));
+        for (name, preferred) in ciphers.into_iter().chain(exchanges) {
+            let server = TestServer::start(Behaviour {
+                preferred,
+                ..Behaviour::default()
+            })
+            .await;
+            let pinned = Some(server.fingerprint.clone());
+            if let Err(err) = connect(&target(&server, password("right"), pinned)).await {
+                panic!("{name}: {err:?}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn rsa_and_ecdsa_keys_serve_as_the_host_s_and_as_the_user_s() {
+        let scratch = Scratch::new("remote-ssh", "key-types");
+        std::fs::create_dir_all(scratch.0.join(".ssh")).unwrap();
+        for (name, text) in OTHER_KEY_TYPES {
+            let key = decode_pasted_key(text, None)
+                .unwrap_or_else(|err| panic!("{name} key is not read: {err:?}"));
+            std::fs::write(
+                scratch.0.join(".ssh/authorized_keys"),
+                key.public_key().to_openssh().unwrap(),
+            )
+            .unwrap();
+            let server = TestServer::start(Behaviour {
+                host_key: Some(key.clone()),
+                home: Some(scratch.0.clone()),
+                ..Behaviour::default()
+            })
+            .await;
+            let pinned = Some(server.fingerprint.clone());
+            let secret = Secret::Pasted(Arc::new(key));
+            if let Err(err) = connect(&target(&server, secret, pinned)).await {
+                panic!("{name}: {err:?}");
+            }
+        }
     }
 
     #[tokio::test]

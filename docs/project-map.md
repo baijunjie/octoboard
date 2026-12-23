@@ -15,7 +15,7 @@ Everything revolves around one daemon; every client reaches it only through the 
 | UI | TypeScript, React 19 with the React Compiler, HeroUI 3 (react-aria), Tailwind 4, Zustand, xterm.js, Vite 8, Vitest |
 | Desktop shell | Tauri 2 (Rust crate plus npm scripts), macOS and Windows |
 | Website | Nuxt 4 (Vue 3, Nuxt i18n, sitemap), generated as static files for GitHub Pages; serves a POSIX `install.sh` |
-| Documentation site | Astro 6 with Starlight, generated as static files and deployed under `/docs/` of the website's GitHub Pages site |
+| Documentation site | Astro 7 with Starlight, generated as static files and deployed under `/docs/` of the website's GitHub Pages site |
 | Tooling | Node scripts (`.mjs`), pnpm 10, ESLint (also formats), rustfmt, GitHub Actions |
 
 ## Workspaces

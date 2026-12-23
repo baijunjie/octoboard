@@ -33,9 +33,6 @@ pub(super) const LAYOUT: Layout = Layout::Nested;
 /// Whether the icon opens the flyout rather than a popup menu.
 pub(super) const FLYOUT: bool = cfg!(windows);
 
-/// The picture carries its own colours.
-pub(super) const TEMPLATE: bool = false;
-
 /// The app icon, with the dot when attention is up and larger eyes while the computer is kept
 /// awake; the quota has no place in it.
 pub(super) fn picture(attention: bool, awake: bool, _quota: Option<icon::Quota>) -> Image<'static> {
@@ -112,6 +109,9 @@ pub(super) fn follow_menu_tracking(_app: &AppHandle) {}
 pub(super) fn set_icon_label(tray: &TrayIcon, label: &str) {
     let _ = tray.set_tooltip(Some(native_text(label)));
 }
+
+/// The notification area sizes the picture itself.
+pub(super) fn fit_picture(_tray: &TrayIcon) {}
 
 /// Shows or hides the icon in the notification area, keeping its picture and tooltip.
 pub(super) fn set_visible(tray: &TrayIcon, visible: bool) -> tauri::Result<()> {

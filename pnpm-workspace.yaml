@@ -26,8 +26,12 @@ patchedDependencies:
 # Remove a floor once the parent dependency requires the patched version itself.
 overrides:
   'undici@>=8.0.0 <8.12.2': ^8.12.4
-  'vue-i18n@>=11.0.0 <11.4.14': ^11.4.18
-  '@intlify/core@>=11.0.0 <11.4.14': ^11.4.18
-  '@intlify/core-base@>=11.0.0 <11.4.14': ^11.4.18
-  '@intlify/shared@>=11.0.0 <11.4.14': ^11.4.18
   '@tailwindcss/typography>postcss-selector-parser': ^6.1.5
+  '@mapbox/node-pre-gyp>tar': ^8.1.12
+  'micromark-extension-math>katex': ^0.19.1
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0
+  'readdir-glob>minimatch': ^11.0.22
+  # Not a floor: `@astrojs/mdx` 8.2 wants a newer `@astrojs/markdown-satteri` than Starlight depends on.
+  # Remove it once Starlight depends on `@astrojs/markdown-satteri` 0.5.
+  '@astrojs/starlight>@astrojs/mdx': ~8.1.6

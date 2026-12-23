@@ -53,7 +53,8 @@ fn write_folder(dir: &Path, files: &[(&str, &str)]) -> PathBuf {
 /// empty).
 fn write_zip(path: &Path, prefix: &str, files: &[(&str, &str)]) -> PathBuf {
     let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
-    let options = SimpleFileOptions::default();
+    // Named, since the default falls back to stored entries where deflate is not built.
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for (name, content) in files {
         zip.start_file(format!("{prefix}{name}"), options).unwrap();
         zip.write_all(content.as_bytes()).unwrap();

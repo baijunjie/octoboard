@@ -20,16 +20,13 @@ use super::icon;
 
 pub(super) use finish::{finish_when_opened, Unfinished};
 pub(super) use menu_tracking::follow_menu_tracking;
-pub(super) use status_item::{set_icon_label, set_visible, show_layers};
+pub(super) use status_item::{fit_picture, set_icon_label, set_visible, show_layers};
 
 /// The tabs are a row at the top of the menu, every tab's lines below it.
 pub(super) const LAYOUT: super::tabs::Layout = super::tabs::Layout::Tabs;
 
 /// The icon opens its native menu, not a flyout.
 pub(super) const FLYOUT: bool = false;
-
-/// The octopus is a template image, which macOS tints for a light or dark menu bar itself.
-pub(super) const TEMPLATE: bool = true;
 
 /// The octopus, with the quota capsules, the dot's cut-out corner and the eyes' cut-outs when they
 /// apply.

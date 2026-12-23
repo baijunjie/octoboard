@@ -11,10 +11,10 @@
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "~0.40.0",
+    "@astrojs/starlight": "~0.43.4",
     "@octoboard/ui": "workspace:*",
-    "astro": "^6.4.8",
-    "sharp": "^0.34.5"
+    "astro": "^7.5.3",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

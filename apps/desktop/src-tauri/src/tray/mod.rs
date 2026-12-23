@@ -111,8 +111,8 @@ use items::build_menu;
 use menu_tracking::{tracking, MenuTracking};
 use model::TrayMenu;
 use platform::{
-    customize, finish_when_opened, follow_menu_tracking, picture, set_icon_label, set_visible,
-    Unfinished, FLYOUT, LAYOUT, TEMPLATE,
+    customize, finish_when_opened, fit_picture, follow_menu_tracking, picture, set_icon_label,
+    set_visible, Unfinished, FLYOUT, LAYOUT,
 };
 use status_item::{look_of, show_look, Shown};
 use tabs::{compose, tab_of, Contents, Tab};
@@ -166,16 +166,16 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Puts the icon in the menu bar. Its picture and whether it is a template image, which macOS
-/// tints for a light or dark menu bar itself, are the platform's.
+/// Puts the icon in the menu bar. Its picture is the platform's; on macOS it is a template image, which the
+/// system tints for a light or dark menu bar itself.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let tray = customize(
         TrayIconBuilder::with_id(TRAY_ID)
-            .icon(picture(false, false, None))
-            .icon_as_template(TEMPLATE)
+            .icon_templated(picture(false, false, None))
             .show_menu_on_left_click(true),
     )
     .build(app)?;
+    fit_picture(&tray);
     set_icon_label(&tray, APP_NAME);
     if !app_settings::current(app).show_menu_bar_icon {
         if let Err(err) = set_visible(&tray, false) {

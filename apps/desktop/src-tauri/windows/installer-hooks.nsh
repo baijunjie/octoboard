@@ -428,7 +428,7 @@ FunctionEnd
 
 ; Waits, for OCTOBOARD_RELEASE_POLLS times OCTOBOARD_RELEASE_POLL_MS at most, until Restart Manager names no process
 ; that holds the application's executable, asking it as Tauri's check of the running application does
-; (`CheckIfAppIsRunning` in the template's `utils.nsh`: its answer ERROR_MORE_DATA is the one it prompts for). That
+; (`CheckIfAppIsRunning` in the template's `process.nsh`: its answer ERROR_MORE_DATA is the one it prompts for). That
 ; check comes right after this hook and before the executable is deleted, with no hook between them; a process of the
 ; executable that has just ended, the clean-up's or the jump list's, can still be named there for a moment (seen on
 ; Windows on Arm with the x64 build), and the check would then ask the user to end an application that is not running

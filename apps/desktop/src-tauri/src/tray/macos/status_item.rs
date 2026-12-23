@@ -4,6 +4,9 @@
 use super::lines::picture_view;
 use crate::tray::icon;
 
+/// The side the icon is drawn at, in points: half its canvas, so a canvas pixel is a pixel on a Retina display.
+const ICON_SIDE: f64 = icon::SIDE as f64 / 2.0;
+
 /// The whole quota phrase is the status button's accessible name; its tooltip names the application.
 pub(in crate::tray) fn set_icon_label(tray: &tauri::tray::TrayIcon, label: &str) {
     use objc2::MainThreadMarker;
@@ -16,6 +19,23 @@ pub(in crate::tray) fn set_icon_label(tray: &tauri::tray::TrayIcon, label: &str)
             .and_then(|mtm| inner.ns_status_item().and_then(|item| item.button(mtm)))
         {
             button.setAccessibilityLabel(Some(&NSString::from_str(&label)));
+        }
+    });
+}
+
+/// Draws the icon at its `ICON_SIDE`: tray-icon takes one canvas pixel for a point and caps the height at the menu
+/// bar's 22 points, which would show the Retina canvas larger and resampled. Setting a picture makes a new image,
+/// so this follows every one, before the layers are laid over it.
+pub(in crate::tray) fn fit_picture(tray: &tauri::tray::TrayIcon) {
+    use objc2::MainThreadMarker;
+    use objc2_foundation::NSSize;
+
+    let _ = tray.with_inner_tray_icon(|inner| {
+        let image = MainThreadMarker::new()
+            .and_then(|mtm| inner.ns_status_item().and_then(|item| item.button(mtm)))
+            .and_then(|button| button.image());
+        if let Some(image) = image {
+            image.setSize(NSSize::new(ICON_SIDE, ICON_SIDE));
         }
     });
 }

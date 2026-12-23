@@ -290,21 +290,21 @@ test("Tauri's template starts the installed uninstaller in place, with `_?=`, fr
   assert.ok(leave, "the template has the function that leaves its reinstall page");
   // What the clean-up's guard rests on: the uninstaller a setup runs is given `_?=` with the installation's folder,
   // so it runs in place, beside the application's executable.
-  assert.match(leave, /\n\s*ReadRegStr \$R1 SHCTX "\$\{UNINSTKEY\}" "UninstallString"\n[\s\S]*?\n\s*StrCpy \$R1 "\$R1 _\?=\$4"[^\n]*\n\s*ExecWait '\$R1' \$0\n/);
-  assert.equal(template.split("_?=").length - 1, 1, "nothing else in the template starts an uninstaller in place");
+  assert.match(leave, /\n\s*Call GetPreviousInstallLocation\n\s*ReadRegStr \$UninstallCommand SHCTX "\$\{UNINSTKEY\}" "UninstallString"\n[\s\S]*?\n\s*StrCpy \$UninstallCommand "\$UninstallCommand _\?=\$PreviousInstallDir"[^\n]*\n\s*ExecWait '\$UninstallCommand' \$UninstallExitCode\n/);
+  assert.equal(template.replace(/^\s*;.*$/gm, "").split("_?=").length - 1, 1, "nothing else in the template starts an uninstaller in place");
   // And nothing else starts the installed uninstaller at all: its command is read from the registry and run on that
   // page alone (the other read and run there are the earlier WiX installer's, from another key), and no command
   // anywhere names `uninstall.exe` to run it.
   const count = (text, part) => text.split(part).length - 1;
-  assert.equal(count(leave, 'ReadRegStr $R1 SHCTX "${UNINSTKEY}" "UninstallString"'), 1);
-  assert.equal(count(leave, "ExecWait '$R1'"), 2, "the installed NSIS uninstaller's run and the WiX one's");
-  assert.equal(count(template, "ExecWait '$R1'"), 2, "no run of a command read that way outside the page");
+  assert.equal(count(leave, 'ReadRegStr $UninstallCommand SHCTX "${UNINSTKEY}" "UninstallString"'), 1);
+  assert.equal(count(leave, "ExecWait '$UninstallCommand'"), 2, "the installed NSIS uninstaller's run and the WiX one's");
+  assert.equal(count(template, "ExecWait '$UninstallCommand'"), 2, "no run of a command read that way outside the page");
   assert.doesNotMatch(template, /\n[^\n;]*\bExec(Wait|Shell|ShellWait)?\b[^\n]*uninstall\.exe/i);
   // The in-app update's setup leaves the page without uninstalling.
   assert.match(leave, /\$\{If\} \$UpdateMode = 1\n\s*Goto reinst_done\n/);
   // The same version, an upgrade and a downgrade all reach that one uninstall.
-  for (const version of ["$R0 = 0", "$R0 = 1", "$R0 = -1"]) {
-    assert.match(leave, new RegExp(`If\\} ${version.replaceAll("$", "\\$")} ;[^\\n]*\\n[\\s\\S]*?Goto reinst_uninstall`));
+  for (const version of ["$VersionCompareResult = 0", "$VersionCompareResult = 1", "$VersionCompareResult = -1"]) {
+    assert.match(leave, new RegExp(`If\\} ${version.replaceAll("$", "\\$")} +;[^\\n]*\\n[\\s\\S]*?Goto reinst_uninstall`));
   }
 });
 
@@ -383,7 +383,7 @@ test("English is the language a system language matching none gets, and Simplifi
   // Nor in the template before it reads the hooks.
   const template = tauriTemplate();
   assert.ok(template, "a native binding of @tauri-apps/cli is installed");
-  const start = template.lastIndexOf("Unicode true", template.indexOf('!include "{{installer_hooks}}"'));
+  const start = template.lastIndexOf("Unicode {{unicode}}", template.indexOf('!include "{{installer_hooks}}"'));
   const before = template.slice(start, template.indexOf('!include "{{installer_hooks}}"'));
   assert.ok(start !== -1 && before.length > 0, "the template reads the hooks");
   assert.doesNotMatch(before, /^\s*(LangString|LoadLanguageFile|!insertmacro MUI_LANGUAGE|Name|Caption)\b|\$\{LANG_/m);
@@ -582,8 +582,8 @@ test("Tauri's uninstaller checks the running application right after the pre-uni
   const check = /\n!macro CheckIfAppIsRunning executablePath productName\n([\s\S]*?)\n!macroend\n/.exec(template)?.[1];
   assert.ok(check, "the template defines the check");
   const lines = steps(check);
-  assert.ok(lines.includes('!insertmacro RestartManager_RegisterFile $R0 "${executablePath}"'));
-  assert.ok(lines.includes("System::Call 'RSTRTMGR::RmGetList(p R0, *i .r1, *i .r2, p 0, *i .r3) i .r0'"));
+  assert.ok(lines.includes('!insertmacro RestartManager_RegisterFile $RestartManagerSession "${executablePath}"'));
+  assert.ok(lines.includes("System::Call 'RSTRTMGR::RmGetList(p $RestartManagerSession, *i .r1, *i .r2, p 0, *i .r3) i .r0'"));
   assert.equal(lines.filter((line) => line.includes("MessageBox")).length, 1);
   assert.ok(lines.indexOf("${If} $0 = ${ERROR_MORE_DATA}") < lines.findIndex((line) => line.includes("MessageBox")));
   assert.match(template, /\n!define \/ifndef ERROR_MORE_DATA 234\n/);
