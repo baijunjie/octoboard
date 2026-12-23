@@ -71,7 +71,7 @@ impl PushPlan {
 }
 
 /// Pushes the project's current branch. Answered only once `git push` has exited, which includes
-/// the repository's `pre-push` hook, so the wait may be minutes and a failed hook's output is what
+/// the repository's `pre-push` hook, so the wait may be minutes and a failed hook's stderr is what
 /// the error carries. The local branch header is re-read first, so the push shows against the
 /// current ahead count, and again after a success, so that count drops without a fetch. A project
 /// takes one push at a time: a second request while one is in flight is refused with
@@ -348,5 +348,45 @@ mod tests {
         let published = String::from_utf8(git(&bare, &["branch"])).unwrap();
         assert!(published.contains("main"), "{published}");
         assert!(!published.contains("other"), "{published}");
+    }
+
+    /// A hook's tools may colour their output with nothing reading it as a terminal. The lines
+    /// ahead of the first word are what trimming only before the colours go would leave.
+    #[test]
+    fn a_push_a_hook_refuses_reports_the_output_as_plain_text() {
+        let (state, scratch) = crate::test_support::app_state("project-git-push-hook-colour");
+        let repo =
+            crate::test_support::repo_with("project-git-push-hook-colour-repo", &[(b"f", b"one")]);
+        let remote = scratch.join("remote.git");
+        let remote = remote.to_str().unwrap();
+        git(&scratch, &["init", "-q", "--bare", remote]);
+        git(&repo, &["remote", "add", "origin", remote]);
+        let hook = repo.join(".git/hooks/pre-push");
+        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        std::fs::write(
+            &hook,
+            concat!(
+                "#!/bin/sh\n",
+                r"printf '\033[1;31m\n\nlint \033[0mfailed\n\tsrc/a.ts\033[K\n\n",
+                r"\033[32msummary:\033[39m 1 check failed\033[0m\n' >&2",
+                "\nexit 1\n"
+            ),
+        )
+        .unwrap();
+        crate::test_support::make_executable(&hook);
+        let project = crate::test_support::checked_project(&state, &scratch, &repo);
+
+        let err = push_current_branch(&state, &project).expect_err("the hook refuses the push");
+
+        let (code, params, _) = crate::protocol::error_parts(&err);
+        assert_eq!(code, error_code::GIT_PUSH_FAILED);
+        let detail = &params["detail"];
+        let closing = detail
+            .strip_prefix("lint failed\n\tsrc/a.ts\n\nsummary: 1 check failed\n")
+            .unwrap_or_else(|| panic!("{detail:?}"));
+        assert!(
+            closing.starts_with("error: failed to push some refs to ") && !closing.contains('\n'),
+            "{detail:?}"
+        );
     }
 }

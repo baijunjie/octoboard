@@ -3,7 +3,7 @@
 Measured on Codex 0.167.1 (`codex-cli 0.167.1`, standalone release, macOS arm64) on 2026-11-26, each from the start
 of a launch on a 120x40 pseudoterminal with a scratch `CODEX_HOME` and working directory, the terminal's queries
 answered and no key typed. Nothing reached a model: no prompt was sent. Each `.bin` is the raw output, to be made plain
-text as the early exit makes it (`crate::terminal::plain_text::strip_escapes`). What each one shows is set out in
+text as the early exit makes it (`crate::text::escapes::strip_escapes`). What each one shows is set out in
 `docs/agent-cli-reference.md`, "Codex", "What Codex does with an option or a setting it does not take".
 
 - `codex_exit_unknown_option.bin`: `codex --definitely-not-an-option`. Argument parsing refuses it before anything is

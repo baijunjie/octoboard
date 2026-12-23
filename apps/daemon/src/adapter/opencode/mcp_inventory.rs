@@ -11,7 +11,7 @@ use crate::protocol::{
     AgentId, LocalMcpServer, McpInventoryFailure, McpInventoryUnavailable, McpRuntimeState,
     McpSignInState,
 };
-use crate::terminal::plain_text::strip_escapes;
+use crate::text::escapes::strip_escapes;
 
 pub(super) struct OpenCodeMcpInventory;
 

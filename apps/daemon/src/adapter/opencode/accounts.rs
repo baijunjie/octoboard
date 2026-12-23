@@ -24,7 +24,7 @@ use crate::accounts::quotas::sign_in::SignInReading;
 use crate::accounts::AccountOps;
 use crate::adapter::{account_cli, account_dir};
 use crate::protocol::AgentId;
-use crate::terminal::plain_text::strip_escapes;
+use crate::text::escapes::strip_escapes;
 
 /// The credential record in the data directory: an object with an entry per model provider.
 pub(super) const SIGN_IN_FILE: &str = "auth.json";

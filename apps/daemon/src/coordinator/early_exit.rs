@@ -192,7 +192,7 @@ fn ending_of(
 /// ([`head_and_tail`]).
 fn exit_of(live: &LiveSession) -> EarlyExit {
     let output = String::from_utf8_lossy(&live.recent_output(OUTPUT_READ)).into_owned();
-    let plain = crate::terminal::plain_text::strip_escapes(&output);
+    let plain = crate::text::escapes::strip_escapes(&output);
     EarlyExit {
         output: head_and_tail(plain.trim(), OUTPUT_HEAD_KEPT, OUTPUT_TAIL_KEPT),
         status: None,
@@ -203,7 +203,7 @@ fn exit_of(live: &LiveSession) -> EarlyExit {
 /// its head and its tail. For providers' tests replaying a captured exit.
 #[cfg(test)]
 pub(crate) fn exit_of_output(raw: &[u8]) -> EarlyExit {
-    let plain = crate::terminal::plain_text::strip_escapes(&String::from_utf8_lossy(raw));
+    let plain = crate::text::escapes::strip_escapes(&String::from_utf8_lossy(raw));
     EarlyExit {
         output: head_and_tail(plain.trim(), OUTPUT_HEAD_KEPT, OUTPUT_TAIL_KEPT),
         status: None,

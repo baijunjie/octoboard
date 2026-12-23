@@ -1,4 +1,4 @@
-//! Terminal output as plain text.
+//! A program's output as plain text.
 
 /// `text` without its escape sequences: CSI (colour and cursor control), the string-introducing
 /// sequences (OSC, DCS and the like, which run to a terminator rather than to a single final

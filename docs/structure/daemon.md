@@ -220,7 +220,7 @@ which ask over loopback; and the git hook modes' fallback; the `_in` reads take 
 `request_body.rs` (the layers that read a request's body before anything answers, the daemon's listener and the holders' alike: a refused request's is read and thrown away, only an admitted one's is held, up to a limit of 2 MiB), `request_guard.rs` (the Origin/Host rules, the key compare and the key generator that the daemon's guard and the
 holders' helper routes and secret share), `paths.rs` (where Octoboard keeps its files under the data directory, `secrets_path` and `secrets_path_in` the secrets file among them; `registered_writes.json` beside it names the files that may write),
 `sign_in_callback.rs` (the loopback callback of a sign-in whose browser may run on another computer, shared by an account's login and a connector's OAuth sign-in and told which one by neither: `loopback_callback_in` reads the loopback address a sign-in page names in one of its query parameters into the `LoopbackCallback` of `protocol/accounts.rs`, and `submit`, with `no_callback` for a sign-in that waits on none, replays a pasted callback address once at that callback on the daemon's own loopback, only the query taken from the pasted address), `text.rs` (`trimmed_or_none`, free text as stored, `without_paste_wrapper`, a prompt with the wrapper an agent puts
-around a paste taken off, and `percent_encode`, `percent_encode_unprintable` and `percent_decode`, the percent-coding of a value that goes into or comes out of a URI), `time.rs` (the clock, `now_millis`, `now_micros` and `now_secs`, and the RFC 3339, compact
+around a paste taken off, and `percent_encode`, `percent_encode_unprintable` and `percent_decode`, the percent-coding of a value that goes into or comes out of a URI; `text/escapes.rs`, a program's output without its escape sequences), `time.rs` (the clock, `now_millis`, `now_micros` and `now_secs`, and the RFC 3339, compact
 and readable timestamps) and `wire_path.rs` (`RelPath`, the canonical wire form of a path or branch name, made and
 validated through `platform::names`, with no OS token of its own; whether this host can name it is asked only where it
 meets the disk, by `RelPath::host_path`, which gives `None` for a path it cannot). `build.rs` passes `repositoryUrl` and
@@ -739,7 +739,7 @@ and deadline in `adapter/copilot/models.rs`.
   hold the two readings to the same titles over the captures, as `testdata/titles_before_drawing/<owner>.tsv` declares them) and the spinner glyphs they start with, `reply_route.rs`
   which client's answer to a query passed through to clients reaches the program, `query_log.rs` the log of how long the
   queries an agent's host waits on took to be answered, `input_class.rs` input that is only the terminal's own protocol
-  traffic, `plain_text.rs` output without its escape sequences, `shell/` the shell terminals of projects and consoles).
+  traffic, `shell/` the shell terminals of projects and consoles).
 - `src/session/` — one running agent process (`LiveSession`; `LiveSession::host_renders` says whether its titles come
   off the parsed screen's title changes and a provider's placeholder reads as an empty input box), input and
   message-write gates (`LiveSession::takes_automatic_keys` is the one check an automatic key or message goes in under;
@@ -1627,7 +1627,7 @@ helpers' doc comments.
 | Serialize adding projects to one console | `AppState::claim_project_association` (`src/state/claims.rs`) |
 | Word what a session taking over another's work is told | `TAKEOVER_OPENING` and `takeover_prompt` (`src/messaging/texts.rs`); the handoff package itself is `src/handoff/` |
 | Archive a session whose work is finished (an owner archiving itself, a `done` report) | `coordinator::lifecycle::archive_finished` with its `Finished` rule (`src/coordinator/lifecycle/finished.rs`) |
-| Strip escape sequences from terminal output | `terminal::plain_text::strip_escapes` |
+| Strip escape sequences from a program's output | `text::escapes::strip_escapes` |
 | Share the steps of the two transfer tools | `Parties` and friends in `src/mcp/tools/transfer/mod.rs` |
 | Write a session's launch overrides (model, effort, compatibility switches) | `Store::set_session_launch` or `set_session_launch_unless_archived` (`src/store/sessions.rs`, through its one guarded writer), published to clients by `AppState::set_session_launch` (`src/state/sessions.rs`) |
 | Change a session's model, effort and compatibility switches; resume checks | `coordinator::model_change::set_session_model`; `coordinator::resume::check_can_resume` and `locate_conversation` |

@@ -17,15 +17,26 @@ export const DiagnosticLabelContext = createContext<string | undefined>(undefine
  * Diagnostics read left to right and keep their lines unwrapped; text the user wrote, shown in such a block
  * (`detailLabel`), takes `dir="auto"` and `wrap`, its long lines wrapping on screen while the copy keeps them whole,
  * and a `failedText` that does not call it error details, with its region named by its label (`labelledBy`). The
- * region is named "Error details" where no `labelledBy` is given and no disclosure labels it. */
-export function DiagnosticBlock({ children, labelledBy, dir = "ltr", wrap = false, failedText }: { children: string; labelledBy?: string; dir?: "ltr" | "auto"; wrap?: boolean; failedText?: string }): ReactElement {
+ * region is named "Error details" where no `labelledBy` is given and no disclosure labels it. `fromEnd` opens the block
+ * scrolled to its last line, for output that ends with what went wrong. */
+export function DiagnosticBlock({ children, labelledBy, dir = "ltr", wrap = false, fromEnd = false, failedText }: { children: string; labelledBy?: string; dir?: "ltr" | "auto"; wrap?: boolean; fromEnd?: boolean; failedText?: string }): ReactElement {
   const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const startedAtEnd = useRef(false);
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const measure = () => setScrollbarWidth(Math.max(0, scroller.offsetWidth - scroller.clientWidth));
+    const measure = () => {
+      setScrollbarWidth(Math.max(0, scroller.offsetWidth - scroller.clientWidth));
+      // Once, at the first measure that finds something to scroll: a block mounted inside a closed disclosure may have
+      // no height yet, depending on how the engine hides it, and a later resize must not take the reader away from
+      // where they scrolled.
+      if (fromEnd && !startedAtEnd.current && scroller.scrollHeight > scroller.clientHeight) {
+        startedAtEnd.current = true;
+        scroller.scrollTop = scroller.scrollHeight;
+      }
+    };
     const resize = new ResizeObserver(measure);
     resize.observe(scroller);
     measure();

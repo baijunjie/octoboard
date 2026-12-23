@@ -11,6 +11,7 @@ import { DiagnosticBlock, DiagnosticLabelContext } from "./DiagnosticBlock";
 import { BROWSER_HOST } from "../../test/hosts";
 import { ViewerHost } from "../../viewer/viewerTestSupport";
 import { fakeTimers, runOutTimers } from "../../test/clock";
+import { mountHost } from "../../test/mountHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -120,6 +121,49 @@ it.each([
   await settle();
   expect(scroller.getAttribute("aria-labelledby")).toBe(expected);
   expect(scroller.hasAttribute("aria-label")).toBe(false);
+});
+
+/** Has the test say when a size changes, as a browser does once a closed disclosure opens or the window is resized. */
+function reportedResizes(): () => Promise<void> {
+  const observers = new Set<ResizeObserverCallback>();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(): void { observers.add(this.callback); }
+    unobserve(): void {}
+    disconnect(): void { observers.delete(this.callback); }
+  });
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  return async () => {
+    await act(async () => { for (const callback of observers) callback([], {} as ResizeObserver); });
+    runOutTimers();
+  };
+}
+
+it("opens at its end once it first has something to scroll, and leaves a reader where they scrolled after", async () => {
+  const resize = reportedResizes();
+  // No height at all, as inside a disclosure an engine closes with `display: none`.
+  const size = { clientHeight: 0, scrollHeight: 0 };
+  for (const key of ["clientHeight", "scrollHeight"] as const) {
+    const mock = vi.spyOn(HTMLElement.prototype, key, "get").mockImplementation(() => size[key]);
+    onTestFinished(() => mock.mockRestore());
+  }
+  fakeTimers();
+  const container = mountHost(<DiagnosticBlock fromEnd>{TEXT}</DiagnosticBlock>);
+  const scroller = container.querySelector<HTMLElement>(partSelector.scrollShadow)!;
+  expect(scroller.scrollTop).toBe(0);
+
+  Object.assign(size, { clientHeight: 100, scrollHeight: 300 });
+  await resize();
+  expect(scroller.scrollTop).toBeGreaterThanOrEqual(200);
+
+  scroller.scrollTop = 40;
+  Object.assign(size, { clientHeight: 120, scrollHeight: 320 });
+  await resize();
+  expect(scroller.scrollTop).toBe(40);
+  container.render(<DiagnosticBlock fromEnd>{`${TEXT}one line more`}</DiagnosticBlock>);
+  await settle();
+  expect(container.querySelector("pre")!.textContent).toBe(`${TEXT}one line more`);
+  expect(scroller.scrollTop).toBe(40);
 });
 
 /** A block whose clipboard refuses, with the failure alert's title that comes back; its message is the clipboard's. */

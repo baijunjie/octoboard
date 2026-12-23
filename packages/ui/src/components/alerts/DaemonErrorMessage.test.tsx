@@ -2,7 +2,7 @@
 import { Description, Input, Label, TextField } from "@heroui/react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { partSelector } from "../../primitives";
 import { ErrorAlerts } from "../../shell/ErrorAlerts";
@@ -403,6 +403,21 @@ it.each([
   expect(hasErrorRemedy(error)).toBe(true);
   act(() => setLanguage("zh-CN"));
   expect(body.textContent).toBe(words("zh-CN"));
+});
+
+it.each([
+  ["git_push_failed", "end", 200],
+  ["git_pull_failed", "top", 0],
+])("opens the diagnostic block of %s at its %s", (code, _where, scrollTop) => {
+  for (const [key, value] of Object.entries({ clientHeight: 100, scrollHeight: 300 })) {
+    const mock = vi.spyOn(HTMLElement.prototype, key as "clientHeight", "get").mockReturnValue(value);
+    onTestFinished(() => mock.mockRestore());
+  }
+  fakeTimers();
+  const { raw } = mountApart(new CodedError("fallback", code, { detail: "hook output\nerror: failed" }));
+  const scroller = raw.querySelector<HTMLElement>(partSelector.scrollShadow)!;
+  // A browser holds the offset to what can be scrolled, 200 here; jsdom keeps what it is given.
+  expect(Math.min(scroller.scrollTop, 200)).toBe(scrollTop);
 });
 
 it.each(Object.entries(CODES).filter(([, record]) => "noSummary" in record).map(([code]) => code))("gives %s no first line, its title saying what failed, and keeps the system's text only in the raw part", (code) => {

@@ -27,8 +27,8 @@ use crate::agents::models::{
 use crate::platform::ipc::{Address, PrivateListen};
 use crate::platform::proc::server::{Readiness, ServerChild};
 use crate::protocol::{AgentId, ModelsUnavailable};
-use crate::terminal::plain_text::strip_escapes;
 use crate::terminal::server_host::LocalServer;
+use crate::text::escapes::strip_escapes;
 
 /// How long one reading may take. A warm one takes one to three seconds; the first after an
 /// installation up to nine, while OpenCode sets its directory up.

@@ -50,8 +50,8 @@ const LIMITS: Limits = Limits::deadline(GIT_COMMAND_TIMEOUT);
 /// is reported in the end rather than left running for the rest of the daemon's life.
 const GIT_PUSH_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
-/// What a `git push` is held to: [`GIT_PUSH_TIMEOUT`] in place of [`LIMITS`]'s bound. Its output,
-/// which `git` sends to stderr, the `pre-push` hook's included, is what a failed push reports.
+/// What a `git push` is held to: [`GIT_PUSH_TIMEOUT`] in place of [`LIMITS`]'s bound. What it
+/// writes to stderr, the `pre-push` hook's stderr included, is what a failed push reports.
 pub(crate) const PUSH_LIMITS: Limits = Limits::deadline(GIT_PUSH_TIMEOUT);
 
 /// The `git` of a project's own repository: the user's own, as the host tools hand it out for
@@ -59,9 +59,9 @@ pub(crate) const PUSH_LIMITS: Limits = Limits::deadline(GIT_PUSH_TIMEOUT);
 /// cannot be found is `binary_not_found`, kept as it is: a reply carries it with its code, and a
 /// `GitStatus` records it as its `error_code` ([`StepFailure::no_git`]).
 ///
-/// A failed run's error is the verbatim stderr of `git`, the operating-system message of a failure
-/// to even start it, or a timeout — carried as is, untranslated, into `GitStatus` or the error of
-/// the step that failed.
+/// A failed run's error is the stderr of `git` without its escape sequences, the operating-system
+/// message of a failure to even start it, or a timeout — carried untranslated into `GitStatus` or
+/// the error of the step that failed.
 pub(crate) fn project_git(state: &AppState, pace: Pace) -> anyhow::Result<Runner> {
     state.host_tools.get().git_for(pace).map(project_runner)
 }

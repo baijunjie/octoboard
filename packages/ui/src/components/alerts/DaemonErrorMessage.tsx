@@ -194,7 +194,7 @@ function CodedDaemonMessage({ error, part, ownTextApart }: { error: CodedError; 
       ? <span className="block"><SharingFailureReason cause={parts.sharing.cause} detail={pointedAt} /></span>
       : null;
   const sharingRaw = sharing || (parts.sharing && rawReason) ? <SharingDetails items={sharing ?? []} detail={rawReason} /> : null;
-  const diagnostic = parts.diagnostic ? <DiagnosticBlock>{parts.diagnostic}</DiagnosticBlock> : null;
+  const diagnostic = parts.diagnostic ? <DiagnosticBlock fromEnd={parts.diagnosticFromEnd}>{parts.diagnostic}</DiagnosticBlock> : null;
   const unwordedRaw = unworded ? <DiagnosticBlock>{unworded.raw}</DiagnosticBlock> : null;
   // The supported agents follow their sentence as a list, one agent to an item.
   const recovery = !parts.recovery

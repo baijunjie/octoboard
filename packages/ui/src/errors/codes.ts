@@ -57,6 +57,8 @@ export interface CodeRecord extends MessageFacets {
   /** Producer-confirmed CLI, shell and sharing diagnostics: its `detail` is shown as a block of its own, and the rich
    * sentence (`daemon.<code>.summary`) leaves it out. */
   detailBlock?: true;
+  /** The `detailBlock` is a command's output, whose reason for failing comes last: the block opens scrolled to its end. */
+  detailFromEnd?: true;
   /** The failure's `detail` is text the user wrote, not raw diagnostics (a draft cleared from an input box): it is shown
    * after the explanation, under the label `daemon.<code>.detailLabel`, in its own direction, wrapped and with its copy
    * button, never behind "Error details"; as plain text it follows the message on a line of its own. */
@@ -269,7 +271,8 @@ const CORE_CODES = {
   // operation.
   git_operation_in_progress: { origin: "daemon", recovery: "none" },
   git_pull_failed: { origin: "daemon", recovery: "gitFailure", detailBlock: true, noSummary: true, uiParams: { git: "Git" } },
-  git_push_failed: { origin: "daemon", recovery: "gitFailure", detailBlock: true, noSummary: true, uiParams: { git: "Git" } },
+  // A `pre-push` hook's whole output comes ahead of the lines that say why the push failed.
+  git_push_failed: { origin: "daemon", recovery: "gitFailure", detailBlock: true, detailFromEnd: true, noSummary: true, uiParams: { git: "Git" } },
   git_remote_unreachable: { origin: "daemon", recovery: "connection", detailBlock: true },
   git_restore_failed: { origin: "daemon", recovery: "gitRestoreFailure", detailBlock: true, noSummary: true, uiParams: { git: "Git" } },
   // Switching a branch and restoring files are local: their remedies do not point at remote access. A restore

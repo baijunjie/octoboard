@@ -333,11 +333,13 @@ form's check of a git URL reach the remote, and so, in a partial clone, can the 
 branch makes and a branch switch, which fetch the objects they lack. Each runs the ssh program `git` itself would pick:
 the shell's `GIT_SSH_COMMAND`, else the `core.sshCommand` setting, else the shell's `GIT_SSH`, else `ssh`; the shell's
 `GIT_SSH_VARIANT` is kept for a `GIT_SSH` wrapper. Where that program is `ssh` itself, it is kept from prompting as
-above. Any other program — `plink`, a wrapper script — runs as the user configured it, and a prompt it opens is ended
-only by the command's time limit. A `core.sshCommand` that cannot be read leaves plain `ssh`. For the clone and the
-form's check, `core.sshCommand` comes from the user's system and global configuration only, so one that only a
-conditional include (`includeIf`) supplies for the new repository's directory is not used there; `GIT_SSH_COMMAND` or a
-global `core.sshCommand` is.
+above, and it sends a keepalive every 30 seconds (`ServerAliveInterval`), whatever interval the user configured, so a
+silent connection stays open (see "Pushing the current branch" in `docs/product/project-git-actions.md` for why a push
+needs it). Any other program — `plink`, a wrapper script — runs as the user configured it, with no keepalive added, and
+a prompt it opens is ended only by the command's time limit. A `core.sshCommand` that cannot be read leaves plain `ssh`,
+also unable to prompt and with the keepalive. For the clone and the form's check, `core.sshCommand` comes from the
+user's system and global configuration only, so one that only a conditional include (`includeIf`) supplies for the new
+repository's directory is not used there; `GIT_SSH_COMMAND` or a global `core.sshCommand` is.
 
 A `git` that only reads — the remotes read and the branch read, among others — never starts the file-system monitor the
 user's configuration may name (`core.fsmonitor`), and never rewrites the repository's index. A command that writes,

@@ -38,6 +38,8 @@ export type DaemonErrorParts = {
   sharing?: { items?: SharingFailureItem[]; raw?: string; cause: SharingCause; hasReasonLine: boolean };
   /** Verbatim diagnostic output the failure carries. */
   diagnostic?: string;
+  /** The diagnostic says why it failed in its last lines (`detailFromEnd`), so it opens there. */
+  diagnosticFromEnd: boolean;
   /** Text the user wrote that the failure carries (`detailLabel`), and the key of the label it is shown under. */
   ownText?: { label: MessageKey; text: string };
   /** A cause the application has no words for: its raw text, and the generic sentence that stands for it. */
@@ -65,7 +67,7 @@ export function daemonErrorParts(error: Failure): DaemonErrorParts {
   const shellTimeout = hasShellTimeoutDetails(error);
   const worded = !shellTimeout && isWordedFailure(error) && hasRichMessage(error.code, error.params);
   const actionableDetail = error instanceof ActionableError && error.detail ? error.detail : undefined;
-  if (!worded) return { uncatalogued, shellTimeout, worded, actionableDetail, nestedRemedy: false };
+  if (!worded) return { uncatalogued, shellTimeout, worded, actionableDetail, diagnosticFromEnd: false, nestedRemedy: false };
   const record = codeRecord(error.code);
   const reason = sharingRawReason(error);
   const unwordedRaw = unwordedReason(error.code, error.params);
@@ -85,6 +87,7 @@ export function daemonErrorParts(error: Failure): DaemonErrorParts {
     further: furtherKey(error.code, error.params),
     sharing: reason && sharingParts(error.params, reason.raw, sharingFailureItems(error.code, error.params)),
     diagnostic,
+    diagnosticFromEnd: record?.detailFromEnd ?? false,
     ownText,
     unworded: unwordedRaw === undefined ? undefined : { raw: unwordedRaw, summary: record?.nested ? uncataloguedSummaryKey(new CodedError(unwordedRaw, error.params.reason_code ?? error.code, error.params)) : "daemon.trust_reason.unexpected" },
     recovery: record?.recoveryLine && isMessageKey(recovery) ? recovery : undefined,

@@ -34,6 +34,7 @@ use crate::git::env::{self as git_env, SshConfiguration};
 use crate::platform::names;
 use crate::platform::proc::Reach;
 use crate::processes::subprocess::{self, BoundedFailure, Bounds};
+use crate::text::escapes::strip_escapes;
 
 /// The user's `git` binary and the shell environment it runs with.
 #[derive(Debug, Clone)]
@@ -213,7 +214,8 @@ impl Limits {
 #[derive(Debug)]
 pub enum GitError {
     /// `git` ran and failed. `code` is its exit status, absent when a signal killed it; `stderr`
-    /// is its own message, trimmed.
+    /// is its own message, a hook's output included, trimmed and without escape sequences: a tool a
+    /// hook runs may colour its output even when nothing reads it as a terminal.
     Exited { code: Option<i32>, stderr: String },
     /// The run was stopped: a timeout, too much output, a cancel, or `git` never started.
     Stopped(BoundedFailure),
@@ -387,7 +389,9 @@ pub fn run_checked(
     if !output.status.success() {
         return Err(GitError::Exited {
             code: output.status.code(),
-            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            stderr: strip_escapes(&String::from_utf8_lossy(&output.stderr))
+                .trim()
+                .to_string(),
         });
     }
     Ok(output.stdout)
@@ -545,7 +549,7 @@ mod tests {
     }
 
     /// A fetch built as a remote command in a repository whose own configuration sets
-    /// `core.sshCommand` runs that ssh, with the batch option ahead of the user's own arguments.
+    /// `core.sshCommand` runs that ssh, with the daemon's options ahead of the user's own arguments.
     #[test]
     fn a_fetch_runs_the_repositorys_ssh_command_unable_to_prompt() {
         let repo = repo_with("remote-ssh-repo", &[(b"a.txt", b"one\n")]);
@@ -577,7 +581,11 @@ mod tests {
         assert!(!output.status.success());
         let args = std::fs::read_to_string(bin.join("args")).expect("the ssh ran");
         let args: Vec<&str> = args.lines().collect();
-        assert_eq!(args[..3], ["-oBatchMode=yes", "-i", "/k"], "{args:?}");
+        assert_eq!(
+            args[..4],
+            ["-oBatchMode=yes", "-oServerAliveInterval=30", "-i", "/k"],
+            "{args:?}"
+        );
         assert!(args.contains(&"git@example.invalid"), "{args:?}");
     }
 

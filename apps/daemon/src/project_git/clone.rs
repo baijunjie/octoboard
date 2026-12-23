@@ -336,14 +336,17 @@ mod tests {
         let ssh_command = |command: &std::process::Command| {
             CommandLine::of(command).env["GIT_SSH_COMMAND"].clone()
         };
-        let expected = Some("ssh -oBatchMode=yes -i /k".to_string());
+        let expected = Some("ssh -oBatchMode=yes -oServerAliveInterval=30 -i /k".to_string());
         let runner = remote_work_git(UserGit::from_env(env.clone()).unwrap(), CLONE_LIMITS);
         let clone = super::clone_command(&runner, url, Path::new("/parent/r"));
         assert_eq!(ssh_command(&clone), expected);
         let probe = super::probe_clone_command(&runner, url, Path::new("/scratch"));
         assert_eq!(ssh_command(&probe), expected);
         let list = super::probe_list_command(&runner, Path::new("/scratch"));
-        assert_eq!(ssh_command(&list), Some("ssh -oBatchMode=yes".to_string()));
+        assert_eq!(
+            ssh_command(&list),
+            Some("ssh -oBatchMode=yes -oServerAliveInterval=30".to_string())
+        );
     }
 
     #[test]

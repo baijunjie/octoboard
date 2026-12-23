@@ -871,7 +871,7 @@ fn an_earlier_layout_not_yet_migrated_starts_bare() {
 /// backend does not tell.
 fn early_exit(capture: &[u8]) -> crate::adapter::EarlyExit {
     crate::adapter::EarlyExit {
-        output: crate::terminal::plain_text::strip_escapes(&String::from_utf8_lossy(capture))
+        output: crate::text::escapes::strip_escapes(&String::from_utf8_lossy(capture))
             .trim()
             .to_string(),
         status: None,

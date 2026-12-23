@@ -142,9 +142,15 @@ every branch whose name exists on the remote. The one branch is named explicitly
 user's git configuration and credential helpers are used as they stand. `git` cannot stop to ask for a credential, a
 passphrase or a host key — the same refusal as a fetch (see "The environment a check runs `git` in" in
 `docs/product/project-git-status.md`). The push, including its hook, is given at most 30 minutes; the local branch reads
-still have at most two minutes each. Hooks run as configured in the repository. If a hook refuses the push, its output
-is carried as the failure's `detail` and shown under **Error details**, following "Names and diagnostic details" in
-`docs/product/error-alerts.md`.
+still have at most two minutes each.
+
+Hooks run as configured in the repository. `git` connects to the remote before it runs the `pre-push` hook, and the
+connection is silent while the hook runs. A host drops a silent connection after a while (GitHub after about six
+minutes), which would fail the push even though the hook passed. Over ssh, the keepalive prevents that (see "The
+environment a check runs `git` in" in `docs/product/project-git-status.md`, also for the ssh programs that get none).
+If a hook refuses the push, what `git` and the hook wrote to standard error is carried as the failure's `detail` and
+shown under **Error details**, which opens at its end, where the reason stands (see "Names and diagnostic details" in
+`docs/product/error-alerts.md`). What a `pre-push` hook writes to standard output is not reported.
 
 Once the directory is a repository, the branch is read first, locally, and what it says — the branch, its upstream
 and the counts — is published to every window showing the project before the push is shown in flight. So the ahead

@@ -1,5 +1,7 @@
 //! Small text helpers every layer shares.
 
+pub(crate) mod escapes;
+
 /// Free text as stored: trimmed, with blank read as unset.
 pub(crate) fn trimmed_or_none(text: Option<&str>) -> Option<String> {
     text.map(str::trim)

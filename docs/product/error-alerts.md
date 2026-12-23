@@ -506,6 +506,11 @@ scroll horizontally, and content beyond the available height scrolls vertically 
 is a region the keyboard can reach when it overflows, named by its disclosure or heading where there is one, and
 otherwise "Error details". A submenu's failure tooltip may show a short diagnostic excerpt on its own line.
 
+A diagnostic block opens at its top. The one exception is a failed push's (`git_push_failed`), whose reason comes last,
+after whatever a hook wrote: it opens scrolled to its end, once, so after the reader scrolls, closing and reopening
+**Error details** keeps their place. The output of a failed `git` command has its terminal escape sequences, such as
+colors, removed, so neither the block nor its copy holds them.
+
 Each block has a muted **Copy** icon button floating over its upper-right corner. It stays in view while either axis
 scrolls, remains at the right in right-to-left layouts, and stays clear of a visible vertical scrollbar. Its opaque
 backing matches the diagnostic surface, so text does not show through the control. Text starts with its normal

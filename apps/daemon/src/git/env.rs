@@ -5,21 +5,21 @@
 //! and `ssh` read a missing credential, an unknown host key or a passphrase-protected key with no
 //! agent from the controlling terminal, not stdin, so a null stdin does nothing to stop the prompt
 //! and a daemon launched from a terminal would block forever on it. `GIT_TERMINAL_PROMPT=0` and
-//! `GIT_SSH_COMMAND=ssh -oBatchMode=yes` turn all three into an immediate failure, and the
-//! askpass helpers are removed so no graphical prompt takes their place.
+//! the `BatchMode` of [`SSH_OPTIONS`] in `GIT_SSH_COMMAND` turn all three into an immediate
+//! failure, and the askpass helpers are removed so no graphical prompt takes their place.
 //!
 //! **The user's ssh** ([`reach_remote`]). `GIT_SSH_COMMAND` in the environment wins over the
 //! user's own choice of ssh, so a command that may reach a remote (a fetch, a push, a clone) gets
-//! that choice back, with `-oBatchMode=yes` put in: the ssh `git` itself would pick — the user's
+//! that choice back, with [`SSH_OPTIONS`] put in: the ssh `git` itself would pick — the user's
 //! own `GIT_SSH_COMMAND`, else `core.sshCommand` as the configuration the command runs under gives
 //! it, else the user's `GIT_SSH`, else `ssh`. Without it, a `core.sshCommand = ssh -i
 //! ~/.ssh/id_work` that a multi-account setup relies on gives way to the plain `ssh`, and a fetch
-//! that works from the user's shell fails here, or authenticates as another account. The option
-//! goes in only where the program the command starts is `ssh` itself, right after its name. A
+//! that works from the user's shell fails here, or authenticates as another account. The options
+//! go in only where the program the command starts is `ssh` itself, right after its name. A
 //! command starting anything else — `plink`, a wrapper script, a variable assignment ahead of the
-//! program — is left as the user wrote it, since it may not take the option: a prompt such a
+//! program — is left as the user wrote it, since it may not take the options: a prompt such a
 //! program opens is not ruled out, and the run's deadline is what ends it. A configuration that
-//! could not be read leaves the plain `ssh -oBatchMode=yes`. A command that reaches no remote
+//! could not be read leaves the plain `ssh` with the same options. A command that reaches no remote
 //! keeps the plain one too, and runs no read of the configuration for it; a command that only
 //! may start an ssh — a fast-forward or a switch in a partial clone, which fetch the objects they
 //! lack from the promisor remote — is built as one that reaches a remote.
@@ -28,6 +28,12 @@
 //! global configuration, read from `/`. One that only an `includeIf "gitdir:"` or `hasconfig:`
 //! conditional include supplies for the new repository is not seen there, and the clone does not
 //! use it; the user can set `GIT_SSH_COMMAND`, or a global `core.sshCommand`, to have it used.
+//!
+//! **A quiet connection** ([`SSH_OPTIONS`]). `git push` connects first and runs the `pre-push` hook
+//! with that connection open and silent. A server drops a silent connection after a few minutes
+//! (GitHub after about six), so a hook that runs the project's checks would pass and the push still
+//! fail. `ServerAliveInterval` has `ssh` send something every so often. It goes on every command
+//! rather than on the push alone, since it costs a short run nothing.
 //!
 //! **No pager** ([`BASE_OPTIONS`]). Every command `crate::git::run` builds, read or write, starts
 //! with `--no-pager`, ahead of its family's own options. It changes nothing while a run's output is
@@ -131,7 +137,7 @@ where
     command.env_clear();
     command.envs(env);
     command.env("GIT_TERMINAL_PROMPT", "0");
-    command.env("GIT_SSH_COMMAND", "ssh -oBatchMode=yes");
+    command.env("GIT_SSH_COMMAND", format!("ssh {SSH_OPTIONS}"));
     // After `env_clear`, a removal drops the key outright rather than marking it as removed, so
     // these two leave nothing behind for `envs` above to have inserted.
     command.env_remove("GIT_ASKPASS");
@@ -142,8 +148,9 @@ where
 /// The options every command starts with, ahead of its family's own: see the module header.
 pub const BASE_OPTIONS: &[&str] = &["--no-pager"];
 
-/// The ssh option that turns a prompt into an immediate failure.
-const BATCH_MODE: &str = "-oBatchMode=yes";
+/// The options every `ssh` gets: a prompt becomes an immediate failure, and a connection with
+/// nothing to say is kept open. See the module header.
+const SSH_OPTIONS: &str = "-oBatchMode=yes -oServerAliveInterval=30";
 
 /// What the configuration a command that may reach a remote runs under says of `core.sshCommand`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,7 +183,7 @@ pub fn ssh_configuration_matters(user_env: &HashMap<String, String>) -> bool {
 
 /// Gives `command`, built by [`non_interactive`] for a `git` that may reach a remote, the ssh `git`
 /// would pick from `user_env`, the user's unfiltered environment, and `configured`, with
-/// [`BATCH_MODE`] put in where that ssh is `ssh` itself. See the module header.
+/// [`SSH_OPTIONS`] put in where that ssh is `ssh` itself. See the module header.
 pub fn reach_remote(
     command: &mut Command,
     user_env: &HashMap<String, String>,
@@ -184,12 +191,12 @@ pub fn reach_remote(
 ) {
     let set = |key: &str| user_env.get(key).filter(|value| !value.is_empty());
     if let Some(user) = set("GIT_SSH_COMMAND") {
-        command.env("GIT_SSH_COMMAND", with_batch_mode(user));
+        command.env("GIT_SSH_COMMAND", with_ssh_options(user));
         return;
     }
     match configured {
         SshConfiguration::Command(configured) => {
-            command.env("GIT_SSH_COMMAND", with_batch_mode(configured));
+            command.env("GIT_SSH_COMMAND", with_ssh_options(configured));
         }
         // The plain ssh [`non_interactive`] set stays.
         SshConfiguration::Unknown => {}
@@ -200,7 +207,7 @@ pub fn reach_remote(
             if basename(program) == "ssh" {
                 command.env(
                     "GIT_SSH_COMMAND",
-                    format!("{} {BATCH_MODE}", shell_quote(program)),
+                    format!("{} {SSH_OPTIONS}", shell_quote(program)),
                 );
             } else {
                 // Nothing in the configuration to come before it, so `git` runs the program.
@@ -211,13 +218,13 @@ pub fn reach_remote(
     }
 }
 
-/// `command_line` with [`BATCH_MODE`] right after its program word where that program is `ssh`,
-/// and as it is otherwise: put there rather than at the end, it stays an option of `ssh` whatever
+/// `command_line` with [`SSH_OPTIONS`] right after its program word where that program is `ssh`,
+/// and as it is otherwise: put there rather than at the end, they stay options of `ssh` whatever
 /// the rest of the line holds.
-fn with_batch_mode(command_line: &str) -> String {
+fn with_ssh_options(command_line: &str) -> String {
     match program_word(command_line) {
         Some((program, end)) if basename(&program) == "ssh" => format!(
-            "{} {BATCH_MODE}{}",
+            "{} {SSH_OPTIONS}{}",
             &command_line[..end],
             &command_line[end..]
         ),
@@ -306,7 +313,7 @@ mod tests {
         assert_eq!(set["GIT_TERMINAL_PROMPT"].as_deref(), Some(OsStr::new("0")));
         assert_eq!(
             set["GIT_SSH_COMMAND"].as_deref(),
-            Some(OsStr::new("ssh -oBatchMode=yes"))
+            Some(OsStr::new("ssh -oBatchMode=yes -oServerAliveInterval=30"))
         );
         assert!(!set.contains_key("GIT_ASKPASS"));
         assert!(!set.contains_key("SSH_ASKPASS"));
@@ -403,7 +410,7 @@ mod tests {
                 &command("ssh -i configured"),
             ),
             (
-                Some("ssh -oBatchMode=yes -i ~/.ssh/id_work".to_string()),
+                Some("ssh -oBatchMode=yes -oServerAliveInterval=30 -i ~/.ssh/id_work".to_string()),
                 None
             )
         );
@@ -421,19 +428,28 @@ mod tests {
     fn the_configured_ssh_command_comes_next() {
         assert_eq!(
             remote_ssh(&[("GIT_SSH", "/bin/x")], &command("/usr/bin/ssh -i k")),
-            (Some("/usr/bin/ssh -oBatchMode=yes -i k".to_string()), None)
+            (
+                Some("/usr/bin/ssh -oBatchMode=yes -oServerAliveInterval=30 -i k".to_string()),
+                None
+            )
         );
-        // The option goes after the program word, so what follows it stays the user's.
+        // The options go after the program word, so what follows them stays the user's.
         assert_eq!(
             remote_ssh(&[], &command("  \"/opt/my tools/ssh\" -F cfg; true")),
             (
-                Some("  \"/opt/my tools/ssh\" -oBatchMode=yes -F cfg; true".to_string()),
+                Some(
+                    "  \"/opt/my tools/ssh\" -oBatchMode=yes -oServerAliveInterval=30 -F cfg; true"
+                        .to_string()
+                ),
                 None
             )
         );
         assert_eq!(
             remote_ssh(&[], &SshConfiguration::Unset),
-            (Some("ssh -oBatchMode=yes".to_string()), None)
+            (
+                Some("ssh -oBatchMode=yes -oServerAliveInterval=30".to_string()),
+                None
+            )
         );
     }
 
@@ -459,7 +475,7 @@ mod tests {
         assert_eq!(
             remote_ssh(&[("GIT_SSH", "/opt/it's/ssh")], &SshConfiguration::Unset),
             (
-                Some(r"'/opt/it'\''s/ssh' -oBatchMode=yes".to_string()),
+                Some(r"'/opt/it'\''s/ssh' -oBatchMode=yes -oServerAliveInterval=30".to_string()),
                 None
             )
         );
@@ -474,7 +490,10 @@ mod tests {
     fn a_configuration_that_could_not_be_read_keeps_the_plain_ssh() {
         assert_eq!(
             remote_ssh(&[("GIT_SSH", "/usr/bin/plink")], &SshConfiguration::Unknown),
-            (Some("ssh -oBatchMode=yes".to_string()), None)
+            (
+                Some("ssh -oBatchMode=yes -oServerAliveInterval=30".to_string()),
+                None
+            )
         );
     }
 

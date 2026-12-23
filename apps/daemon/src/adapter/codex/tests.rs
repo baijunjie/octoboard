@@ -1511,7 +1511,7 @@ fn its_bare_plan_names_the_conversation_the_model_and_the_task_only() {
 /// An early exit as the daemon hands it over: what Codex wrote, made plain text.
 fn early_exit(raw: &[u8]) -> crate::adapter::EarlyExit {
     crate::adapter::EarlyExit {
-        output: crate::terminal::plain_text::strip_escapes(&String::from_utf8_lossy(raw))
+        output: crate::text::escapes::strip_escapes(&String::from_utf8_lossy(raw))
             .trim()
             .to_string(),
         status: None,

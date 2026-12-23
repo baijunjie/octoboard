@@ -1021,7 +1021,7 @@ mod tests {
         fast_forward(&state, &git, &repo, &mut status, &configured);
         assert_eq!(status.error, None);
         let seen = std::fs::read_to_string(seen).expect("the hook ran");
-        assert_eq!(seen, "ssh -oBatchMode=yes -i /key");
+        assert_eq!(seen, "ssh -oBatchMode=yes -oServerAliveInterval=30 -i /key");
     }
 
     /// A remote configuration that cannot be read stops the fetch and is recorded on the status as

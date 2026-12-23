@@ -2322,9 +2322,10 @@ read). `upstream` is the configured upstream ref (e.g. `origin/main`), `null` wh
 also when `ahead` and `behind` are meaningless and both `0`. `activity` is `checking` while the remote is being
 contacted and the status read, `pulling` while the branch is being fast-forwarded, and `idle` otherwise; it is a
 tri-state rather than a boolean because the client words the two in-flight phases differently. `error` is the
-verbatim, untranslatable `git` or operating-system message from the last failed step, cleared only by that same step
-succeeding again — a fetch that fails does not stop the local read, so a status can carry both an error and usable
-numbers. A step that runs past `GIT_COMMAND_TIMEOUT` produces neither: its message says only that it did not finish
+verbatim, untranslatable `git` or operating-system message from the last failed step, without escape sequences, cleared
+only by that same step succeeding again — a fetch that fails does not stop the local read, so a status can carry both an
+error and usable numbers. A step that runs past `GIT_COMMAND_TIMEOUT` produces neither: its message says only that it
+did not finish
 in time. `error_code` is the code of the failure `error` describes, for a client to word it itself, and is left out
 for every failure but one: `binary_not_found`, when no step could run because the user's `git` cannot be found (see
 "Git environment"), whose `binary` is always `git`. Such a failure is also cleared by a local re-read of the branch
@@ -4001,21 +4002,23 @@ same way:
   `error_code`, as a project source's `git_error_code`, or as the `reason_code` of `delete_project`'s
   `project_branches_not_determined`.
 
-- It cannot prompt: `GIT_TERMINAL_PROMPT=0` and `GIT_SSH_COMMAND=ssh -oBatchMode=yes` turn a missing credential, an
-  unknown host key or a passphrase-protected key with no agent into an immediate failure, and the askpass helpers are
-  removed.
+- It cannot prompt: `GIT_TERMINAL_PROMPT=0` and `ssh`'s `-oBatchMode=yes`, set in `GIT_SSH_COMMAND`, turn a missing
+  credential, an unknown host key or a passphrase-protected key with no agent into an immediate failure, and the askpass
+  helpers are removed.
 - A command that reaches a remote — the fetch, the push, the clone and the probe, and the fast-forward and the
   branch switch, which in a partial clone fetch what they lack from the promisor remote — runs the ssh `git` itself
   would pick instead of the plain one: the shell's `GIT_SSH_COMMAND`, else `core.sshCommand` (for the fetch, the push
   and the fast-forward from the repository's configuration, taken in the read of its remotes, or in one read of its
   own for a switch and for a fast-forward outside a check; for the clone and the probe from the system and global
   configuration), else the shell's `GIT_SSH`, else `ssh`. Where that program is `ssh` itself,
-  `-oBatchMode=yes` is put in right after its name. Any other program (`plink`, a wrapper script, a command line
-  starting with a variable assignment) runs as the user configured it, since it may not take the option; a prompt it
-  opens is then ended by the command's time limit. A `core.sshCommand` that could not be read leaves the plain
-  `ssh -oBatchMode=yes`. A `core.sshCommand` that only a conditional include (`includeIf "gitdir:"`,
-  `hasconfig:`) supplies for the new repository is not seen by a clone, which reads the configuration from outside
-  any repository, and is not used there; `GIT_SSH_COMMAND` or a global `core.sshCommand` is.
+  `-oBatchMode=yes` and `-oServerAliveInterval=30` are put in right after its name; the second, which wins over an
+  interval of the user's own, keeps the connection a push holds open through its `pre-push` hook from being dropped as
+  silent. Any other program (`plink`, a wrapper script, a command line starting with a variable assignment) runs as the
+  user configured it, since it may not take the options; a prompt it opens is then ended by the command's time limit. A
+  `core.sshCommand` that could not be read leaves the plain `ssh` with the same options. A `core.sshCommand` that only a
+  conditional include (`includeIf "gitdir:"`, `hasconfig:`) supplies for the new repository is not seen by a clone,
+  which reads the configuration from outside any repository, and is not used there; `GIT_SSH_COMMAND` or a global
+  `core.sshCommand` is.
 - Every `GIT_*` variable of the shell is removed except those that say which of the user's own material to use and how
   to reach a remote with it: `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_NOSYSTEM` for their
   configuration, and `GIT_SSL_CAINFO`, `GIT_SSL_CAPATH`, `GIT_SSL_CERT`, `GIT_SSL_KEY`, `GIT_SSL_CERT_TYPE`,

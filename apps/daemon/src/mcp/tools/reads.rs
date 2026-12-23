@@ -22,7 +22,7 @@ use crate::protocol::{Console, Project, Session, SessionKind, SessionStatus};
 use crate::records::{self, Locator, Resumability};
 use crate::state::bindings::owned_count_of;
 use crate::state::AppState;
-use crate::terminal::plain_text::strip_escapes;
+use crate::text::escapes::strip_escapes;
 
 use super::settings::refresh_git_status;
 

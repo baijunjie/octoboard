@@ -39,7 +39,7 @@ use super::{
 };
 use crate::platform::proc::{ChildHandle, REAP_GRACE};
 use crate::platform::term::{self, Input, Pty, PtyReader, Size};
-use crate::terminal::plain_text::strip_escapes_with_links;
+use crate::text::escapes::strip_escapes_with_links;
 
 /// How long the terminal's output has to stay silent for a line the CLI has not ended to be
 /// handed over as it stands: the prompt of a CLI that waits for an answer. Longer than the pause

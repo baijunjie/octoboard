@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use crate::agents::models::{run_catalogue_command, unreadable, Families, Listing, ModelCatalogue};
 use crate::protocol::{AgentId, AgentModel};
-use crate::terminal::plain_text::strip_escapes;
+use crate::text::escapes::strip_escapes;
 
 pub(super) struct OpenCodeCatalogue;
 

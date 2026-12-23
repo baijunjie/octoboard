@@ -83,7 +83,7 @@ fn a_long_output_keeps_whole_lines_of_its_head_and_its_tail() {
 #[test]
 fn a_refusal_printed_before_a_long_usage_text_is_kept() {
     let capture = include_bytes!("../../../testdata/qwen_early_exit_unknown_option_0.28.3.bin");
-    let plain = crate::terminal::plain_text::strip_escapes(&String::from_utf8_lossy(capture));
+    let plain = crate::text::escapes::strip_escapes(&String::from_utf8_lossy(capture));
     let kept = head_and_tail(plain.trim(), OUTPUT_HEAD_KEPT, OUTPUT_TAIL_KEPT);
     assert!(
         kept.lines()

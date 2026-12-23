@@ -111,7 +111,10 @@ impl CommandLine {
             ("GIT_CONFIG_GLOBAL", "/home/u/.gitconfig"),
             ("GIT_CONFIG_NOSYSTEM", "1"),
             ("GIT_TERMINAL_PROMPT", "0"),
-            ("GIT_SSH_COMMAND", "ssh -oBatchMode=yes"),
+            (
+                "GIT_SSH_COMMAND",
+                "ssh -oBatchMode=yes -oServerAliveInterval=30",
+            ),
         ]
         .into_iter()
         .chain(extra.iter().copied())

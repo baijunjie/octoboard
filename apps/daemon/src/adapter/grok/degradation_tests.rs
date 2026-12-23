@@ -24,7 +24,7 @@ const CONFIG_UNREADABLE: &[u8] =
 fn exit_of(bytes: &[u8]) -> EarlyExit {
     let output = String::from_utf8_lossy(bytes);
     EarlyExit {
-        output: crate::terminal::plain_text::strip_escapes(&output)
+        output: crate::text::escapes::strip_escapes(&output)
             .trim()
             .to_string(),
         status: Some(2),

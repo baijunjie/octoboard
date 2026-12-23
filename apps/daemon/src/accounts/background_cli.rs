@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 
 use crate::platform::proc::{self, ChildHandle, ProcessId, Reach};
 use crate::state::AppState;
-use crate::terminal::plain_text::strip_escapes;
+use crate::text::escapes::strip_escapes;
 
 mod terminal;
 
