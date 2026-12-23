@@ -29,6 +29,7 @@ fn skills_and_plugins_are_given_through_the_sessions_home() {
 
     let mut fixture = fixture_with_home(AgentId::GROK);
     fixture.extensions.skills = vec![LaunchSkill {
+        plugin: None,
         name: "lint".to_string(),
         description: None,
         dir: skill.clone(),

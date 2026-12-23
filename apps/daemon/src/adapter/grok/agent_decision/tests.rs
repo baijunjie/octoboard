@@ -110,7 +110,11 @@ fn nothing_is_laid_over_while_the_roles_are_not_known() {
 
 #[test]
 fn the_first_of_a_name_counts_and_what_was_not_read_is_told() {
-    let (first, second, off) = (agent("a"), agent("a"), agent("off"));
+    let first = AgentDefinition {
+        origin: ConfigLevel::Project,
+        ..agent("a")
+    };
+    let (second, off, off_again) = (agent("a"), agent("off"), agent("off"));
     let unread = |name, why| AgentDefinition {
         not_read: Some(why),
         ..agent(name)
@@ -127,6 +131,7 @@ fn the_first_of_a_name_counts_and_what_was_not_read_is_told() {
         candidate(&first, Seat::Nowhere),
         candidate(&second, Seat::Nowhere),
         candidate(&off, Seat::Nowhere),
+        candidate(&off_again, Seat::Nowhere),
         candidate(&followed, dir(0, "followed")),
         candidate(&lost, Seat::Nowhere),
         candidate(&locked, dir(0, "locked")),
@@ -134,6 +139,11 @@ fn the_first_of_a_name_counts_and_what_was_not_read_is_told() {
     let decided = decide(&candidates, &names(&[]), false, |name| name == "off");
     assert_eq!(decided.to_write.len(), 1);
     assert!(std::ptr::eq(decided.to_write[0], &first));
-    let skipped: Vec<&str> = decided.skipped.iter().map(|(name, _)| &**name).collect();
-    assert_eq!(skipped, ["a", "lost", "locked"]);
+    let skipped: Vec<&str> = decided.skipped.iter().map(|item| &*item.name).collect();
+    assert_eq!(skipped, ["a", "off", "lost", "locked"]);
+    assert_eq!(decided.skipped[0].source, Some(second.told_source()));
+    assert_eq!(decided.skipped[0].kept, Some(first.told_source()));
+    // The one the user turned off is not in the session, so nothing is told of as in use.
+    assert_eq!(decided.skipped[1].reason, SkipReason::NameRepeated);
+    assert_eq!(decided.skipped[1].kept, None);
 }

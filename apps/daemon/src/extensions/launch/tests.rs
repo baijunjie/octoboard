@@ -58,11 +58,14 @@ fn the_packages_content_is_gathered_for_a_launch() {
         gathered.skills,
         vec![
             LaunchSkill {
+                plugin: None,
                 name: "lint".to_string(),
                 description: Some("lint, the package".to_string()),
                 dir: skill.clone(),
             },
             LaunchSkill {
+                // The package's name, not the one the manifest states.
+                plugin: Some("tools".to_string()),
                 name: "code-review".to_string(),
                 description: Some("Reviews a diff.".to_string()),
                 dir: plugin.join("skills/review"),
@@ -155,18 +158,20 @@ fn a_package_that_cannot_be_read_is_left_out() {
 #[test]
 fn a_provider_is_given_what_it_declares() {
     let skill = LaunchSkill {
+        plugin: None,
         name: "lint".to_string(),
         description: None,
         dir: PathBuf::from("/library/lint"),
     };
     let held = LaunchSkill {
+        plugin: None,
         name: "review".to_string(),
         description: None,
         dir: PathBuf::from("/library/tools/skills/review"),
     };
     let plugin = LaunchPlugin {
         name: "tools".to_string(),
-        plugin_name: "tools".to_string(),
+        plugin_name: "tool-kit".to_string(),
         dir: PathBuf::from("/library/tools"),
         omitted_skills: Vec::new(),
         omitted_servers: Vec::new(),
@@ -215,7 +220,8 @@ fn a_provider_is_given_what_it_declares() {
     assert_eq!(
         given.agent_plugins,
         [PluginDir {
-            name: "tools".to_string(),
+            name: "tool-kit".to_string(),
+            package: "tools".to_string(),
             dir: plugin.dir.clone(),
         }]
     );
@@ -228,8 +234,14 @@ fn a_provider_is_given_what_it_declares() {
     };
     let (given, _) = all.clone().for_provider(commands_too, true);
     assert!(given.plugins.is_empty() && given.agent_plugins.is_empty());
-    assert_eq!(given.command_plugins.len(), 1);
-    assert_eq!(given.command_plugins[0].dir, plugin.dir);
+    assert_eq!(
+        given.command_plugins,
+        [PluginDir {
+            name: "tool-kit".to_string(),
+            package: "tools".to_string(),
+            dir: plugin.dir.clone(),
+        }]
+    );
 
     let (given, index) = all.clone().for_provider(ExtensionSupport::NATIVE, true);
     assert!(index.is_empty());

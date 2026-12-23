@@ -508,6 +508,7 @@ mod tests {
         std::fs::create_dir_all(&skill).expect("skill");
         std::fs::write(skill.join("SKILL.md"), "---\nname: lint\n---\n").expect("SKILL.md");
         fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+            plugin: None,
             name: "lint".to_string(),
             description: None,
             dir: skill,

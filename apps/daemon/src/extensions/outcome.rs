@@ -3,7 +3,7 @@
 //! on another model than theirs. Neutral, so that whatever agent answered,
 //! the skills a client lists and the notice of what was left out are made from it alike.
 
-use crate::protocol::{Notice, SessionSkill, SkippedItem};
+use crate::protocol::{Notice, SessionSkill, SkipReason, SkippedItem};
 
 /// The outcome of one launch.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -35,7 +35,29 @@ impl GivenExtensions {
         all.skills.extend(planned.skills);
         all.skipped.extend(planned.skipped);
         all.on_starters_model.extend(planned.on_starters_model);
+        all.forget_kept_that_was_left_out();
         all
+    }
+
+    /// An item that came first for its name may have been left out after another was for having it: that
+    /// other is then no longer told of it as the one in use.
+    fn forget_kept_that_was_left_out(&mut self) {
+        let left_out: Vec<SkippedItem> = self
+            .skipped
+            .iter()
+            .filter(|item| item.reason != SkipReason::NameRepeated)
+            .cloned()
+            .collect();
+        for item in &mut self.skipped {
+            let is_it = |other: &SkippedItem| {
+                other.kind == item.kind
+                    && other.name.to_lowercase() == item.name.to_lowercase()
+                    && other.source == item.kept
+            };
+            if item.kept.is_some() && left_out.iter().any(is_it) {
+                item.kept = None;
+            }
+        }
     }
 
     /// Logs the outcome for session `session`, where there is any.
@@ -48,7 +70,7 @@ impl GivenExtensions {
             tracing::warn!(session = %session, agent = %unmatched.agent, model = %unmatched.model, "an agent runs on its starter's model, as none could be matched to its own");
         }
         for item in &self.skipped {
-            tracing::warn!(session = %session, kind = ?item.kind, name = %item.name, reason = ?item.reason, detail = item.detail.as_deref(), "left out of the session");
+            tracing::warn!(session = %session, kind = ?item.kind, name = %item.name, reason = ?item.reason, detail = item.detail.as_deref(), source = ?item.source, kept = ?item.kept, "left out of the session");
         }
     }
 
@@ -73,7 +95,7 @@ impl GivenExtensions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::{notice_code, SkipReason, SkippedItemKind};
+    use crate::protocol::{notice_code, ItemPlace, ItemSource, SkippedItemKind};
 
     /// The notice stands, carries each item left out with its reason, and says them in English for
     /// a client that does not know the code; with nothing left out there is none.
@@ -181,6 +203,94 @@ mod tests {
         assert_eq!(codes, expected);
         assert_eq!(notices[1].skipped, given.skipped[..50]);
         assert_eq!(notices[1].params["more"], "3");
+        assert_eq!(notices[1].params["count"], "53");
         assert!(notices[1].message.ends_with(", and 3 more."));
+    }
+
+    /// The notice says how many were left out and of which kind all of them are, those beyond the
+    /// ones it lists included, or that they are of several.
+    #[test]
+    fn the_notice_names_the_kind_and_count_of_all_that_was_left_out() {
+        use SkippedItemKind::{Agent, Command, Skill};
+        let mut one_beyond_the_listed = vec![Skill; 50];
+        one_beyond_the_listed.push(Agent);
+        let cases = [
+            (vec![Skill], "skill", "1"),
+            (vec![Agent, Agent], "agent", "2"),
+            (vec![Command, Command], "command", "2"),
+            (vec![Skill, Command], "mixed", "2"),
+            (one_beyond_the_listed, "mixed", "51"),
+        ];
+        for (kinds, kind, count) in cases {
+            let skipped = kinds
+                .into_iter()
+                .map(|kind| SkippedItem::new(kind, "x", SkipReason::Unreadable))
+                .collect();
+            let notice = Notice::items_skipped("Codex", skipped);
+            assert_eq!(notice.params["kind"], kind);
+            assert_eq!(notice.params["count"], count, "{kind}");
+        }
+    }
+
+    /// An item given the name of another is told of that other as in use only while it was not left
+    /// out itself: the same item is one of its kind, its name whatever the case, and its source.
+    #[test]
+    fn an_item_that_was_left_out_after_all_is_not_told_of_as_the_one_in_use() {
+        use SkippedItemKind::{Command, Skill};
+        let from = |plugin: &str| ItemSource::library(Some(plugin.to_string()));
+        let repeated = |name: &str, source: &str, kept: &str| {
+            SkippedItem::new(Skill, name, SkipReason::NameRepeated)
+                .of(from(source))
+                .beside(Some(from(kept)))
+        };
+        let refused = |kind, name: &str, source: &str| {
+            SkippedItem::new(kind, name, SkipReason::NotAccepted).of(from(source))
+        };
+        let project = ItemSource {
+            place: ItemPlace::Project,
+            agent: Some("Codex".to_string()),
+            plugin: None,
+        };
+        let planned = GivenExtensions {
+            skipped: vec![
+                repeated("Lint", "b", "a"),
+                repeated("other-kind", "b", "a"),
+                repeated("other-source", "b", "a"),
+                // Left out for its name alone, as the one it repeats is in use.
+                repeated("twice", "a", "a"),
+                repeated("twice", "b", "a"),
+                SkippedItem::new(Skill, "elsewhere", SkipReason::NameRepeated)
+                    .beside(Some(project.clone())),
+            ],
+            ..Default::default()
+        };
+        let taken = GivenExtensions {
+            skipped: vec![
+                refused(Skill, "lint", "a"),
+                refused(Command, "other-kind", "a"),
+                refused(Skill, "other-source", "c"),
+                refused(Skill, "elsewhere", "a"),
+            ],
+            ..Default::default()
+        };
+        let all = GivenExtensions::of_launch(Some(planned), Some(taken));
+        let kept: Vec<_> = all
+            .skipped
+            .into_iter()
+            .filter(|item| item.reason == SkipReason::NameRepeated)
+            .map(|item| (item.name, item.kept))
+            .collect();
+        let named = |name: &str, kept| (name.to_string(), kept);
+        assert_eq!(
+            kept,
+            [
+                named("Lint", None),
+                named("other-kind", Some(from("a"))),
+                named("other-source", Some(from("a"))),
+                named("twice", Some(from("a"))),
+                named("twice", Some(from("a"))),
+                named("elsewhere", Some(project)),
+            ]
+        );
     }
 }

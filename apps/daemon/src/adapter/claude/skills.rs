@@ -105,6 +105,7 @@ fn library(walk: &mut Walk, scope: &SkillScope<'_>) {
     for plugin in &scope.extensions.plugins {
         let named = PluginDir {
             name: name_with_manifest(plugin, manifest),
+            package: plugin.name.clone(),
             dir: plugin.dir.clone(),
         };
         let commands =
@@ -298,6 +299,7 @@ mod tests {
         write(&plugin.join("commands/run.md"), "run");
         let extensions = LaunchExtensions {
             skills: vec![LaunchSkill {
+                plugin: None,
                 name: "lint".to_string(),
                 description: Some("Lints".to_string()),
                 dir: skill,

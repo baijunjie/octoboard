@@ -1305,8 +1305,16 @@ impl Notice {
 
     /// The standing notice that a launch of the agent named `agent` left `skipped` out. It lists the
     /// first [`SKIPPED_LISTED`] and says how many more there are, as every record of the session
-    /// carries it.
+    /// carries it. `kind` is what all of them are (`mixed` where they differ) and `count` how many.
     pub fn items_skipped(agent: &str, mut skipped: Vec<super::SkippedItem>) -> Self {
+        let count = skipped.len().to_string();
+        let first = skipped.first().map(|item| item.kind);
+        let kind = match first.filter(|kind| skipped.iter().all(|item| item.kind == *kind)) {
+            Some(super::SkippedItemKind::Skill) => "skill",
+            Some(super::SkippedItemKind::Agent) => "agent",
+            Some(super::SkippedItemKind::Command) => "command",
+            None => "mixed",
+        };
         let more = skipped.len().saturating_sub(SKIPPED_LISTED).to_string();
         skipped.truncate(SKIPPED_LISTED);
         let items: Vec<String> = skipped
@@ -1350,7 +1358,7 @@ impl Notice {
                 format!("{} ({why}{detail})", item.name)
             })
             .collect();
-        let mut pairs = vec![("agent", agent)];
+        let mut pairs = vec![("agent", agent), ("kind", kind), ("count", &count)];
         let mut rest = String::new();
         if more != "0" {
             pairs.push(("more", &more));

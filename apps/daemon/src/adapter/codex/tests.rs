@@ -1980,6 +1980,7 @@ fn library_servers_the_projects_codex_config_defines_are_reported_as_overridden(
 fn the_librarys_skills_are_given_through_the_server_or_the_index_and_never_both() {
     let mut fixture = spec_fixture();
     fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+        plugin: None,
         name: "probe-skill".to_string(),
         description: Some("Probes.".to_string()),
         dir: "/library/probe-skill".into(),
@@ -2047,6 +2048,7 @@ fn claude_codes_skills_go_through_the_server_ahead_of_the_librarys() {
         "---\ndisable-model-invocation: true\n---\n!`date`\n",
     );
     fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+        plugin: None,
         name: "lint".to_string(),
         description: None,
         dir: "/library/lint".into(),
@@ -2104,12 +2106,14 @@ fn commands_go_through_the_server_after_the_skills_of_their_place() {
     write(&config.join("commands/lint.md"), "Lint it.");
     write(&scratch.join("kit/commands/go.md"), "Go.");
     fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+        plugin: None,
         name: "pdf".to_string(),
         description: None,
         dir: "/library/pdf".into(),
     }];
     fixture.extensions.command_plugins = vec![crate::extensions::launch::PluginDir {
         name: "kit".to_string(),
+        package: "kit-package".to_string(),
         dir: scratch.join("kit"),
     }];
     let seen = |plan: &LaunchPlan| -> Vec<(String, bool)> {
@@ -2141,6 +2145,23 @@ fn commands_go_through_the_server_after_the_skills_of_their_place() {
     // Told not to look for them only where they are given.
     let private = private_plan(&on);
     let skills = private.skills.as_ref().unwrap();
+    // Each says where it comes from, for the user to be told should it be left out.
+    let claude = |plugin| crate::protocol::ItemSource {
+        place: crate::protocol::ItemPlace::User,
+        agent: Some(AgentId::CLAUDE.label().to_string()),
+        plugin,
+    };
+    let library = crate::protocol::ItemSource::library;
+    let sources: Vec<_> = skills.skills.iter().map(|it| it.source.clone()).collect();
+    assert_eq!(
+        sources,
+        [
+            claude(None),
+            claude(None),
+            library(None),
+            library(Some("kit-package".to_string()))
+        ]
+    );
     assert!(!holds(&private.args, FIND));
     assert!(holds(&on.args, FIND) && holds(&skills.fallback_args(&private.args), FIND));
 }

@@ -9,7 +9,7 @@ use crate::adapter::codex::private_server::{NativeSkill, NativeSkills, ResumePer
 use crate::adapter::skills::read_front_matter;
 use crate::extensions::launch::LaunchSkill;
 use crate::extensions::outcome::GivenExtensions;
-use crate::protocol::{SkipReason, SkippedItemKind};
+use crate::protocol::{ItemSource, SkipReason, SkippedItemKind};
 use crate::session::term::PrivateServer;
 use crate::test_support::ScratchDir;
 
@@ -94,6 +94,7 @@ fn skill(library: &Path, dir: &str, name: &str, front: &str) -> LaunchSkill {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("SKILL.md"), format!("---\n{front}\n---\n")).unwrap();
     LaunchSkill {
+        plugin: None,
         name: name.to_string(),
         description: Some(format!("{name} does.")),
         dir,
@@ -189,6 +190,15 @@ impl Run {
             .collect()
     }
 
+    /// Where each item left out comes from, and where the one in use of its name does.
+    fn sources(&self) -> Vec<(Option<ItemSource>, Option<ItemSource>)> {
+        let skipped = &self.outcome().skipped;
+        skipped
+            .iter()
+            .map(|item| (item.source.clone(), item.kept.clone()))
+            .collect()
+    }
+
     /// The roots of each request that set them.
     fn roots(&self) -> Vec<Vec<PathBuf>> {
         self.requests
@@ -233,6 +243,11 @@ fn the_skills_are_given_but_those_whose_name_is_taken_or_repeated() {
             ("taken", SkipReason::NameTaken),
             ("lint", SkipReason::NameRepeated)
         ]
+    );
+    let alone = Some(ItemSource::library(None));
+    assert_eq!(
+        run.sources(),
+        [(alone.clone(), None), (alone.clone(), alone)]
     );
     assert_eq!(
         run.methods()[..3],
@@ -342,6 +357,7 @@ fn a_skill_below_two_of_those_given_does_not_clash_with_itself() {
 fn a_skill_that_cannot_be_prepared_is_told_of_and_the_rest_are_given() {
     let library = ScratchDir::new("codex-unprepared-skill");
     let gone = LaunchSkill {
+        plugin: None,
         name: "gone".to_string(),
         description: None,
         dir: library.join("gone"),
@@ -507,10 +523,14 @@ fn an_unusable_skill_is_told_of_and_a_users_own_one_is_marked() {
 #[test]
 fn the_next_skill_of_a_name_is_given_when_codex_refuses_the_first() {
     let scratch = ScratchDir::new("codex-next-of-a-name");
+    let of = |plugin: &str, skill: LaunchSkill| LaunchSkill {
+        plugin: Some(plugin.to_string()),
+        ..skill
+    };
     let skills = vec![
-        skill(&scratch, "bad", "lint", "name: lint"),
-        named(&scratch, "good", "lint"),
-        named(&scratch, "last", "lint"),
+        of("a", skill(&scratch, "bad", "lint", "name: lint")),
+        of("b", named(&scratch, "good", "lint")),
+        of("c", named(&scratch, "last", "lint")),
     ];
     let run = Run::of(Catalog::default(), skills, &scratch, false);
     assert_eq!(run.given(), ["lint"]);
@@ -521,6 +541,9 @@ fn the_next_skill_of_a_name_is_given_when_codex_refuses_the_first() {
             ("lint", SkipReason::NameRepeated)
         ]
     );
+    // The one in use is the one that took the turn, not the first of the name.
+    let from = |plugin: &str| Some(ItemSource::library(Some(plugin.to_string())));
+    assert_eq!(run.sources(), [(from("a"), None), (from("c"), from("b"))]);
     assert!(crate::hostfs::is_same_path(
         &run.links.join("1"),
         &scratch.join("good")
@@ -594,4 +617,26 @@ fn the_terminal_is_given_the_instructions_that_match_what_the_server_took() {
         assert_eq!(started.args[..2], ["-c".to_string(), instructions(told)]);
         assert_eq!(started.given.is_some(), refuses.is_none());
     }
+}
+
+/// Codex may read out of a skill's file another name than the library has for it: where another skill
+/// given has that name, this one is told of as repeating it, under its own name and so without the
+/// other, whose name that is not.
+#[test]
+fn a_skill_codex_reads_the_name_of_another_out_of_is_told_of_without_that_one() {
+    let scratch = ScratchDir::new("codex-read-name-repeated");
+    let first = LaunchSkill {
+        plugin: Some("a".to_string()),
+        ..named(&scratch, "first", "lint")
+    };
+    let renamed = skill(
+        &scratch,
+        "second",
+        "review",
+        "name: lint\ndescription: Lints.",
+    );
+    let run = Run::of(Catalog::default(), vec![first, renamed], &scratch, false);
+    assert_eq!(run.given(), ["lint"]);
+    assert_eq!(run.skipped(), [("review", SkipReason::NameRepeated)]);
+    assert_eq!(run.sources(), [(Some(ItemSource::library(None)), None)]);
 }

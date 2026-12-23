@@ -15,6 +15,7 @@ fn skill(library: &Path, dir: &str, name: &str) -> LaunchSkill {
     let dir = library.join(dir);
     write(&dir.join("SKILL.md"), &format!("---\nname: {name}\n---\n"));
     LaunchSkill {
+        plugin: None,
         name: name.to_string(),
         description: None,
         dir,
@@ -693,6 +694,7 @@ fn a_skill_that_no_link_serves_is_copied_and_a_broken_one_costs_itself() {
     let cased = skill(&library, "cased", "cased");
     write(&cased.dir.join("Agents/other.md"), "other");
     let gone = LaunchSkill {
+        plugin: None,
         name: "gone".to_string(),
         description: None,
         dir: library.join("gone"),

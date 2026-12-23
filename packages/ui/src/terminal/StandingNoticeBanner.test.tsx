@@ -5,6 +5,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { press } from "../components/alerts/detailsTestSupport";
 import { sessionOf, standingNoticeOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
+import type { ItemSource, SkippedItem } from "../protocol";
 import { dismissStandingNotice, useDaemonStore } from "../store";
 import { standingNoticeKey } from "../store/standingNotices";
 import { fakeTimers, runOutTimers } from "../test/clock";
@@ -195,7 +196,7 @@ describe("the banner", () => {
   it("lists what was left out of the session under Details, each with its kind, its reason and the agent's own words", () => {
     const { container, button, entries } = mountBanner([skipped]);
     const bar = container.querySelector("span[aria-hidden=true]")!.textContent!;
-    expect(bar).toBe("Some items were left out of this session.");
+    expect(bar).toBe("Some skills, agents or commands were left out of this session.");
     press(button("Details")!);
     const items = [...entries()[0]!.querySelectorAll("li")].map((item) => item.textContent);
     expect(items).toEqual([
@@ -257,7 +258,7 @@ describe("the banner", () => {
     press(button("Details")!);
     const items = [...entries()[0]!.querySelectorAll("li")].map((item) => item.textContent);
     expect(items).toEqual([
-      "a, SkillAnother item given to this session has the same name.",
+      "a, SkillAnother one in this session has the same name, and only one of them can be used.",
       `b, SkillThe configuration of ${isolate("Codex")} turns off this name.`,
       `c, SkillIt runs commands as it loads, which ${isolate("Codex")} does not do.`,
       `d, SkillIt sets hooks of its own, which ${isolate("Codex")} does not run.`,
@@ -270,6 +271,76 @@ describe("the banner", () => {
       `k, AgentThe command line that starts ${isolate("Codex")} has no room for it.`,
       `l, Agent${isolate("Codex")} had not loaded it when the session started, so it may be missing.`,
     ]);
+  });
+
+  const repeated = "Another one in this session has the same name, and only one of them can be used.";
+  const toSwitch = "To use the one left out, turn off the one in use, then restart the session.";
+  const notAccepted = "Codex did not accept it.";
+  const librarys: ItemSource = { place: "library" };
+  const users: ItemSource = { place: "user", agent: "Codex" };
+  // A place only a newer daemon knows.
+  const elsewhere = { place: "from_the_future", agent: "Codex", plugin: "kit" } as unknown as ItemSource;
+
+  /** What is shown of the one item of a notice under Details, and what is spoken of it after the notice's sentence. */
+  function leftOut(item: Partial<SkippedItem>) {
+    const notice = standingNoticeOf("items_skipped", { agent: "Codex", kind: "skill", count: "1" }, "Left out.", 18, [
+      { kind: "skill", name: "lint", reason: "name_repeated", ...item },
+    ]);
+    const { button, entries } = mountBanner([notice]);
+    press(button("Details")!);
+    const Said = () => <p id="said">{useStandingNoticeAnnouncement(notice)}</p>;
+    const said = mountHost(<Said />, { daemon: testDaemon() }).querySelector("#said")!.textContent!;
+    return { shown: comparable(entries()[0]!.querySelector("li")!.textContent!), said: comparable(said) };
+  }
+  const sentence = "1 skill was left out of this session.";
+
+  it.each<[string, ItemSource, string]>([
+    ["a skill package of the library", librarys, "Octoboard extensions"],
+    ["a plugin of the library", { place: "library", plugin: "kit" }, "kit plugin (Octoboard extensions)"],
+    ["the user's configuration of an agent", users, "Codex user configuration"],
+    ["the project's configuration of an agent", { place: "project", agent: "Claude Code" }, "Claude Code project configuration"],
+    ["an agent's own plugin", { place: "user", agent: "Claude Code", plugin: "kit" }, "kit plugin (Claude Code)"],
+  ])("says of an item left out that it is from %s", (_name, source, words) => {
+    const { shown, said } = leftOut({ reason: "not_accepted", source });
+    expect(shown).toBe(comparable(`lint, Skill ${notAccepted} From: ${words}`));
+    // Only the reason is spoken of one left out for something other than its name.
+    expect(said).toBe(comparable(`${sentence} lint: ${notAccepted}`));
+  });
+
+  const kits: ItemSource = { place: "library", plugin: "kit" };
+
+  it.each<[string, ItemSource, ItemSource, string, string, boolean]>([
+    ["the library's plugin in use", users, kits, "kit plugin (Octoboard extensions)", "Codex user configuration", true],
+    ["both skill packages of the library", librarys, librarys, "Octoboard extensions", "Octoboard extensions", true],
+    ["the user's configuration in use", librarys, users, "Codex user configuration", "Octoboard extensions", false],
+    ["an agent's own plugin in use", { place: "project", agent: "Codex" }, { place: "user", agent: "Codex", plugin: "kit" }, "kit plugin (Codex)", "Codex project configuration", false],
+  ])("says of an item left out for its name where the one in use comes from and where it does, on screen and spoken, and how to switch only from the library's: %s", (_name, source, kept, inUse, leftFrom, switches) => {
+    const { shown, said } = leftOut({ source, kept });
+    const how = switches ? ` ${toSwitch}` : "";
+    expect(shown).toBe(comparable(`lint, Skill ${repeated} In use: ${inUse} Left out: ${leftFrom}${how}`));
+    expect(said).toBe(comparable(`${sentence} lint: ${repeated} Source of the one in use: ${inUse}. Source of the one left out: ${leftFrom}.${how}`));
+  });
+
+  it.each<[string, ItemSource, string]>([
+    ["one configuration", users, "Codex user configuration"],
+    ["one plugin of the library", kits, "kit plugin (Octoboard extensions)"],
+    ["one plugin of an agent", { place: "user", agent: "Codex", plugin: "kit" }, "kit plugin (Codex)"],
+  ])("says once where both come from where an item left out for its name and the one in use are of %s", (_name, source, words) => {
+    const { shown, said } = leftOut({ source, kept: { ...source } });
+    expect(shown).toBe(comparable(`lint, Skill ${repeated} From: ${words}`));
+    expect(said).toBe(comparable(`${sentence} lint: ${repeated}`));
+  });
+
+  it.each<[string, Partial<SkippedItem>, string | undefined]>([
+    ["no source", {}, undefined],
+    ["only where the one in use comes from", { kept: users }, undefined],
+    ["a place of its own this window does not know", { source: elsewhere, kept: users }, undefined],
+    ["only where it comes from", { source: librarys }, "Octoboard extensions"],
+    ["an unknown place for the one in use", { source: librarys, kept: elsewhere }, "Octoboard extensions"],
+  ])("says nothing of which is in use of an item left out for its name with %s", (_name, item, from) => {
+    const { shown, said } = leftOut(item);
+    expect(shown).toBe(comparable(`lint, Skill ${repeated}${from ? ` From: ${from}` : ""}`));
+    expect(said).toBe(comparable(`${sentence} lint: ${repeated}`));
   });
 
   it("says how many items were left out beyond those listed, on screen and spoken", () => {
@@ -287,7 +358,7 @@ describe("the banner", () => {
       return mountHost(<Said />, { daemon: testDaemon() }).querySelector("#said")!.textContent!;
     };
     expect(said(skipped)).toBe([
-      "Some items were left out of this session.",
+      "Some skills, agents or commands were left out of this session.",
       `${isolate("lint")}: ${isolate("Codex")} or the project already has one with this name.`,
       `${isolate("mute")}: ${isolate("Codex")} did not accept it.`,
       `${isolate("later")}: It was left out of this session.`,

@@ -49,7 +49,7 @@ fn walk<'a>(places: &Places, budget: &'a mut Budget, cwd: &'a Path) -> Walk<'a> 
     let mut walk = Walk::new(cwd, budget);
     for place in &places.places {
         match &place.level {
-            ConfigLevel::Plugin(name) => walk.plugin(name, &place.root, false),
+            ConfigLevel::Plugin(name) => walk.plugin(name, &place.root, &place.level),
             _ => walk.level(place, places),
         }
     }
@@ -74,7 +74,8 @@ pub(super) fn of_plugin_within(
     cwd: &Path,
 ) -> Vec<FoundCommand> {
     let mut walk = Walk::new(cwd, budget);
-    walk.plugin(&plugin.name, &plugin.dir, true);
+    let level = ConfigLevel::of_library(plugin);
+    walk.plugin(&plugin.name, &plugin.dir, &level);
     walk.found
 }
 
@@ -133,8 +134,9 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// The commands of the plugin `plugin` at `dir`; with `confined`, only files that lie in it.
-    fn plugin(&mut self, plugin: &str, dir: &Path, confined: bool) {
+    /// The commands of the plugin `plugin` at `dir`, found at `level`; of the library's, only files that
+    /// lie in it.
+    fn plugin(&mut self, plugin: &str, dir: &Path, level: &ConfigLevel) {
         let declared = plugin_manifest(dir).and_then(|manifest| manifest.get(COMMANDS).cloned());
         let files = match declared {
             Some(Value::String(path)) => self.files.declared(dir, &[path]),
@@ -147,7 +149,7 @@ impl<'a> Walk<'a> {
             }
             Some(Value::Object(entries)) => {
                 for (name, entry) in &entries {
-                    self.entry(plugin, dir, name, entry, confined);
+                    self.entry(plugin, dir, name, entry, level);
                 }
                 return;
             }
@@ -155,22 +157,23 @@ impl<'a> Walk<'a> {
         };
         for (name, file) in named(files) {
             if self.files.first_seen(&file.path).is_some() {
-                self.plugin_file(plugin, dir, &name, &file.path, None, confined);
+                self.plugin_file(plugin, dir, &name, &file.path, None, level);
             }
         }
     }
 
     /// The command a plugin's manifest describes as `entry` under `name`: a file, or its text itself.
-    fn entry(&mut self, plugin: &str, dir: &Path, name: &str, entry: &Value, confined: bool) {
+    fn entry(&mut self, plugin: &str, dir: &Path, name: &str, entry: &Value, level: &ConfigLevel) {
         let said = |key: &str| entry.get(key).and_then(Value::as_str);
         let description = said("description").map(str::to_string);
         if let Some(source) = said("source") {
             let files = self.files.declared(dir, &[source.to_string()]);
             if let Some(file) = files.first().filter(|_| !dir.join(source).is_dir()) {
-                self.plugin_file(plugin, dir, name, &file.path, description, confined);
+                self.plugin_file(plugin, dir, name, &file.path, description, level);
             }
         } else if let Some(content) = said("content") {
-            self.plugin_text(plugin, dir, name, content, dir, description);
+            let name = format!("{plugin}:{name}");
+            self.plugin_text(name, dir, content, dir, description, level);
         }
     }
 
@@ -181,38 +184,38 @@ impl<'a> Walk<'a> {
         name: &str,
         file: &Path,
         description: Option<String>,
-        confined: bool,
+        level: &ConfigLevel,
     ) {
+        let confined = matches!(level, ConfigLevel::LibraryPlugin { .. });
         let canonical =
             |path: &Path| crate::hostfs::canonical(path).unwrap_or_else(|_| path.to_path_buf());
         if confined && !canonical(file).starts_with(canonical(dir)) {
             tracing::warn!(path = %file.display(), "a command of a plugin leads out of it; it is left out");
             return;
         }
+        let name = format!("{plugin}:{name}");
         match read_text_of_owner(file, None, FRONT_MATTER_LIMIT) {
-            Ok(text) => self.plugin_text(plugin, dir, name, &text, file, description),
+            Ok(text) => self.plugin_text(name, dir, &text, file, description, level),
             Err(err) => {
                 tracing::warn!(path = %file.display(), %err, "could not read a plugin's command");
-                let level = ConfigLevel::Plugin(plugin.to_string());
-                let name = format!("{plugin}:{name}");
                 self.found
-                    .push(hindered(name, &level, Hindrance::Unreadable));
+                    .push(hindered(name, level, Hindrance::Unreadable));
             }
         }
     }
 
+    /// Adds the command `name`, qualified, of the plugin at `dir`, as [`Self::add`] does.
     fn plugin_text(
         &mut self,
-        plugin: &str,
+        name: String,
         dir: &Path,
-        name: &str,
         text: &str,
         file: &Path,
         description: Option<String>,
+        level: &ConfigLevel,
     ) {
         let text = with_plugin_root(text, &dir.to_string_lossy());
-        let level = ConfigLevel::Plugin(plugin.to_string());
-        self.add(format!("{plugin}:{name}"), &text, file, level, description);
+        self.add(name, &text, file, level.clone(), description);
     }
 
     /// Adds the command whose file `file` holds `text`; `description` goes before what the file says.

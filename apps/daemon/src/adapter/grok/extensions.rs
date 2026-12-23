@@ -123,12 +123,15 @@ fn plugins(spec: &LaunchSpec<'_>, farm: &Path) -> Vec<PluginDir> {
             // Of two of one name, the one the link leads to.
             let at = crate::hostfs::canonical(dir.join(&name)).ok()?;
             let is_it = |path: &Path| crate::hostfs::canonical(path).is_ok_and(|path| path == at);
-            let (_, path) = entries
+            let plugin = spec
+                .extensions
+                .plugins
                 .iter()
-                .find(|(entry, path)| *entry == name && is_it(path))?;
+                .find(|plugin| plugin.plugin_name == name && is_it(&plugin.dir))?;
             Some(PluginDir {
                 name,
-                dir: path.to_path_buf(),
+                package: plugin.name.clone(),
+                dir: plugin.dir.clone(),
             })
         })
         .collect()

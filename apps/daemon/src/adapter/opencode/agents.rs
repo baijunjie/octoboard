@@ -9,7 +9,7 @@
 //! started, from the catalogue OpenCode then has. Measured on 1.19.6, 2.3.2, 2.4.1 and 2.6.6
 //! (`docs/agent-cli-reference.md`, "OpenCode").
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -24,7 +24,7 @@ use crate::adapter::{
 };
 use crate::extensions::outcome::{GivenExtensions, UnmatchedModel};
 use crate::hostfs::replace::{replace_beside, Permissions};
-use crate::protocol::{AgentId, SkipReason, SkippedItem, SkippedItemKind};
+use crate::protocol::{AgentId, ItemSource, SkipReason, SkippedItem, SkippedItemKind};
 use crate::providers::{opencode, ProviderSettings, AGENT_MODEL_PARENT};
 use crate::session_tools::role::spawned_agent_description;
 
@@ -57,9 +57,15 @@ const OBJECT_NAMES: [&str; 12] = [
 
 /// The agents one launch hands to OpenCode's plugin.
 pub(super) struct Given {
-    /// By name, with the model asked for by each whose family the user chose.
-    agents: Vec<(String, Option<String>)>,
+    agents: Vec<GivenAgent>,
     report: PathBuf,
+}
+
+struct GivenAgent {
+    name: String,
+    /// The model it asks for, where the user chose the family that stands for it.
+    asked: Option<String>,
+    source: ItemSource,
 }
 
 /// Writes the script and the agents of the launch of `spec` to `dir`, afresh. What is given, `None`
@@ -74,7 +80,8 @@ pub(super) fn write(
         .map(|source| source.extensions(spec.shell_env, spec.cwd).agents)
         .unwrap_or_default();
     let mut outcome = GivenExtensions::default();
-    let mut names = HashSet::new();
+    // The agents given, by name, with where each comes from.
+    let mut names: HashMap<String, ItemSource> = HashMap::new();
     let mut given = Vec::new();
     let mut entries = Vec::new();
     for agent in found {
@@ -82,15 +89,18 @@ pub(super) fn write(
             Some(hindrance.into())
         } else if OBJECT_NAMES.contains(&agent.name.as_str()) {
             Some(SkipReason::NameUnusable)
-        } else if !names.insert(agent.name.clone()) {
+        } else if names.contains_key(&agent.name) {
             Some(SkipReason::NameRepeated)
         } else {
             None
         };
         if let Some(reason) = skipped {
-            outcome.skipped.push(skipped_agent(agent.name, reason));
+            let kept = names.get(&agent.name).cloned();
+            outcome.skipped.push(agent.skipped(reason).beside(kept));
             continue;
         }
+        let source = agent.told_source();
+        names.insert(agent.name.clone(), source.clone());
         let model = model_of(&agent.model, spec.settings);
         let asked = match &agent.model {
             RequestedModel::Unknown(named) => {
@@ -106,7 +116,11 @@ pub(super) fn write(
             _ => None,
         };
         entries.push(entry(&agent, model, spec, generation));
-        given.push((agent.name, asked));
+        given.push(GivenAgent {
+            name: agent.name,
+            asked,
+            source,
+        });
     }
     let report = dir.join(REPORT_FILE);
     // One of an earlier launch would be taken for this one's.
@@ -130,10 +144,6 @@ pub(super) fn write(
         report,
     });
     Ok((given, outcome))
-}
-
-fn skipped_agent(name: String, reason: SkipReason) -> SkippedItem {
-    SkippedItem::new(SkippedItemKind::Agent, name, reason)
 }
 
 /// The agent as the script reads it (`agents.js`).
@@ -328,14 +338,17 @@ impl Given {
         let known = report.is_some();
         let report = report.unwrap_or_default();
         let unmatched = report.unmatched.unwrap_or_default();
-        for (name, asked) in &self.agents {
+        for agent in &self.agents {
+            let name = &agent.name;
+            let skipped = |reason| {
+                SkippedItem::new(SkippedItemKind::Agent, name.as_str(), reason)
+                    .of(agent.source.clone())
+            };
             if !known {
-                let item = skipped_agent(name.clone(), SkipReason::NotConfirmed);
-                outcome.skipped.push(item);
+                outcome.skipped.push(skipped(SkipReason::NotConfirmed));
             } else if report.taken.contains(name) {
-                let item = skipped_agent(name.clone(), SkipReason::NameTaken);
-                outcome.skipped.push(item);
-            } else if let Some(model) = asked.as_ref().filter(|_| unmatched.contains(name)) {
+                outcome.skipped.push(skipped(SkipReason::NameTaken));
+            } else if let Some(model) = agent.asked.as_ref().filter(|_| unmatched.contains(name)) {
                 outcome.on_starters_model.push(UnmatchedModel {
                     agent: name.clone(),
                     model: model.clone(),

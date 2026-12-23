@@ -65,23 +65,33 @@ const degraded = sessionOf("s-degraded", console_.id, project.id, "Resume the pa
   standing_notices: degradedNotices,
 });
 
-// A session whose launch left out skills, an agent and a command, one for each reason and one with the agent's own words,
-// and whose agents that could not be matched to a model run on their starter's: the two notices a launch raises for these,
-// in the order the daemon raises them, so the second is the one the banner shows.
+// A session whose launch left out one skill, for another of its name from another of the library's plugins.
+const skippedSkill = sessionOf("s-skipped-skill", console_.id, project.id, "Add a changelog entry", "idle", {
+  agent: "codex",
+  standing_notices: [
+    standingNoticeOf("items_skipped", { agent: "Codex", kind: "skill", count: "1" }, "This session runs without some of what it was to be given: commit (another given to the session has the name).", 1_767_225_600_000, [
+      { kind: "skill", name: "commit", reason: "name_repeated", source: { place: "library", plugin: "team-skills" }, kept: { place: "library", plugin: "git-setup" } },
+    ]),
+  ],
+});
+
+// A session whose launch left out skills, an agent and a command, for several reasons and from several places, one with
+// the agent's own words, and whose agents that could not be matched to a model run on their starter's: the two notices a
+// launch raises for these, in the order the daemon raises them, so the second is the one the banner shows.
 const skippedItems = sessionOf("s-skipped-items", console_.id, project.id, "Tidy the release scripts", "idle", {
   agent: "codex",
   standing_notices: [
     standingNoticeOf("agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus), kit:security (claude-fable-5)" }, "Codex has no model matching the one these agents ask for: reviewer (opus), kit:security (claude-fable-5). They run on the model of the agent that starts them.", 1_767_225_600_000),
-    standingNoticeOf("items_skipped", { agent: "Codex" }, "This session runs without some of what it was to be given.", 1_767_225_601_000, [
-      { kind: "skill", name: "release-notes", reason: "name_taken" },
-      { kind: "skill", name: "lint", reason: "name_repeated" },
+    standingNoticeOf("items_skipped", { agent: "Codex", kind: "mixed", count: "9" }, "This session runs without some of what it was to be given.", 1_767_225_601_000, [
+      { kind: "skill", name: "release-notes", reason: "name_taken", source: { place: "library" } },
+      { kind: "skill", name: "lint", reason: "name_repeated", source: { place: "library", plugin: "team-skills" }, kept: { place: "library", plugin: "code-quality" } },
       { kind: "skill", name: "deploy-preview", reason: "turned_off" },
       { kind: "skill", name: "a-skill-with-a-name-as-long-as-codex-refuses-it-so-that-it-wraps-in-the-list", reason: "not_accepted", detail: "invalid name: exceeds maximum length of 64 characters" },
       { kind: "skill", name: "changelog", reason: "runs_commands" },
       { kind: "skill", name: "guarded-deploy", reason: "own_hooks" },
-      { kind: "skill", name: "team-notes", reason: "outside_project" },
-      { kind: "agent", name: "explorer", reason: "name_taken" },
-      { kind: "command", name: "web:release-check", reason: "runs_commands" },
+      { kind: "skill", name: "team-notes", reason: "outside_project", source: { place: "project", agent: "Claude Code" } },
+      { kind: "agent", name: "explorer", reason: "name_taken", source: { place: "user", agent: "Claude Code" } },
+      { kind: "command", name: "web:release-check", reason: "runs_commands", source: { place: "user", agent: "Claude Code", plugin: "web" } },
     ]),
   ],
 });
@@ -371,6 +381,15 @@ export const connectionScenarios: Scenario[] = [
     steps: [pickSession, (ui) => ui.press(ui.t("error.details"))],
   },
   {
+    id: "terminal-standing-notice-skipped-one",
+    group: TERMINAL,
+    category: "normal",
+    title: "One skill left out for a repeated name, with Details open",
+    description: "Codex's launch left out one skill because another in the session has its name. The bar says \"1 skill was left out of this session.\" and Details has been pressed. The popover holds that sentence, then the name commit with its Skill badge, why only one of the two can be used, \"In use\" naming the git-setup plugin of Octoboard extensions, \"Left out\" naming the team-skills plugin, and how to switch to the one left out. Judge whether someone who has not met the notice can tell from it what happened and what to do.",
+    state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, skippedSkill] }),
+    steps: [pickSessionTitled("Add a changelog entry"), (ui) => ui.press(ui.t("error.details"))],
+  },
+  {
     id: "terminal-standing-notices-list",
     group: TERMINAL,
     category: "normal",
@@ -384,7 +403,7 @@ export const connectionScenarios: Scenario[] = [
     group: TERMINAL,
     category: "normal",
     title: "Standing notices of items left out and of agent models not matched",
-    description: "Codex's launch left out some of the skills, agents and commands the session was to have, and could not match the model two agents ask for. The bar shows the newer notice's summary, \"Some items were left out of this session.\"; All notices has been pressed. In the list, newest first: that summary and each item's name as plain text with its kind in a bordered badge (Skill, Agent or Command) and the reason under it in grey, one of them with a long name that wraps and Codex's own words in a diagnostic block, then \"Some agents run on the model of the agent that starts them.\" with the two agents named and the reason under it. The list is long, so it scrolls inside the popover with a fade; choose a short Height to check that its end can still be reached. The × dismisses the notice the bar shows, in this window only; the other then takes its place with a Details button instead of All notices.",
+    description: "Codex's launch left out some of the skills, agents and commands the session was to have, and could not match the model two agents ask for. The bar shows the newer notice's summary, \"9 skills, agents or commands were left out of this session.\"; All notices has been pressed. In the list, newest first: that summary and each item's name as plain text with its kind in a bordered badge (Skill, Agent or Command) and the reason under it in grey, one of them with a long name that wraps and Codex's own words in a diagnostic block. Where an item comes from stands under its reason as a From line (Octoboard extensions, the Claude Code project or user configuration, a plugin) on the items that tell it, the others having none; lint, left out for its name, has In use and Left out lines and how to switch instead. Then \"Some agents run on the model of the agent that starts them.\" with the two agents named and the reason under it. The list is long, so it scrolls inside the popover with a fade; choose a short Height to check that its end can still be reached. The × dismisses the notice the bar shows, in this window only; the other then takes its place with a Details button instead of All notices.",
     state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, skippedItems] }),
     steps: [pickSessionTitled("Tidy the release scripts"), (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
   },

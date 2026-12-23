@@ -5,7 +5,17 @@ use super::*;
 use crate::adapter::tests::{spec_fixture, SpecFixture};
 use crate::adapter::{AgentProvider, LaunchPlan};
 use crate::extensions::launch::PluginDir;
+use crate::protocol::{ItemPlace, ItemSource, SkippedItemKind};
 use crate::providers::{codex, ProviderSettings, SettingValue};
+
+/// The user's Claude Code configuration, or its plugin `plugin`, as the user is told of it.
+fn claudes(plugin: Option<&str>) -> ItemSource {
+    ItemSource {
+        place: ItemPlace::User,
+        agent: Some(AgentId::CLAUDE.label().to_string()),
+        plugin: plugin.map(str::to_string),
+    }
+}
 
 const CATALOGUE: &str = include_str!("../../../../testdata/codex_debug_models.json");
 
@@ -200,6 +210,7 @@ fn the_librarys_agents_are_given_and_the_loser_of_a_name_is_told_of() {
     );
     fixture.extensions.agent_plugins = vec![PluginDir {
         name: "kit".to_string(),
+        package: "kit".to_string(),
         dir: kit,
     }];
     let plan = CodexProvider.plan(&fixture.spec()).unwrap();
@@ -218,14 +229,27 @@ fn the_librarys_agents_are_given_and_the_loser_of_a_name_is_told_of() {
         .unwrap()
         .skipped
         .into_iter()
-        .map(|item| (item.kind, item.name, item.reason))
+        .map(|item| (item.kind, item.name, item.reason, item.source, item.kept))
         .collect();
     let kind = SkippedItemKind::Agent;
+    let librarys = ItemSource::library(Some("kit".to_string()));
     assert_eq!(
         skipped,
         [
-            (kind, "explorer".to_string(), SkipReason::NameTaken),
-            (kind, "kit:sub:check".to_string(), SkipReason::NameRepeated),
+            (
+                kind,
+                "explorer".to_string(),
+                SkipReason::NameTaken,
+                Some(claudes(None)),
+                None
+            ),
+            (
+                kind,
+                "kit:sub:check".to_string(),
+                SkipReason::NameRepeated,
+                Some(librarys.clone()),
+                Some(librarys)
+            ),
         ]
     );
 }
@@ -275,6 +299,7 @@ fn claude_codes_agent_wins_over_the_librarys_of_its_name() {
     write(&library.join("agents/check.md"), "The library's.");
     fixture.extensions.agent_plugins = vec![PluginDir {
         name: "kit".to_string(),
+        package: "kit".to_string(),
         dir: library,
     }];
     compatible(&mut fixture);
@@ -286,6 +311,11 @@ fn claude_codes_agent_wins_over_the_librarys_of_its_name() {
     assert_eq!(skipped.len(), 1);
     assert_eq!(skipped[0].name, "kit:check");
     assert_eq!(skipped[0].reason, SkipReason::NameRepeated);
+    assert_eq!(
+        skipped[0].source,
+        Some(ItemSource::library(Some("kit".to_string())))
+    );
+    assert_eq!(skipped[0].kept, Some(claudes(Some("kit"))));
 
     // A later plan of the launch leaves no role file of an earlier one behind.
     std::fs::remove_file(claude.join("agents/reviewer.md")).unwrap();
@@ -421,19 +451,40 @@ fn agents_stop_where_the_command_line_is_full() {
             &named(&format!("{long}{n:03}")),
         );
     }
+    // Read after the others: one of the name of the first agent, which is given, and one of the name
+    // of the last, which has no room.
+    for (file, n) in [("zz-first.md", 0), ("zz-last.md", 499)] {
+        write(
+            &kit.join("agents").join(file),
+            &named(&format!("{long}{n:03}")),
+        );
+    }
     fixture.extensions.agent_plugins = vec![PluginDir {
         name: "kit".to_string(),
+        package: "kit".to_string(),
         dir: kit,
     }];
     let plan = CodexProvider.plan(&fixture.spec()).unwrap();
     assert!(crate::adapter::fits_beside(&plan.args, ROOM));
     let given = names_of(&plan.args).len();
-    let skipped = skipped_of(plan);
+    let skipped = plan.given.expect("told of").skipped;
     assert!(given > 0 && !skipped.is_empty());
-    assert_eq!(given + skipped.len(), 500);
-    assert!(skipped
-        .iter()
-        .all(|(_, reason)| *reason == SkipReason::NoRoom));
+    assert_eq!(given + skipped.len(), 502);
+    let (repeated, no_room): (Vec<_>, Vec<_>) = skipped
+        .into_iter()
+        .partition(|item| item.reason == SkipReason::NameRepeated);
+    let librarys = Some(ItemSource::library(Some("kit".to_string())));
+    let [repeated] = &repeated[..] else {
+        panic!("one repeated: {repeated:?}")
+    };
+    assert_eq!(repeated.name, format!("kit:{long}000"));
+    assert_eq!(repeated.kept, librarys);
+    // Nothing has the name of one that had no room, so none is told of as repeating it.
+    assert!(no_room.iter().all(|item| item.reason == SkipReason::NoRoom
+        && item.source == librarys
+        && item.kept.is_none()));
+    let last = format!("kit:{long}499");
+    assert_eq!(no_room.iter().filter(|item| item.name == last).count(), 2);
 }
 
 /// The agents are told of as given only where one of the source's is: with none, Codex is sent to look
@@ -448,6 +499,7 @@ fn agents_none_of_which_is_given_are_told_of_as_ones_to_find() {
         write(&kit.join("agents/other.md"), &named("other"));
         fixture.extensions.agent_plugins = vec![PluginDir {
             name: "kit".to_string(),
+            package: "kit".to_string(),
             dir: kit,
         }];
         let plan = CodexProvider.plan(&fixture.spec()).unwrap();

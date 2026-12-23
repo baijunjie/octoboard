@@ -1,6 +1,6 @@
 import { EXAMPLE_CONVERSATION_ID } from "../agents/conversationId";
 import { CodedError, type MessageParams } from "./codedError";
-import { accountTrashFailedCause, connectorSecretFailedCause, invalidFileMaskCause, invalidSearchPatternCause, pathLinkRefusedCause, projectTrashFailedCause, sessionDidNotStopCause, sessionGitHooksUnavailableCause, shellEnvironmentUnavailableCause } from "./causes";
+import { accountTrashFailedCause, connectorSecretFailedCause, invalidFileMaskCause, invalidSearchPatternCause, pathLinkRefusedCause, projectTrashFailedCause, sessionDidNotStopCause, sessionGitHooksUnavailableCause, shellEnvironmentUnavailableCause, skippedKind } from "./causes";
 import { PROVIDER_CODES } from "../agents/providers";
 import type { ErrorRecovery } from "./errorRecovery";
 import type { PlatformHost } from "../i18n/platformTerms";
@@ -330,7 +330,7 @@ const CORE_CODES = {
   account_sign_in_unconfirmed: { origin: "daemon", defaultAccountParams: ["account"], nameParams: ["account"] },
   shell_environment_unavailable: { origin: "daemon", variants: { earlier_capture: {}, daemon: {} }, variantOf: (params) => shellEnvironmentUnavailableCause(params.cause) },
   session_git_hooks_unavailable: { origin: "daemon", variants: { git_too_old: {}, user_configuration: {} }, variantOf: (params) => { const cause = sessionGitHooksUnavailableCause(params.cause); return cause === "other" ? undefined : cause; } },
-  items_skipped: { origin: "daemon" },
+  items_skipped: { origin: "daemon", variants: { skill: {}, agent: {}, command: {}, mixed: {} }, variantOf: (params) => skippedKind(params.kind, params.count) },
   agent_models_unmatched: { origin: "daemon", detailsApart: true, nameParams: ["agents"] },
   launch_failed: { origin: "daemon", unexpected: "shown as the failure its `reason_code` names", nested: "failureAndRemedy", failureNotice: true, alertTitle: true, nameParams: ["title"], variants: { title: { nameParams: ["title"] } } },
   limit_exceeded: { origin: "daemon", recovery: "limit" },

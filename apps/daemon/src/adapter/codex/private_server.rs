@@ -20,7 +20,7 @@ use super::transport::CodexTransport;
 use crate::adapter::{is_user_only, AdoptedLaunch, FoundSkill};
 use crate::extensions::launch::LaunchSkill;
 use crate::platform::shell::ResolvedBinary;
-use crate::protocol::{SkipReason, SkippedItemKind};
+use crate::protocol::{AgentId, ItemSource, SkipReason, SkippedItemKind};
 use crate::session::term::{MessageTransport, PrivateServer, StartedServer};
 use crate::terminal::server_host::{FoundServer, ServerHost};
 
@@ -72,6 +72,8 @@ pub struct NativeSkill {
     pub user_only: bool,
     /// Its name is not the one its file states, and is to be stated in a copy of it.
     pub renamed: bool,
+    /// Where it comes from, as the user is told.
+    pub source: ItemSource,
 }
 
 impl NativeSkill {
@@ -97,6 +99,7 @@ impl From<LaunchSkill> for NativeSkill {
     fn from(skill: LaunchSkill) -> Self {
         Self {
             user_only: is_user_only(&skill),
+            source: ItemSource::library(skill.plugin.clone()),
             skill,
             kind: SkippedItemKind::Skill,
             unusable: None,
@@ -106,7 +109,7 @@ impl From<LaunchSkill> for NativeSkill {
     }
 }
 
-/// A skill of another agent's configuration.
+/// A skill of the Claude Code configuration, the one Codex reads.
 impl From<FoundSkill> for NativeSkill {
     fn from(found: FoundSkill) -> Self {
         Self {
@@ -114,6 +117,7 @@ impl From<FoundSkill> for NativeSkill {
             kind: SkippedItemKind::Skill,
             unusable: found.hindrance.map(|hindrance| (hindrance.into(), None)),
             user_only: found.user_only,
+            source: found.level.source(AgentId::CLAUDE),
             renamed: false,
         }
         .named_to_be_called()

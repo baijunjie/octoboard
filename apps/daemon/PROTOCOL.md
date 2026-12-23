@@ -1050,7 +1050,7 @@ the message.
 | `shell_environment_unavailable` | `detail`, `cause` | The launch ran on a fallback environment, since the login shell's could not be read; `detail` is the failure as text. `cause` is `earlier_capture` (the last capture of the login shell's environment, however old) or `daemon` (the daemon's own environment); a client words one it does not know as the code alone. Standing; never withdrawn |
 | `session_git_hooks_unavailable` | `cause`, `version?` | A project session could not be given its git hook dispatchers. `cause` is `git_too_old` (`version` is the installed git's), `user_configuration` or `other`; a client words one it does not know as `other`. Standing; never withdrawn |
 | `agent_models_unmatched` | `agent`, `agents` | The launch gave the session agents asking for a model that none of the agent's matches, so they run on the model of the agent that starts them. `agents` lists them, each with the model it asks for in parentheses. Standing; never withdrawn. `agent` names the agent |
-| `items_skipped` | `agent`, `more?` | The launch left out some of what it was to give the session. What, and why, is in the `skipped` of the record's notice (`Session.standing_notices`), which the event does not carry; `message` names each in English. `more`, absent where the list is whole, is how many items were left out beyond those listed. Standing; never withdrawn. `agent` names the agent |
+| `items_skipped` | `agent`, `kind`, `count`, `more?` | The launch left out some of what it was to give the session. What, and why, is in the `skipped` of the record's notice (`Session.standing_notices`), which the event does not carry; `message` names each in English. `kind` is `skill`, `agent` or `command` where all of it is of that kind, else `mixed`, and `count` how many items there are, those not listed included; more kinds may be added within a generation, and a daemon from before these params sends neither, so a client words the notice without them where the kind is one it does not know or a param is absent. `more`, absent where the list is whole, is how many items were left out beyond those listed. Standing; never withdrawn. `agent` names the agent |
 
 `reason_code` values of `trust_answer_failed`, which a client words in place of `reason` and shows `reason` for
 one it does not know:
@@ -1659,30 +1659,36 @@ the session is interrupted. The daemon's ordinary stop ends such a holder by its
 interrupted as every session is. The field is held in the daemon's memory only, never stored, and carried by every
 `session_upserted` and `snapshot` while it holds.
 
-`Session.standing_notices` lists the standing `session_notice`s of the session's running launch, in the order they were
-raised, each as `{ code, params, message, at, skipped? }`: `code`, `params` and `message` as the event carried them (see
-"Coded messages"), and `at` the time it was raised, in milliseconds since the epoch. `skipped`, on `items_skipped` only,
-lists the first 50 items the launch left out (the param `more` says how many there are beyond them), each a
-`SkippedItem` `{ kind, name, reason, detail?, other? }`: `kind` is `skill`, `agent` or `command`; `reason` is
-`name_taken` (the agent has one of that name, built in or from the user's configuration, or the project states one,
-whether or not the agent trusts the project yet), `name_repeated` (another item given to the session has the name),
-`turned_off` (the agent's own configuration turns the name off), `not_accepted` (the agent did not take it),
-`runs_commands` (it holds commands to run as it loads, which the agent does not do), `own_hooks` (it sets hooks of its
-own, which the agent does not run), `outside_project` (it is the project's, and a link or a path leads out of the
-project to it), `name_unusable` (the agent cannot use the name it has), `unreadable` (its file is too large, is no text
-or cannot be read), `not_prepared` (what the agent was to read of it could not be written), `holds_name_taken` (it
-holds another skill, named by `other`, of a name that is in use), `no_room` (the command line the agent is started
-with has no room for it) or `not_confirmed` (the agent had not said that it has it when the session started, so it may
-be missing, at first or for good); `detail` is the agent's or the system's own words on it, in its language, never the
-daemon's. Kinds and reasons may be added within a generation: a client names an item of a kind it does not know by its
-name alone, and says of a reason it does not know only that the item was left out. A notice raised again with the same
-`code` and `detail` param replaces the one kept, in its place, with its new `at`; a client that lets the user dismiss
-a notice tells a notice raised again from the one dismissed by `code`, `detail` and `at`. A notice leaves the list
-when it is withdrawn (`session_notice_withdrawn`) and every notice leaves it when the launch's process ends, so a
-session with no process has none and a later launch starts with only its own. The notices a launch has when its
-process starts are also kept with its terminal by the holder that runs it, so a daemon that adopts the launch after a
-restart or a planned stop lists them again, with the same `at`. The field is held in the daemon's memory only, never
-stored, and carried by every `session_upserted` and `snapshot` while it is not empty.
+`Session.standing_notices` lists the standing `session_notice`s of the session's running launch, in the order they
+were raised, each as `{ code, params, message, at, skipped? }`: `code`, `params` and `message` as the event carried
+them (see "Coded messages"), and `at` the time it was raised, in milliseconds since the epoch. `skipped`, on
+`items_skipped` only, lists the first 50 items the launch left out (the param `more` says how many there are beyond
+them), each a `SkippedItem` `{ kind, name, reason, detail?, other?, source?, kept? }`: `kind` is `skill`, `agent` or
+`command`; `reason` is `name_taken` (the agent has one of that name, built in or from the user's configuration, or the
+project states one, whether or not the agent trusts the project yet), `name_repeated` (another item given to the
+session has the name), `turned_off` (the agent's own configuration turns the name off), `not_accepted` (the agent did
+not take it), `runs_commands` (it holds commands to run as it loads, which the agent does not do), `own_hooks` (it
+sets hooks of its own, which the agent does not run), `outside_project` (it is the project's, and a link or a path
+leads out of the project to it), `name_unusable` (the agent cannot use the name it has), `unreadable` (its file is too
+large, is no text or cannot be read), `not_prepared` (what the agent was to read of it could not be written),
+`holds_name_taken` (it holds another skill, named by `other`, of a name that is in use), `no_room` (the command line
+the agent is started with has no room for it) or `not_confirmed` (the agent had not said that it has it when the
+session started, so it may be missing, at first or for good); `detail` is the agent's or the system's own words on it,
+in its language, never the daemon's. `source` is where the item comes from and `kept`, on `name_repeated` only, where
+the item that has the name in the session does, each absent where that is not known and each an `ItemSource` `{ place,
+agent?, plugin? }`: `place` is `library` (the extension library), `user` (the user's configuration of an agent, the
+plugins enabled there included) or `project` (the project's configuration of an agent); `agent` is the name of that
+agent, absent for the library; and `plugin` the plugin that holds the item, where one does, the library's by its
+package's name. Kinds, reasons and places may be added within a generation: a client names an item of a kind it does
+not know by its name alone, and says of a reason it does not know only that the item was left out, and says nothing of
+a place it does not know. A notice raised again with the same `code` and `detail` param replaces the one kept, in its
+place, with its new `at`; a client that lets the user dismiss a notice tells a notice raised again from the one
+dismissed by `code`, `detail` and `at`. A notice leaves the list when it is withdrawn (`session_notice_withdrawn`) and
+every notice leaves it when the launch's process ends, so a session with no process has none and a later launch starts
+with only its own. The notices a launch has when its process starts are also kept with its terminal by the holder that
+runs it, so a daemon that adopts the launch after a restart or a planned stop lists them again, with the same `at`.
+The field is held in the daemon's memory only, never stored, and carried by every `session_upserted` and `snapshot`
+while it is not empty.
 
 A launch starts the agent's CLI at one of three tiers, from the most of Octoboard's additions down: `enhanced` (the
 provider's own plan), `reduced` (what the provider knows a release of the CLI takes, started after the CLI exited as it

@@ -373,7 +373,16 @@ fn a_library_plugins_agents_are_laid_over_with_the_switches_off() {
         &dir.join("agents/broken.md"),
         "---\nname: broken\ndescription: Use when: asked.\n---\nBody.\n",
     );
-    world.fixture.extensions.plugins = vec![plugin("kit", dir)];
+    write(
+        &dir.join("agents/zz.md"),
+        "---\nname: helper\ndescription: D.\n---\nBody.\n",
+    );
+    // A package named other than its manifest states: agents and Grok go by the manifest's name, the
+    // user by the package's.
+    world.fixture.extensions.plugins = vec![LaunchPlugin {
+        name: "kit-package".to_string(),
+        ..plugin("kit", dir)
+    }];
     // Neither switch is on, so these are none of the launch's business.
     world.agent("own.md", "name: own\ndescription: D.\nmodel: opus");
     let launched = world.launch();
@@ -386,6 +395,18 @@ fn a_library_plugins_agents_are_laid_over_with_the_switches_off() {
     assert!(launched.written(CLAUDE_PLUGIN, "kit-broken").is_some());
     assert!(launched.said("roles", "own").is_none());
     assert!(launched.said("models", "own").is_none());
+    let outcome = launched.outcome();
+    let [repeated] = &outcome.skipped[..] else {
+        panic!("one left out: {:?}", outcome.skipped)
+    };
+    assert_eq!(
+        (repeated.name.as_str(), repeated.reason),
+        ("kit:helper", SkipReason::NameRepeated)
+    );
+    let package = Some(crate::protocol::ItemSource::library(Some(
+        "kit-package".to_string(),
+    )));
+    assert_eq!((&repeated.source, &repeated.kept), (&package, &package));
 }
 
 /// What could not be given, and what runs on another model than it asks for, is told.
@@ -406,13 +427,25 @@ fn what_was_left_out_or_unmatched_is_told() {
         skipped.contains(&("a/b".to_string(), SkipReason::NameUnusable)),
         "{skipped:?}"
     );
-    assert!(
-        skipped
-            .iter()
-            .any(|(name, why)| name.eq_ignore_ascii_case("twice")
-                && *why == SkipReason::NameRepeated),
-        "{skipped:?}"
-    );
+    let repeated: Vec<_> = launched
+        .outcome()
+        .skipped
+        .into_iter()
+        .filter(|item| item.reason == SkipReason::NameRepeated)
+        .collect();
+    let names: Vec<_> = repeated
+        .iter()
+        .map(|item| item.name.to_lowercase())
+        .collect();
+    assert_eq!(names, ["twice"], "{skipped:?}");
+    let codexs = Some(crate::protocol::ItemSource {
+        place: crate::protocol::ItemPlace::User,
+        agent: Some(AgentId::CODEX.label().to_string()),
+        plugin: None,
+    });
+    for item in repeated {
+        assert_eq!((&item.source, &item.kept), (&codexs, &codexs), "{item:?}");
+    }
     assert_eq!(
         launched.outcome().on_starters_model,
         [UnmatchedModel {
@@ -428,12 +461,23 @@ fn a_plugin_of_the_users_of_the_name_is_not_written_into() {
     let world = World::new();
     write(&world.grok.join("plugins/codex-compat/mine.txt"), "mine");
     world.codexs("worker", "");
+    // One name in another case, which would be one file with the first.
+    write(
+        &world.home.join(".codex/agents/z.toml"),
+        "name = \"Worker\"\ndescription = \"D.\"\ndeveloper_instructions = \"x\"\n",
+    );
     let launched = world.launch();
     assert!(launched.written(CODEX_PLUGIN, "worker").is_none());
+    // Neither holds the name, as neither was written.
     assert_eq!(
         launched.skipped(),
-        [("worker".to_string(), SkipReason::NotPrepared)]
+        ["Worker", "worker"].map(|name| (name.to_string(), SkipReason::NotPrepared))
     );
+    assert!(launched
+        .outcome()
+        .skipped
+        .iter()
+        .all(|it| it.kept.is_none()));
     assert!(launched.enabled().is_empty());
     assert!(!world.grok.join("plugins/codex-compat/agents").exists());
 }
@@ -612,7 +656,11 @@ fn a_projects_plugin_takes_the_place_of_the_librarys() {
     let mut world = World::with(&[]);
     let dir = world.fixture.scratch.join("library/kit");
     write_kit(&dir);
-    world.fixture.extensions.plugins = vec![plugin("kit", dir)];
+    // The project's plugin takes the manifest's name, whatever the package's.
+    world.fixture.extensions.plugins = vec![LaunchPlugin {
+        name: "kit-package".to_string(),
+        ..plugin("kit", dir)
+    }];
     let plugins = world.fixture.cwd.join(".claude/plugins");
     write(&plugins.join("else/plugin.json"), r#"{"name": "else"}"#);
     assert!(is_laid_over(&world.launch(), "kit:helper", "kit-helper"));

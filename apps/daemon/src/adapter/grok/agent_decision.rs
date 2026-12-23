@@ -1,11 +1,11 @@
 //! What becomes of each agent of Claude Code's format a launch found: whether Grok Build starts it from
 //! its own file, or it is written for Grok under another name, or left out.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use super::agent_places::Names;
 use crate::adapter::{AgentDefinition, Hindrance};
-use crate::protocol::SkipReason;
+use crate::protocol::{ItemSource, SkipReason, SkippedItem};
 
 /// The agents Grok has built in, which win over a file's of their name.
 const BUILT_IN: [&str; 3] = ["general-purpose", "explore", "plan"];
@@ -37,7 +37,7 @@ pub(super) struct Decided<'a> {
     pub to_write: Vec<&'a AgentDefinition>,
     /// The names of those of `to_write` that Grok lists in vain.
     pub hidden: Vec<&'a str>,
-    pub skipped: Vec<(String, SkipReason)>,
+    pub skipped: Vec<SkippedItem>,
 }
 
 /// Decides on `candidates`, of which the first of a name counts. `names` says what Grok's directories of
@@ -50,23 +50,26 @@ pub(super) fn decide<'a>(
     is_turned_off: impl Fn(&str) -> bool,
 ) -> Decided<'a> {
     let mut decided = Decided::default();
-    let mut seen = HashSet::new();
+    // Where the first of each name comes from, `None` for one the user has turned off.
+    let mut seen: HashMap<&str, Option<ItemSource>> = HashMap::new();
     for candidate in candidates {
         let agent = candidate.agent;
         let name = agent.name.as_str();
         if let Some(why) = agent.not_read {
             // Grok follows a link out of the project where Octoboard does not.
             if !(why == Hindrance::OutsideProject && candidate.seat != Seat::Nowhere) {
-                decided.skipped.push((name.to_string(), why.into()));
+                decided.skipped.push(agent.skipped(why.into()));
             }
             continue;
         }
-        if !seen.insert(name) {
-            let repeated = (name.to_string(), SkipReason::NameRepeated);
-            decided.skipped.push(repeated);
+        if let Some(first) = seen.get(name) {
+            let repeated = agent.skipped(SkipReason::NameRepeated);
+            decided.skipped.push(repeated.beside(first.clone()));
             continue;
         }
-        if is_turned_off(name) {
+        let is_off = is_turned_off(name);
+        seen.insert(name, (!is_off).then(|| agent.told_source()));
+        if is_off {
             tracing::debug!(agent = %name, "the user's Grok configuration turns this agent off");
             continue;
         }

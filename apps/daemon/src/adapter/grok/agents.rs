@@ -42,7 +42,7 @@ use crate::adapter::{
 };
 use crate::extensions::launch::{plugin_manifest, PluginDir};
 use crate::extensions::outcome::{GivenExtensions, UnmatchedModel};
-use crate::protocol::{system_words, AgentId, SkipReason, SkippedItem, SkippedItemKind};
+use crate::protocol::{system_words, AgentId, ItemSource, SkipReason, SkippedItem};
 use crate::session_tools::role::spawned_agent_description;
 
 /// The plugins holding the agents written here.
@@ -104,7 +104,7 @@ pub(super) fn give(
             tracing::warn!(path = %config.display(), %err, "could not read the Grok configuration copy; no agent is given");
             // Grok refuses to start with such a file, so naming these is for a version that would.
             for agent in codexs {
-                given.skip(agent.name, SkipReason::NotPrepared);
+                given.skip(agent.skipped(SkipReason::NotPrepared));
             }
             return given;
         }
@@ -135,7 +135,7 @@ pub(super) fn give(
             return Seat::Nowhere;
         };
         match &agent.origin {
-            ConfigLevel::Plugin(plugin) => {
+            ConfigLevel::Plugin(plugin) | ConfigLevel::LibraryPlugin { name: plugin, .. } => {
                 let is_loaded = if is_librarys {
                     !rules.may_replace(plugin)
                 } else {
@@ -168,19 +168,21 @@ pub(super) fn give(
     let decided = decide(&candidates, &places.names(), roles.unknown, |name| {
         is_turned_off(&document, name)
     });
-    for (name, why) in decided.skipped {
-        given.skip(name, why);
+    for item in decided.skipped {
+        given.skip(item);
     }
     let claudes = decided.to_write.into_iter();
     let mut to_write: Vec<_> = claudes.map(|agent| (CLAUDE_PLUGIN, agent)).collect();
-    let mut codex_names = HashSet::new();
+    let mut codex_names: HashMap<&str, ItemSource> = HashMap::new();
     for agent in &codexs {
         if let Some(why) = agent.not_read {
-            given.skip(agent.name.clone(), why.into());
-        } else if codex_names.insert(agent.name.trim()) {
-            to_write.push((CODEX_PLUGIN, agent));
+            given.skip(agent.skipped(why.into()));
+        } else if let Some(first) = codex_names.get(agent.name.trim()) {
+            let repeated = agent.skipped(SkipReason::NameRepeated);
+            given.skip(repeated.beside(Some(first.clone())));
         } else {
-            given.skip(agent.name.clone(), SkipReason::NameRepeated);
+            codex_names.insert(agent.name.trim(), agent.told_source());
+            to_write.push((CODEX_PLUGIN, agent));
         }
     }
 
@@ -216,16 +218,17 @@ pub(super) fn give(
         given.plugins.clear();
         given.of_codex = false;
         given.outcome.on_starters_model.clear();
-        for (_, name) in written {
-            given.skip(name, SkipReason::NotPrepared);
+        for (plugin, agent) in &to_write {
+            if written.contains(&(*plugin, agent.name.clone())) {
+                given.skip(agent.skipped(SkipReason::NotPrepared));
+            }
         }
     }
     given
 }
 
 impl Given {
-    fn skip(&mut self, name: String, reason: SkipReason) {
-        let item = SkippedItem::new(SkippedItemKind::Agent, name, reason);
+    fn skip(&mut self, item: SkippedItem) {
         self.outcome.skipped.push(item);
     }
 
@@ -364,16 +367,18 @@ fn write_plugins(
     given: &mut Given,
 ) -> HashSet<(&'static str, String)> {
     let mut written = HashSet::new();
-    let mut taken = HashSet::new();
+    let mut taken: HashMap<(&str, String), ItemSource> = HashMap::new();
     let mut ready: HashMap<&str, std::io::Result<PathBuf>> = HashMap::new();
     for (plugin, agent) in to_write {
         let Some(name) = file_name(&agent.name) else {
-            given.skip(agent.name.clone(), SkipReason::NameUnusable);
+            given.skip(agent.skipped(SkipReason::NameUnusable));
             continue;
         };
         // Two files whose names differ in case alone are one on some hosts.
-        if !taken.insert((*plugin, name.to_lowercase())) {
-            given.skip(agent.name.clone(), SkipReason::NameRepeated);
+        let place = (*plugin, name.to_lowercase());
+        if let Some(first) = taken.get(&place) {
+            let repeated = agent.skipped(SkipReason::NameRepeated);
+            given.skip(repeated.beside(Some(first.clone())));
             continue;
         }
         let dir = ready
@@ -392,11 +397,11 @@ fn write_plugins(
         };
         if let Err(err) = result {
             tracing::warn!(agent = %agent.name, %err, "could not write an agent for Grok");
-            let name = agent.name.clone();
-            let item = SkippedItem::new(SkippedItemKind::Agent, name, SkipReason::NotPrepared);
-            given.outcome.skipped.push(item.saying(system_words(&err)));
+            let item = agent.skipped(SkipReason::NotPrepared);
+            given.skip(item.saying(system_words(&err)));
             continue;
         }
+        taken.insert(place, agent.told_source());
         given.note(agent, chosen);
         written.insert((*plugin, agent.name.clone()));
     }

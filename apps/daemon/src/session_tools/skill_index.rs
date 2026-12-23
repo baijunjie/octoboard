@@ -92,6 +92,7 @@ mod tests {
 
     fn skill(name: &str, description: Option<&str>) -> LaunchSkill {
         LaunchSkill {
+            plugin: None,
             name: name.to_string(),
             description: description.map(str::to_string),
             dir: PathBuf::from(format!("/library/{name}")),
@@ -130,6 +131,7 @@ mod tests {
     fn the_index_leaves_out_what_only_the_user_invokes() {
         let scratch = crate::test_support::ScratchDir::new("skill-index-user-only");
         let own = LaunchSkill {
+            plugin: None,
             dir: scratch.to_path_buf(),
             ..skill("own", None)
         };

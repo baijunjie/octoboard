@@ -10575,6 +10575,46 @@
       ],
       "description": "What the prompt asks, by its `kind`. A client shows the terminal for a `kind` it does not\nknow: later daemons of the same generation may add kinds."
     },
+    "ItemPlace": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "library",
+          "description": "Octoboard's extension library."
+        },
+        {
+          "type": "string",
+          "const": "user",
+          "description": "The user's own configuration of an agent, the plugins enabled there included."
+        },
+        {
+          "type": "string",
+          "const": "project",
+          "description": "The project's configuration of an agent."
+        }
+      ],
+      "description": "Whose configuration an item comes from. More may be added within a generation: a client says\nnothing of a place it does not know."
+    },
+    "ItemSource": {
+      "type": "object",
+      "properties": {
+        "place": {
+          "$ref": "#/$defs/ItemPlace"
+        },
+        "agent": {
+          "type": "string",
+          "description": "The name of the agent whose configuration it is; absent for the library."
+        },
+        "plugin": {
+          "type": "string",
+          "description": "The plugin that holds it, where one does."
+        }
+      },
+      "required": [
+        "place"
+      ],
+      "description": "Where an item a launch had for its session comes from."
+    },
     "KeepAwakeWhen": {
       "oneOf": [
         {
@@ -15443,6 +15483,14 @@
         "other": {
           "type": "string",
           "description": "The name of the other item the reason is about (`holds_name_taken`)."
+        },
+        "source": {
+          "description": "Where it comes from, absent where that is not known.",
+          "$ref": "#/$defs/ItemSource"
+        },
+        "kept": {
+          "description": "Where the item that has the name in the session comes from (`name_repeated`), absent where that\nis not known.",
+          "$ref": "#/$defs/ItemSource"
         }
       },
       "required": [

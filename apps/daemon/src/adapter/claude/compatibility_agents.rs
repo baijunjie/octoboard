@@ -42,12 +42,12 @@ pub(super) fn found(places: &Places, budget: &mut Budget) -> Vec<AgentDefinition
     places.sort_by_key(|place| match place.level {
         ConfigLevel::Project => 0,
         ConfigLevel::User => 1,
-        ConfigLevel::Plugin(_) => 2,
+        ConfigLevel::Plugin(_) | ConfigLevel::LibraryPlugin { .. } => 2,
     });
     let mut walk = Walk::new(budget);
     for place in places {
         match &place.level {
-            ConfigLevel::Plugin(name) => walk.plugin(name, &place.root, false),
+            ConfigLevel::Plugin(name) => walk.plugin(name, &place.root, &place.level),
             _ => walk.level(place),
         }
     }
@@ -58,7 +58,8 @@ pub(super) fn found(places: &Places, budget: &mut Budget) -> Vec<AgentDefinition
 pub(super) fn of_plugin(plugin: &PluginDir) -> Vec<AgentDefinition> {
     let mut budget = walk_budget();
     let mut walk = Walk::new(&mut budget);
-    walk.plugin(&plugin.name, &plugin.dir, true);
+    let level = ConfigLevel::of_library(plugin);
+    walk.plugin(&plugin.name, &plugin.dir, &level);
     if walk.files.spent() {
         tracing::warn!(plugin = %plugin.name, "looking for a plugin's agents stopped at its limit");
     }
@@ -135,8 +136,10 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// The agents of the plugin `plugin` at `dir`; with `confined`, only files that lie in it.
-    fn plugin(&mut self, plugin: &str, dir: &Path, confined: bool) {
+    /// The agents of the plugin `plugin` at `dir`, found at `level`; of the library's, only files that
+    /// lie in it.
+    fn plugin(&mut self, plugin: &str, dir: &Path, level: &ConfigLevel) {
+        let confined = matches!(level, ConfigLevel::LibraryPlugin { .. });
         let declared = plugin_manifest(dir).and_then(|manifest| manifest.get(AGENTS).cloned());
         let files = match declared {
             Some(serde_json::Value::String(path)) => self.files.declared(dir, &[path]),
@@ -150,7 +153,6 @@ impl<'a> Walk<'a> {
             _ => self.files.markdown_in(&dir.join(AGENTS), None).files,
         };
         let root = crate::hostfs::canonical(dir).unwrap_or_else(|_| dir.to_path_buf());
-        let level = ConfigLevel::Plugin(plugin.to_string());
         for file in files {
             let Some(real) = self.files.first_seen(&file.path) else {
                 continue;
@@ -174,7 +176,7 @@ impl<'a> Walk<'a> {
                 Err(err) => {
                     tracing::warn!(path = %file.path.display(), %err, "could not read a plugin's agent");
                     let name = named(stem(&file.path));
-                    self.not_read(name, &file.path, &level, Hindrance::Unreadable);
+                    self.not_read(name, &file.path, level, Hindrance::Unreadable);
                     continue;
                 }
             };
@@ -528,6 +530,7 @@ mod tests {
         write(&scratch.join("out.md"), &agent("out"));
         let plugin = PluginDir {
             name: "kit".to_string(),
+            package: "kit-package".to_string(),
             dir: dir.clone(),
         };
         let found = of_plugin(&plugin);
@@ -560,8 +563,8 @@ mod tests {
         let dir = w.scratch.join("kit");
         std::fs::create_dir_all(dir.join("agents")).unwrap();
         std::os::unix::fs::symlink(&outside, dir.join("agents/a.md")).unwrap();
-        let name = "kit".to_string();
-        assert!(of_plugin(&PluginDir { name, dir }).is_empty());
+        let (name, package) = ("kit".to_string(), "kit".to_string());
+        assert!(of_plugin(&PluginDir { name, package, dir }).is_empty());
     }
 
     /// A file that is too large or no text is told of by its own name, a plugin's as the plugin's
@@ -590,8 +593,8 @@ mod tests {
         let expected = ["large", "binary", "kit:in:large"].map(|name| (name, unreadable));
         assert_eq!(seen, expected);
 
-        let name = "kit".to_string();
-        let found = of_plugin(&PluginDir { name, dir });
+        let (name, package) = ("kit".to_string(), "kit".to_string());
+        let found = of_plugin(&PluginDir { name, package, dir });
         assert_eq!(found.len(), 1);
         assert_eq!(
             (found[0].name.as_str(), found[0].not_read),

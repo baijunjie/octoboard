@@ -1576,6 +1576,7 @@ mod tests {
             let dir = library.join(name).join("v-1");
             user_file(&dir.join("SKILL.md"), name);
             crate::extensions::launch::LaunchSkill {
+                plugin: None,
                 name: name.to_string(),
                 description: None,
                 dir,

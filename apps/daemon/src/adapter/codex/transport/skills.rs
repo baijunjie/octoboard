@@ -232,7 +232,11 @@ pub(super) fn give(rpc: &mut Rpc, cwd: &Path, wanted: &NativeSkills) -> Result<G
                 Ok(file) => pass.judge(wanted, file),
                 Err(err) => {
                     tracing::warn!(skill = %wanted.skill.name, dir = %wanted.skill.dir.display(), %err, "could not link or copy a skill");
-                    Err(skipped(wanted, SkipReason::NotPrepared, system_words(err)))
+                    Err(Box::new(skipped(
+                        wanted,
+                        SkipReason::NotPrepared,
+                        system_words(err),
+                    )))
                 }
             };
             match taken {
@@ -242,7 +246,7 @@ pub(super) fn give(rpc: &mut Rpc, cwd: &Path, wanted: &NativeSkills) -> Result<G
                 }
                 Err(left) => {
                     refused = true;
-                    left_out.push((*place, left));
+                    left_out.push((*place, *left));
                     // The next of its name, held back for it, has its turn.
                     let next = held
                         .iter()
@@ -261,7 +265,12 @@ pub(super) fn give(rpc: &mut Rpc, cwd: &Path, wanted: &NativeSkills) -> Result<G
         set_roots(rpc, &[], limit)?;
     }
     for (place, wanted) in held {
-        left_out.push((place, skipped(wanted, SkipReason::NameRepeated, None)));
+        let kept = offered
+            .iter()
+            .find(|(_, other)| other.skill.name == wanted.skill.name)
+            .map(|(_, other)| other.source.clone());
+        let item = skipped(wanted, SkipReason::NameRepeated, None).beside(kept);
+        left_out.push((place, item));
     }
     left_out.sort_by_key(|(place, _)| *place);
     Ok(GivenExtensions {
@@ -289,7 +298,7 @@ impl Pass<'_> {
         &mut self,
         wanted: &NativeSkill,
         file: &Path,
-    ) -> std::result::Result<Vec<SessionSkill>, SkippedItem> {
+    ) -> std::result::Result<Vec<SessionSkill>, Box<SkippedItem>> {
         let skill = &wanted.skill;
         let Some(listed) = self
             .listing
@@ -303,17 +312,18 @@ impl Pass<'_> {
                 .iter()
                 .find(|unread| unread.path == file)
                 .map(|unread| unread.message.clone());
-            return Err(skipped(wanted, SkipReason::NotAccepted, said));
+            return Err(Box::new(skipped(wanted, SkipReason::NotAccepted, said)));
         };
         if !listed.enabled {
-            return Err(skipped(wanted, SkipReason::TurnedOff, None));
+            return Err(Box::new(skipped(wanted, SkipReason::TurnedOff, None)));
         }
         // Codex may read another name out of the file than was read here.
         if self.own.contains_key(&listed.name) {
-            return Err(skipped(wanted, SkipReason::NameTaken, None));
+            return Err(Box::new(skipped(wanted, SkipReason::NameTaken, None)));
         }
+        // The one in use has the name Codex read, not the one the user is told of, so it is not told of.
         if listed.name != skill.name && self.offered.contains_key(listed.name.as_str()) {
-            return Err(skipped(wanted, SkipReason::NameRepeated, None));
+            return Err(Box::new(skipped(wanted, SkipReason::NameRepeated, None)));
         }
         let mut taken = vec![SessionSkill {
             name: listed.name.clone(),
@@ -346,7 +356,7 @@ impl Pass<'_> {
             if in_use {
                 let mut item = skipped(wanted, SkipReason::HoldsNameTaken, None);
                 item.other = Some(other.name.clone());
-                return Err(item);
+                return Err(Box::new(item));
             }
             nested.insert(other.name.clone(), other.path.clone());
             taken.push(SessionSkill {
@@ -365,7 +375,9 @@ fn resolved(path: PathBuf) -> PathBuf {
 }
 
 fn skipped(wanted: &NativeSkill, reason: SkipReason, detail: Option<String>) -> SkippedItem {
-    SkippedItem::new(wanted.kind, &wanted.skill.name, reason).saying(detail)
+    SkippedItem::new(wanted.kind, &wanted.skill.name, reason)
+        .saying(detail)
+        .of(wanted.source.clone())
 }
 
 /// The skills Codex has for `cwd`, their paths resolved.

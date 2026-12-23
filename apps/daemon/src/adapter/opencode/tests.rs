@@ -1851,6 +1851,7 @@ fn an_option_it_does_not_know_is_named_nowhere_so_an_early_exit_goes_bare() {
 fn skills_reach_opencode_1_through_the_plugin_and_opencode_2_through_the_index() {
     let mut fixture = spec_fixture();
     let skill = crate::extensions::launch::LaunchSkill {
+        plugin: None,
         name: "lint".to_string(),
         description: Some("Lints.".to_string()),
         dir: std::path::PathBuf::from("/library/lint/v-1"),

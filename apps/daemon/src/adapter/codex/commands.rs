@@ -17,7 +17,7 @@ use super::private_server::NativeSkill;
 use crate::adapter::skills::front_matter_string;
 use crate::adapter::FoundCommand;
 use crate::extensions::launch::LaunchSkill;
-use crate::protocol::{system_words, SkipReason, SkippedItemKind};
+use crate::protocol::{system_words, AgentId, SkipReason, SkippedItemKind};
 
 /// The directory of the generated skills in the session's scratch directory.
 pub(super) const COMMANDS_DIR: &str = "octoboard-commands";
@@ -38,11 +38,13 @@ pub(super) fn skills(commands: Vec<FoundCommand>, dir: &Path) -> Vec<NativeSkill
                 kind: SkippedItemKind::Command,
                 user_only: true,
                 renamed: false,
+                source: command.level.source(AgentId::CLAUDE),
                 unusable: command.hindrance.map(|hindrance| (hindrance.into(), None)),
                 skill: LaunchSkill {
                     name: given.clone().unwrap_or_else(|| command.name.clone()),
                     description: command.description.clone(),
                     dir: dir.join((position + 1).to_string()),
+                    plugin: None,
                 },
             };
             if skill.unusable.is_some() {

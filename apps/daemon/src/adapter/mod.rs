@@ -632,9 +632,39 @@ pub enum ConfigLevel {
     User,
     /// The project's.
     Project,
-    /// The plugin of this name, which the user enabled in the agent, or which the extension library
-    /// gives.
+    /// The plugin of this name, which the user enabled in the agent.
     Plugin(String),
+    /// A plugin the extension library gives, named as in [`crate::extensions::launch::PluginDir`].
+    LibraryPlugin { name: String, package: String },
+}
+
+impl ConfigLevel {
+    /// The level of what `plugin`, one of the extension library's, holds.
+    pub fn of_library(plugin: &crate::extensions::launch::PluginDir) -> Self {
+        Self::LibraryPlugin {
+            name: plugin.name.clone(),
+            package: plugin.package.clone(),
+        }
+    }
+
+    /// Where a thing found at this level of the configuration of `agent` comes from, as the user is
+    /// told.
+    pub fn source(&self, agent: AgentId) -> crate::protocol::ItemSource {
+        use crate::protocol::{ItemPlace, ItemSource};
+        let (place, plugin) = match self {
+            Self::User => (ItemPlace::User, None),
+            Self::Project => (ItemPlace::Project, None),
+            Self::Plugin(plugin) => (ItemPlace::User, Some(plugin.clone())),
+            Self::LibraryPlugin { package, .. } => {
+                return ItemSource::library(Some(package.clone()))
+            }
+        };
+        ItemSource {
+            place,
+            agent: Some(agent.label().to_string()),
+            plugin,
+        }
+    }
 }
 
 /// What of the source's own agent a skill, a command or an agent relies on, or where or how it lies,
@@ -1915,6 +1945,36 @@ pub mod tests {
         assert_eq!(super::FirstHook::default(), super::FirstHook::Never);
     }
 
+    /// The user is told of the library without an agent, and of an agent's configuration by the
+    /// agent's name, each with the plugin that holds the item.
+    #[test]
+    fn a_level_of_configuration_is_told_of_as_the_place_it_is() {
+        use super::ConfigLevel::{LibraryPlugin, Plugin, Project, User};
+        use crate::protocol::{AgentId, ItemPlace, ItemSource};
+        let agents = |place, plugin: Option<&str>| ItemSource {
+            place,
+            agent: Some(AgentId::TEST.label().to_string()),
+            plugin: plugin.map(str::to_string),
+        };
+        for (level, told) in [
+            (User, agents(ItemPlace::User, None)),
+            (Project, agents(ItemPlace::Project, None)),
+            (
+                Plugin("kit".to_string()),
+                agents(ItemPlace::User, Some("kit")),
+            ),
+            (
+                LibraryPlugin {
+                    name: "tool-kit".to_string(),
+                    package: "kit".to_string(),
+                },
+                ItemSource::library(Some("kit".to_string())),
+            ),
+        ] {
+            assert_eq!(level.source(AgentId::TEST), told, "{level:?}");
+        }
+    }
+
     /// A bare plan becomes a launch plan carrying its arguments, environment, shaped prompt and
     /// first message and nothing else: no hooks, MCP server or notice.
     #[test]
@@ -2300,6 +2360,7 @@ pub mod tests {
             agent_plugins: Vec::new(),
             command_plugins: Vec::new(),
             skills: vec![crate::extensions::launch::LaunchSkill {
+                plugin: None,
                 name: "probe-skill".to_string(),
                 description: Some("Probes the launch.".to_string()),
                 dir: skill_dir.clone(),
@@ -2421,6 +2482,7 @@ pub mod tests {
         // The skill index filled past its limit too.
         let skills: Vec<crate::extensions::launch::LaunchSkill> = (0..200)
             .map(|at| crate::extensions::launch::LaunchSkill {
+                plugin: None,
                 name: format!("skill-{at:04}"),
                 description: Some("s".repeat(400)),
                 dir: PathBuf::from(format!("/library/skill-{at:04}")),

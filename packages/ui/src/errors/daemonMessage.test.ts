@@ -192,7 +192,7 @@ it.each([
   ["shell_environment_unavailable", { cause: "daemon" }, "started on the app's own environment"],
   ["shell_environment_unavailable", {}, "started on a fallback one"],
   ["shell_environment_unavailable", { cause: "from_a_newer_daemon" }, "started on a fallback one"],
-  ["items_skipped", { agent: "Codex" }, "Some items were left out of this session"],
+  ["items_skipped", { agent: "Codex" }, "Some skills, agents or commands were left out of this session."],
   ["agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus)" }, "these agents ask for: \u2068reviewer (opus)\u2069. They run on the model of the agent that starts them."],
   ["session_git_hooks_unavailable", { cause: "git_too_old" }, "git is too old"],
   ["session_git_hooks_unavailable", { cause: "user_configuration" }, "A git setting of yours"],
@@ -201,6 +201,24 @@ it.each([
   ["session_git_hooks_unavailable", { cause: "from_a_newer_daemon" }, "could not give this session its git hooks"],
 ] as const)("words the standing notice %s of cause %j from its cause", (code, params, text) => {
   expect(daemonMessage("en", code, params, "the daemon's English text", records)).toContain(text);
+});
+
+// The daemon sends the kind all of what was left out is, and how many; an older one sends neither, and a newer one may
+// name a kind this window does not know.
+it.each([
+  [{ kind: "skill", count: "1" }, "1 skill was left out of this session."],
+  [{ kind: "skill", count: "3" }, "3 skills were left out of this session."],
+  [{ kind: "agent", count: "1" }, "1 agent was left out of this session."],
+  [{ kind: "agent", count: "2" }, "2 agents were left out of this session."],
+  [{ kind: "command", count: "1" }, "1 command was left out of this session."],
+  [{ kind: "command", count: "51" }, "51 commands were left out of this session."],
+  [{ kind: "mixed", count: "4" }, "4 skills, agents or commands were left out of this session."],
+  [{ kind: "from_a_newer_daemon", count: "2" }, "Some skills, agents or commands were left out of this session."],
+  [{ kind: "skill" }, "Some skills, agents or commands were left out of this session."],
+  [{ count: "2" }, "Some skills, agents or commands were left out of this session."],
+])("words what was left out of a session by its kind and count, %j", (params, text) => {
+  const said = daemonMessage("en", "items_skipped", { agent: "Codex", ...params }, "the daemon's English text", records);
+  expect(said.replace(/[\u2066-\u2069]/g, "")).toBe(text);
 });
 
 it("words the standing notices that name an agent or an account, showing the account by its name", () => {

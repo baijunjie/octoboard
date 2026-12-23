@@ -150,3 +150,14 @@ export type SessionGitHooksUnavailableCause = (typeof SESSION_GIT_HOOKS_UNAVAILA
 export function sessionGitHooksUnavailableCause(raw: string | undefined): SessionGitHooksUnavailableCause {
   return SESSION_GIT_HOOKS_UNAVAILABLE_CAUSES.find((cause) => cause === raw) ?? "other";
 }
+
+const SKIPPED_KINDS = ["skill", "agent", "command", "mixed"] as const;
+
+/** The `kind` of an `items_skipped`: what was left out where all of it is of one kind, else `mixed`. */
+export type SkippedKind = (typeof SKIPPED_KINDS)[number];
+
+/** `raw` as an `items_skipped` kind: one this client does not know, or one without the `count` its sentence names (an
+ * older daemon sends neither), is `undefined`, worded by the code's own key. */
+export function skippedKind(raw: string | undefined, count: string | undefined): SkippedKind | undefined {
+  return /^[1-9]\d*$/.test(count ?? "") ? SKIPPED_KINDS.find((kind) => kind === raw) : undefined;
+}

@@ -2588,6 +2588,13 @@ command = "x"
                 (SkippedItemKind::Agent, "d", SkipReason::Unreadable),
             ]
         );
+        let codexs = Some(crate::protocol::ItemSource {
+            place: crate::protocol::ItemPlace::User,
+            agent: Some(AgentId::CODEX.label().to_string()),
+            plugin: None,
+        });
+        assert!(given.skipped.iter().all(|item| item.source == codexs));
+        assert!(given.skipped.iter().all(|item| item.kept.is_none()));
         let unmatched = &given.on_starters_model;
         assert_eq!(unmatched.len(), 1);
         assert_eq!((&*unmatched[0].agent, &*unmatched[0].model), ("s", "o9"));
@@ -2608,6 +2615,90 @@ command = "x"
         assert!(value_after(&plan.args, "--append-system-prompt")
             .unwrap()
             .contains("any depth of `C/agents`"));
+    }
+
+    /// A source offering agents of one name.
+    struct SameNamed(Vec<crate::adapter::AgentDefinition>);
+
+    impl crate::adapter::CompatibilitySource for SameNamed {
+        fn mcp_servers(
+            &self,
+            _: &std::collections::HashMap<String, String>,
+            _: &std::path::Path,
+        ) -> std::collections::BTreeMap<String, serde_json::Value> {
+            Default::default()
+        }
+        fn instructions(&self, _: &str, _: &std::collections::HashMap<String, String>) -> String {
+            String::new()
+        }
+        fn extensions(
+            &self,
+            _: &std::collections::HashMap<String, String>,
+            _: &std::path::Path,
+        ) -> crate::adapter::FoundExtensions {
+            crate::adapter::FoundExtensions {
+                agents: self.0.clone(),
+                ..Default::default()
+            }
+        }
+    }
+
+    /// A name is had by the first agent of it that is given, not by one before it that is left out,
+    /// and a later one of the name is told of beside where that one comes from.
+    #[test]
+    fn a_repeated_agent_is_told_of_beside_the_one_of_its_name_that_was_given() {
+        use crate::adapter::{AgentDefinition, ConfigLevel, Hindrance, RequestedModel};
+        use crate::protocol::{ItemPlace, ItemSource, SkipReason};
+        let agent = |origin, not_read| AgentDefinition {
+            name: "a".to_string(),
+            description: "D".to_string(),
+            instructions: "I".to_string(),
+            model: RequestedModel::Inherited,
+            effort: None,
+            allowed_tools: None,
+            disallowed_tools: Vec::new(),
+            read_only: false,
+            no_commands: false,
+            own_limits: Vec::new(),
+            own_hooks: false,
+            skills: Vec::new(),
+            origin,
+            source: AgentId::CODEX,
+            file: "/agents/a.toml".into(),
+            not_read,
+        };
+        let source: &'static SameNamed = Box::leak(Box::new(SameNamed(vec![
+            agent(ConfigLevel::User, Some(Hindrance::Unreadable)),
+            agent(ConfigLevel::Project, None),
+            agent(ConfigLevel::User, None),
+        ])));
+        let mut fixture = codex_world();
+        fixture.compatibility_sources = vec![(AgentId::CODEX, source)];
+        let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+
+        let codexs = |place| ItemSource {
+            place,
+            agent: Some(AgentId::CODEX.label().to_string()),
+            plugin: None,
+        };
+        let skipped: Vec<_> = plan
+            .given
+            .expect("told of")
+            .skipped
+            .into_iter()
+            .map(|item| (item.reason, item.source, item.kept))
+            .collect();
+        assert_eq!(
+            skipped,
+            [
+                (SkipReason::Unreadable, Some(codexs(ItemPlace::User)), None),
+                (
+                    SkipReason::NameRepeated,
+                    Some(codexs(ItemPlace::User)),
+                    Some(codexs(ItemPlace::Project))
+                ),
+            ]
+        );
     }
 
     /// Claude Code's settings in effect once the user has made `choices`.

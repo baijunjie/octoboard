@@ -124,7 +124,10 @@ impl Places {
                 |known: &AgentsDir| (is_file && known.path == dir) || known.path == agent.file;
             return self.dirs.iter().position(is_it);
         }
-        if matches!(agent.origin, ConfigLevel::Plugin(_)) {
+        if matches!(
+            agent.origin,
+            ConfigLevel::Plugin(_) | ConfigLevel::LibraryPlugin { .. }
+        ) {
             return None;
         }
         let dir = real(dir);

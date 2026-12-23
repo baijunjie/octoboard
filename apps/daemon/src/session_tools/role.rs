@@ -2195,6 +2195,7 @@ mod tests {
 
     fn index_skill(name: &str) -> crate::extensions::launch::LaunchSkill {
         crate::extensions::launch::LaunchSkill {
+            plugin: None,
             name: name.to_string(),
             description: Some(format!("Does {name}.")),
             dir: std::path::PathBuf::from(format!("/library/{name}/v-1")),

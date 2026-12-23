@@ -61,6 +61,8 @@ pub struct LaunchSkill {
     pub description: Option<String>,
     /// The skill's directory, which holds its `SKILL.md`.
     pub dir: PathBuf,
+    /// The name of the library's plugin that holds it, where one does.
+    pub plugin: Option<String>,
 }
 
 impl LaunchSkill {
@@ -173,6 +175,8 @@ pub(crate) fn stated_name(dir: &Path, manifest: &str) -> Option<String> {
 pub struct PluginDir {
     /// The name an agent loading the plugin names it by ([`LaunchPlugin::plugin_name`]).
     pub name: String,
+    /// The name of its package ([`LaunchPlugin::name`]), by which the user knows it.
+    pub package: String,
     pub dir: PathBuf,
 }
 
@@ -317,7 +321,12 @@ impl LaunchExtensions {
                         plugin.plugin_name = stated;
                     }
                     gathered.plugins.push(plugin);
-                    gathered.skills.extend(kept);
+                    gathered
+                        .skills
+                        .extend(kept.into_iter().map(|skill| LaunchSkill {
+                            plugin: Some(package.name.clone()),
+                            ..skill
+                        }));
                 }
                 ExtensionKind::Connector => {
                     if let Some(server) = &package.connector {
@@ -530,6 +539,7 @@ impl LaunchExtensions {
                 .iter()
                 .map(|plugin| PluginDir {
                     name: plugin.plugin_name.clone(),
+                    package: plugin.name.clone(),
                     dir: plugin.dir.clone(),
                 })
                 .collect();
@@ -613,6 +623,7 @@ fn read_skill(
         name: name.unwrap_or_else(|| fallback_name.to_string()),
         description: description.or_else(|| fallback_description.map(str::to_string)),
         dir: dir.to_path_buf(),
+        plugin: None,
     })
 }
 

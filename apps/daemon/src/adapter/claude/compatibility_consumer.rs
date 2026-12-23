@@ -21,7 +21,7 @@
 //! refers to a variable stays as it is. `command`, `args` and `url` are on argv, which is
 //! accepted: they are the server's own argv when it is started.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
@@ -35,7 +35,7 @@ use crate::adapter::{
     AgentDefinition, CompatibilitySource, LaunchSpec, ModelTier, RequestedModel, Upheld,
 };
 use crate::extensions::outcome::{GivenExtensions, UnmatchedModel};
-use crate::protocol::{system_words, AgentId, SkipReason, SkippedItem, SkippedItemKind};
+use crate::protocol::{system_words, AgentId, ItemSource, SkipReason};
 use crate::providers::{claude, AGENT_MODEL_PARENT};
 use crate::session_tools::role::spawned_agent_description;
 
@@ -146,7 +146,8 @@ fn give_agents(
     spec: &LaunchSpec<'_>,
 ) -> (usize, GivenExtensions) {
     let mut outcome = GivenExtensions::default();
-    let mut names = HashSet::new();
+    // The agents given, by name, with where each comes from.
+    let mut names: HashMap<String, ItemSource> = HashMap::new();
     let mut written = 0;
     for agent in agents {
         let skipped = if let Some(hindrance) = agent.not_read {
@@ -154,25 +155,25 @@ fn give_agents(
         } else if agent.name.chars().count() > NAME_LIMIT {
             // Claude Code would call it by its file.
             Some(SkipReason::NameUnusable)
-        } else if !names.insert(agent.name.clone()) {
+        } else if names.contains_key(&agent.name) {
             Some(SkipReason::NameRepeated)
         } else {
             None
         };
         if let Some(reason) = skipped {
-            let item = SkippedItem::new(SkippedItemKind::Agent, agent.name, reason);
-            outcome.skipped.push(item);
+            let kept = names.get(&agent.name).cloned();
+            outcome.skipped.push(agent.skipped(reason).beside(kept));
             continue;
         }
         let file = dir.join(format!("{written}.md"));
         let text = agent_file(&agent, spec);
         if let Err(err) = std::fs::create_dir_all(dir).and_then(|()| std::fs::write(&file, text)) {
             tracing::warn!(path = %file.display(), %err, "could not write an agent for Claude Code");
-            let item =
-                SkippedItem::new(SkippedItemKind::Agent, agent.name, SkipReason::NotPrepared);
+            let item = agent.skipped(SkipReason::NotPrepared);
             outcome.skipped.push(item.saying(system_words(&err)));
             continue;
         }
+        names.insert(agent.name.clone(), agent.told_source());
         written += 1;
         if let RequestedModel::Unknown(model) = agent.model {
             outcome.on_starters_model.push(UnmatchedModel {

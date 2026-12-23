@@ -9,7 +9,7 @@
 //! only within one inline table, a dotted key being split at its dots; and starting a role is refused
 //! where its model does not take the effort in effect, the starter's where the role states none.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use super::compatibility::trusted_dirs;
@@ -19,7 +19,7 @@ use super::role_sources::{layers, walk_budget, Layer, Reading, AGENTS, SETTINGS}
 use super::toml_string;
 use crate::adapter::{fits_beside, snapshot_home, AgentDefinition, LaunchSpec, Upheld};
 use crate::extensions::outcome::{GivenExtensions, UnmatchedModel};
-use crate::protocol::{AgentId, SkipReason, SkippedItem, SkippedItemKind};
+use crate::protocol::{AgentId, ItemSource, SkipReason};
 use crate::session_tools::role::spawned_agent_description;
 
 /// The directory of the role files in the session's scratch directory.
@@ -76,7 +76,8 @@ pub(super) fn give(
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err.into()),
         _ => std::fs::create_dir_all(&dir)?,
     }
-    let mut names = HashSet::new();
+    // The agents given, by name, with where each comes from.
+    let mut names: HashMap<String, ItemSource> = HashMap::new();
     let mut entries: Vec<String> = Vec::new();
     // The launch's command line as it is with the agents so far, the override last.
     let mut line = args.to_vec();
@@ -91,7 +92,7 @@ pub(super) fn give(
             Some(SkipReason::NameTaken)
         } else if SETTINGS.contains(&agent.name.as_str()) {
             Some(SkipReason::NameUnusable)
-        } else if !names.insert(agent.name.clone()) {
+        } else if names.contains_key(&agent.name) {
             Some(SkipReason::NameRepeated)
         } else if full {
             Some(SkipReason::NoRoom)
@@ -99,7 +100,8 @@ pub(super) fn give(
             None
         };
         if let Some(reason) = skipped {
-            let item = SkippedItem::new(SkippedItemKind::Agent, agent.name, reason);
+            let kept = names.get(&agent.name).cloned();
+            let item = agent.skipped(reason).beside(kept);
             roles.outcome.skipped.push(item);
             continue;
         }
@@ -117,10 +119,13 @@ pub(super) fn give(
             line.pop();
             line.extend(without_it);
             full = true;
-            let item = SkippedItem::new(SkippedItemKind::Agent, agent.name, SkipReason::NoRoom);
-            roles.outcome.skipped.push(item);
+            roles
+                .outcome
+                .skipped
+                .push(agent.skipped(SkipReason::NoRoom));
             continue;
         }
+        names.insert(agent.name.clone(), agent.told_source());
         roles.first_given.get_or_insert(place);
         let chosen = models.choose(&agent, spec.settings);
         if let Some(model) = chosen.unmatched {

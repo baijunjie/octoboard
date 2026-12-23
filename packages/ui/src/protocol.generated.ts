@@ -4583,6 +4583,27 @@ export type InteractionKinds = {
 };
 
 /**
+ * Whose configuration an item comes from. More may be added within a generation: a client says
+ * nothing of a place it does not know.
+ */
+export type ItemPlace = "library" | "user" | "project";
+
+/**
+ * Where an item a launch had for its session comes from.
+ */
+export type ItemSource = {
+  place: Received<ItemPlace>,
+  /**
+   * The name of the agent whose configuration it is; absent for the library.
+   */
+  agent?: string,
+  /**
+   * The plugin that holds it, where one does.
+   */
+  plugin?: string,
+};
+
+/**
  * When Prevent sleep holds the daemon's host awake (`Settings.keep_awake`).
  */
 export type KeepAwakeWhen = "always" | "working";
@@ -10472,6 +10493,15 @@ export type SkippedItem = {
    * The name of the other item the reason is about (`holds_name_taken`).
    */
   other?: string,
+  /**
+   * Where it comes from, absent where that is not known.
+   */
+  source?: ItemSource,
+  /**
+   * Where the item that has the name in the session comes from (`name_repeated`), absent where that
+   * is not known.
+   */
+  kept?: ItemSource,
 };
 
 /**

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use super::{ConfigLevel, Hindrance};
-use crate::protocol::AgentId;
+use crate::protocol::{AgentId, ItemSource, SkipReason, SkippedItem, SkippedItemKind};
 
 /// One agent another can start for a task.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +55,16 @@ pub struct Upheld {
 }
 
 impl AgentDefinition {
+    /// Where it comes from, as the user is told.
+    pub fn told_source(&self) -> ItemSource {
+        self.origin.source(self.source)
+    }
+
+    /// It as left out of a session for `reason`.
+    pub fn skipped(&self, reason: SkipReason) -> SkippedItem {
+        SkippedItem::new(SkippedItemKind::Agent, self.name.as_str(), reason).of(self.told_source())
+    }
+
     /// What the definition limits the agent to and asks of it beside its own instructions, in words,
     /// for `consumer`, whose tools go by other names and which enforces none of it but what is
     /// `upheld`; `None` where there is nothing to say.

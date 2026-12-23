@@ -47,8 +47,8 @@ impl World {
         for (path, text) in files {
             write(&dir.join(path), text);
         }
-        let name = "kit".to_string();
-        of_plugin(&PluginDir { name, dir }, &self.project)
+        let (name, package) = ("kit".to_string(), "kit-package".to_string());
+        of_plugin(&PluginDir { name, package, dir }, &self.project)
     }
 }
 
@@ -231,6 +231,12 @@ fn a_manifest_may_describe_commands_one_by_one() {
             ("kit:say", "Say $0", Some("Says"))
         ]
     );
+    // The library's plugin's, not one of Claude Code's own, whether written in place or in a file.
+    let library = ConfigLevel::LibraryPlugin {
+        name: "kit".to_string(),
+        package: "kit-package".to_string(),
+    };
+    assert!(found.iter().all(|it| it.level == library), "{found:?}");
 }
 
 fn written(text: &str, names: &[&str]) -> Vec<String> {

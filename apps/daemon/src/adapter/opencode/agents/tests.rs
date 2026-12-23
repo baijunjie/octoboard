@@ -7,10 +7,25 @@ use crate::adapter::tests::SpecFixture;
 use crate::adapter::{compatibility_sources_of, AgentProvider};
 use crate::platform::shell::ResolvedBinary;
 use crate::platform::term::Command;
+use crate::protocol::{ItemPlace, ItemSource};
 use crate::providers::SettingValue;
 use crate::terminal::server_host::{
     RunningServer, ServerEndpoint, ServerHost, ServerListen, ServerReady,
 };
+
+/// An agent of the user's Claude Code configuration as left out.
+fn skipped_agent(name: String, reason: SkipReason) -> SkippedItem {
+    SkippedItem::new(SkippedItemKind::Agent, name, reason).of(users())
+}
+
+/// The user's Claude Code configuration, as the user is told of it.
+fn users() -> ItemSource {
+    ItemSource {
+        place: ItemPlace::User,
+        agent: Some(AgentId::CLAUDE.label().to_string()),
+        plugin: None,
+    }
+}
 
 /// A launch of 1.19.6, or of 2.4.1, with `agents` in the user's Claude Code configuration and the
 /// compatibility switch on, under `choices` of the other settings.
@@ -266,16 +281,17 @@ fn what_is_known_without_opencode_is_told_by_the_plan() {
             "g.md",
             "---\nname: other\ndescription: D\nmodel: gpt-9\n---\nX",
         ),
+        ("h.md", "---\nname: other\ndescription: D\n---\nX"),
     ];
     let (agents, given) = written(&fixture(Generation::V1, &files, &[]));
     assert_eq!(agents.len(), 1);
     assert_eq!(agents[0]["model"], Value::Null);
     assert_eq!(
         given.skipped,
-        [skipped_agent(
-            "constructor".to_string(),
-            SkipReason::NameUnusable
-        )]
+        [
+            skipped_agent("constructor".to_string(), SkipReason::NameUnusable),
+            skipped_agent("other".to_string(), SkipReason::NameRepeated).beside(Some(users())),
+        ]
     );
     assert_eq!(given.on_starters_model.len(), 1);
     assert_eq!(given.on_starters_model[0].model, "gpt-9");
