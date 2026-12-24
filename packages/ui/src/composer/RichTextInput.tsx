@@ -25,6 +25,7 @@ import type { ComposerAttachment } from "./composerDrafts";
 import { type ComposerToken, type MentionChip, tokenAtCaret, tokenMarker } from "./draftSegments";
 import type { DraftSlot } from "./draftSlot";
 import { ComposerEditor, type ComposerEditorHandle } from "./editor/ComposerEditor";
+import { ComposerToolbar } from "./ComposerToolbar";
 import { MentionList, mentionOptionId } from "./MentionPicker";
 import { useComposerMention } from "./useComposerMention";
 
@@ -157,8 +158,9 @@ export function RichTextInput({
   /** Draws the mention list over the window, beside the input, instead of in its box, for an input inside a scroller that
    * would clip the list: above the input where there is room for it, else below. */
   floatingList?: boolean;
-  /** Drawn at the end of the row of controls, beside Attach. */
-  controls?: React.ReactNode;
+  /** Draws the end of the row of controls, beside Attach, given whether the row is too narrow for its buttons' labels
+   * and shows them as icons (`ComposerToolbar`). */
+  controls?: (compact: boolean) => React.ReactNode;
 }): React.ReactElement {
   const t = useT();
   const { store, request } = useDaemon();
@@ -376,14 +378,19 @@ export function RichTextInput({
           }}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button ref={attachRef} size="sm" variant="tertiary" iconOnly disabled={disabled} label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
-          <Paperclip className="size-4" />
-        </Button>
-        <input ref={pickerRef} type="file" multiple hidden disabled={disabled} tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
-        {/* Trailing controls can wrap when the pane is too narrow to fit them beside Attach. */}
-        {controls}
-      </div>
+      <ComposerToolbar>
+        {(compact) => (
+          <>
+            <Button ref={attachRef} size="sm" variant="tertiary" iconOnly={compact} disabled={disabled} label={t("composer.attach")} tooltip={compact ? t("composer.attach") : undefined} onPress={() => pickerRef.current?.click()}>
+              <Paperclip className="size-4" />
+              {!compact && t("composer.attach")}
+            </Button>
+            <input ref={pickerRef} type="file" multiple hidden disabled={disabled} tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
+            {/* Trailing controls can still wrap when the pane is too narrow to fit even the icons beside Attach. */}
+            {controls?.(compact)}
+          </>
+        )}
+      </ComposerToolbar>
     </>
   );
 }

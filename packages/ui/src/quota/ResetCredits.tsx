@@ -36,7 +36,7 @@ export function ResetCreditsLine({ quota, accountName, onUse, focusOnPress }: {
   if (typeof quota !== "object" || !quota.reset_credits || !servedProvider(providers, quota.agent)?.capabilities.reset_credits) return null;
   const summary = resetCreditsSummary(t, quota.reset_credits, now);
   return (
-    <div className="flex min-w-0 items-center gap-3 text-sm">
+    <div className="flex min-w-0 items-center gap-3 text-xs">
       <FadeOverflow className="min-w-0 flex-1 text-app-muted" titleWhenClipped={summary}>{summary}</FadeOverflow>
       <Button size="xs" variant="secondary" className="shrink-0" focusOnPress={focusOnPress} label={t("quota.resetCredits.useFor", { account: isolate(accountName) })} onPress={onUse}>
         {t("quota.resetCredits.use")}
@@ -152,7 +152,7 @@ export function UseResetCreditDialog({ agent, account, accountName, onClose }: {
     <div className="flex flex-col gap-2">
       <AccountQuotaSummary quota={shown} single />
       {stage.kind !== "ask" && (
-        <div className="flex items-center gap-1 text-sm text-app-muted">
+        <div className="flex items-center gap-1 text-xs text-app-muted">
           <span aria-hidden="true">{statusText}</span>
           {stage.kind === "done" && <QuotaStaleMark quota={quota} />}
         </div>

@@ -1,5 +1,5 @@
 import { MessageCircle } from "lucide-react";
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useRef, useState } from "react";
 
 import { afterFrames } from "../components/focus/afterFrames";
 import { ownedBy, PopoverOwnerContext } from "../components/hint/popoverOwner";
@@ -35,12 +35,15 @@ export function FailedBadge({ failed }: { failed: number }): React.ReactElement 
 
 /** The queue list's trigger, in the composer toolbar or in the terminal's notice line. With a message back marked Not
  * delivered or Refused, the toolbar's button ends with a warning badge counting them, and either trigger's accessible
- * name says how many. */
-export function SessionQueueButton({ session, messages, anchor, inComposer = false }: {
+ * name says how many. The toolbar's button carries the count as a badge on its corner, and where the toolbar is
+ * `compact` is an icon without its label. */
+export function SessionQueueButton({ session, messages, anchor, inComposer = false, compact = false }: {
   session: string;
   messages: readonly QueuedMessage[];
   anchor?: React.RefObject<HTMLElement | null>;
   inComposer?: boolean;
+  /** Whether the composer toolbar is too narrow for its buttons' labels (`ComposerToolbar`). */
+  compact?: boolean;
 }): React.ReactElement {
   const t = useT();
   const { store, request } = useDaemon();
@@ -54,25 +57,27 @@ export function SessionQueueButton({ session, messages, anchor, inComposer = fal
   const language = useCurrentLanguage();
   const count = messages.length;
   const failed = failedCount(messages);
-  const name = inComposer ? t("queue.count", { count }) : t("queue.view.label", { count });
-  const label = failed > 0 ? joinPhrases(language, [name, t("queue.failedCount", { count: failed })]) : name;
+  const labelId = useId();
+  const stateId = useId();
+  const named = inComposer ? t("queue.count", { count }) : t("queue.view.label", { count });
+  const state = failed > 0 ? joinPhrases(language, [named, t("queue.failedCount", { count: failed })]) : named;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <BadgedControl badge={inComposer ? (
         <Badge color="accent" placement={textDirection(language) === "rtl" ? "top-left" : "top-right"}>{count}</Badge>
       ) : undefined}>
-        <Button
-          size={inComposer ? "sm" : "xs"}
-          variant="secondary"
-          focusOnPress={inComposer}
-          label={label}
-          tooltip={inComposer ? label : undefined}
-          iconOnly={inComposer && failed === 0}
-        >
-          {inComposer ? <MessageCircleText /> : t("queue.view")}
-          {inComposer && failed > 0 && <FailedBadge failed={failed} />}
-        </Button>
+        {inComposer ? (
+          // Named by its label while that is visible, then by what the badges draw, which the tooltip only repeats.
+          <Button size="sm" variant="secondary" labelledBy={compact ? stateId : `${labelId} ${stateId}`} describedBy="" tooltip={compact ? state : undefined} iconOnly={compact && failed === 0}>
+            <MessageCircleText />
+            {!compact && <span id={labelId}>{t("queue.label")}</span>}
+            <span id={stateId} className="sr-only">{state}</span>
+            {failed > 0 && <FailedBadge failed={failed} />}
+          </Button>
+        ) : (
+          <Button size="xs" variant="secondary" focusOnPress={false} label={state}>{t("queue.view")}</Button>
+        )}
       </BadgedControl>
       <PopoverContent
         anchor={anchor}

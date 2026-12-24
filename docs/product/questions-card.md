@@ -331,10 +331,11 @@ shrinks below its `rows`. A field whose `rows` is above 12 stays as tall as its 
 The editor is the message composer's own rich text input, the same one, not a copy: Markdown as it is typed, chips, the
 `@` picker and the skill picker (their list above the editor where there is room, else below), and **Attach files**,
 with files picked, pasted or dropped attached as the composer attaches them (see "Attaching files" in
-`docs/product/message-composer.md` and `docs/product/composer-mentions-and-skills.md`). It has no send key: Enter and
-Shift+Enter start a new line and no key sends or submits the answers, while Enter still picks from the `@` picker or the
-skill picker when it offers choices, as in the composer. It has no queue button, no When to send and no send button,
-and cannot be resized.
+`docs/product/message-composer.md` and `docs/product/composer-mentions-and-skills.md`). Attach files shows its text or
+only its icon by the composer toolbar's rule (see "The editor" in `docs/product/message-composer.md`). It has no send
+key: Enter and Shift+Enter start a new line and no key sends or submits the answers, while Enter still picks from the
+`@` picker or the skill picker when it offers choices, as in the composer. It has no queue button, no When to send and
+no send button, and cannot be resized.
 
 - **Text or an attachment alone is an answer**; a text of only blanks is not. Length limits count only the text.
 - **Any number of images** go with a set's answers, as with one message. While a file is still being attached, Submit

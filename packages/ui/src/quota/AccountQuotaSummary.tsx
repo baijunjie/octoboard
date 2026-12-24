@@ -126,14 +126,16 @@ export function AccountNameLine({ name, quota, usedUp = false, disabled = false,
 }
 
 /** What stands in place of an account's quota windows when there is nothing current to show: the line that the first
- * reading is still on its way, or, for an account that is not logged in, the line saying what to do. Nothing otherwise. */
-export function AccountQuotaNotice({ quota }: { quota: QuotaReading }): React.ReactElement | null {
+ * reading is still on its way, or, for an account that is not logged in, the line saying what to do. Nothing otherwise.
+ * `small` is the size of the meters' own lines, for where it stands in their place under the account's name. */
+export function AccountQuotaNotice({ quota, small = false }: { quota: QuotaReading; small?: boolean }): React.ReactElement | null {
   const t = useT();
-  if (quota === "loading") return <div className="text-sm text-app-muted">{t("quota.loading")}</div>;
+  const className = `${small ? "text-xs" : "text-sm"} text-app-muted`;
+  if (quota === "loading") return <div className={className}>{t("quota.loading")}</div>;
   // An account that is not logged in is a state, not a failure: the line says what to do and nothing else. Any other
   // failure with no windows is the mark on the account's name line (`AccountNameLine`).
   if (quota && knownQuotaWindows(quota.windows).length === 0 && isNotLoggedIn(quota.unavailable)) {
-    return <div className="text-sm text-app-muted"><QuotaFailure unavailable={quota.unavailable} /></div>;
+    return <div className={className}><QuotaFailure unavailable={quota.unavailable} /></div>;
   }
   return null;
 }
@@ -159,7 +161,7 @@ export function AccountQuotaSummary({ quota, single, usedUp }: {
 }): React.ReactElement | null {
   const providers = useProviders();
   const windows = typeof quota === "object" ? knownQuotaWindows(quota.windows) : [];
-  if (quota === "loading" || !quota || windows.length === 0) return <AccountQuotaNotice quota={quota} />;
+  if (quota === "loading" || !quota || windows.length === 0) return <AccountQuotaNotice small quota={quota} />;
   const naming = quotaNaming(quota, providers);
   // An account with a 5-hour window shows it with the weekly window as one two-layer meter; the
   // other windows (a model's weekly limit) keep a meter of their own.

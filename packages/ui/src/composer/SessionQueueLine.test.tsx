@@ -10,17 +10,18 @@ import { applyDaemonEvent } from "../store";
 import { AFTER_FOCUS_MOVE_DELAY_MS, READ_TIME_MS } from "../components/announce/StatusAnnouncer";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { fakeTimers } from "../test/clock";
-import { click } from "../test/dom";
+import { click, visibleText } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { composerDraft } from "./composerDrafts";
+import { composerQueueButton, queueCount } from "./queueButtonTestSupport";
 import { tellSendNowRefused } from "./queueRefusals";
 import { SessionQueueButton } from "./SessionQueueButton";
 import { SessionQueueLine } from "./SessionQueueLine";
 
 const held = { onFocus: () => {}, onBlur: () => {} };
 
-function setUp(queue: QueuedMessage[], { offered = true, composerOn = false } = {}) {
+function setUp(queue: QueuedMessage[], { offered = true, composerOn = false, compact = false } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon = testDaemon({
     state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")], messageQueues: offered ? { s: queue } : null }),
@@ -32,7 +33,7 @@ function setUp(queue: QueuedMessage[], { offered = true, composerOn = false } = 
   const anchor = createRef<HTMLDivElement>();
   const container = mountHost(
     composerOn && offered
-      ? <div ref={anchor}><SessionQueueButton session="s" messages={queue} anchor={anchor} inComposer /></div>
+      ? <div ref={anchor}><SessionQueueButton session="s" messages={queue} anchor={anchor} inComposer compact={compact} /></div>
       : <SessionQueueLine session="s" held={held} />,
     { daemon },
   );
@@ -77,10 +78,14 @@ describe("SessionQueueLine", () => {
     expect(container.querySelector('[data-color="warning"]')).toBeNull();
   });
 
-  it("counts the marks in the composer's queue button", () => {
-    const { container } = setUp(marked, { composerOn: true });
-    const button = container.querySelector('button[aria-label="2 messages queued, 1 not delivered"]');
-    expect(button?.textContent).toBe("1 not delivered");
+  it.each([
+    ["labelled", false, "Queued messages1 not delivered"],
+    ["compact", true, "1 not delivered"],
+  ] as const)("counts the marks in the composer's %s queue button", (_, compact, text) => {
+    const { container } = setUp(marked, { composerOn: true, compact });
+    const button = composerQueueButton(container, "2 messages queued, 1 not delivered", { compact });
+    expect(visibleText(button!)).toBe(text);
+    expect(queueCount(container)).toBe("2");
     expect(button?.querySelector("svg.lucide-message-circle")).not.toBeNull();
     expect(button?.querySelector('[data-color="warning"]')).not.toBeNull();
   });
@@ -153,7 +158,7 @@ describe("SessionQueueLine", () => {
 
   it("loads a message into the composer's editor on Edit, closes the list, and marks the message while it is edited", async () => {
     const { container, daemon } = setUp(two, { composerOn: true });
-    const openComposerQueue = () => click(container.querySelector('button[aria-label="2 messages queued"]'));
+    const openComposerQueue = () => click(composerQueueButton(container));
     await openComposerQueue();
     await act(async () => (await menuItem("m1", "Edit"))!.click());
     expect(composerDraft(daemon.store, "s").editing?.message).toBe("m1");
@@ -167,7 +172,7 @@ describe("SessionQueueLine", () => {
 
 describe("the composer queue's mode menu for a message being edited", () => {
   const two = [queuedMessage({ id: "m1", text: "first", mode: "when_idle" }), queuedMessage({ id: "m2", text: "second" })];
-  const open = async (container: HTMLElement) => click(container.querySelector('button[aria-label="2 messages queued"]'));
+  const open = async (container: HTMLElement) => click(composerQueueButton(container));
   const checked = async (name: string) => {
     await click(document.body.querySelector('[data-queued="m1"] button[aria-label="Message actions"]'));
     return [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((el) => el.textContent?.includes(name))!;

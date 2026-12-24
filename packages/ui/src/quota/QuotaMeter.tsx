@@ -13,6 +13,8 @@ import { TimeLeftTick } from "./TimeLeftTick";
  * countdown to its reset ("resets in 1h 57m") at its end. It is hidden from assistive technology,
  * since the bar carries the same facts as its name and value.
  *
+ * It is a size smaller than the account's name over it (`AccountNameLine`), as every line under that name is.
+ *
  * It keeps to one line and never cuts the remaining percentage. The line is one flex row with white space kept as
  * written, holding the window's name in pieces (`QuotaWindowName`), the headline's own text and the countdown, so
  * that where it is too short they give way in turn, each fading at its end with what it cuts in a tooltip: first a
@@ -26,7 +28,7 @@ function QuotaHeadline({ naming, window, resets, percent, muted }: { naming: Quo
     // The headline's pieces are children of the row itself, with no wrapper of `display: contents` between, which
     // would leave a piece with no box to give way as; the row's weight is the headline's, and the countdown takes the
     // normal weight back.
-    <div aria-hidden="true" className={`flex items-baseline whitespace-pre text-sm font-medium ${muted ? "text-app-muted" : ""}`}>
+    <div aria-hidden="true" className={`flex items-baseline whitespace-pre text-xs font-medium ${muted ? "text-app-muted" : ""}`}>
       <Message id="quota.remaining" params={{ window: <QuotaWindowName naming={naming} window={window} t={t} oneLine />, percent }} />
       {resets && (
         <>

@@ -82,6 +82,12 @@ const fileChip = (path: string, label = path.slice(path.lastIndexOf("/") + 1)): 
 const sessionChip = (id: string, label: string): MentionChip => ({ kind: "mention", mention: "session", label, content: id });
 
 const openIdle = (ui: Ui) => ui.press(ui.session(IDLE_TITLE));
+/** Presses the composer toolbar's queue button by how many messages wait, which its name says among other things: the
+ * button's label before it where the toolbar has room for labels, and how many were not delivered after it. */
+const pressQueueButton = (count: number) => (ui: Ui) => {
+  const queued = ui.t("queue.count", { count });
+  return ui.press(describing(`queue button (${queued})`, (name) => name.includes(queued)));
+};
 const base = { group: GROUP, category: "normal", preferences } satisfies Partial<Scenario>;
 
 export const composerScenarios: Scenario[] = [
@@ -89,7 +95,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-empty",
     title: "Message composer, nothing queued",
-    description: "With the message composer switched on in Settings, an idle session's conversation view has the composer below it. Under the empty editor, the paperclip at the left and the When to send button at the right have matching gray fills. When to send displays Send now and opens the mode menu. Send follows it and is disabled while there is nothing to send. Hover Send for its Enter key cap (⌘ Enter or Ctrl Enter once the send key is changed in Settings). The editor's top edge is a handle: hover it for the resize cursor and the accent line lying over the composer's border, drag it to change the editor's height, or double-click it to restore the default. The conversation view above still takes typing.",
+    description: "With the message composer switched on in Settings, an idle session's conversation view has the composer below it. Under the empty editor, Attach files at the left and the When to send button at the right have matching gray fills. When to send reads Send now, with a chevron, and opens the mode menu; its tooltip says When to send. Set the width to 320px, where the controls no longer fit on one line with their labels: Attach files turns into a paperclip and the selector into its mode's icon and the chevron, each with a tooltip saying what is no longer written. Send follows the selector, keeps its text at every width and is disabled while there is nothing to send. Hover Send for its Enter key cap (⌘ Enter or Ctrl Enter once the send key is changed in Settings). The editor's top edge is a handle: hover it for the resize cursor and the accent line lying over the composer's border, drag it to change the editor's height, or double-click it to restore the default. The conversation view above still takes typing.",
     state: stateWith([]),
     steps: [openIdle],
   },
@@ -117,10 +123,10 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-queue",
     title: "Message composer with the queue list open",
-    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The button before the send-mode selector counts the queued messages and opens the list above the toolbar. The list shows the messages in queue order, each excerpt a line of text with its chips where they stand: a message waiting for the agent to be idle, with a file, a folder and a session as chips; a manual one with an image and a file as chips among its text (and the paperclip and 2 files after it); and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now and a menu (Edit, the two modes, Transfer to, Move earlier, Move later and Withdraw), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
+    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The button before the send-mode selector reads Queued messages, with the count 3 as a badge on its corner, and opens the list above the toolbar. Choose Phone (390px), where the labels do not all fit: the icon buttons turn into icons together, Attach files a paperclip, the queue button its icon with the same badge, the selector its mode's icon and chevron, each with a tooltip, while Add to queue keeps its text. The list shows the messages in queue order, each excerpt a line of text with its chips where they stand: a message waiting for the agent to be idle, with a file, a folder and a session as chips; a manual one with an image and a file as chips among its text (and the paperclip and 2 files after it); and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now and a menu (Edit, the two modes, Transfer to, Move earlier, Move later and Withdraw), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
     state: stateWith(QUEUE, { send_mode: "when_idle" }),
     pathLinks: QUEUE_ATTACHMENTS,
-    steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Also check whether the lint rules changed between the two versions"), (ui) => ui.press(ui.t("queue.count", { count: 3 }))],
+    steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Also check whether the lint rules changed between the two versions"), pressQueueButton(3)],
   },
   {
     ...base,
@@ -141,7 +147,7 @@ export const composerScenarios: Scenario[] = [
       messageQueues: { "s-web-2": QUEUE },
     }),
     pathLinks: QUEUE_ATTACHMENTS,
-    steps: [openIdle, (ui) => ui.press(ui.t("queue.count", { count: 3 })), (ui) => ui.press(ui.t("queue.actions")), (ui) => ui.press(ui.t("queue.transfer"))],
+    steps: [openIdle, pressQueueButton(3), (ui) => ui.press(ui.t("queue.actions")), (ui) => ui.press(ui.t("queue.transfer"))],
   },
   {
     ...base,
@@ -154,11 +160,11 @@ export const composerScenarios: Scenario[] = [
     pathLinks: QUEUE_ATTACHMENTS,
     steps: [
       openIdle,
-      (ui) => ui.press(ui.t("queue.count", { count: 1 })),
+      pressQueueButton(1),
       (ui) => ui.press(ui.t("queue.actions")),
       (ui) => ui.pressMenuItem(ui.t("queue.edit")),
       // Edit closes the list; it is opened again for the row marked as being edited.
-      (ui) => ui.press(ui.t("queue.count", { count: 1 })),
+      pressQueueButton(1),
     ],
   },
   {
@@ -243,17 +249,13 @@ export const composerScenarios: Scenario[] = [
     id: "composer-failures",
     category: "exceptional",
     title: "Queued messages being sent, not delivered and refused",
-    description: "In the queue popover, a message being handed over shows a spinner in place of its Send now icon, while its second line still shows its mode like the others'. Its drag handle is dimmed and cannot be dragged. Only Withdraw stays available in its menu. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark (open each). Its popover line says why in the user's language and ends with a step written for the row: for the Not delivered one, to remove the message from the input box if it is still there before sending it again from the queue, and for the Refused one, the session's own remedy. The Not delivered popover is that line alone, never repeating the message's text, which the row already shows; the Refused one has the daemon's own English text under its line. Behind the popover, the toolbar's queue button ends with a soft warning badge counting the two marked messages (2 not delivered), and its accessible name says so.",
+    description: "In the queue popover, a message being handed over shows a spinner in place of its Send now icon, while its second line still shows its mode like the others'. Its drag handle is dimmed and cannot be dragged. Only Withdraw stays available in its menu. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark (open each). Its popover line says why in the user's language and ends with a step written for the row: for the Not delivered one, to remove the message from the input box if it is still there before sending it again from the queue, and for the Refused one, the session's own remedy. The Not delivered popover is that line alone, never repeating the message's text, which the row already shows; the Refused one has the daemon's own English text under its line. Behind the popover, the toolbar's queue button reads Queued messages, with the count 3 as a badge on its corner, and ends with a soft warning badge counting the two marked messages (2 not delivered), and its accessible name says so. Choose Phone (390px): the label goes, leaving the warning badge after the icon and the count still on the corner, and the two badges stay legible.",
     state: stateWith([
       queuedMessage({ id: "q-sending", text: "Run the migration on the staging database.", state: "sending" }),
       queuedMessage({ id: "q-back", text: SUMMARY_REQUEST, mode: "manual", failure: notTaken(SUMMARY_REQUEST) }),
       queuedMessage({ id: "q-refused", text: "Ship it.", failure: { kind: "refused", code: "session_locked", params: { session: "s-web-2", queue: "back" }, message: "the session is locked" } }),
     ]),
-    // The button's name goes on with the count of the messages not delivered, so it is found by its beginning.
-    steps: [openIdle, (ui) => {
-      const queued = ui.t("queue.count", { count: 3 });
-      return ui.press(describing(`queue button (${queued})`, (name) => name.startsWith(queued)));
-    }],
+    steps: [openIdle, pressQueueButton(3)],
   },
   {
     ...base,

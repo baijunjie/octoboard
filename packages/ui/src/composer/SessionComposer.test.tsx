@@ -7,7 +7,7 @@ import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import type { ClientRequestBody, Event, QueuedMessage, Session } from "../protocol";
 import { applyDaemonEvent, type Daemon } from "../store";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
-import { click, pickerNamed, type } from "../test/dom";
+import { click, labelledName, pickerNamed, type, visibleText } from "../test/dom";
 import { MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { editorField, editorValue } from "../test/composerEditor";
@@ -24,11 +24,13 @@ import { fakeTimers, runOutTimers } from "../test/clock";
 import { format } from "../i18n/catalog";
 import { setLanguage, t } from "../i18n/language";
 import { tokenMarker } from "./draftSegments";
+import { layOutToolbar, NARROW, WIDE } from "./composerToolbarTestSupport";
+import { closeOpenTooltip, openTooltip } from "../components/hint/tooltipTestSupport";
+import { composerQueueButton, queueCount } from "./queueButtonTestSupport";
 
 const MAC = { kind: "browser" as const, host: MAC_HOST };
 const modeButton = () => pickerNamed("When to send");
-const modeButtonName = () => (modeButton().getAttribute("aria-labelledby") ?? "").split(/\s+/)
-  .map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+const modeButtonName = () => labelledName(modeButton());
 const modeItems = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
 const pickMode = (name: string) => click(modeItems().find((item) => item.textContent === name));
 const modeChoices = () => modeItems().map((item) => [item.textContent, item.getAttribute("aria-checked")]);
@@ -200,7 +202,7 @@ describe("SessionComposer sending", () => {
     expect(modeChoices()).toEqual([["Send now", "true"], ["When idle", "false"], ["Manual", "false"]]);
     expect(modeButton().querySelector("svg.lucide-zap")).not.toBeNull();
     expect(modeButton().querySelector("svg.lucide-chevron-down")).not.toBeNull();
-    expect(modeButton().querySelector(".sr-only")?.textContent).toBe("Send now");
+    expect(visibleText(modeButton())).toBe("Send now");
     expect(modeItems()[0]!.querySelector("svg.lucide-zap")).not.toBeNull();
     expect(modeItems()[1]!.querySelector("svg.lucide-clock")).not.toBeNull();
     expect(modeItems()[2]!.querySelector("svg.lucide-mouse-pointer-click")).not.toBeNull();
@@ -310,7 +312,7 @@ describe("SessionComposer state", () => {
     const { sent, field, button } = setUp({ session: sessionWith({ send_mode: "at_noon" as never }) });
     const trigger = modeButton();
     expect(trigger.querySelector("svg.lucide-sliders-horizontal")).not.toBeNull();
-    expect(trigger.querySelector(".sr-only")?.textContent).toBe("When to send");
+    expect(visibleText(trigger)).toBe("When to send");
     expect(modeButtonName()).toBe("When to send");
     await click(trigger);
     expect(modeChoices()).toEqual([["Send now", "false"], ["When idle", "false"], ["Manual", "false"]]);
@@ -333,23 +335,24 @@ describe("SessionComposer queue", () => {
   const queued = queuedMessage({ id: "m1", segments: [{ kind: "text", text: "draft text" }, { kind: "file", path: "/home/u/a.txt" }], mode: "manual" });
 
   it("shows a secondary queue count button without listing the queued messages", () => {
-    const { button, container } = setUp({ queue: [queuedMessage({ id: "m1", text: "first" }), queuedMessage({ id: "m2", text: "second", mode: "manual" })] });
-    expect(button("2 messages queued")?.classList.contains("button--secondary")).toBe(true);
+    const { container } = setUp({ queue: [queuedMessage({ id: "m1", text: "first" }), queuedMessage({ id: "m2", text: "second", mode: "manual" })] });
+    expect(composerQueueButton(container)?.classList.contains("button--secondary")).toBe(true);
     expect(container.querySelector("[data-queued]")).toBeNull();
     expect(container.textContent).not.toContain("first");
   });
 
   it("updates the queue icon's count and name until the last message leaves", () => {
+    layOutToolbar({ width: NARROW });
     const queue = Array.from({ length: 100 }, (_, i) => queuedMessage({ id: String(i), text: "queued" }));
-    const { button, container, daemon } = setUp({ queue });
-    const trigger = button("100 messages queued")!;
+    const { container, daemon } = setUp({ queue });
+    const trigger = composerQueueButton(container, "100 messages queued", { compact: true })!;
     expect(trigger.querySelector("svg.lucide-message-circle")).not.toBeNull();
-    expect(trigger.textContent).toBe("");
+    expect(visibleText(trigger)).toBe("");
     const entry = () => container.querySelector("[data-composer-queue]");
-    expect(entry()?.textContent).toBe("100");
+    expect(queueCount(container)).toBe("100");
     act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: queue.slice(0, 1) }));
-    expect(button("1 message queued")).toBe(trigger);
-    expect(entry()?.textContent).toBe("1");
+    expect(composerQueueButton(container, "1 message queued", { compact: true })).toBe(trigger);
+    expect(queueCount(container)).toBe("1");
     act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [] }));
     expect(entry()).toBeNull();
   });
@@ -710,6 +713,103 @@ describe("SessionComposer queue", () => {
     expect(draft.editing).toBeUndefined();
     expect(draft.text).toBe("my new message");
     expect(notices).toEqual([]);
+  });
+});
+
+describe("SessionComposer toolbar labels", () => {
+  const two = [queuedMessage({ id: "m1", text: "first" }), queuedMessage({ id: "m2", text: "second" })];
+  type Mounted = ReturnType<typeof setUp>;
+  const controls = ({ button, container }: Mounted, queued = "2 messages queued", compact = false) => ({
+    attach: button("Attach files")!,
+    queue: composerQueueButton(container, queued, { compact })!,
+    mode: modeButton(),
+    send: button("Send")!,
+  });
+
+  it("shows every button's text while the row has room, and turns the icon buttons into icons together where it has not", () => {
+    const layout = layOutToolbar();
+    const mounted = setUp({ queue: two });
+    const before = controls(mounted);
+    const { attach, queue, mode, send } = before;
+    const shown = () => [attach, queue, mode, send].map(visibleText);
+    expect(shown()).toEqual(["Attach files", "Queued messages", "Send now", "Send"]);
+    expect(queueCount(mounted.container)).toBe("2");
+    expect(modeButtonName()).toBe("Send now When to send");
+    layout.resize(NARROW);
+    expect(shown()).toEqual(["", "", "", "Send"]);
+    expect(queueCount(mounted.container)).toBe("2");
+    expect(modeButtonName()).toBe("Send now When to send");
+    // The compact queue button does not hold its label at all.
+    expect(queue.textContent).not.toContain("Queued messages");
+    // The same buttons, the queue button under the state alone.
+    const after = controls(mounted, "2 messages queued", true);
+    expect(after.attach).toBe(attach);
+    expect(after.queue).toBe(queue);
+    expect(after.mode).toBe(mode);
+    expect(after.send).toBe(send);
+    expect(before.mode.querySelector("svg.lucide-zap")).not.toBeNull();
+    expect(before.mode.querySelector("svg.lucide-chevron-down")).not.toBeNull();
+  });
+
+  // The tooltip shown on keyboard focus of `element`, or "" where it has none.
+  const tooltipOf = async (element: HTMLElement) => {
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })));
+    await act(async () => element.focus());
+    const text = openTooltip()?.textContent ?? "";
+    closeOpenTooltip();
+    act(() => element.blur());
+    return text;
+  };
+
+  it.each([
+    ["labelled", WIDE, ["", "", "When to send"]],
+    ["compact", NARROW, ["Attach files", "2 messages queued, 1 not delivered", "Send now"]],
+  ] as const)("says on a tooltip only what a %s button does not show", async (_, width, expected) => {
+    fakeTimers();
+    layOutToolbar({ width });
+    const failure = { kind: "not_delivered" as const, code: "message_not_taken", params: {}, message: "Not taken." };
+    const mounted = setUp({ queue: [queuedMessage({ id: "m1", text: "first", failure }), two[1]!] });
+    const { attach, queue, mode } = controls(mounted, "2 messages queued, 1 not delivered", width === NARROW);
+    expect([await tooltipOf(attach), await tooltipOf(queue), await tooltipOf(mode)]).toEqual(expected);
+  });
+
+  it.each([
+    ["labelled", WIDE, "When to send", ""],
+    ["compact", NARROW, "", "When to send"],
+  ] as const)("says what a mode this client does not know is for once, on a %s button", async (_, width, text, tooltip) => {
+    fakeTimers();
+    layOutToolbar({ width });
+    setUp({ session: sessionWith({ send_mode: "at_noon" as never }) });
+    expect(visibleText(modeButton())).toBe(text);
+    expect(modeButtonName()).toBe("When to send");
+    expect(await tooltipOf(modeButton())).toBe(tooltip);
+  });
+
+  it("brings the labels back at the same width once the queue leaves a row that then has room", () => {
+    const layout = layOutToolbar();
+    const { button, daemon } = setUp({ queue: two });
+    const queue = (messages: QueuedMessage[]) => act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages }));
+    queue([]);
+    const without = layout.contentWidth();
+    queue(two);
+    layout.resize(without + 8);
+    expect(visibleText(button("Attach files")!)).toBe("");
+    queue([]);
+    expect(visibleText(button("Attach files")!)).toBe("Attach files");
+  });
+
+  it("keeps the queue list open as the row turns compact and back", async () => {
+    const layout = layOutToolbar();
+    const { container } = setUp({ queue: two });
+    const trigger = composerQueueButton(container)!;
+    await click(trigger);
+    const listed = () => document.body.querySelectorAll("[data-queued]").length;
+    expect(listed()).toBe(2);
+    for (const width of [NARROW, WIDE]) {
+      layout.resize(width);
+      expect(composerQueueButton(container, "2 messages queued", { compact: width === NARROW })).toBe(trigger);
+      expect(listed()).toBe(2);
+    }
   });
 });
 

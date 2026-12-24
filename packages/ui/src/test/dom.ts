@@ -1,4 +1,4 @@
-// Queries and input helpers over the document body, shared by the dialog test files.
+// Queries and input helpers over the document, shared by the component tests.
 import { act } from "react";
 
 import { partSelector, segmentSelector } from "../primitives";
@@ -36,6 +36,18 @@ export function typeInto(input: HTMLInputElement, text: string): void {
 /** The input under `scope` that the label `label` names. */
 export const inputLabelled = (label: string, scope: ParentNode = document.body) =>
   Array.from(scope.querySelectorAll<HTMLInputElement>("input")).find((el) => el.labels?.[0]?.textContent === label)!;
+
+/** The text `element`'s `aria-labelledby` names it by. */
+export const labelledName = (element: Element) =>
+  (element.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+
+/** The text of `element` that is drawn and takes room: without what is for assistive technology alone, and without what
+ * is inert, such as a corner badge. */
+export function visibleText(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+  copy.querySelectorAll(".sr-only, [inert]").forEach((hidden) => hidden.remove());
+  return copy.textContent ?? "";
+}
 
 /** `text` without the bidi isolates a name substituted into a sentence carries (see `isolate`). */
 export const withoutIsolates = (text: string | null | undefined) => text?.replace(/[\u2068\u2069]/g, "");

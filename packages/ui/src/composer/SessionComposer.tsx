@@ -222,12 +222,12 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
           {...(onViewFile && { onViewFile })}
           field={fieldRef}
           dropRoot={rootRef}
-          controls={
-            <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+          controls={(compact) => (
+            <div className={`ms-auto flex shrink-0 items-center justify-end gap-2 ${compact ? "max-w-full flex-wrap" : ""}`}>
               {messages.length > 0 && (
                 <div data-composer-queue="">
                   {handOffControl(COMPOSER_QUEUE_CONTROLS)}
-                  <SessionQueueButton session={sessionId} messages={messages} inComposer />
+                  <SessionQueueButton session={sessionId} messages={messages} inComposer compact={compact} />
                 </div>
               )}
               <div className="flex shrink-0 items-center gap-2">
@@ -235,12 +235,13 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                   <Button
                     size="sm"
                     variant="tertiary"
-                    tooltip={modeValue}
+                    // The tooltip says what the button does not show: the mode while only its icon stands, else what the mode is for.
+                    tooltip={compact ? modeValue : selectedMode === undefined ? undefined : modeLabel}
                     describedBy=""
                     labelledBy={selectedMode === undefined ? modeValueId : `${modeValueId} ${modeValueId}-purpose`}
                   >
                     <ModeIcon />
-                    <span id={modeValueId} className="sr-only">{modeValue}</span>
+                    <span id={modeValueId} className={compact ? "sr-only" : undefined}>{modeValue}</span>
                     {selectedMode !== undefined && <span id={`${modeValueId}-purpose`} className="sr-only">{modeLabel}</span>}
                     <ChevronDown className="text-app-muted" />
                   </Button>
@@ -282,7 +283,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                 </Button>
               </div>
             </div>
-          }
+          )}
         />
       </div>
     </section>

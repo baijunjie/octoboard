@@ -337,7 +337,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A written answer with chips and a file still being attached",
     description:
-      "The note of the last question holds, among its text, a mention chip of a file, an image chip, a file chip and a file chip with a small spinner, the file still being attached. Pressing an attached chip opens it in the file viewer. Submit is unavailable while a file is attaching: rest the pointer on it, or focus it, for the reason. The editor, its Attach button and the chips are the message composer's own.",
+      "The note of the last question holds, among its text, a mention chip of a file, an image chip, a file chip and a file chip with a small spinner, the file still being attached. Pressing an attached chip opens it in the file viewer. Submit is unavailable while a file is attaching: rest the pointer on it, or focus it, for the reason. The editor, its Attach files button, written out with its label, and the chips are the message composer's own.",
     state: stateOf([attachSession]),
     questionSets: [attachSet],
     questionDrafts: {

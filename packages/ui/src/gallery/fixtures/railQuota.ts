@@ -116,10 +116,11 @@ const unreadState = railQuotaState(
   ],
 );
 
-/** Claude Code's accounts that were never signed in: Work has a configuration directory without credentials, Client's
- * directory does not exist yet, and the default account is read. */
+/** Claude Code's accounts with no usage to show: Trial's first reading is not in yet, Work has a configuration directory
+ * without credentials and Client's directory does not exist yet. The default account is read. */
 const notSignedInState = railQuotaState(
   [
+    accountOf("a-trial", "claude", "Trial", "/Users/dev/.claude-trial"),
     accountOf("a-work", "claude", "Work", "/Users/dev/.claude-work"),
     accountOf("a-client", "claude", "Client", "/Users/dev/.claude-client"),
   ],
@@ -335,7 +336,7 @@ export const railQuotaScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rail usage panel, floated in by hovering",
-    description: "No session is selected, so the usage button has no mini bar. The panel floats in beside it, above Settings, after the pointer rests on it, with the button marked open. Claude Code's default account, under the name the user gave it (Studio laptop), shows its session and weekly usage as one two-layer bar (the thick bar for the session, the thin one beneath it for the week, headlined \"Weekly · all models\" because Fable has its own weekly window) and Fable last; Work, with no model window, headlines its week plain \"Weekly\". Codex's tab names its short window \"5h\". Each account's name line ends with a small muted \"Updated N ago\" (the default account's says 1 minute). Work (spent, so receded with a \"Limit reached\" badge after its plan badge and a muted name, both bars empty and grey, read 7 minutes ago) follows, then an account that is nearly spent, whose clipped name fades out before its plan badge, with its \"Updated 3 minutes ago\" on the line below. Manage accounts is at the bottom. Grok Build is added but not installed, so it has no tab. Choose Phone (390px): the rail comes in with the sidebar's drawer, at the start of its card, and the panel is held to the width left beside it instead of its own, over the drawer's card and backdrop, the account names and meters fitting it.",
+    description: "No session is selected, so the usage button has no mini bar. The panel floats in beside it, above Settings, after the pointer rests on it, with the button marked open. Claude Code's default account, under the name the user gave it (Studio laptop), shows its session and weekly usage as one two-layer bar (the thick bar for the session, the thin one beneath it for the week, headlined \"Weekly · all models\" because Fable has its own weekly window) and Fable last; Work, with no model window, headlines its week plain \"Weekly\". Codex's tab names its short window \"5h\". Every usage line under an account's name is a size smaller than the name. Each account's name line ends with a small muted \"Updated N ago\" (the default account's says 1 minute). Work (spent, so receded with a \"Limit reached\" badge after its plan badge and a muted name, both bars empty and grey, read 7 minutes ago) follows, then an account that is nearly spent, whose clipped name fades out before its plan badge, with its \"Updated 3 minutes ago\" on the line below. Manage accounts is at the bottom. Grok Build is added but not installed, so it has no tab. Choose Phone (390px): the rail comes in with the sidebar's drawer, at the start of its card, and the panel is held to the width left beside it instead of its own, over the drawer's card and backdrop, the account names and meters fitting it.",
     state: readState,
     steps: [(ui) => ui.hoverPanel(ui.t("rail.quota"), ui.t("rail.quota"))],
   },
@@ -551,8 +552,8 @@ export const railQuotaScenarios: Scenario[] = [
     id: "rail-quota-not-signed-in",
     group: GROUP,
     category: "normal",
-    title: "Rail usage panel, accounts not logged in yet",
-    description: "Work (never logged in) and Client (whose config directory does not exist yet) both read \"Not logged in yet. Log in to use this account.\" in place of a usage reading and a raw CLI error; the default account above them has its windows.",
+    title: "Rail usage panel, accounts not logged in yet or still being read",
+    description: "Trial, whose first reading is not in yet, reads \"Reading usage…\"; Work (never logged in) and Client (whose config directory does not exist yet) both read \"Not logged in yet. Log in to use this account.\" in place of a usage reading and a raw CLI error. These lines are a size smaller than the account's name, like the meters' lines of the default account above them.",
     state: notSignedInState,
     steps: [(ui) => ui.hoverPanel(ui.t("rail.quota"), ui.t("rail.quota"))],
   },
@@ -561,7 +562,7 @@ export const railQuotaScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rail usage panel, an account holding rate limit reset credits",
-    description: "Codex's tab: Personal, used up by its weekly window, reads \"2 usage limit resets available · expires in 6d 3h\" under its meters beside a \"Redeem reset\" button, while the default account above it, which holds no credit, has no such line. Production and Contractor show a count alone, or an expiry that has passed, in the same line.",
+    description: "Codex's tab: Personal, used up by its weekly window, reads \"2 usage limit resets available · expires in 6d 3h\" under its meters, in the meters' size, beside a \"Redeem reset\" button, while the default account above it, which holds no credit, has no such line. Production and Contractor show a count alone, or an expiry that has passed, in the same line.",
     state: resetCreditsState,
     steps: [(ui) => ui.hoverPanel(ui.t("rail.quota"), ui.t("rail.quota")), (ui) => ui.press(providerLabel(ui.t, FIXTURE_PROVIDERS, "codex"))],
   },

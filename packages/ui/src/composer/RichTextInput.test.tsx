@@ -6,9 +6,11 @@ import { sessionOf, snapshotState } from "../fixtures/builders";
 import type { ClientRequestBody } from "../protocol";
 import { MAC_HOST } from "../test/hosts";
 import { editorField, editorValue, typeInEditor } from "../test/composerEditor";
+import { visibleText } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import type { ComposerAttachment } from "./composerDrafts";
+import { layOutToolbar, NARROW, WIDE } from "./composerToolbarTestSupport";
 import { tokenMarker } from "./draftSegments";
 import type { DraftSlot } from "./draftSlot";
 import { RichTextInput, type RichTextInputHandle } from "./RichTextInput";
@@ -76,6 +78,16 @@ function setUp(props: Parameters<typeof Field>[0] = {}) {
 }
 
 describe("RichTextInput", () => {
+  it.each([
+    ["shows its text where the row has room", WIDE, "Attach files"],
+    ["is an icon of the same name where it has not", NARROW, ""],
+  ] as const)("has an Attach button that %s, with no controls beside it", (_, width, text) => {
+    layOutToolbar({ width });
+    const { container } = setUp();
+    const attach = [...container.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Attach files")!;
+    expect(visibleText(attach)).toBe(text);
+  });
+
   it("is named by a visible label and marked required and invalid", () => {
     const { field } = setUp();
     expect(field().getAttribute("aria-labelledby")).toBe("name");

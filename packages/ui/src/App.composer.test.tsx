@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 import { byLabel, deliver, fakeDaemon, mountApp, pressElement, pressMenuItem, regionOfFocus, row, stubWindow } from "./appTestSupport";
 import { sessionComposerEnabled } from "./composer/composerSetting";
 import { composerDraft } from "./composer/composerDrafts";
+import { composerQueueButton, queueCount } from "./composer/queueButtonTestSupport";
 import { framesAsTimers, settleFrames } from "./components/dialog/dialogTestSupport";
 import { consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from "./fixtures/builders";
 import { isolate } from "./i18n/isolate";
@@ -50,10 +51,10 @@ async function mount({ composerOn = false, queues = { [live.id]: QUEUE } as Reco
   return { daemon, requests };
 }
 
-const composerQueueButton = (label = "2 messages queued") => {
+const queueButton = (state?: string) => {
   const shown = composer();
   expect(shown).not.toBeNull();
-  return byLabel(label, shown!);
+  return composerQueueButton(shown!, state);
 };
 const queueLineButton = () => byLabel("View 2 queued messages", queueLine()!);
 
@@ -67,11 +68,11 @@ it("shows no composer while it is off, and the queue line of the queued messages
 it("puts the queue entry under the message field and before the send mode while the composer is open", async () => {
   await mount({ composerOn: true });
   const shown = composer()!;
-  const trigger = composerQueueButton();
+  const trigger = queueButton();
   const field = shown.querySelector(".cm-content");
   const mode = pickerNamed("When to send");
-  expect(trigger?.getAttribute("aria-label")).toBe("2 messages queued");
-  expect(trigger?.closest("[data-composer-queue]")?.textContent).toBe("2");
+  expect(trigger).not.toBeNull();
+  expect(queueCount(shown)).toBe("2");
   expect(field).not.toBeNull();
   expect(shown.contains(mode)).toBe(true);
   expect(field!.compareDocumentPosition(trigger!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -83,7 +84,7 @@ it("puts the queue entry under the message field and before the send mode while 
 it.each([true, false])("lists queued messages in the entry's popover with the composer on = %s", async (composerOn) => {
   await mount({ composerOn });
   expect(document.querySelectorAll("[data-queued]")).toHaveLength(0);
-  await pressElement(composerOn ? composerQueueButton() : queueLineButton());
+  await pressElement(composerOn ? queueButton() : queueLineButton());
   const list = document.querySelector('ul[aria-label="Queued messages"]');
   expect(list).not.toBeNull();
   expect([...list!.querySelectorAll("[data-queued]")].map((element) => element.getAttribute("data-queued"))).toEqual(["m1", "m2"]);
@@ -100,7 +101,7 @@ it("follows the switch while the window is open", async () => {
   expect(composer()).toBeNull();
   expect(queueLine()?.textContent).toContain("2 messages queued");
   act(() => sessionComposerEnabled.set(true));
-  expect(composerQueueButton()).not.toBeNull();
+  expect(queueButton()).not.toBeNull();
   expect(queueLine()).toBeNull();
   act(() => sessionComposerEnabled.set(false));
   expect(composer()).toBeNull();
@@ -111,9 +112,9 @@ it.each(["trigger", "popover"] as const)("returns focus to the terminal when the
   framesAsTimers("keyboard");
   fakeTimersKeepingFrames();
   await mount({ composerOn: true });
-  const trigger = composerQueueButton();
+  const trigger = queueButton();
   expect(trigger).not.toBeNull();
-  let focused = trigger!;
+  let focused: HTMLElement = trigger!;
   if (surface === "popover") {
     await pressElement(trigger);
     await settleFrames();
@@ -134,10 +135,10 @@ it.each(["trigger", "popover"] as const)("returns focus to the terminal when the
 
 it("shows the entry when messages arrive and removes it when the queue empties", async () => {
   const { daemon } = await mount({ composerOn: true, queues: {} });
-  expect(composerQueueButton()).toBeNull();
+  expect(queueButton()).toBeNull();
   expect(queueLine()).toBeNull();
   await deliver(daemon, { type: "session_message_queue", session: live.id, messages: [QUEUE[0]!] });
-  const trigger = composerQueueButton("1 message queued");
+  const trigger = queueButton("1 message queued");
   await pressElement(trigger);
   const actions = document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]');
   expect(actions).not.toBeNull();
@@ -156,7 +157,7 @@ it("returns focus from the queued message's actions menu to the input when the l
   framesAsTimers("keyboard");
   fakeTimersKeepingFrames();
   const { daemon } = await mount({ composerOn: true, queues: { [live.id]: [QUEUE[0]!] } });
-  await pressElement(composerQueueButton("1 message queued"));
+  await pressElement(queueButton("1 message queued"));
   await settleFrames();
   await pressElement(document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]'));
   await settleFrames();
@@ -214,7 +215,7 @@ it("keeps the composer out of reach while the archive view covers the agent area
 
 async function editFirst() {
   const mounted = await mount({ composerOn: true });
-  await pressElement(composerQueueButton());
+  await pressElement(queueButton());
   await pressElement(document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]'));
   await pressMenuItem("Edit");
   return mounted;
@@ -227,7 +228,7 @@ it("loads a queued message into the composer from the composer toolbar, closing 
   expect(draft.text).toBe("first");
   expect(document.querySelector("[data-queued]")).toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(editorField(composer()!)));
-  await pressElement(composerQueueButton());
+  await pressElement(queueButton());
   expect(document.querySelector('[data-queued="m1"]')!.textContent).toContain("Editing");
 });
 

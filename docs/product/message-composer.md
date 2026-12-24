@@ -35,23 +35,26 @@ below).
 ## The editor
 
 From top to bottom the composer holds the editor and a toolbar. **Attach files** starts the toolbar. The queue button,
-**When to send** and the send button are at the end, and wrap onto a line of their own where the composer is too narrow
-for them beside Attach files.
+**When to send** and the send button are at the end. While all of the toolbar's controls fit on one line, Attach files,
+the queue button and When to send show an icon and text. Where they do not fit, these turn into icons together, each
+with a tooltip; the send button, and **Cancel** beside it, always keep their text. What fits depends on the texts
+themselves, not on a fixed width. Only where even the icons do not fit beside Attach files do the controls at the end
+wrap onto a line of their own.
 
 - **The editor**, named **Message**, takes the message's text, with a chip for each mention, image and file placed in
   it (see "Chips" below), and shows its Markdown as it reads (see "Markdown as it is typed" below); each line's
   direction follows its own text, code reading left to right. Its height is the user's (see "The editor's height" below). It is where `F6` lands in
   the composer (see "Moving focus between regions with F6" in `docs/product/moving-focus-between-regions.md`), and it is
   one tab stop, the chips in it included.
-- **Attach files**, an icon button that opens the system's file picker, several files at once (see "Attaching files"
-  below).
+- **Attach files** opens the system's file picker, several files at once (see "Attaching files" below).
 - **The queue button**, present when the session has queued messages, opens the list for managing them (see "The queue
   line" in `docs/product/composer-queue.md`).
-- **When to send**, the gray button before the send button, shows the default mode as an icon with its name in a tooltip. It opens a menu
-  with **Send now**, **When idle** and **Manual**, with the current choice marked (see "Send modes" in
-  `docs/product/composer-queue.md`). Choosing another mode changes the default for every client. A failure raises an
-  error alert saying when messages are sent could not be changed. A mode this build does not know leaves all entries
-  unselected, and a message sent meanwhile takes the daemon's default. While a queued message is being edited the
+- **When to send**, the gray button before the send button, shows the default mode's icon and name. Its tooltip reads
+  "When to send", or, while the button is only an icon, gives the mode's name. It opens a menu with **Send now**, **When
+  idle** and **Manual**, with the current choice marked (see "Send modes" in `docs/product/composer-queue.md`). Choosing
+  another mode changes the default for every client. A failure raises an error alert saying when messages are sent could
+  not be changed. A mode this build does not know leaves all entries unselected, with "When to send" in place of the
+  mode's name, and a message sent meanwhile takes the daemon's default. While a queued message is being edited the
   button shows and sets that message's mode instead (see "Editing a queued message" below).
 - **The send button**, labelled for what it does: **Send** for Send now, **Add to queue** for When idle and Manual, and
   for Send now while the session waits for the user (see "Sending a message" below), and **Save** while a queued

@@ -84,7 +84,8 @@ A control shown only as an icon has a tooltip naming it, shown both when the mou
 keyboard focus. The tooltip's text is the same name assistive technology announces for the control, except on the ⋮
 buttons, the pin buttons, the session Delete or Archive shortcuts, the archive view rows' action buttons, the file
 viewer's File manager and Default
-application buttons and the Keyboard shortcuts section's Cancel and Reset buttons below. These are:
+application buttons, the Keyboard shortcuts section's Cancel and Reset buttons and the message composer's When to send
+below. These are:
 
 - the top bar's controls — Back, Forward, the sidebar toggle at its start and the panel toggles at its end; each
   toggle's tooltip follows its "Show …" / "Hide …" label (see "The sidebar toggle and the panel toggles" in
@@ -162,6 +163,10 @@ application buttons and the Keyboard shortcuts section's Cancel and Reset button
   over its corner, named for removing the image;
 - the console dialog's Manage accounts button, beside the title of its Agent default accounts section (see "Agent config
   directories" in `docs/product/consoles.md`);
+- the message composer's Attach files, queue button and When to send while its toolbar is too narrow for their texts
+  (see "The editor" in `docs/product/message-composer.md`): the queue button's tooltip says how many messages are queued
+  and how many were not delivered, and When to send's is the mode's name, while the name announced for it adds "When to
+  send";
 - the close button of every dismissable dialog, of Settings and of each toast ("Close").
 
 **An icon-only control that carries a warning has a headed tooltip**: the control's name on a line of its own, a

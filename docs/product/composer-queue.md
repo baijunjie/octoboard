@@ -210,16 +210,21 @@ scrolls (see "Names too long for their space" in `docs/product/labels-and-toolti
 
 The queue entry appears when the selected, unarchived session has queued messages.
 
-- With the composer open, a message icon with a count badge sits in the toolbar below the editor, before
-  **When to send**. It opens the queue popover above the toolbar.
+- With the composer open, a **Queued messages** button sits in the toolbar below the editor, before **When to send**,
+  with the count as a badge on its corner. It opens the queue popover above the toolbar. Where the toolbar is too narrow
+  for its buttons' texts (see "The editor" in `docs/product/message-composer.md`), it is a message icon with the same
+  badge, and its tooltip says how many messages are queued.
 - With the composer closed, a compact line at the top of the conversation view shows the count and a **View** button
   that opens the queue popover. The line follows the standing notices banner and the upload notice (see
   `docs/product/standing-session-notices.md` and "The upload notice" in `docs/product/dropping-files-onto-a-terminal.md`).
 
 While any queued message is marked Not delivered or Refused (see "Messages that come back" above), the queue entry says
 how many: the toolbar button ends with a warning badge, "N not delivered", counting the marked messages whatever their
-mark, and the top line takes the warning style, led by the warning mark, with the same badge after its count. The
-button's and **View**'s accessible names say that count too.
+mark, whether it shows its text or only its icon, and the top line takes the warning style, led by the warning mark,
+with the same badge after its count. The button's tooltip as an icon says that count too.
+
+The accessible names of the button and **View** say how many messages are queued and how many were not delivered. The
+button's starts with "Queued messages" while that text shows, and as an icon is the same as its tooltip.
 
 Screen readers hear the count once when the queue first receives messages while the session is open. They hear, once,
 politely, when a queued message is first marked while none was, that a queued message was not delivered (with the

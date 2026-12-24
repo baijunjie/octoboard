@@ -6,7 +6,7 @@ import { isolate } from "../i18n/isolate";
 import { currentLanguage, setLanguage } from "../i18n/language";
 import type { AccountQuota, QuotaWindow } from "../protocol";
 import { mountHost } from "../test/mountHost";
-import { AccountNameLine, AccountQuotaSummary, QuotaPlan } from "./AccountQuotaSummary";
+import { AccountNameLine, AccountQuotaNotice, AccountQuotaSummary, QuotaPlan } from "./AccountQuotaSummary";
 import { fakeTimers } from "../test/clock";
 import { partSelector } from "../primitives";
 import { TIME_LEFT_TICK_SELECTOR } from "./TimeLeftTick";
@@ -61,6 +61,13 @@ const headlineRows = (container: HTMLElement) =>
   Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')).filter((row) => row.querySelector(TIME_LEFT_TICK_SELECTOR) === null);
 
 const headlines = (container: HTMLElement) => headlineRows(container).map((row) => row.textContent);
+
+it.each([
+  ["under an account's name, in place of its meters", <AccountQuotaSummary quota="loading" />, "text-xs"],
+  ["on its own, as in a table cell", <AccountQuotaNotice quota="loading" />, "text-sm"],
+])("sizes the notice %s", (_, element, size) => {
+  expect(mount(element).firstElementChild!.classList.contains(size)).toBe(true);
+});
 
 it("shows short and general weekly windows before model windows with their remaining bars", () => {
   const reversed = [...windows].reverse();
