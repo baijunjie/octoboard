@@ -82,6 +82,15 @@ function focusedEditor(initial: string) {
   return editor;
 }
 
+/** Each line's `[slot, indent]`: the digits' width its marker slot and its nested indent are widened by, empty where
+ * not (`composerEditor.css`); the slot of a line with no mark drawn is `-`. */
+function widenings(field: HTMLElement): [string, string][] {
+  return [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [
+    line.querySelector<HTMLElement>(".md-marker")?.style.getPropertyValue("--md-marker-wide") ?? "-",
+    line.style.getPropertyValue("--md-indent-wide"),
+  ]);
+}
+
 function clipboardEvent(type: "copy" | "cut" | "paste", data: Record<string, string> = {}) {
   const event = new Event(type, { bubbles: true, cancelable: true }) as ClipboardEvent;
   Object.defineProperty(event, "clipboardData", {
@@ -1351,6 +1360,39 @@ describe("the composer's editor", () => {
     expect(markers()[1]).toBe("done:✓|done");
   });
 
+  it.each<[string, string, [string, string][]]>([
+    ["no list of one- and two-digit numbers or of bullets", "9. a\n10. b\n\n- c\n  - d", [["", ""], ["", ""], ["-", ""], ["", ""], ["", ""]]],
+    ["every item of a list reaching three digits, alike", "99. a\n100. b", [["1", ""], ["1", ""]]],
+    ["a list reaching four digits by two", "999. a\n1000. b", [["2", ""], ["2", ""]]],
+    ["only the list that holds the long number, of two", "100. a\n\ntext\n\n1. b", [["1", ""], ["-", ""], ["-", ""], ["-", ""], ["", ""]]],
+    ["no list by the number of a task, whose box is drawn instead", "99. a\n100. [ ] b", [["", ""], ["", ""]]],
+    ["no list by a number with no space typed after it yet, not drawn as a mark", "1. a\n100.", [["", ""], ["-", ""]]],
+    ["a task's box in a list another number widens", "1. [ ] a\n100. b", [["1", ""], ["1", ""]]],
+    ["nested items' indents by the lists around them, not their own", "100. a\n     - b\n       1. c\n       1000. d\n             - e", [["1", ""], ["", "1"], ["2", "1"], ["2", "1"], ["", "3"]]],
+  ])("widens %s", (_case, source, expected) => {
+    const { field } = setUp(source);
+    expect(widenings(field)).toEqual(expected);
+  });
+
+  it("widens a list as a long number is typed into it, and narrows it again as the number is taken out", () => {
+    const source = "1. a\n   - b\n2. c";
+    const { field, view } = setUp(source);
+    const narrow = [["", ""], ["", ""], ["", ""]];
+    expect(widenings(field)).toEqual(narrow);
+    act(() => view.dispatch({ changes: { from: source.length, insert: "\n100. d" } }));
+    expect(widenings(field)).toEqual([["1", ""], ["", "1"], ["1", ""], ["1", ""]]);
+    act(() => view.dispatch({ changes: { from: source.length, to: view.state.doc.length } }));
+    expect(widenings(field)).toEqual(narrow);
+  });
+
+  it("widens the slot of a number just typed under a paragraph's line, not yet a list, by its own digits", () => {
+    const { field, view } = focusedEditor("intro");
+    setEditorSelection(field, "intro".length);
+    act(() => view.dispatch(view.state.replaceSelection("\n100. ")));
+    expect(shownText(field.querySelector(".md-marker-number"))).toBe("100.");
+    expect(widenings(field)).toEqual([["-", ""], ["1", ""]]);
+  });
+
   it("keeps the caret off a drawn list mark: to the item's text, or left past it to the line before", () => {
     const source = "intro\n- [ ] task\n  - nested";
     const { field, view } = focusedEditor(source);
@@ -1557,13 +1599,27 @@ describe("the composer's editor", () => {
     expect(shownText(field.querySelector(".md-h1, .md-h2"))).toBe("intro");
   });
 
-  it("sizes the marker slot so every mark sits 6px before its item's text, a two-digit number reaching out of its start", () => {
+  it("sizes the marker slot so every mark sits 6px before its item's text, a two-digit number reaching out of its start and each digit past two widening it", () => {
     const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
-    expect(css).toMatch(/\.md-marker \{[^}]*display: inline-flex;[^}]*justify-content: flex-end;[^}]*align-items: center;[^}]*height: 28px;[^}]*vertical-align: top;[^}]*width: 20px;[^}]*padding-inline-end: 6px;/u);
+    expect(css).toMatch(/\.md-marker \{[^}]*display: inline-flex;[^}]*justify-content: flex-end;[^}]*align-items: center;[^}]*height: 28px;[^}]*vertical-align: top;[^}]*width: calc\(20px \+ var\(--md-marker-wide, 0\) \* 1ch\);[^}]*padding-inline-end: 6px;/u);
     expect(css).toMatch(/\.md-marker-number \{[^}]*font-variant-numeric: tabular-nums;/u);
     expect(css).toMatch(/\.md-marker-strut \{[^}]*width: 0;[^}]*overflow: hidden;/u);
     expect(css).toMatch(/\.md-task \{[^}]*position: relative;[^}]*top: 1px;/u);
-    for (const level of [1, 2, 3, 4]) expect(css).toMatch(new RegExp(`\\.md-indent-${level} \\{[^}]*padding-inline-start: ${20 * level}px;`, "u"));
+    for (const level of [1, 2, 3, 4]) expect(css).toMatch(new RegExp(`\\.md-indent-${level} \\{[^}]*padding-inline-start: calc\\(${20 * level}px \\+ var\\(--md-indent-wide, 0\\) \\* 1ch / var\\(--md-heading-scale, 1\\)\\);`, "u"));
+  });
+
+  it("keeps a heading line's list mark at the text's own size, so its list's slots and indents stay as wide", () => {
+    const { field } = setUp("100. # Title");
+    // The rules below reach the mark by the heading's class on its line.
+    expect(field.querySelector(".cm-line.md-h1 .md-marker-number")).not.toBeNull();
+    const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
+    for (const [level, scale] of [[1, 1.5], [2, 1.3], [3, 1.15]]) {
+      expect(css).toMatch(new RegExp(`\\.md-h${level} \\{[^}]*--md-heading-scale: ${scale};[^}]*font-size: calc\\(1em \\* var\\(--md-heading-scale\\)\\);`, "u"));
+    }
+    expect(css).toMatch(/\.md-marker \{[^}]*font-size: calc\(1em \/ var\(--md-heading-scale, 1\)\);/u);
+    // The caret is measured by the strut, in the heading's size, and a smaller number or bullet stands on its baseline.
+    expect(css).toMatch(/\.md-marker-strut \{[^}]*font-size: calc\(1em \* var\(--md-heading-scale, 1\)\);/u);
+    expect(css).toMatch(/:is\(\.md-h1, \.md-h2, \.md-h3\) :is\(\.md-marker-number, \.md-marker-bullet\) \{[^}]*align-items: baseline;/u);
   });
 
   it("sets inline code's text 4px inside its tint and the tint 2px off its neighbours, a rule across its line's middle", () => {

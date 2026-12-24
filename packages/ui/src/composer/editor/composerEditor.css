@@ -74,12 +74,12 @@
 .composer-editor .cm-editor .cm-scroller {
   font-family: inherit;
   line-height: 28px;
-  /* The caret drawn at a line's start straddles the text's edge, which the scroller would clip to a sliver (an empty
-     line's caret all but vanished), and a list's two-digit number reaches out of the start of its slot (`.md-marker`), 7.3px at
-     14px text and 10px at the 16px text of windows 768px and narrower: the
-     scroller reaches over the field's 11px padding, the content padded back by the same, so the text stays where the
-     field's padding puts it. On both sides alike, since a line takes its direction from its own text, so its start may
-     be either side whichever way the interface runs. */
+  /* The caret drawn at a line's start straddles the text's edge, which the scroller would clip to a sliver (an
+     empty line's caret all but vanished), and a list's two-digit number reaches out of the start of its slot
+     (`.md-marker`), 7.3px at 14px text and 10px at the 16px text of windows 768px and narrower: the scroller reaches
+     over the field's 11px padding, the content padded back by the same, so the text stays where the field's padding
+     puts it. On both sides alike, since a line takes its direction from its own text, so its start may be either side
+     whichever way the interface runs. */
   margin-inline: -11px;
 }
 
@@ -145,18 +145,22 @@
 }
 
 /* A heading's line takes its size; the marks on it, where they show, take the same. Its height is whole pixels, so
-   the lines after it stay on whole pixels: a level 1 heading's line 32px, a level 2's as tall as any other. */
+   the lines after it stay on whole pixels: a level 1 heading's line 32px, a level 2's as tall as any other.
+   `--md-heading-scale` is told to the list mark on the line, which keeps the text's own size. */
 .composer-editor .cm-editor .md-h1 {
-  font-size: 1.5em;
+  --md-heading-scale: 1.5;
+  font-size: calc(1em * var(--md-heading-scale));
   line-height: 32px;
 }
 
 .composer-editor .cm-editor .md-h2 {
-  font-size: 1.3em;
+  --md-heading-scale: 1.3;
+  font-size: calc(1em * var(--md-heading-scale));
 }
 
 .composer-editor .cm-editor .md-h3 {
-  font-size: 1.15em;
+  --md-heading-scale: 1.15;
+  font-size: calc(1em * var(--md-heading-scale));
 }
 
 /* Code, in its own face, sets no line of its own: its box is no taller than its text, inside the line's 28px, so the
@@ -253,10 +257,13 @@
 /* Every list item's mark in one marker slot, 20px wide, each kind end-aligned in it so the mark sits 6px before the
    item's text and the text of every item at one level starts at the same x; all in the muted colour. A number wider
    than the slot (two digits) reaches into the room at its start (the field's padding, or the level's indent) rather
-   than pushing the text. The slot, the gap and the 20px per level (`.md-indent-*`) are the user's settled values: change
-   them only on the user's say. */
+   than pushing the text; a list with a longer number widens every slot of it, and the indent of what is nested in it,
+   by the width of the digits past two, so the number fits the same room and the items' text stays in line. The slot,
+   the gap and the 20px per level (`.md-indent-*`) are the user's settled values: change them only on the user's say. */
 .composer-editor .md-marker {
   @apply text-app-muted;
+  /* The text's size on a heading's line too, so its number fits the slot and the slot is as wide as its list's others. */
+  font-size: calc(1em / var(--md-heading-scale, 1));
   /* As tall as its line and at its top, its mark centred in it: a number or a bullet on the line's own baseline, a task's
      box placed by the line alone, whatever else (a chip) is on it. */
   display: inline-flex;
@@ -265,16 +272,23 @@
   height: 28px;
   vertical-align: top;
   box-sizing: border-box;
-  width: 20px;
+  /* `--md-marker-wide`, and `--md-indent-wide` below: how many digits past two (`liveMarkdown`'s `extraDigits`). */
+  width: calc(20px + var(--md-marker-wide, 0) * 1ch);
   padding-inline-end: 6px;
   white-space: nowrap;
 }
 
 /* The mark's character of the line's text (a weak one, a digit), taking no room, that the caret beside the mark is
-   measured by. */
+   measured by, so in the line's own size on a heading's line too. */
 .composer-editor .md-marker-strut {
+  font-size: calc(1em * var(--md-heading-scale, 1));
   width: 0;
   overflow: hidden;
+}
+
+/* On a heading's line a number or a bullet, smaller than the text, stands on the text's baseline (the strut's). */
+.composer-editor :is(.md-h1, .md-h2, .md-h3) :is(.md-marker-number, .md-marker-bullet) {
+  align-items: baseline;
 }
 
 .composer-editor .md-marker-number {
@@ -304,22 +318,22 @@
   color: var(--accent-foreground);
 }
 
-/* A nested list item, its typed indentation drawn as one marker slot (20px) a level, so its mark sits under its
-   parent item's text. */
+/* A nested list item, its typed indentation drawn as one marker slot (20px, wider in a list of longer numbers) a level,
+   so its mark sits under its parent item's text. */
 .composer-editor .cm-editor .cm-line.md-indent-1 {
-  padding-inline-start: 20px;
+  padding-inline-start: calc(20px + var(--md-indent-wide, 0) * 1ch / var(--md-heading-scale, 1));
 }
 
 .composer-editor .cm-editor .cm-line.md-indent-2 {
-  padding-inline-start: 40px;
+  padding-inline-start: calc(40px + var(--md-indent-wide, 0) * 1ch / var(--md-heading-scale, 1));
 }
 
 .composer-editor .cm-editor .cm-line.md-indent-3 {
-  padding-inline-start: 60px;
+  padding-inline-start: calc(60px + var(--md-indent-wide, 0) * 1ch / var(--md-heading-scale, 1));
 }
 
 .composer-editor .cm-editor .cm-line.md-indent-4 {
-  padding-inline-start: 80px;
+  padding-inline-start: calc(80px + var(--md-indent-wide, 0) * 1ch / var(--md-heading-scale, 1));
 }
 
 /* A rule across the middle of its line, which keeps the line's height. */

@@ -31,17 +31,19 @@ export const taskLabels = Facet.define<TaskLabels, TaskLabels>({ combine: (value
 /** A list item's mark drawn in the marker slot every kind of item shares: a bullet, its number with its dot, or a
  * task's box, ticked or not, named as done or not done (`text`) since it shows no text of its own. */
 class MarkerWidget extends WidgetType {
-  constructor(readonly kind: "bullet" | "number" | "task" | "done", readonly text: string) {
+  /** `wide` is how many digits' width the item's list widens its slots by (`extraDigits`). */
+  constructor(readonly kind: "bullet" | "number" | "task" | "done", readonly text: string, readonly wide: number) {
     super();
   }
 
   override eq(other: MarkerWidget): boolean {
-    return other.kind === this.kind && other.text === this.text;
+    return other.kind === this.kind && other.text === this.text && other.wide === this.wide;
   }
 
   override toDOM(): HTMLElement {
     const element = document.createElement("span");
     element.className = `md-marker md-marker-${this.kind}`;
+    if (this.wide > 0) element.style.setProperty("--md-marker-wide", String(this.wide));
     if (this.kind === "task" || this.kind === "done") {
       const box = document.createElement("span");
       box.className = this.kind === "done" ? "md-task md-task-done" : "md-task";
@@ -118,9 +120,13 @@ const outsideStart = Decoration.widget({ widget: new EdgeWidget(), side: 1 });
 const outsideEnd = Decoration.widget({ widget: new EdgeWidget(), side: -1 });
 /** Inside the mark, before what starts at the same position (a hidden closing backtick). */
 const insideEnd = Decoration.widget({ widget: new EdgeWidget(), side: 1 });
-/** A line's decoration: its classes, and its direction, from its own text (`auto`), or left to right for code. */
-const lineDecoration = (names: ReadonlySet<string>, code: boolean) =>
-  Decoration.line({ ...(names.size > 0 && { class: [...names].join(" ") }), attributes: { dir: code ? "ltr" : "auto" } });
+/** A line's decoration: its classes, its direction, from its own text (`auto`), or left to right for code, and how many
+ * digits' width the lists around a nested item widen its indent by. */
+const lineDecoration = (names: ReadonlySet<string>, code: boolean, indentWide: number) =>
+  Decoration.line({ ...(names.size > 0 && { class: [...names].join(" ") }), attributes: { dir: code ? "ltr" : "auto", ...(indentWide > 0 && { style: `--md-indent-wide: ${indentWide}` }) } });
+
+/** How many digits a drawn number, given with its dot, has past the two a marker slot has room for. */
+const extraDigits = (number: string) => Math.max(0, number.length - 1 - 2);
 
 /** Whether the editor has focus, as the last focus change told. */
 const setFocused = StateEffect.define<boolean>();
@@ -188,6 +194,28 @@ function render(state: EditorState): DecorationSet {
   };
   // A mark and the space after it (`# `, `> `).
   const hideWithSpace = (from: number, to: number) => hide(from, doc.sliceString(to, to + 1) === " " ? to + 1 : to);
+
+  // How many digits' width the slots of the numbered list `list` are widened by, all alike, so that its longest drawn
+  // number fits and its items' text still starts at one x; none in a bullet list. Kept by where the list starts, as
+  // each of its items asks.
+  const listWidths = new Map<number, number>();
+  const wideOf = (list: SyntaxNode): number => {
+    if (list.name !== "OrderedList") return 0;
+    const known = listWidths.get(list.from);
+    if (known !== undefined) return known;
+    let wide = 0;
+    for (const item of list.getChildren("ListItem")) {
+      const mark = item.getChild("ListMark");
+      // Only a number that is drawn counts: one with no space typed after it yet shows as text, and a task's box is
+      // drawn in place of its number.
+      const drawn = mark && listMark(doc, mark);
+      if (drawn && drawn.task === null) wide = Math.max(wide, extraDigits(doc.sliceString(mark.from, mark.to)));
+    }
+    listWidths.set(list.from, wide);
+    return wide;
+  };
+  // By the start of a nested item's line, the digits' width the lists around it widen its indent by.
+  const indentWides = new Map<number, number>();
 
   // How many quote marks each line holds, whichever quote each belongs to.
   const quoteMarksOn = new Map<number, number>();
@@ -333,15 +361,21 @@ function render(state: EditorState): DecorationSet {
           if (!mark || plainLines.has(doc.lineAt(from).number)) return;
           const item = node.node.parent;
           const kind = mark.task ?? (item?.parent?.name === "BulletList" ? "bullet" : "number");
-          const marker = new MarkerWidget(kind, kind === "bullet" ? "•" : kind === "number" ? doc.sliceString(from, to) : state.facet(taskLabels)[kind]);
+          const marker = new MarkerWidget(kind, kind === "bullet" ? "•" : kind === "number" ? doc.sliceString(from, to) : state.facet(taskLabels)[kind], item?.parent ? wideOf(item.parent) : 0);
           ranges.push(Decoration.replace({ widget: marker }).range(from, mark.end));
           // A nested item's indentation, as typed, drawn as a step of its own per level.
           let depth = -1;
-          for (let parent = item?.parent ?? null; parent; parent = parent.parent) if (parent.name === "BulletList" || parent.name === "OrderedList") depth++;
+          let around = 0;
+          for (let parent = item?.parent ?? null; parent; parent = parent.parent) {
+            if (parent.name !== "BulletList" && parent.name !== "OrderedList") continue;
+            depth++;
+            if (depth > 0) around += wideOf(parent);
+          }
           const line = doc.lineAt(from);
           if (depth > 0 && /^[ \t]+$/u.test(doc.sliceString(line.from, from))) {
             hide(line.from, from);
             classLine(from, `md-indent-${Math.min(depth, 4)}`);
+            indentWides.set(line.from, around);
           }
           return;
         }
@@ -372,13 +406,13 @@ function render(state: EditorState): DecorationSet {
   // drawn as an item's at once, as Typora does.
   for (const number of active) {
     const pending = pendingListMark(state, doc.line(number));
-    if (pending) ranges.push(Decoration.replace({ widget: new MarkerWidget(pending.kind, pending.kind === "bullet" ? "•" : pending.text) }).range(pending.from, pending.to));
+    if (pending) ranges.push(Decoration.replace({ widget: new MarkerWidget(pending.kind, pending.kind === "bullet" ? "•" : pending.text, pending.kind === "number" ? extraDigits(pending.text) : 0) }).range(pending.from, pending.to));
   }
   for (const [number, depth] of quoteDepths) if (depth > 1) classLine(doc.line(number).from, `md-quote-depth-${Math.min(depth, 3)}`);
   // Every line, so each takes its direction from its own text, as a paragraph of the rendered Markdown does.
   for (let number = 1; number <= doc.lines; number++) {
     const { from } = doc.line(number);
-    ranges.push(lineDecoration(lineClasses.get(from) ?? new Set(), codeLines.has(number)).range(from));
+    ranges.push(lineDecoration(lineClasses.get(from) ?? new Set(), codeLines.has(number), indentWides.get(from) ?? 0).range(from));
   }
   return Decoration.set(ranges, true);
 }

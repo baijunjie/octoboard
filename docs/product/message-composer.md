@@ -120,13 +120,14 @@ the window loses it, chips and all.
 ## Markdown as it is typed
 
 The editor shows Markdown as a reader sees it, as it is typed: headings larger, bold, italic and struck text, inline and
-fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column and
-nested items indented by level, one fixed step a level (up to four) however many spaces were typed, the typed spaces
-hidden (behind a quote's marks they show as typed), wrapped lines starting under the item's mark, quotes behind a rule
-(one rule per level of a quote inside a quote, up to three), links by their text, and a bare web or email address in the
-link colour. Inline elements follow CommonMark with GFM's strikethrough and bare links, subscript (`~a~`), superscript
-(`^a^`) and emoji shortcodes (`:a:`), read across a paragraph's lines. A task box is named as done or not done for
-screen readers; it is drawn, not pressed.
+fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column, which
+a number of three or more digits widens for its whole list by the digits past two, and nested items indented by level,
+one fixed step a level (up to four) plus what the lists around them are widened by, however many spaces were typed, the
+typed spaces hidden (behind a quote's marks they show as typed), wrapped lines starting under the item's mark, quotes
+behind a rule (one rule per level of a quote inside a quote, up to three), links by their text, and a bare web or email
+address in the link colour. Inline elements follow CommonMark with GFM's strikethrough and bare links, subscript
+(`~a~`), superscript (`^a^`) and emoji shortcodes (`:a:`), read across a paragraph's lines. A task box is named as done
+or not done for screen readers; it is drawn, not pressed.
 
 **A line's leading marks** — a list item's mark, an ATX heading's opening `#`s, a quote's `>` — are drawn or hidden
 always, on the caret's line too, so the line's text stays where it is as the caret comes and goes:
