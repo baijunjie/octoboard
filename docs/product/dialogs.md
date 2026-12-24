@@ -93,6 +93,8 @@ is ticked:
 - **Removing an account** always reads **Remove**; its option of moving the account directory to the Trash leaves it
   as it is, since the message then says the directory goes (see "The confirmation" in
   `docs/product/removing-accounts.md`).
+- **Removing a plugin marketplace** reads **Remove**, and **Remove and uninstall** while its option of uninstalling the
+  plugins installed from it is ticked (see "Confirmations" in `docs/product/skills-and-plugins-settings.md`).
 
 What a ticked option adds is said in the confirmation's message and in the lines under its options, not on the button.
 While the action runs, the button shows as pending without changing its action name (see "A button while its action

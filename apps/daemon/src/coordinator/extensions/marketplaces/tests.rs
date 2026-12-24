@@ -2,19 +2,21 @@
 //! and a Codex marketplace in a git repository are added, their plugins listed and installed; a
 //! package is updated to a new version while a session still holds the old one, which goes once
 //! every session that uses it is archived; the automatic update installs a newer version only for a package
-//! whose flag is on.
+//! whose flag is on; a marketplace is removed with exactly the packages installed from it, or not at all.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::coordinator::handle;
 use crate::protocol::{
-    error_code, AgentId, Event, ExtensionMarketplace, ExtensionOrigin, ExtensionPackage,
-    MarketplacePlugin, RequestBody, SessionStatus,
+    error_code, AgentId, ConnectorValueInput, Event, ExtensionMarketplace, ExtensionOrigin,
+    ExtensionPackage, MarketplacePlugin, RequestBody, SessionStatus,
 };
 use crate::state::AppState;
 use crate::test_support::{
-    code_of, console_session, console_with_project_and_accounts, file_url, git, ScratchDir,
+    code_of, console_session, console_with_project_and_accounts, file_url, git, param_of,
+    ScratchDir,
 };
 
 fn write(dir: &Path, files: &[(&str, &str)]) {
@@ -1043,4 +1045,493 @@ async fn an_entry_that_is_the_manifest_outranks_the_folders_own_in_name_and_vers
     );
     let updated = update(&state, &installed.id).await.unwrap();
     assert_eq!(updated.version.as_deref(), Some("3.0.0"));
+}
+
+async fn remove_with_plugins(
+    state: &Arc<AppState>,
+    marketplace: &str,
+    extensions: &[&str],
+) -> anyhow::Result<Option<Event>> {
+    ask(
+        state,
+        RequestBody::RemoveExtensionMarketplaceWithPlugins {
+            marketplace: marketplace.to_string(),
+            extensions: extensions.iter().map(|id| id.to_string()).collect(),
+        },
+    )
+    .await
+}
+
+/// A Claude Code marketplace named `name` in a folder of its own, offering the plugins `offered`
+/// at 1.0.0, each declaring the local MCP server `tool`.
+fn folder_market(label: &str, name: &str, offered: &[&str]) -> ScratchDir {
+    let market = ScratchDir::new(label);
+    let entries: Vec<String> = offered
+        .iter()
+        .map(|plugin| format!(r#"{{"name":"{plugin}","source":"./plugins/{plugin}"}}"#))
+        .collect();
+    let catalogue = format!(
+        r#"{{"name":"{name}","owner":{{"name":"t"}},"plugins":[{}]}}"#,
+        entries.join(",")
+    );
+    write(&market, &[(".claude-plugin/marketplace.json", &catalogue)]);
+    for plugin in offered {
+        let dir = market.join("plugins").join(plugin);
+        write(
+            &dir,
+            &[
+                (
+                    ".claude-plugin/plugin.json",
+                    &plugin_json(plugin, Some("1.0.0")),
+                ),
+                (".mcp.json", r#"{"mcpServers":{"tool":{"command":"t"}}}"#),
+            ],
+        );
+    }
+    market
+}
+
+/// The library as clients list it: the marketplaces and every package.
+fn library(state: &AppState) -> (Vec<ExtensionMarketplace>, Vec<ExtensionPackage>) {
+    (
+        state.store.list_extension_marketplaces().unwrap(),
+        state.store.list_extensions().unwrap(),
+    )
+}
+
+/// The library changes `events` has announced, by their event's name.
+fn announced(events: &mut tokio::sync::broadcast::Receiver<Event>) -> Vec<&'static str> {
+    let mut names = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        match event {
+            Event::ExtensionMarketplaceList { .. } => names.push("extension_marketplace_list"),
+            Event::ExtensionList { .. } => names.push("extension_list"),
+            _ => {}
+        }
+    }
+    names
+}
+
+/// What a removal set aside and did not put back or remove.
+fn left_aside(state: &AppState) -> usize {
+    std::fs::read_dir(state.extensions.root().join(".removing"))
+        .map(|entries| entries.count())
+        .unwrap_or_default()
+}
+
+/// The marketplace goes with every package installed from it, each with all its versions, rules
+/// and uses. A package of the same name from another marketplace, one that stayed from an earlier
+/// marketplace of this name, and the marketplace's own folder are left as they are.
+#[tokio::test]
+async fn removing_a_marketplace_with_its_plugins_deletes_exactly_those() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-cascade");
+    let earlier = folder_market("extensions-cascade-earlier", "team-tools", &["relic"]);
+    let gone = add(&state, &earlier.to_string_lossy(), None).await.unwrap();
+    let relic = install(&state, &gone.id, "relic").await.unwrap();
+    ask(
+        &state,
+        RequestBody::RemoveExtensionMarketplace {
+            marketplace: gone.id,
+        },
+    )
+    .await
+    .unwrap();
+
+    let market = folder_market(
+        "extensions-cascade-market",
+        "team-tools",
+        &["review-kit", "notes"],
+    );
+    let other_market = folder_market("extensions-cascade-other", "other-tools", &["review-kit"]);
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let other = add(&state, &other_market.to_string_lossy(), None)
+        .await
+        .unwrap();
+    let kit = install(&state, &marketplace.id, "review-kit")
+        .await
+        .unwrap();
+    let notes = install(&state, &marketplace.id, "notes").await.unwrap();
+    let other_kit = install(&state, &other.id, "review-kit").await.unwrap();
+    session_holding(&state, "hub", &kit);
+    release_new_version(&market);
+    let kit = update(&state, &kit.id).await.unwrap();
+    assert_eq!(kit.versions.len(), 2);
+    let deleted_dirs: Vec<PathBuf> = kit
+        .versions
+        .iter()
+        .chain(&notes.versions)
+        .map(|version| PathBuf::from(&version.path))
+        .collect();
+    let relic = package(&state, &relic.id);
+
+    let mut events = state.subscribe();
+    // Neither the order nor a repeated id matters.
+    let reply = remove_with_plugins(&state, &marketplace.id, &[&notes.id, &kit.id, &notes.id])
+        .await
+        .unwrap();
+    assert!(reply.is_none(), "it is answered with ack");
+
+    let (marketplaces, packages) = library(&state);
+    assert_eq!(marketplaces, vec![other]);
+    let left: Vec<&str> = packages.iter().map(|package| package.id.as_str()).collect();
+    assert_eq!(left.len(), 2);
+    assert!(left.contains(&relic.id.as_str()) && left.contains(&other_kit.id.as_str()));
+    assert_eq!(package(&state, &relic.id), relic);
+    assert_eq!(package(&state, &other_kit.id), other_kit);
+    assert!(current_path(&relic).is_dir() && current_path(&other_kit).is_dir());
+    assert!(!state
+        .store
+        .extension_rules(&other_kit.id)
+        .unwrap()
+        .is_empty());
+
+    for dir in &deleted_dirs {
+        assert!(!dir.exists(), "{}", dir.display());
+    }
+    assert_eq!(left_aside(&state), 0);
+    for id in [&kit.id, &notes.id] {
+        let gone: anyhow::Error = state.store.extension_rules(id).unwrap_err().into();
+        assert_eq!(code_of(&gone), error_code::UNKNOWN_EXTENSION);
+    }
+    for version in &kit.versions {
+        assert!(state
+            .store
+            .extension_version_users(&version.id)
+            .unwrap()
+            .is_empty());
+    }
+    assert!(state.store.get_session("hub").unwrap().is_some());
+    assert!(market
+        .join("plugins/review-kit/.claude-plugin/plugin.json")
+        .is_file());
+    let told = announced(&mut events);
+    assert!(told.contains(&"extension_marketplace_list") && told.contains(&"extension_list"));
+}
+
+/// Where the packages named are not the ones the marketplace has now, whichever way they differ,
+/// nothing is removed and no client is told of a change. A marketplace that is not recorded is
+/// refused as such.
+#[tokio::test]
+async fn removing_a_marketplace_with_other_plugins_than_it_has_changes_nothing() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-changed");
+    let market = folder_market(
+        "extensions-cascade-changed-market",
+        "team-tools",
+        &["review-kit", "notes"],
+    );
+    let other_market = folder_market(
+        "extensions-cascade-changed-other",
+        "other-tools",
+        &["review-kit"],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let other = add(&state, &other_market.to_string_lossy(), None)
+        .await
+        .unwrap();
+    let kit = install(&state, &marketplace.id, "review-kit")
+        .await
+        .unwrap();
+    let notes = install(&state, &marketplace.id, "notes").await.unwrap();
+    let foreign = install(&state, &other.id, "review-kit").await.unwrap();
+    let before = library(&state);
+    let mut events = state.subscribe();
+
+    for (what, named) in [
+        ("none", vec![]),
+        ("one installed since", vec![kit.id.as_str()]),
+        (
+            "one deleted since",
+            vec![kit.id.as_str(), notes.id.as_str(), "deleted"],
+        ),
+        (
+            "one of another marketplace too",
+            vec![kit.id.as_str(), notes.id.as_str(), foreign.id.as_str()],
+        ),
+        (
+            "one swapped for another marketplace's",
+            vec![kit.id.as_str(), foreign.id.as_str()],
+        ),
+    ] {
+        let refused = remove_with_plugins(&state, &marketplace.id, &named)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            code_of(&refused),
+            error_code::EXTENSION_MARKETPLACE_PLUGINS_CHANGED,
+            "{what}"
+        );
+        assert_eq!(param_of(&refused, "marketplace"), marketplace.id, "{what}");
+        assert_eq!(param_of(&refused, "name"), "team-tools", "{what}");
+        assert_eq!(library(&state), before, "{what}");
+    }
+    for package in &before.1 {
+        assert!(current_path(package).is_dir(), "{}", package.name);
+    }
+    assert_eq!(
+        code_of(
+            &remove_with_plugins(&state, "missing", &[&kit.id])
+                .await
+                .unwrap_err()
+        ),
+        error_code::UNKNOWN_EXTENSION_MARKETPLACE
+    );
+    assert!(announced(&mut events).is_empty());
+}
+
+/// Gives `package`'s MCP server `tool` the secret `value`.
+async fn give_secret(state: &Arc<AppState>, package: &ExtensionPackage, value: &str) {
+    ask(
+        state,
+        RequestBody::UpdatePluginServer {
+            extension: package.id.clone(),
+            server: "tool".to_string(),
+            variables: None,
+            env: Some(Some(BTreeMap::from([(
+                "TOKEN".to_string(),
+                ConnectorValueInput::Secret {
+                    value: Some(value.to_string()),
+                    set: true,
+                },
+            )]))),
+            headers: None,
+            oauth: None,
+            base_revision: None,
+        },
+    )
+    .await
+    .unwrap();
+}
+
+/// A store that refuses the last of the removal's writes leaves the marketplace, every package with
+/// its versions, rules, uses and secrets, and the files as they were, and the same request goes
+/// through once the store takes writes again.
+#[tokio::test]
+async fn a_failed_removal_of_a_marketplace_with_its_plugins_puts_everything_back() {
+    let (state, dir) = console_with_project_and_accounts("extensions-cascade-fails");
+    let market = folder_market(
+        "extensions-cascade-fails-market",
+        "team-tools",
+        &["review-kit", "notes"],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let kit = install(&state, &marketplace.id, "review-kit")
+        .await
+        .unwrap();
+    let notes = install(&state, &marketplace.id, "notes").await.unwrap();
+    session_holding(&state, "hub", &kit);
+    give_secret(&state, &kit, "one").await;
+    release_new_version(&market);
+    let held_version = kit.current_version.clone();
+    let kit = update(&state, &kit.id).await.unwrap();
+    assert_eq!(kit.versions.len(), 2);
+    let before = library(&state);
+    let rules = state.store.extension_rules(&kit.id).unwrap();
+    let secrets = state.secrets.memory().items();
+    assert_eq!(secrets.len(), 1);
+    let connection = rusqlite::Connection::open(dir.join("octoboard.db")).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TRIGGER refuse_marketplace_delete BEFORE DELETE ON extension_marketplaces
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+        )
+        .unwrap();
+    let mut events = state.subscribe();
+
+    remove_with_plugins(&state, &marketplace.id, &[&kit.id, &notes.id])
+        .await
+        .unwrap_err();
+    assert_eq!(library(&state), before);
+    assert_eq!(state.store.extension_rules(&kit.id).unwrap(), rules);
+    assert_eq!(
+        state.store.extension_version_users(&held_version).unwrap(),
+        ["hub"]
+    );
+    assert_eq!(state.secrets.memory().items(), secrets);
+    for version in kit.versions.iter().chain(&notes.versions) {
+        assert!(
+            Path::new(&version.path)
+                .join(".claude-plugin/plugin.json")
+                .is_file(),
+            "{}",
+            version.path
+        );
+    }
+    assert_eq!(left_aside(&state), 0);
+    assert!(announced(&mut events).is_empty());
+
+    connection
+        .execute_batch("DROP TRIGGER refuse_marketplace_delete;")
+        .unwrap();
+    remove_with_plugins(&state, &marketplace.id, &[&kit.id, &notes.id])
+        .await
+        .unwrap();
+    assert_eq!(library(&state), (Vec::new(), Vec::new()));
+    assert!(!current_path(&kit).exists() && !current_path(&notes).exists());
+    assert!(state.secrets.memory().items().is_empty());
+}
+
+/// When one package's files cannot be set aside after another's were, those are put back and no
+/// record is touched; the same request goes through once the files can be moved.
+///
+/// Unix only: the move is made to fail by a file standing where the package's directory was, which
+/// Windows reports as a path that is not there, and such a version is passed over.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_removal_that_fails_after_setting_some_files_aside_puts_them_back() {
+    let (state, dir) = console_with_project_and_accounts("extensions-cascade-partway");
+    let market = folder_market(
+        "extensions-cascade-partway-market",
+        "team-tools",
+        &["review-kit", "notes"],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let mut packages = [
+        install(&state, &marketplace.id, "review-kit")
+            .await
+            .unwrap(),
+        install(&state, &marketplace.id, "notes").await.unwrap(),
+    ];
+    // The packages are set aside in the order of their ids: the last one is made to fail.
+    packages.sort_by(|a, b| a.id.cmp(&b.id));
+    let [moved, stuck] = &packages;
+    let before = library(&state);
+    let stuck_dir = current_path(stuck).parent().unwrap().to_path_buf();
+    let elsewhere = dir.join("elsewhere");
+    std::fs::rename(&stuck_dir, &elsewhere).unwrap();
+    std::fs::write(&stuck_dir, "in the way").unwrap();
+    let mut events = state.subscribe();
+
+    remove_with_plugins(&state, &marketplace.id, &[&moved.id, &stuck.id])
+        .await
+        .unwrap_err();
+    assert_eq!(library(&state), before);
+    assert!(current_path(moved)
+        .join(".claude-plugin/plugin.json")
+        .is_file());
+    assert_eq!(left_aside(&state), 0);
+    assert!(announced(&mut events).is_empty());
+
+    std::fs::remove_file(&stuck_dir).unwrap();
+    std::fs::rename(&elsewhere, &stuck_dir).unwrap();
+    remove_with_plugins(&state, &marketplace.id, &[&moved.id, &stuck.id])
+        .await
+        .unwrap();
+    assert_eq!(library(&state), (Vec::new(), Vec::new()));
+    assert!(!current_path(moved).exists() && !stuck_dir.exists());
+}
+
+/// Files that cannot be set aside refuse the removal before any record is touched.
+#[tokio::test]
+async fn plugins_whose_files_cannot_be_set_aside_keep_their_marketplace() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-files");
+    let market = folder_market("extensions-cascade-files-market", "team-tools", &["notes"]);
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let notes = install(&state, &marketplace.id, "notes").await.unwrap();
+    let before = library(&state);
+    let aside = state.extensions.root().join(".removing");
+    let _ = std::fs::remove_dir_all(&aside);
+    std::fs::write(&aside, "in the way").unwrap();
+
+    remove_with_plugins(&state, &marketplace.id, &[&notes.id])
+        .await
+        .unwrap_err();
+    assert_eq!(library(&state), before);
+    assert!(current_path(&notes).is_dir());
+}
+
+/// The secrets the marketplace's plugins were given leave the credential store with them, and
+/// those of another marketplace's plugin stay.
+#[tokio::test]
+async fn removing_a_marketplace_with_its_plugins_removes_their_secrets() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-secrets");
+    let market = folder_market(
+        "extensions-cascade-secrets-market",
+        "team-tools",
+        &["review-kit", "notes"],
+    );
+    let other_market = folder_market(
+        "extensions-cascade-secrets-other",
+        "other-tools",
+        &["review-kit"],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let other = add(&state, &other_market.to_string_lossy(), None)
+        .await
+        .unwrap();
+    let kit = install(&state, &marketplace.id, "review-kit")
+        .await
+        .unwrap();
+    let notes = install(&state, &marketplace.id, "notes").await.unwrap();
+    let foreign = install(&state, &other.id, "review-kit").await.unwrap();
+    for (package, value) in [(&kit, "one"), (&notes, "two"), (&foreign, "kept")] {
+        give_secret(&state, package, value).await;
+    }
+    assert_eq!(state.secrets.memory().items().len(), 3);
+
+    remove_with_plugins(&state, &marketplace.id, &[&kit.id, &notes.id])
+        .await
+        .unwrap();
+    let left: Vec<String> = state.secrets.memory().items().values().cloned().collect();
+    assert_eq!(left, ["kept"]);
+}
+
+/// A git marketplace's copy goes with it and its plugins; the repository it was cloned from is
+/// not touched.
+#[tokio::test]
+async fn removing_a_git_marketplace_with_its_plugins_leaves_the_repository_alone() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-git");
+    let market = repository(
+        "extensions-cascade-git-repo",
+        &[
+            (
+                ".agents/plugins/marketplace.json",
+                r#"{"name":"versions-mkt","plugins":[
+                    {"name":"gamma","version":"3.0.0",
+                     "source":{"source":"local","path":"./plugins/gamma"}}]}"#,
+            ),
+            ("plugins/gamma/skills/g/SKILL.md", "---\nname: g\n---\nG.\n"),
+        ],
+    );
+    let marketplace = add(&state, &file_url(&market), None).await.unwrap();
+    let gamma = install(&state, &marketplace.id, "gamma").await.unwrap();
+    let copy = state.extensions.marketplace_copy_dir(&marketplace.id);
+    assert!(copy.is_dir());
+
+    remove_with_plugins(&state, &marketplace.id, &[&gamma.id])
+        .await
+        .unwrap();
+    assert!(!copy.exists());
+    assert!(!current_path(&gamma).exists());
+    assert_eq!(library(&state), (Vec::new(), Vec::new()));
+    assert!(market.join("plugins/gamma/skills/g/SKILL.md").is_file());
+    assert!(market.join(".git").is_dir());
+}
+
+/// Of two clients that confirm the same removal at once, one removes it and the other is told the
+/// marketplace is gone.
+#[tokio::test]
+async fn two_removals_of_a_marketplace_with_its_plugins_do_not_interleave() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-cascade-twice");
+    let market = folder_market(
+        "extensions-cascade-twice-market",
+        "team-tools",
+        &["review-kit", "notes"],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let kit = install(&state, &marketplace.id, "review-kit")
+        .await
+        .unwrap();
+    let notes = install(&state, &marketplace.id, "notes").await.unwrap();
+    let named = [kit.id.as_str(), notes.id.as_str()];
+
+    let (first, second) = tokio::join!(
+        remove_with_plugins(&state, &marketplace.id, &named),
+        remove_with_plugins(&state, &marketplace.id, &named),
+    );
+    let refused = match (first, second) {
+        (Ok(_), Err(refused)) | (Err(refused), Ok(_)) => refused,
+        other => panic!("exactly one of them removes it, not {other:?}"),
+    };
+    assert_eq!(code_of(&refused), error_code::UNKNOWN_EXTENSION_MARKETPLACE);
+    assert_eq!(library(&state), (Vec::new(), Vec::new()));
 }

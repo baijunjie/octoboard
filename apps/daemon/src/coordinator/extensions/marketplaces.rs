@@ -10,6 +10,7 @@
 //! [`AppState::stop_asked`] right before each step that cannot be undone: putting a fetched copy
 //! in place, and installing a package or a version with its record.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -184,6 +185,66 @@ pub async fn remove(state: &Arc<AppState>, marketplace: String) -> Result<()> {
         Ok(())
     })
     .await?
+}
+
+/// `remove_extension_marketplace_with_plugins`: removes the marketplace and its copy with the
+/// packages installed from it, each as a delete of its own removes one. Refused with
+/// `extension_marketplace_plugins_changed` where those are not exactly `extensions`, the ones the
+/// user confirmed.
+pub async fn remove_with_plugins(
+    state: &Arc<AppState>,
+    marketplace: String,
+    extensions: Vec<String>,
+) -> Result<()> {
+    let state = state.clone();
+    let confirmed = extensions.into_iter().collect();
+    tokio::task::spawn_blocking(move || {
+        remove_with_plugins_blocking(&state, &marketplace, &confirmed)
+    })
+    .await?
+}
+
+fn remove_with_plugins_blocking(
+    state: &Arc<AppState>,
+    marketplace: &str,
+    confirmed: &BTreeSet<String>,
+) -> Result<()> {
+    let _writes = lock_library_writes();
+    // Checked before any file is moved, and again in the transaction that removes the records.
+    state
+        .store
+        .require_marketplace_packages(marketplace, confirmed)?;
+    let mut packages = Vec::with_capacity(confirmed.len());
+    for id in confirmed {
+        packages.push(state.store.require_extension(id)?);
+    }
+    let dirs: Vec<PathBuf> = packages
+        .iter()
+        .flat_map(|package| &package.versions)
+        .map(|version| PathBuf::from(&version.path))
+        .collect();
+    let removal = state.extensions.begin_removal(&dirs)?;
+    let credentials = match state
+        .store
+        .delete_extension_marketplace_with_packages(marketplace, confirmed)
+    {
+        Ok(credentials) => {
+            removal.finish();
+            credentials
+        }
+        Err(err) => {
+            removal.put_back();
+            return Err(err.into());
+        }
+    };
+    state.extensions.discard_marketplace_copy(marketplace);
+    state.secrets.remove_all(credentials);
+    for package in &packages {
+        super::forget_connections(state, package);
+    }
+    announce_marketplaces(state);
+    announce(state);
+    Ok(())
 }
 
 /// Answers `list_marketplace_plugins` from the catalogue as last read.

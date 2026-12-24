@@ -105,6 +105,7 @@ export const REPLY_TYPES = {
   add_extension_marketplace: "extension_marketplace_added",
   refresh_extension_marketplace: "extension_marketplace_refreshed",
   remove_extension_marketplace: "ack",
+  remove_extension_marketplace_with_plugins: "ack",
   list_marketplace_plugins: "marketplace_plugins_listed",
   install_marketplace_plugin: "extension_installed",
   check_extension_updates: "extension_updates_checked",

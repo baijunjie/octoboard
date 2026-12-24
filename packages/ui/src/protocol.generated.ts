@@ -7110,6 +7110,11 @@ export type Request = {
   marketplace: string,
 }
   | {
+  "type": "remove_extension_marketplace_with_plugins",
+  marketplace: string,
+  extensions: Array<string>,
+}
+  | {
   "type": "list_marketplace_plugins",
   marketplace: string,
 }
@@ -8637,6 +8642,11 @@ export type RequestBody = {
 | {
   "type": "remove_extension_marketplace",
   marketplace: string,
+}
+| {
+  "type": "remove_extension_marketplace_with_plugins",
+  marketplace: string,
+  extensions: Array<string>,
 }
 | {
   "type": "list_marketplace_plugins",

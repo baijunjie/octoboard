@@ -3899,6 +3899,30 @@
             "marketplace": {
               "type": "string"
             },
+            "extensions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "remove_extension_marketplace_with_plugins"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace",
+            "extensions"
+          ],
+          "description": "Removes the marketplace `marketplace` together with every package installed from it, each as\n`delete_extension` deletes it. `extensions` names the packages the user confirmed, in any\norder: exactly those whose `marketplace` is this one. A failure leaves every record as it was\nand moves the files back, though not across the daemon ending abruptly meanwhile.\nAnswered with `ack`; refused with `unknown_extension_marketplace`, or with\n`extension_marketplace_plugins_changed` where `extensions` is not the packages the\nmarketplace has now, for the user to confirm again. Every client hears of the marketplaces\nfrom `extension_marketplace_list` and of the library from `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
             "type": {
               "type": "string",
               "const": "list_marketplace_plugins"

@@ -455,17 +455,24 @@ fn delete_blocking(state: &Arc<AppState>, extension: &str) -> Result<()> {
             .chain(signed_in.map(|(reference, _)| reference))
             .chain(plugin_items),
     );
+    forget_connections(state, &package);
+    announce(state);
+    Ok(())
+}
+
+/// Ends the sign-ins waiting for the deleted `package`'s MCP servers and drops what the daemon
+/// holds of its connections. The caller holds [`LIBRARY_WRITES`], under which a sign-in that comes
+/// back is recorded, so none is recorded for a package that is gone.
+fn forget_connections(state: &AppState, package: &ExtensionPackage) {
     for server in &package.servers {
-        let target = crate::extensions::oauth::target_key(extension, Some(server));
+        let target = crate::extensions::oauth::target_key(&package.id, Some(server));
         state.connector_auth.cancel_waiting(&target);
         state.connector_auth.forget_sessions(&target);
         state.forget_connection_check(&target);
     }
-    state.connector_auth.cancel_waiting(extension);
-    state.connector_auth.forget_sessions(extension);
-    state.forget_connection_check(&crate::extensions::oauth::target_key(extension, None));
-    announce(state);
-    Ok(())
+    state.connector_auth.cancel_waiting(&package.id);
+    state.connector_auth.forget_sessions(&package.id);
+    state.forget_connection_check(&crate::extensions::oauth::target_key(&package.id, None));
 }
 
 /// `set_extension_enabled`: turns the package on or off, or with `skill` that one skill of a
@@ -674,7 +681,8 @@ use marketplaces::remove_unused_versions;
 pub use marketplaces::{
     add as add_marketplace, check_updates, install as install_plugin, install_update,
     list as list_marketplaces, list_plugins, refresh as refresh_marketplace, release_after_exit,
-    remove as remove_marketplace, set_auto_update, spawn_automatic_updates,
+    remove as remove_marketplace, remove_with_plugins as remove_marketplace_with_plugins,
+    set_auto_update, spawn_automatic_updates,
 };
 pub use skills::{import as import_skills, inspect as inspect_source};
 

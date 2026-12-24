@@ -1457,3 +1457,18 @@ fn a_remote_access_request_without_a_usable_value_is_no_request() {
     }
     assert!(read(r#"{"type":"set_remote_access_port"}"#).is_err());
 }
+
+/// The refusal of a type the daemon predates carries no request id, so its text opens by naming the
+/// type: clients tell by it which of their waiting requests was refused.
+#[test]
+fn a_type_the_daemon_does_not_know_is_named_by_the_error() {
+    let error = serde_json::from_str::<Request>(
+        r#"{"id":"7","type":"a_type_of_a_newer_client","extensions":["a"]}"#,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.starts_with("unknown variant `a_type_of_a_newer_client`, expected"),
+        "{error}"
+    );
+}

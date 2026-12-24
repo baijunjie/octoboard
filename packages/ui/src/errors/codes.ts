@@ -239,6 +239,8 @@ const CORE_CODES = {
   extension_marketplace_fetch_failed: { origin: "daemon", recovery: "gitFailure", detailBlock: true, codeParams: ["source"], uiParams: { git: "Git" } },
   extension_marketplace_manifest_invalid: { origin: "daemon", recovery: "none", codeParams: ["manifest"] },
   extension_marketplace_name_taken: { origin: "daemon", recovery: "none", codeParams: ["name"] },
+  // The packages from the marketplace are not the ones confirmed; the confirmation catches it and asks again.
+  extension_marketplace_plugins_changed: { origin: "daemon", recovery: "none", codeParams: ["name"] },
   extension_marketplace_not_recognised: { origin: "daemon", recovery: "none", codeParams: ["source"] },
   extension_not_updatable: { origin: "daemon", recovery: "none" },
   // A connector's name or server breaks a rule; the name has a sentence of its own, the other fields share one.

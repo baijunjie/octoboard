@@ -600,7 +600,7 @@ fn read_references(
         .collect())
 }
 
-fn references_of_package(conn: &Connection, id: &str) -> Result<Vec<String>> {
+pub(super) fn references_of_package(conn: &Connection, id: &str) -> Result<Vec<String>> {
     let mut statement = conn.prepare(
         "SELECT reference FROM plugin_server_secrets WHERE package_id = ?1
          UNION ALL

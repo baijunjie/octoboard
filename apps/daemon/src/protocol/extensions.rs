@@ -1216,6 +1216,21 @@ mod tests {
             body(r#"{"type":"delete_extension","extension":"e"}"#),
             RequestBody::DeleteExtension { .. }
         ));
+        match body(
+            r#"{"type":"remove_extension_marketplace_with_plugins","marketplace":"m",
+                "extensions":["a","b"]}"#,
+        ) {
+            RequestBody::RemoveExtensionMarketplaceWithPlugins {
+                marketplace,
+                extensions,
+            } => assert_eq!((marketplace.as_str(), extensions.len()), ("m", 2)),
+            other => panic!("{other:?}"),
+        }
+        // Without the packages the user confirmed it is no request the daemon can read.
+        assert!(serde_json::from_str::<RequestBody>(
+            r#"{"type":"remove_extension_marketplace_with_plugins","marketplace":"m"}"#
+        )
+        .is_err());
     }
 
     #[test]

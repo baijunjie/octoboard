@@ -1295,6 +1295,14 @@ async fn handle_inner(
             Ok(None)
         }
 
+        RequestBody::RemoveExtensionMarketplaceWithPlugins {
+            marketplace,
+            extensions: confirmed,
+        } => {
+            extensions::remove_marketplace_with_plugins(state, marketplace, confirmed).await?;
+            Ok(None)
+        }
+
         RequestBody::ListMarketplacePlugins { marketplace } => {
             extensions::list_plugins(state, request_id, marketplace).await
         }

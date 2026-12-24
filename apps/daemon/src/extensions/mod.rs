@@ -251,10 +251,10 @@ impl Library {
         remove_empty_parents(&self.root, dir);
     }
 
-    /// Moves the version directories `dirs` of one package out of the library, to be removed with
-    /// [`Removal::finish`] once the package's record is gone, or put back with
-    /// [`Removal::put_back`] if it cannot be. A directory outside the library, or one that is not
-    /// there any more, is left alone.
+    /// Moves the version directories `dirs`, of one package or of several deleted together, out of
+    /// the library, to be removed with [`Removal::finish`] once their records are gone, or put
+    /// back with [`Removal::put_back`] if they cannot be. A directory outside the library, or one
+    /// that is not there any more, is left alone.
     pub fn begin_removal(&self, dirs: &[PathBuf]) -> Result<Removal> {
         let aside = self
             .root
@@ -320,7 +320,7 @@ impl Library {
     }
 }
 
-/// A package's versions moved out of the library, on their way to being removed.
+/// Versions of deleted packages moved out of the library, on their way to being removed.
 #[derive(Debug)]
 pub struct Removal {
     root: PathBuf,

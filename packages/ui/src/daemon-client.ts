@@ -5,7 +5,7 @@ import { REPLY_TYPES, type RequestSender, type RequestType } from "./requests";
 
 type Listener = (event: Event) => void;
 type BatchListener = (events: Event[]) => void;
-type PendingReply = { resolve: (event: Event) => void; reject: (error: Error) => void };
+type PendingReply = { type: RequestType; resolve: (event: Event) => void; reject: (error: Error) => void };
 type QueuedRequest = { payload: string; timer: ReturnType<typeof setTimeout> };
 
 export const MAX_RECONNECT_ATTEMPTS = 2;
@@ -86,7 +86,8 @@ export type ConnectionState = "connecting" | "open" | "reconnecting" | "closed" 
 /**
  * The `/ws/control` connection for the lifetime of the window. Every mutating action (`request`)
  * is correlated to its reply by a generated `id`: the daemon answers on the same socket with `ack`
- * or `error` carrying that `id` (or the reply `REPLY_TYPES` names for it), and state changes it
+ * or `error` carrying that `id` (or the reply `REPLY_TYPES` names for it; the one refusal that carries
+ * none is matched by the request's type, `addressed`), and state changes it
  * broadcasts to every client — including ones this client itself caused — arrive with no `id` at
  * all and are only ever delivered through `onEvent`.
  *
@@ -409,7 +410,8 @@ export class DaemonClient {
   /** A broadcast waits for the next frame; a reply to a request settles its request and goes out at
    * once, behind the broadcasts that arrived before it, so it is never answered ahead of the state
    * it follows. */
-  private receive(event: Event): void {
+  private receive(received: Event): void {
+    const event = this.addressed(received);
     const id = "id" in event ? event.id : undefined;
     const pending = id ? this.pending.get(id) : undefined;
     if (id && pending) {
@@ -425,6 +427,22 @@ export class DaemonClient {
       this.flushFrame = requestAnimationFrame(() => this.flushBroadcasts());
       this.flushTimer = setTimeout(() => this.flushBroadcasts(), BROADCAST_FLUSH_FALLBACK_MS);
     }
+  }
+
+  /** `event`, with the id of the request it answers where the daemon could not give it one: a daemon of this generation
+   * that predates a request's type refuses the frame before it reads the id, with an `unreadable_request` whose detail
+   * is serde's "unknown variant `<type>`, expected one of …". It is the reply to the earliest request of exactly that
+   * type still waiting (each such frame gets one). Any other error with no id, a request of a known type with a value
+   * the daemon cannot read included, stays the broadcast it came as. */
+  private addressed(event: Event): Event {
+    if (event.type !== "error" || event.id || event.code !== "unreadable_request" || !this.greeted) return event;
+    const unknown = /^unknown variant `([^`]+)`, expected /.exec(event.params.detail ?? "")?.[1];
+    if (unknown === undefined) return event;
+    // In the order they were made, which is the order they were sent in.
+    for (const [id, pending] of this.pending) {
+      if (pending.type === unknown) return { ...event, id };
+    }
+    return event;
   }
 
   private flushBroadcasts(): void {
@@ -484,7 +502,7 @@ export class DaemonClient {
       }
       const socket = this.socket;
       if (socket?.readyState === WebSocket.OPEN && this.greeted) {
-        this.pending.set(id, { resolve: settle, reject });
+        this.pending.set(id, { type: body.type, resolve: settle, reject });
         socket.send(json);
         return;
       }
@@ -498,7 +516,7 @@ export class DaemonClient {
       // Still connecting, waiting for the hello, or a reconnect is scheduled: queue it, but bounded — the daemon might
       // never come back, and nothing else will reject this once `sendQueue` is the only place it
       // lives.
-      this.pending.set(id, { resolve: settle, reject });
+      this.pending.set(id, { type: body.type, resolve: settle, reject });
       const queued: QueuedRequest = {
         payload: json,
         timer: setTimeout(() => {

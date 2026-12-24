@@ -1244,6 +1244,18 @@ pub enum RequestBody {
     RemoveExtensionMarketplace {
         marketplace: String,
     },
+    /// Removes the marketplace `marketplace` together with every package installed from it, each as
+    /// `delete_extension` deletes it. `extensions` names the packages the user confirmed, in any
+    /// order: exactly those whose `marketplace` is this one. A failure leaves every record as it was
+    /// and moves the files back, though not across the daemon ending abruptly meanwhile.
+    /// Answered with `ack`; refused with `unknown_extension_marketplace`, or with
+    /// `extension_marketplace_plugins_changed` where `extensions` is not the packages the
+    /// marketplace has now, for the user to confirm again. Every client hears of the marketplaces
+    /// from `extension_marketplace_list` and of the library from `extension_list`.
+    RemoveExtensionMarketplaceWithPlugins {
+        marketplace: String,
+        extensions: Vec<String>,
+    },
     /// The plugins the marketplace `marketplace`'s catalogue offers, as last read. Answered with
     /// `marketplace_plugins_listed`; refused with `unknown_extension_marketplace`.
     ListMarketplacePlugins {
@@ -2602,6 +2614,7 @@ impl RequestBody {
             | Self::AddExtensionMarketplace { .. }
             | Self::RefreshExtensionMarketplace { .. }
             | Self::RemoveExtensionMarketplace { .. }
+            | Self::RemoveExtensionMarketplaceWithPlugins { .. }
             | Self::ListMarketplacePlugins { .. }
             | Self::InstallMarketplacePlugin { .. }
             | Self::CheckExtensionUpdates

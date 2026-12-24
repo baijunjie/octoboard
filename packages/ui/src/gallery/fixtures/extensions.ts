@@ -429,6 +429,9 @@ const openAddMenu: Step[] = [...openConnectors, (ui) => ui.press(ui.t("settings.
 const openImport: Step[] = [...openSkills, (ui) => ui.press(ui.t("settings.extensions.add.import"))];
 /** On the Marketplace tab Add is one button that opens the Add marketplace dialog, with no menu. */
 const openAddMarketplace: Step[] = [...openMarketplace, (ui) => ui.press(ui.t("settings.extensions.marketplace.add.title"))];
+/** The Remove marketplace confirmation of acme-plugins, which docs-writer and lint-fixer are installed from. */
+const openRemovalOfAcme: Step[] = [...openMarketplace, (ui) => ui.press(ui.t("settings.extensions.marketplace.actions", { marketplace: "acme-plugins" })), (ui) => ui.pressMenuItem(ui.t("common.remove"))];
+const tickWithPlugins: Step = (ui) => ui.press(ui.t("settings.extensions.marketplace.remove.withPlugins.label", { count: 2 }));
 const openCatalogueOf = (marketplace: string): Step => (ui) => ui.press(ui.t("settings.extensions.marketplace.plugins.open", { marketplace }));
 const openFilesOf = (name: string): Step => (ui) => ui.press(ui.t("settings.extensions.files.openLabel", { name }));
 const openMenuOf = (name: string): Step[] => [(ui) => ui.press(ui.t("settings.extensions.actions", { name }))];
@@ -767,10 +770,30 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Remove marketplace confirmation",
-    description: "The confirmation titled Remove marketplace, opened from the menu of acme-plugins on the Marketplace tab: it names acme-plugins, says the plugins installed from it stay but can no longer be updated, with a destructive Remove button. Removing drops its row.",
+    description: "The confirmation titled Remove marketplace, opened from the menu of acme-plugins on the Marketplace tab: it names acme-plugins, says the plugins installed from it stay but can no longer be updated, with a destructive Remove button. Under that, an unticked checkbox offers to uninstall the two plugins installed from it too, with a note that says it covers only this marketplace's plugins and what goes with them, their MCP servers' values, secrets and sign-ins included, and a collapsed Details that lists docs-writer and lint-fixer. Removing drops its row.",
     state,
     extensions: library,
-    steps: [...openMarketplace, (ui) => ui.press(ui.t("settings.extensions.marketplace.actions", { marketplace: "acme-plugins" })), (ui) => ui.pressMenuItem(ui.t("common.remove"))],
+    steps: openRemovalOfAcme,
+  },
+  {
+    id: "settings-extensions-marketplace-remove-with-plugins",
+    group: GROUP,
+    category: "normal",
+    title: "Remove marketplace confirmation, uninstalling its plugins",
+    description: "The Remove marketplace confirmation of acme-plugins with its checkbox ticked and Details open: the message says the two plugins installed from it will be uninstalled too instead of saying they stay, Details lists docs-writer and lint-fixer, a line under the option says the versions are deleted right away and cannot be recovered, and the destructive button reads Remove and uninstall. Confirming drops the marketplace's row and both plugins from the Plugins tab.",
+    state,
+    extensions: library,
+    steps: [...openRemovalOfAcme, tickWithPlugins, (ui) => ui.press(ui.t("branchCleanup.details"))],
+  },
+  {
+    id: "settings-extensions-marketplace-remove-plugins-changed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remove marketplace confirmation, plugins changed elsewhere",
+    description: "Remove and uninstall was pressed for acme-plugins after another window had installed release-notes from it: nothing was removed and the confirmation stays open with its checkbox ticked, now counting three plugins and listing release-notes under Details, a line says the plugins installed from it have changed, with Use current list beside it, and Remove and uninstall is unavailable. Use current list takes the line away and makes the button available again.",
+    state,
+    extensions: { ...library, pluginsInstalledElsewhere: { "mkt-acme": [{ ...lintPlugin, id: "ext-release-notes", name: "release-notes" }] } },
+    steps: [...openRemovalOfAcme, tickWithPlugins, (ui) => ui.press(ui.t("branchCleanup.details")), (ui) => ui.confirm()],
   },
   {
     id: "settings-extensions-marketplace-empty",

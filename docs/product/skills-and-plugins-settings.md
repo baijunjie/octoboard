@@ -477,6 +477,23 @@ not started).
   marketplace's plugins, with its title, button and failure saying uninstall. For a plugin whose MCP servers were given
   values, secrets or a sign-in, it says those go too.
 - **Remove** of a marketplace asks first: it names the marketplace and says the plugins installed from it stay but can
-  no longer be updated, and its button is destructive.
+  no longer be updated, and its button is destructive. While plugins are installed from it, an option, not ticked each
+  time the confirmation opens, uninstalls them too (see "Removing a marketplace" in
+  `docs/product/plugin-marketplaces-and-updates.md`). It gives their number, disabled ones included, says it covers only
+  this marketplace's plugins, and names what goes with them: every version kept, their rules and, where one of their MCP
+  servers was given any, the values, secrets and sign-ins of those servers. **Details** under it, collapsed at first,
+  lists them by name. While the library is still being read, the dialog says so in the option's place and its button
+  waits; where it could not be read, the dialog says that with **Try again**, and the marketplace can still be removed
+  alone.
+  - While the option is ticked, the message says how many plugins are uninstalled too in place of saying they stay, a
+    line under the option says that the versions are deleted right away, those running sessions use included, that what
+    is deleted cannot be recovered and that sessions launched from then on are no longer given the plugins, and the
+    button reads **Remove and uninstall**.
+  - What is confirmed is the plugins listed when the option was ticked. If one is installed from the marketplace or
+    deleted after that, the option stays ticked, a line says the plugins have changed, and the button is unavailable until
+    the user chooses **Use current list** or unticks the option.
+  - Where the daemon is too old to uninstall them, or finds that the plugins are not the ones confirmed, nothing is
+    removed: the first is an error alert saying so, the second asks as above. After any failure the confirmation stays
+    open with the option ticked and the library is read again; it never removes the marketplace alone instead.
 
 A failure of any of them is an error alert over the confirmation.

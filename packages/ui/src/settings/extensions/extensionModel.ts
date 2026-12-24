@@ -20,3 +20,15 @@ export function holdsServerValues(pkg: ExtensionPackage): boolean {
     || server.oauth !== undefined
     || (server.sign_in !== undefined && server.sign_in.state !== "signed_out"));
 }
+
+/** The packages installed from the marketplace `marketplace`, by the id each was recorded with: neither what the
+ * marketplace's catalogue lists now nor a name decides it, so a package of a marketplace since removed is of none. */
+export function installedFrom(packages: readonly ExtensionPackage[], marketplace: string): ExtensionPackage[] {
+  return packages.filter((pkg) => pkg.marketplace === marketplace);
+}
+
+/** Whether two lists hold the same packages, in whatever order and state. */
+export function samePackages(one: readonly ExtensionPackage[], other: readonly ExtensionPackage[]): boolean {
+  const ids = new Set(one.map(({ id }) => id));
+  return ids.size === other.length && other.every(({ id }) => ids.has(id));
+}

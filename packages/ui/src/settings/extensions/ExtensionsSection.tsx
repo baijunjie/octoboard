@@ -4,13 +4,11 @@ import React, { useRef, useState } from "react";
 import { IconAction } from "../../components/controls/IconAction";
 import { useMinimumSpin } from "../../components/controls/useMinimumSpin";
 import { FieldClearButton } from "../../components/controls/FieldClearButton";
-import { ConfirmDialog } from "../../components/dialog/ConfirmDialog";
 import { ActionMenu } from "../../components/menus/ActionMenu";
 import type { ActionMenuItem } from "../../components/menus/menuEntries";
 import { TextTabStrip } from "../../components/tabs/TextTabStrip";
-import { InlineReference } from "../../i18n/InlineReference";
 import { isolate } from "../../i18n/isolate";
-import { Message, useT } from "../../i18n/react";
+import { useT } from "../../i18n/react";
 import type { ExtensionPackage, ExtensionSkill } from "../../protocol";
 import { SearchField, Tabs } from "../../primitives";
 import { useDaemon } from "../../store";
@@ -33,6 +31,7 @@ import { InstalledExtensions, type PackageDialog } from "./InstalledExtensions";
 import { MarketplaceExtensions } from "./MarketplaceExtensions";
 import { MarketplaceCatalogueDialog } from "./MarketplaceCatalogueDialog";
 import { PluginServerEditorDialog } from "./PluginServerEditorDialog";
+import { RemoveMarketplaceDialog } from "./RemoveMarketplaceDialog";
 import { useExtensionLibrary } from "./useExtensionLibrary";
 import { useExtensionUpdates } from "./useExtensionUpdates";
 import { useMarketplaceRefresh } from "./useMarketplaceRefresh";
@@ -81,7 +80,7 @@ const tabOf = (pkg: ExtensionPackage): Tab => (pkg.kind === "plugin" ? "plugins"
  */
 export function ExtensionsSection(): React.ReactElement {
   const t = useT();
-  const { request, showNotice } = useDaemon();
+  const { showNotice } = useDaemon();
   const library = useExtensionLibrary();
   const { packages, marketplaces, catalogues } = library;
   useRetestUnconnected(packages);
@@ -240,22 +239,7 @@ export function ExtensionsSection(): React.ReactElement {
       )}
       {open?.kind === "add-marketplace" && <AddMarketplaceDialog initialSource={open.source} onAdded={close} onClose={close} />}
       {open?.kind === "marketplace-plugins" && openedMarketplace && <MarketplaceCatalogueDialog marketplace={openedMarketplace} catalogue={catalogues.of(openedMarketplace)} packages={packages.items} onInstalled={onInstalled} onClose={close} />}
-      {open?.kind === "remove-marketplace" && openedMarketplace && (
-        <ConfirmDialog
-          title={t("settings.extensions.marketplace.remove.title")}
-          errorTitle={t("settings.extensions.marketplace.remove.failedTitle")}
-          subject={<Message id="settings.extensions.marketplace.remove.subject" params={{ marketplace: <InlineReference dir="auto" wrap>{openedMarketplace.name}</InlineReference> }} />}
-          message={t("settings.extensions.marketplace.remove.message")}
-          confirmLabel={t("common.remove")}
-          destructive
-          resetKey={openedMarketplace.id}
-          onConfirm={async () => {
-            await request({ type: "remove_extension_marketplace", marketplace: openedMarketplace.id });
-            close();
-          }}
-          onCancel={close}
-        />
-      )}
+      {open?.kind === "remove-marketplace" && openedMarketplace && <RemoveMarketplaceDialog marketplace={openedMarketplace} packages={packages} onClose={close} />}
       {open?.kind === "support" && <AgentSupportDialog onClose={close} />}
       {open?.kind === "rules" && openedPackage && <ExtensionRulesDialog pkg={openedPackage} onClose={close} />}
       {open?.kind === "files" && openedPackage && <ExtensionFilesDialog pkg={openedPackage} skill={open.skill} onClose={close} />}

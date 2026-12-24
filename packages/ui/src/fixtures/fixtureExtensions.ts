@@ -65,6 +65,10 @@ export interface ExtensionsFixture {
    * that server's values: the server is then at a revision this window has not read, so a save that names the revision it
    * read is refused with `plugin_server_changed`, as the daemon refuses it, and every window is told of the changed server. */
   pluginServerChangedElsewhere?: Readonly<Record<string, Partial<Pick<PluginServer, "variables" | "env" | "headers">>>>;
+  /** The packages another client installs from a marketplace, by marketplace id, the moment this window first removes that
+   * marketplace with its plugins: they are not among the ones the request names, so it is refused with
+   * `extension_marketplace_plugins_changed`, as the daemon refuses it, and every window is told of them. */
+  pluginsInstalledElsewhere?: Readonly<Record<string, readonly ExtensionPackage[]>>;
   /** What `test_connector` finds, by connector id or `<plugin id>/<server name>`, without the time it ran; a server left out
    * connects, listing three tools. */
   connectionTests?: Readonly<Record<string, Omit<ConnectionCheck, "at">>>;
@@ -228,6 +232,7 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
   // Each package's rules with the revision they are at, which every replacement moves on by one.
   const rules = new Map<string, { rules: readonly ExtensionRule[]; revision: number }>(Object.entries(staged?.rules ?? {}).map(([id, held]) => [id, { rules: held, revision: 0 }]));
   const elsewhere = new Map(Object.entries(staged?.rulesChangedElsewhere ?? {}));
+  const pluginsElsewhere = new Map(Object.entries(staged?.pluginsInstalledElsewhere ?? {}));
   const connectorElsewhere = new Map(Object.entries(staged?.connectorChangedElsewhere ?? {}));
   const files = new Map<string, readonly ExtensionFixtureFile[]>(Object.entries(staged?.files ?? {}));
   let updates: ExtensionUpdate[] = [...(staged?.updates ?? [])];
@@ -410,6 +415,29 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
         const { marketplace: _gone, ...kept } = held;
         return kept;
       });
+      announceMarketplaces();
+      announcePackages();
+      return { type: "ack", id: null };
+    },
+    remove_extension_marketplace_with_plugins: ({ marketplace, extensions }) => {
+      const held = marketplaceOf(marketplace);
+      // Another client got there first: its plugins are in, and every window is told.
+      const others = pluginsElsewhere.get(marketplace);
+      if (others) {
+        pluginsElsewhere.delete(marketplace);
+        packages = [...packages, ...others];
+        announcePackages();
+      }
+      const installed = packages.filter((other) => other.marketplace === marketplace);
+      const confirmed = new Set(extensions);
+      // All or nothing: a list that is not exactly what is installed from it now removes nothing.
+      if (installed.length !== confirmed.size || installed.some((other) => !confirmed.has(other.id))) {
+        fail({ code: "extension_marketplace_plugins_changed", params: { marketplace, name: held.name }, message: `the packages installed from ${held.name} are not the ones confirmed` });
+      }
+      marketplaces = marketplaces.filter((other) => other.id !== marketplace);
+      packages = packages.filter((other) => other.marketplace !== marketplace);
+      for (const id of confirmed) rules.delete(id);
+      updates = updates.filter((update) => !confirmed.has(update.extension));
       announceMarketplaces();
       announcePackages();
       return { type: "ack", id: null };

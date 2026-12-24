@@ -411,7 +411,8 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   plugin's server. It takes the first connection test's authentication challenge from `connection_test.rs`, checks the
   published endpoints through `extensions/oauth.rs` and applies the default through `connectors.rs` or `plugin_servers.rs`;
   `marketplaces.rs`
-  the plugin marketplaces and what is installed from them: add, refresh and remove a marketplace, list its plugins, install
+  the plugin marketplaces and what is installed from them: add, refresh and remove a marketplace (alone, or with the
+  packages installed from it), list its plugins, install
   one, check for and install updates, and the removal of a version no unarchived session was launched with, with every fetch
   on a thread of its own that a stop does not wait for; `spawn_automatic_updates` is the daemon task `main.rs` starts for
   the packages set to update by themselves; `built_in.rs` installs the built-in packages at start;

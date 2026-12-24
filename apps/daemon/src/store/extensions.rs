@@ -4,9 +4,11 @@
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::plugin_servers::{definitions_json, read_plugin_servers, read_server_definitions};
+use super::plugin_servers::{
+    definitions_json, read_plugin_servers, read_server_definitions, references_of_package,
+};
 use super::Result;
 use super::Store;
 use crate::protocol::{
@@ -422,18 +424,9 @@ impl Store {
     pub fn delete_extension(&self, id: &str) -> Result<bool> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
-        tx.execute(
-            "DELETE FROM extension_version_uses WHERE version_id IN
-                 (SELECT id FROM extension_versions WHERE package_id = ?1)",
-            params![id],
-        )?;
-        tx.execute(
-            "DELETE FROM extension_versions WHERE package_id = ?1",
-            params![id],
-        )?;
-        let deleted = tx.execute("DELETE FROM extension_packages WHERE id = ?1", params![id])?;
+        let deleted = delete_package(&tx, id)?;
         tx.commit()?;
-        Ok(deleted > 0)
+        Ok(deleted)
     }
 
     /// Records `version`, which holds `skills` and, for a plugin, declares the MCP servers named
@@ -666,16 +659,18 @@ impl Store {
 
     /// The marketplace `id`; refused with `unknown_extension_marketplace` when there is none.
     pub fn require_extension_marketplace(&self, id: &str) -> Result<ExtensionMarketplace> {
-        let found = self
-            .lock()
-            .query_row(
-                &format!("{MARKETPLACE_COLUMNS} WHERE id = ?1"),
-                params![id],
-                marketplace_row,
-            )
-            .optional()?
-            .flatten();
-        found.ok_or_else(|| unknown_marketplace(id).into())
+        read_marketplace(&self.lock(), id)
+    }
+
+    /// Refuses, with `extension_marketplace_plugins_changed`, unless the packages installed from
+    /// the marketplace `id` are exactly `packages`; with `unknown_extension_marketplace` when
+    /// there is no such marketplace.
+    pub fn require_marketplace_packages(
+        &self,
+        id: &str,
+        packages: &BTreeSet<String>,
+    ) -> Result<()> {
+        require_marketplace_packages(&self.lock(), id, packages)
     }
 
     /// Removes the marketplace `id`, leaving the packages installed from it in place with no
@@ -695,6 +690,47 @@ impl Store {
         tx.commit()?;
         Ok(deleted > 0)
     }
+
+    /// Removes the marketplace `id` and the packages installed from it, in one transaction,
+    /// refused as [`Store::require_marketplace_packages`] refuses unless those are exactly
+    /// `packages`. Answers the references of the credential store's items the packages kept, to be
+    /// removed: read with the records, so that one a token refresh swaps in meanwhile is among
+    /// them.
+    pub fn delete_extension_marketplace_with_packages(
+        &self,
+        id: &str,
+        packages: &BTreeSet<String>,
+    ) -> Result<Vec<String>> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        require_marketplace_packages(&tx, id, packages)?;
+        let mut references = Vec::new();
+        for package in packages {
+            references.extend(references_of_package(&tx, package)?);
+            delete_package(&tx, package)?;
+        }
+        tx.execute(
+            "DELETE FROM extension_marketplaces WHERE id = ?1",
+            params![id],
+        )?;
+        tx.commit()?;
+        Ok(references)
+    }
+}
+
+/// Deletes on `conn` (in its caller's transaction) the package `id` and the records of its
+/// versions; its rules and what its MCP servers were given go with its row. Whether there was one.
+fn delete_package(conn: &Connection, id: &str) -> Result<bool> {
+    conn.execute(
+        "DELETE FROM extension_version_uses WHERE version_id IN
+             (SELECT id FROM extension_versions WHERE package_id = ?1)",
+        params![id],
+    )?;
+    conn.execute(
+        "DELETE FROM extension_versions WHERE package_id = ?1",
+        params![id],
+    )?;
+    Ok(conn.execute("DELETE FROM extension_packages WHERE id = ?1", params![id])? > 0)
 }
 
 /// Records on `conn` (in its caller's transaction) that the launch of the session `session` was
@@ -736,6 +772,45 @@ fn marketplace_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Option<Extension
         refreshed_at: row.get(5)?,
         created_at: row.get(6)?,
     }))
+}
+
+fn read_marketplace(conn: &Connection, id: &str) -> Result<ExtensionMarketplace> {
+    let found = conn
+        .query_row(
+            &format!("{MARKETPLACE_COLUMNS} WHERE id = ?1"),
+            params![id],
+            marketplace_row,
+        )
+        .optional()?
+        .flatten();
+    found.ok_or_else(|| unknown_marketplace(id).into())
+}
+
+/// [`Store::require_marketplace_packages`] on `conn`. It compares the rows themselves, so a
+/// package of a form a later build wrote, which no listing shows, refuses too.
+fn require_marketplace_packages(
+    conn: &Connection,
+    id: &str,
+    packages: &BTreeSet<String>,
+) -> Result<()> {
+    let marketplace = read_marketplace(conn, id)?;
+    let mut statement =
+        conn.prepare("SELECT id FROM extension_packages WHERE marketplace_id = ?1")?;
+    let installed = statement
+        .query_map(params![id], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<BTreeSet<_>>>()?;
+    if &installed == packages {
+        return Ok(());
+    }
+    Err(CodedError::raised(
+        error_code::EXTENSION_MARKETPLACE_PLUGINS_CHANGED,
+        format!(
+            "the packages installed from the plugin marketplace {} are not the ones confirmed",
+            marketplace.name
+        ),
+        &[("marketplace", id), ("name", &marketplace.name)],
+    )
+    .into())
 }
 
 fn marketplace_named(conn: &Connection, name: &str) -> Result<Option<String>> {

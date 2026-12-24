@@ -451,6 +451,11 @@ pub mod error_code {
         Code("extension_marketplace_manifest_invalid");
     /// A marketplace named `name` (without regard to case) is recorded already.
     pub const EXTENSION_MARKETPLACE_NAME_TAKEN: Code = Code("extension_marketplace_name_taken");
+    /// A request to remove the marketplace `marketplace`, named `name`, with its packages names
+    /// other packages than those installed from it now: one was installed or deleted since the
+    /// user confirmed. Nothing was removed.
+    pub const EXTENSION_MARKETPLACE_PLUGINS_CHANGED: Code =
+        Code("extension_marketplace_plugins_changed");
     /// A git repository (`source`, its URL) could not be cloned: `git` failed, or is not
     /// installed. Its message is in the error's English text.
     pub const EXTENSION_MARKETPLACE_FETCH_FAILED: Code = Code("extension_marketplace_fetch_failed");

@@ -53,6 +53,24 @@ folder that is a git repository, as it is now) and when it was last refreshed.
 Removing a marketplace forgets it and its copy. The plugins installed from it stay in the library, still named as from
 that marketplace, with automatic updates turned off: they can no longer be updated.
 
+The user can instead remove a marketplace **together with every plugin installed from it**. Each plugin then goes as
+deleting it alone removes it: every stored version, its rules, and what its MCP servers were given, secrets and sign-ins
+included. A plugin of the same name from another marketplace is not touched, nor is one that stayed in the library from
+an earlier marketplace of the same name, nor the folder or repository the marketplace was read from.
+
+The removal covers exactly the plugins the user confirmed. If one was installed or deleted since, from another window or
+by an agent, nothing is removed and the user is asked to confirm again. If the plugins' files cannot be set aside, or the
+library's records cannot be changed, the removal fails, the records stay as they were and the files are moved back.
+Agents' tools only remove a marketplace alone.
+
+Two things it does not promise, as deleting one plugin does not:
+
+- If the daemon ends abruptly during the removal, or files cannot be moved back after a failure, plugins may stay listed
+  with their files gone. Deleting them, or removing the marketplace with them again, clears them; an update does not
+  bring the files back, so to keep one the user deletes it and installs it anew.
+- Once the records are gone the removal has succeeded. Files, the marketplace's copy or stored secrets that cannot be
+  removed after that are logged and may stay behind on the daemon's machine.
+
 ### What a marketplace offers
 
 A marketplace lists its plugins in the catalogue's order, as last read (a folder marketplace as it is now), each with

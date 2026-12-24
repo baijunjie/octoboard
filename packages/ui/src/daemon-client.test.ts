@@ -393,6 +393,66 @@ it("rejects a reply of another type than its request is answered with as an unex
   expect(error).toMatchObject({ code: "unexpected_reply", params: { request: "list_all_processes", reply: "ack" } });
 });
 
+/** The refusal of a frame the daemon could not read, as `Event::unreadable_request` in the daemon writes it: with no id,
+ * and serde's own words as the detail. */
+const unreadable = (detail: string) => ({ type: "error", id: null, code: "unreadable_request", params: { detail }, message: `unreadable request: ${detail}` });
+const unknownType = (type: string) => unreadable(`unknown variant \`${type}\`, expected one of \`ping\`, \`shutdown\`, \`list_extensions\` at line 1 column 87`);
+/** The state of `reply` so far, without waiting for it. */
+const tracked = (reply: Promise<unknown>) => {
+  const state: { settled?: unknown } = {};
+  void reply.then((event) => (state.settled = event), (error: unknown) => (state.settled = error));
+  return state;
+};
+
+it("refuses a request whose type the daemon predates with its refusal, which carries no id, and passes no broadcast on", async () => {
+  const client = newClient();
+  greet(FakeSocket.last);
+  frame!();
+  const heard: Event[] = [];
+  client.onEvent((event) => heard.push(event));
+  const other = tracked(client.request({ type: "list_extensions" }));
+  const reply = tracked(client.request({ type: "remove_extension_marketplace_with_plugins", marketplace: "m", extensions: ["a"] }));
+  FakeSocket.last.receive(unknownType("remove_extension_marketplace_with_plugins"));
+  await afterQueuedWork();
+  expect(reply.settled).toBeInstanceOf(CodedError);
+  expect(reply.settled).toMatchObject({ code: "unreadable_request" });
+  expect(other.settled).toBeUndefined();
+  vi.advanceTimersByTime(BROADCAST_FLUSH_FALLBACK_MS);
+  expect(heard.filter((event) => event.type === "error" && !event.id)).toEqual([]);
+});
+
+it("gives each refusal of an unknown type to the earliest request of that type still waiting", async () => {
+  const client = newClient();
+  greet(FakeSocket.last);
+  const [first, second] = ["m1", "m2"].map((marketplace) => tracked(client.request({ type: "remove_extension_marketplace_with_plugins", marketplace, extensions: [] })));
+  FakeSocket.last.receive(unknownType("remove_extension_marketplace_with_plugins"));
+  await afterQueuedWork();
+  expect(first.settled).toMatchObject({ code: "unreadable_request" });
+  expect(second.settled).toBeUndefined();
+  FakeSocket.last.receive(unknownType("remove_extension_marketplace_with_plugins"));
+  await afterQueuedWork();
+  expect(second.settled).toMatchObject({ code: "unreadable_request" });
+});
+
+it.each([
+  ["names a type no request waits with", unknownType("remove_extension_marketplace")],
+  ["is about a value within a request", unreadable("unknown variant `sometimes`, expected one of `now`, `when_idle` at line 1 column 60")],
+  ["only mentions the type", unreadable("missing field `extensions` after unknown variant `remove_extension_marketplace_with_plugins`, expected a list")],
+  ["is another failure in the same words", { ...unknownType("remove_extension_marketplace_with_plugins"), code: "internal_error" }],
+])("leaves an error with no id that %s the broadcast it is, and the request waiting", async (_what, error) => {
+  const client = newClient();
+  greet(FakeSocket.last);
+  frame!();
+  const heard: Event[] = [];
+  client.onEvent((event) => heard.push(event));
+  const reply = tracked(client.request({ type: "remove_extension_marketplace_with_plugins", marketplace: "m", extensions: ["a"] }));
+  FakeSocket.last.receive(error);
+  vi.advanceTimersByTime(BROADCAST_FLUSH_FALLBACK_MS);
+  await afterQueuedWork();
+  expect(heard).toEqual([error]);
+  expect(reply.settled).toBeUndefined();
+});
+
 it("fails a request made after close at once, as a closed connection", async () => {
   const client = newClient();
   const socket = FakeSocket.last;
