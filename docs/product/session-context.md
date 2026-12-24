@@ -71,8 +71,8 @@ separator character. It looks the same in every one of these places, for live an
   agent picker uses to mark an agent as not installed (see "Which agents the agent pickers list" in
   `docs/product/consoles.md`).
 - When a context window is known (for Claude Code, see "Claude Code's context window" above), a small ring sits inside
-  the badge before the number, its arc showing the share of the window in use. The arc is in the accent colour up to
-  and including 50% used, the warning colour above 50%, and the danger colour above 80%. Without a window the badge
+  the badge before the number, its arc showing the share of the window in use. The arc is in the accent color up to
+  and including 50% used, the warning color above 50%, and the danger color above 80%. Without a window the badge
   holds the number alone.
 
 The share in use is a whole percentage and follows the agent's own accounting: Codex's matches what its `/status`
@@ -87,7 +87,7 @@ card in a popover; a tap on a chip in a row is the row's press (see "Tooltips on
 
 - a top line with the "Context window" title at its start and, at its end, the size against the window in compact,
   localized numbers (for example "14.7K / 200K");
-- a bar of the share in use, in the colour the ring's arc would have for that share;
+- a bar of the share in use, in the color the ring's arc would have for that share;
 - a bottom line with the share in use ("91% used") at its start and, at its end, how much of the window is left in a
   compact number ("17.6K left"): the window minus the size, never below zero.
 

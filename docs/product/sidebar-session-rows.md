@@ -7,30 +7,30 @@ section and the project list" in `docs/product/sidebar.md`), or a project's sess
 A session row shows the session's status glyph (see `docs/product/session-statuses.md`; the *switching account* status
 takes its place while the session is shown as switching its account, see "While a session is switching" in
 `docs/product/switching-session-accounts.md`, and the *reconnecting* status takes the place of both while its process
-cannot be reached), its agent's icon, its displayed title (see "Displayed names" in
-`docs/product/session-titles.md`), and its pin button when it is pinned (see "Pinning" in
-`docs/product/order-of-projects-and-sessions.md`). Outside focus mode, every console and project session row, nested
-sessions included, shows its context-size chip immediately after its title when the context size is known and above zero
-(see "The context-size chip" in `docs/product/session-context.md`). The title clips and fades when space is short,
-keeping the context-size chip visible. The row's accessible description carries the context size. A project session
-bound to a console session also carries that console session's **binding badge**: a small dot in the console session's
-colour, whose tooltip names it (see "The binding badge" below); one bound to a project session carries none, since its
-row is listed under that session instead (see "Project rows" in `docs/product/sidebar-project-rows.md`), with the owner
-named in the row's own accessible name. A console session's own row carries no *binding* badge — what it shows there
-instead is its own colour (see "The binding badge" below). Selecting a row resumes it when it is interrupted, unless it
-is shown as switching its account; no menu item does that. The row shows its agent as an icon alone; wherever the agent
-is named in visible session metadata, its name appears without an account suffix. The agent's icon's tooltip has the
-agent's name on a line of its own, then a labelled list in plain text: **Account**, the account the session runs under;
-**Model** and **Effort**, the model and reasoning effort it runs with, as "The model and effort a session is shown
-running with" in `docs/product/model-and-reasoning-effort.md` decides them, each reading **Default** when unknown. The
-account is the account's name, the default account's name for the agent's default account (the name the user gave it,
-else **Default**; see "The default account" in `docs/product/agent-accounts.md`), or, for a removed account, the
-directory the session recorded, shown left to right. A removed account that recorded no directory has no Account row. A
-long value wraps inside the tooltip rather than running past it. The tooltip shows on pointer hover only, and the icon
-adds no tab stop. The same tooltip is on focus mode's session cards and archived rows (see "What both views show" in
-`docs/product/focus-mode.md`) and the archive view's rows (see "The archive view" in `docs/product/archive-view.md`).
-The row's accessible name names the agent with its account and ends with the model and effort, read as "<model> ·
-<effort>" (or **Default model** when neither is known); a focus mode archived row's accessible name ends the same way.
+cannot be reached), its agent's icon, its displayed title (see "Displayed names" in `docs/product/session-titles.md`),
+and its pin button when it is pinned (see "Pinning" in `docs/product/order-of-projects-and-sessions.md`). Outside focus
+mode, every console and project session row, nested sessions included, shows its context-size chip immediately after its
+title when the context size is known and above zero (see "The context-size chip" in `docs/product/session-context.md`).
+The title clips and fades when space is short, keeping the context-size chip visible. The row's accessible description
+carries the context size. A project session bound to a console session also carries that console session's
+**binding badge**: a small dot in the console session's colour, whose tooltip names it (see "The binding badge" below);
+one bound to a project session carries none, since its row is listed under that session instead (see "Project rows" in
+`docs/product/sidebar-project-rows.md`), with the owner named in the row's own accessible name. A console session's own
+row carries no *binding* badge — what it shows there instead is its own colour (see "The binding badge" below).
+Selecting a row resumes it when it is interrupted, unless it is shown as switching its account; no menu item does that.
+The row shows its agent as an icon alone; wherever the agent is named in visible session metadata, its name appears
+without an account suffix. The agent's icon's tooltip has the agent's name on a line of its own, then a labelled list in
+plain text: **Account**, the account the session runs under; **Model** and **Effort**, the model and reasoning effort it
+runs with, as "The model and effort a session is shown running with" in `docs/product/model-and-reasoning-effort.md`
+decides them, each reading **Default** when unknown. The account is the account's name, the default account's name for
+the agent's default account (the name the user gave it, else **Default**; see "The default account" in
+`docs/product/agent-accounts.md`), or, for a removed account, the directory the session recorded, shown left to right. A
+removed account that recorded no directory has no Account row. A long value wraps inside the tooltip rather than running
+past it. The tooltip shows on pointer hover only, and the icon adds no tab stop. The same tooltip is on focus mode's
+session cards and archived rows (see "What both views show" in `docs/product/focus-mode.md`) and the archive view's rows
+(see "The archive view" in `docs/product/archive-view.md`). The row's accessible name names the agent with its account
+and ends with the model and effort, read as "<model> · <effort>" (or **Default model** when neither is known); a focus
+mode archived row's accessible name ends the same way.
 
 On sessions listed in a confirmation, the agent icon's tooltip is shorter: the agent's name followed by the account as
 a small grey badge (the badge described in "Which agents the agent pickers list" in `docs/product/consoles.md`), with

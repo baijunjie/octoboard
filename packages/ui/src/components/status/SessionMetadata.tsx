@@ -6,31 +6,28 @@ import { useCurrentLanguage, useT } from "../../i18n/react";
 import type { Session, SessionContext } from "../../protocol";
 import { formatRelativeTime } from "../../format/relativeTime";
 import { useNow } from "../../format/useNow";
+import { type ContextLevel, contextWindowUsage, hasVisibleContext } from "../../sessions/contextUsage";
 import { StatusBadge } from "./StatusBadge";
 import { Meter, ProgressCircle, Tooltip } from "../../primitives";
 
-export function hasVisibleContext(context: SessionContext | null | undefined): context is SessionContext {
-  return (context?.tokens ?? 0) > 0;
-}
-
-/** The tone class (`context-tone--*` in SessionMetadata.css) for how full the window is: filling up above
- * half, nearly full above 80%. */
-function contextTone(percent: number): string {
-  if (percent > 80) return "context-tone--danger";
-  if (percent > 50) return "context-tone--warning";
-  return "context-tone--accent";
-}
+/** The tone class (`context-tone--*` in SessionMetadata.css) for how full the window is. */
+const CONTEXT_TONE: Record<ContextLevel, string> = {
+  normal: "context-tone--accent",
+  high: "context-tone--warning",
+  critical: "context-tone--danger",
+};
 
 /** The share of the window used as HeroUI's `ProgressCircle`, shrunk to sit before the size inside
  * its badge, its arc in the tone of how full the window is. */
-function ContextRing({ label, percent }: { label: string; percent: number }): React.ReactElement {
+function ContextRing({ label, percent, level }: { label: string; percent: number; level: ContextLevel }): React.ReactElement {
   return (
-    <ProgressCircle label={label} value={percent} contrastTrack className={`context-ring shrink-0 ${contextTone(percent)}`} trackClassName="size-3" />
+    <ProgressCircle label={label} value={percent} contrastTrack className={`context-ring shrink-0 ${CONTEXT_TONE[level]}`} trackClassName="size-3" />
   );
 }
 
 interface ContextUsage {
   percent: number;
+  level: ContextLevel;
   used: string;
   left: string;
 }
@@ -49,7 +46,7 @@ function ContextTooltip({ title, amount, usage }: { title: string; amount: strin
       {usage && (
         <>
           <div aria-hidden="true">
-            <Meter label={title} value={usage.percent} className={`gap-0 ${contextTone(usage.percent)}`} />
+            <Meter label={title} value={usage.percent} className={`gap-0 ${CONTEXT_TONE[usage.level]}`} />
           </div>
           <div className="flex items-baseline justify-between gap-x-6 text-app-muted tabular-nums">
             <span>{usage.used}</span>
@@ -73,20 +70,19 @@ function useContextFacts(context: SessionContext): { details: string; title: str
   const compactSize = compact.format(context.tokens);
   let amount = isolate(compactSize);
   let usage: ContextUsage | undefined;
-  if (context.window != null) {
-    const remaining = Math.max(0, context.window - context.tokens);
-    // The daemon sends the agent's own share, a whole percent, with every limit; working it out is
-    // only a fallback.
-    const percent = context.used_percent ?? Math.round((context.tokens / context.window) * 100);
+  const windowUsage = contextWindowUsage(context);
+  if (windowUsage) {
+    const { size, percent, remaining, level } = windowUsage;
     const share = isolate(new Intl.NumberFormat(language, { style: "percent" }).format(percent / 100));
-    amount = t("session.context.amount", { tokens: amount, limit: isolate(compact.format(context.window)) });
+    amount = t("session.context.amount", { tokens: amount, limit: isolate(compact.format(size)) });
     usage = {
       percent,
+      level,
       used: t("session.context.used", { percent: share }),
       left: t("session.context.left", { tokens: isolate(compact.format(remaining)) }),
     };
     phrases.push(
-      t("session.context.entry", { label: t("session.context.limit"), value: isolate(number.format(context.window)) }),
+      t("session.context.entry", { label: t("session.context.limit"), value: isolate(number.format(size)) }),
       usage.used,
       t("session.context.left", { tokens: isolate(number.format(remaining)) }),
     );
@@ -114,7 +110,7 @@ function ContextLabel({ context, touchPopover }: { context: SessionContext; touc
   const mark = (
     <span aria-hidden="true" className="contents">
       <StatusBadge separated={false} className={usage ? "inline-flex items-center gap-1 ps-1" : ""}>
-        {usage && <ContextRing label={title} percent={usage.percent} />}
+        {usage && <ContextRing label={title} percent={usage.percent} level={usage.level} />}
         {compactSize}
       </StatusBadge>
     </span>

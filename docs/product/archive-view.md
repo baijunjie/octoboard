@@ -45,27 +45,26 @@ submenu. Focus mode's preview rows are described in "What both views show" in `d
   its end is scrolled into view. A spinner marks the end while more rows are available. Each row shows the
   session's agent's icon, its title and, under the title, its **model
   line**, followed by its context-size chip when the context size is known and above zero (see "The context-size chip"
-  in `docs/product/session-context.md`). The model line reads as a focus mode session card's does — the account the
-  session runs under, then its model and reasoning effort — and the agent's name is not shown on the row (see "What both
-  views show" in `docs/product/focus-mode.md`); it fades where it is cut off, with its full text as its tooltip while
-  cut (see "Names too long for their space" in `docs/product/labels-and-tooltips.md`). The agent icon's tooltip lists
-  the account, model and effort under the agent's name, as on a session row (see "Session rows" in
-  `docs/product/sidebar-session-rows.md`). The row's accessible name ends with "<model> · <effort>" alone, as a focus
-  mode session card's does. At the trailing end, a metadata block shows only dates: the archive date first, when known,
-  then the creation date, each identified by its meaning. These are absolute dates with year, month, day, hour and
-  minute, formatted in the current language and the client's local time zone. An unknown archive date is omitted; the
-  creation date never stands in for it. The date block sits flush at the row's end in the reading direction, on the
+  in `docs/product/session-context.md`). The model line reads as a focus mode session
+  card's does — the account the session runs under, then its model and reasoning effort — and the agent's name is not
+  shown on the row (see "What both views show" in `docs/product/focus-mode.md`); it fades where it is cut off, with its
+  full text as its tooltip while cut (see "Names too long for their space" in `docs/product/labels-and-tooltips.md`).
+  The agent icon's tooltip lists the account, model and effort under the agent's name, as on a session row (see "Session
+  rows" in `docs/product/sidebar-session-rows.md`). The row's accessible name ends with "<model> · <effort>" alone, as a
+  focus mode session card's does. At the trailing end, a metadata block shows only dates: the archive date first, when
+  known, then the creation date, each identified by its meaning. These are absolute dates with year, month, day, hour
+  and minute, formatted in the current language and the client's local time zone. An unknown archive date is omitted;
+  the creation date never stands in for it. The date block sits flush at the row's end in the reading direction, on the
   right in a left-to-right language. The row's action buttons — **Open in the agent's app** (only where offered, see
-  below), **Reopen** and **Delete**, in that order — show only while the row is hovered or holds keyboard focus, and
-  are still reached with Tab. Hidden, they take no room, so a resting row's title runs up to
-  the date block; shown, they appear just before the date block (to its left in a left-to-right language), which stays
-  at the row's end, and the title gives up room for them, cut off if it must be. On a pane too narrow for one line, the
-  date block moves onto a line of its own, still at the row's end; while the row is hovered or focused the buttons join
-  it there, so such a row grows by a line when its buttons appear. On a device whose primary input cannot hover — a
-  phone, or a tablet's touch screen — they always show. They are icon-only buttons with filled backgrounds distinct
-  from the hovered row; Delete uses a soft danger fill. Each one's tooltip is the action's short name, while the name
-  announced for it also names the session (see "Tooltips on icon-only controls" in
-  `docs/product/labels-and-tooltips.md`).
+  below), **Reopen** and **Delete**, in that order — show only while the row is hovered or holds keyboard focus, and are
+  still reached with Tab. Hidden, they take no room, so a resting row's title runs up to the date block; shown, they
+  appear just before the date block (to its left in a left-to-right language), which stays at the row's end, and the
+  title gives up room for them, cut off if it must be. On a pane too narrow for one line, the date block moves onto a
+  line of its own, still at the row's end; while the row is hovered or focused the buttons join it there, so such a row
+  grows by a line when its buttons appear. On a device whose primary input cannot hover — a phone, or a tablet's touch
+  screen — they always show. They are icon-only buttons with filled backgrounds distinct from the hovered row; Delete
+  uses a soft danger fill. Each one's tooltip is the action's short name, while the name announced for it also names the
+  session (see "Tooltips on icon-only controls" in `docs/product/labels-and-tooltips.md`).
 - A session whose owner is **a project session listed here too** — an archived session of an archived coordinator, or
   of any archived project session that had started sessions — is **inset under that owner**, with rounded connectors
   as in "Project rows" in `docs/product/sidebar-project-rows.md`, and follows it instead of being ranked against the
