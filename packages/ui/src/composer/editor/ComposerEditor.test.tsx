@@ -1627,14 +1627,17 @@ describe("the composer's editor", () => {
   });
 
   // The drawn caret's clipping needs layout (checked in WebKit: at a line's start it sat 0.6px outside the scroller's
-  // edge, so an empty line's caret all but vanished); here, that the scroller reaches past the text by what the content
-  // is padded back.
-  it("keeps the caret at a line's start inside what the editor's scroller shows", () => {
+  // edge, so an empty line's caret all but vanished), and so does a two-digit list number's; here, that on both sides
+  // alike the scroller reaches past the text, by what the content is padded back, over room enough for that number.
+  it("keeps a line's start, its caret and a two-digit list number, inside what the editor's scroller shows, on whichever side the line starts", () => {
     const { css, inline } = frameOfStylesheet();
-    // Over the whole of the field's side padding, and padded back by the same, so the text stays where that puts it.
-    expect(css).toMatch(new RegExp(`\\.cm-scroller \\{[^}]*margin-inline: -${inline}px -2px;`, "u"));
-    // On the line's start and end sides, whichever way its text runs.
-    expect(css).toMatch(new RegExp(`\\.cm-content \\{[^}]*padding-block: 0;[^}]*padding-inline: ${inline}px 2px;`, "u"));
+    // A list's two-digit number reaches out of its slot at the line's start (measured in WebKit): 10px at the 16px text
+    // of windows 768px and narrower, 7.3px at 14px text.
+    expect(inline).toBeGreaterThanOrEqual(10);
+    // Over the whole of the field's side padding, and padded back by the same, so the text stays where that puts it. One
+    // value for both sides: a line takes its direction from its own text, so either side may be its start.
+    expect(css).toMatch(new RegExp(`\\.cm-scroller \\{[^}]*margin-inline: -${inline}px;`, "u"));
+    expect(css).toMatch(new RegExp(`\\.cm-content \\{[^}]*padding-block: 0;[^}]*padding-inline: ${inline}px;`, "u"));
   });
 
   it("is a multi-line text box named by its label", () => {

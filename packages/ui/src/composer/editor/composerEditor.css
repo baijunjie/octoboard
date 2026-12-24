@@ -75,15 +75,17 @@
   font-family: inherit;
   line-height: 28px;
   /* The caret drawn at a line's start straddles the text's edge, which the scroller would clip to a sliver (an empty
-     line's caret all but vanished), and a list's two-digit number reaches 10px out of the start of its slot (`.md-marker`): the
-     scroller reaches over the field's 11px padding on the start side and 2px past the text on the end side, the
-     content padded back by the same, so the text stays where the field's padding puts it. */
-  margin-inline: -11px -2px;
+     line's caret all but vanished), and a list's two-digit number reaches out of the start of its slot (`.md-marker`), 7.3px at
+     14px text and 10px at the 16px text of windows 768px and narrower: the
+     scroller reaches over the field's 11px padding, the content padded back by the same, so the text stays where the
+     field's padding puts it. On both sides alike, since a line takes its direction from its own text, so its start may
+     be either side whichever way the interface runs. */
+  margin-inline: -11px;
 }
 
 .composer-editor .cm-editor .cm-content {
   padding-block: 0;
-  padding-inline: 11px 2px;
+  padding-inline: 11px;
 }
 
 /* The caret and selection the editor draws (`drawSelection`), in the text's colour and the system's selection colour
@@ -248,9 +250,9 @@
     right 19px top 0;
 }
 
-/* Every list item's mark in one marker slot, 20px wide, each kind right-aligned in it so the mark sits 6px before the
+/* Every list item's mark in one marker slot, 20px wide, each kind end-aligned in it so the mark sits 6px before the
    item's text and the text of every item at one level starts at the same x; all in the muted colour. A number wider
-   than the slot (two digits) reaches into the room on its left (the field's padding, or the level's indent) rather
+   than the slot (two digits) reaches into the room at its start (the field's padding, or the level's indent) rather
    than pushing the text. The slot, the gap and the 20px per level (`.md-indent-*`) are the user's settled values: change
    them only on the user's say. */
 .composer-editor .md-marker {
