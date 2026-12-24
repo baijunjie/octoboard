@@ -7138,7 +7138,8 @@ directory.
   description is worded for the session kind it is offered to. Deleting a console deletes its memory; removing a
   project deletes its place's only when the user asks (`delete_project`'s `delete_memory`). The console session's
   instruction file carries its console's index, and a project session's role description its place's index as it
-  stood at launch (see `docs/product/memory.md`, "The index a session starts with").
+  stood at launch, or, for a Codex launch without room for it on the command line, a hook's context or only the tools
+  that list it (see `docs/product/memory.md`, "The index a session starts with").
 - Every session a tool describes (`list_sessions`, `list_projects`, `get_session` and the rest) carries the facts the
   write tools depend on: `account` (the account's id, `default` for the agent's default account, as `list_agents` and
   `switch_session_account` name it) and `account_name`, never the account's directory; `observed_model` and

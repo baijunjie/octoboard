@@ -362,6 +362,7 @@ impl CodexTransport {
             let metadata = rpc.request("hooks/list", json!({"cwds":[cwd]}))?;
             let commands: Vec<&str> = std::iter::once(plan.hook_command.as_str())
                 .chain(plan.guard_command.as_deref())
+                .chain(plan.context_commands.iter().map(String::as_str))
                 .collect();
             let trusts = resume::own_hook_trust(&metadata, &commands)?;
             drop(rpc);
@@ -383,6 +384,9 @@ impl CodexTransport {
                     drop(rpc);
                     server.end();
                     drop(server);
+                    if let Some(context) = &offered.fallback_context {
+                        context.write()?;
+                    }
                     // The server's instructions are the ones a conversation gets, whatever its
                     // terminal passes, so the index has to be in them from its start.
                     (server, endpoint) = launch(&offered.fallback_args(&server_args))?;

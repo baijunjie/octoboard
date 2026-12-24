@@ -1,12 +1,13 @@
 //! A provider's helpers: small commands of the provider's own that its launch names for the agent
 //! to run where the agent takes a command (a title command, say), run as a mode of the daemon's
-//! own executable (`octoboardd agent-helper`) so that no script of the host's is needed for them.
-//! The command line is a POSIX shell line, which the agent runs through its own shell as it runs
-//! the status hooks' command; the shell then hands over to the daemon's executable. Core only
-//! builds the command line and dispatches the mode to the provider
+//! own executable (`octoboardd agent-helper`), so that what a helper does needs no script of the
+//! host's. For an agent that runs a command through a shell of its own, the command line is a
+//! POSIX shell line, run as it runs the status hooks' command, and the shell hands over to the
+//! daemon's executable; for one that takes a command as a script's path, a script holds it
+//! ([`write_helper_script`]). Core only builds these and dispatches the mode to the provider
 //! ([`super::AgentProvider::run_helper`]).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::platform::shell::{self, Arg, Stderr};
 use crate::protocol::AgentId;
@@ -16,6 +17,32 @@ use crate::protocol::AgentId;
 /// installation's entry point that an update replaces in place. Stderr is dropped, since the agent
 /// may show it; stdout is what the agent reads.
 pub fn helper_command(self_exe: &str, agent: AgentId, name: &str, args: &[&str]) -> String {
+    shell::command_line(
+        Path::new(self_exe),
+        &mode_args(agent, name, args),
+        Stderr::Discard,
+    )
+}
+
+/// Writes at `script` a script that does what [`helper_command`] does and exits 0 whatever the
+/// helper does, and returns its path, for an agent that takes a command as a script's path.
+pub fn write_helper_script(
+    script: &Path,
+    self_exe: &str,
+    agent: AgentId,
+    name: &str,
+    args: &[&str],
+) -> std::io::Result<PathBuf> {
+    shell::write_runnable_exit_ok(
+        script,
+        Path::new(self_exe),
+        &mode_args(agent, name, args),
+        Stderr::Discard,
+    )
+}
+
+/// The arguments of the daemon's `agent-helper` mode for `agent`'s helper `name` with `args`.
+fn mode_args<'a>(agent: AgentId, name: &'a str, args: &[&'a str]) -> Vec<Arg<'a>> {
     let mut line = vec![
         Arg::Word("agent-helper"),
         Arg::Word("--provider"),
@@ -27,7 +54,7 @@ pub fn helper_command(self_exe: &str, agent: AgentId, name: &str, args: &[&str])
         line.push(Arg::Word("--"));
         line.extend(args.iter().map(|arg| Arg::Value(arg)));
     }
-    shell::command_line(Path::new(self_exe), &line, Stderr::Discard)
+    line
 }
 
 /// Runs the helper `name` of the provider whose id is `provider` with `args`, returning the exit

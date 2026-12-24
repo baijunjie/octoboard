@@ -34,6 +34,8 @@ pub(super) struct Roles {
     pub override_arg: Option<String>,
     /// The place, among the agents found, of the first one given.
     pub first_given: Option<usize>,
+    /// The names of the roles given.
+    pub names: Vec<String>,
     pub outcome: GivenExtensions,
 }
 
@@ -53,6 +55,7 @@ pub(super) fn give(
     let mut roles = Roles {
         override_arg: None,
         first_given: None,
+        names: Vec::new(),
         outcome: GivenExtensions::default(),
     };
     if agents.is_empty() {
@@ -148,6 +151,7 @@ pub(super) fn give(
         std::fs::write(&file, role.to_string())?;
     }
     roles.override_arg = line.pop().filter(|_| !entries.is_empty());
+    roles.names = names.into_keys().collect();
     Ok(roles)
 }
 

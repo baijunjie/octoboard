@@ -126,6 +126,25 @@ pub fn guard_command_fired_by(
     }
 }
 
+/// `json` with every non-ASCII character written as a `\u` escape. A hook's output can pass
+/// through a shell that re-decodes it with the console's code page (PowerShell running the
+/// Windows script for Codex), and ASCII survives any code page. Outside strings JSON holds only
+/// ASCII, so escaping the whole text escapes only string contents.
+pub fn ascii_json(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for ch in json.chars() {
+        if ch.is_ascii() {
+            out.push(ch);
+        } else {
+            let mut units = [0u16; 2];
+            for unit in ch.encode_utf16(&mut units) {
+                out.push_str(&format!("\\u{unit:04x}"));
+            }
+        }
+    }
+    out
+}
+
 /// The call operator makes a quoted path an invocation. Windows PowerShell accepts literal
 /// arguments in single quotes, including paths with spaces and single quotes.
 fn powershell_invocation(exe: &Path, args: &[Arg<'_>]) -> String {

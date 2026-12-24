@@ -7,6 +7,7 @@ use super::*;
 use crate::adapter::files::SMALL_FILE_LIMIT;
 use crate::adapter::tests::spec_fixture;
 use crate::cli::hook::prompt_context;
+use crate::protocol::MemoryIndexEntry;
 use crate::records::line_file::JSON_FILE_LIMIT;
 
 /// Codex's status comes from its hooks and signals, which win over OSC 7501.
@@ -2241,5 +2242,677 @@ fn the_skill_index_gives_way_to_the_command_lines_room() {
             assert_ne!(expected_tail, tail);
             assert_eq!(held_tail, expected_tail);
         }
+    }
+}
+
+/// A project session with Claude compatibility on (a skill of Claude Code's to give natively where
+/// `native`) and a memory with entries. Its role text is short, so that the whole fits every host's
+/// command line until a test crowds it ([`crowding_model`]).
+fn crowded_session(native: bool) -> (crate::adapter::tests::SpecFixture, Vec<MemoryIndexEntry>) {
+    let mut fixture = spec_fixture();
+    fixture.git_workflow = None;
+    fixture.ask_questions_as_choices = false;
+    fixture.compatibility_sources = claude_sources();
+    let config = fixture.scratch.join("claude");
+    fixture.shell_env.insert(
+        "CLAUDE_CONFIG_DIR".to_string(),
+        config.to_string_lossy().into_owned(),
+    );
+    let home = fixture.scratch.join("codex-home");
+    std::fs::create_dir_all(&home).unwrap();
+    fixture.shell_env.insert(
+        "CODEX_HOME".to_string(),
+        home.to_string_lossy().into_owned(),
+    );
+    if native {
+        std::fs::create_dir_all(config.join("skills/lint")).unwrap();
+        std::fs::write(config.join("skills/lint/SKILL.md"), "Lint.").unwrap();
+    }
+    std::fs::create_dir_all(config.join("agents")).unwrap();
+    std::fs::write(
+        config.join("agents/reviewer.md"),
+        "---\nname: reviewer\ndescription: Reviews.\n---\nReview.",
+    )
+    .unwrap();
+    let memory = (0..10)
+        .map(|at| MemoryIndexEntry {
+            id: format!("entry-{at:03}"),
+            summary: "memory ".repeat(30),
+            local: false,
+            created_at: 0,
+            updated_at: 0,
+            updated_by: crate::protocol::MemoryWriter::User,
+            version: 1,
+        })
+        .collect();
+    (fixture, memory)
+}
+
+const COMPATIBILITY: &str = "Claude Code";
+const MEMORY: &str = "## The project's memory";
+
+fn instructions_of(args: &[String]) -> String {
+    let line = overrides_of(args, "developer_instructions")
+        .pop()
+        .expect("the developer instructions");
+    let table: toml::Table = toml::from_str(&line).unwrap();
+    table["developer_instructions"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// What the context hook whose script is `name` gives: the file beside it, as the helper reads it.
+fn context_of(fixture: &crate::adapter::tests::SpecFixture, name: &str) -> (String, Vec<String>) {
+    let file = fixture.scratch.join(format!("{name}.json"));
+    let given: serde_json::Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    let output = given["output"].as_str().unwrap();
+    assert!(output.is_ascii());
+    let output: serde_json::Value = serde_json::from_str(output).unwrap();
+    let event = if name.contains("subagent") {
+        "SubagentStart"
+    } else {
+        "SessionStart"
+    };
+    assert_eq!(output["hookSpecificOutput"]["hookEventName"], event);
+    let text = output["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    let except = serde_json::from_value(given["except"].clone()).unwrap();
+    (text.to_string(), except)
+}
+
+/// The model name that leaves the arguments of `spec`'s launch no room on this host's command
+/// line unless the memory and compatibility sections leave them.
+fn crowding_model(spec: &mut crate::adapter::LaunchSpec<'_>) -> String {
+    spec.model = Some("m");
+    let args = CodexProvider.plan(spec).unwrap().args;
+    let spare = crate::platform::proc::COMMAND_LINE_LIMIT
+        - COMMAND_LINE_ROOM
+        - crate::platform::term::argument_length(&args);
+    "m".repeat(spare + 1 + 2000)
+}
+
+/// Where the arguments do not fit, the memory and compatibility sections are given by a
+/// synchronous `SessionStart` hook beside the status hook, without Codex's limit, and the
+/// compatibility text of a started agent by a `SubagentStart` hook that excepts the roles given;
+/// the private server's and the ordinary launch each get their own wording.
+#[test]
+fn parts_of_the_instructions_become_hook_context_where_the_arguments_do_not_fit() {
+    for native in [false, true] {
+        let (fixture, memory) = crowded_session(native);
+        let mut spec = fixture.spec();
+        spec.memory = &memory;
+        spec.memory_enabled = true;
+
+        // A launch that fits keeps everything in its instructions.
+        let whole = CodexProvider.plan(&spec).unwrap();
+        assert_eq!(hook_groups(&whole.args, "SessionStart").len(), 1);
+        assert!(overrides_of(&whole.args, "hooks.SubagentStart").is_empty());
+        let text = instructions_of(&whole.args);
+        assert!(text.contains(MEMORY) && text.contains(COMPATIBILITY));
+        assert!(private_plan(&whole).context_commands.is_empty());
+
+        let model = crowding_model(&mut spec);
+        spec.model = Some(&model);
+        let plan = CodexProvider.plan(&spec).unwrap();
+        let private = private_plan(&plan);
+        for args in [&plan.args, &private.args] {
+            assert!(crate::adapter::fits_beside(args, COMMAND_LINE_ROOM));
+            let text = instructions_of(args);
+            assert!(!text.contains(MEMORY) && !text.contains(COMPATIBILITY));
+            let groups = hook_groups(args, "SessionStart");
+            assert_eq!(groups.len(), 2);
+            assert_eq!(groups[0]["hooks"][0]["async"].as_bool(), Some(true));
+            let context = &groups[1]["hooks"][0];
+            assert!(context.get("async").is_none());
+            assert_eq!(context["additionalContextLimit"].as_integer(), Some(0));
+            let child = hook_groups(args, "SubagentStart");
+            assert_eq!(child.len(), 1);
+            let child = &child[0]["hooks"][0];
+            assert!(child.get("async").is_none());
+            assert_eq!(child["additionalContextLimit"].as_integer(), Some(0));
+        }
+
+        let (ordinary, except) = context_of(&fixture, "octoboard-context");
+        assert!(except.is_empty());
+        assert!(ordinary.starts_with(MEMORY) && ordinary.contains("entry-000"));
+        assert!(ordinary.contains("List the names and descriptions"));
+        let (child, except) = context_of(&fixture, "octoboard-subagent-context");
+        assert!(child.contains("They bind you too"));
+        assert_eq!(except, ["reviewer"]);
+
+        let commands = &private.context_commands;
+        assert_eq!(commands.len(), 2);
+        let session = hook_groups(&private.args, "SessionStart")[1]["hooks"][0]["command"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(commands.contains(&session));
+        let child = hook_groups(&private.args, "SubagentStart")[0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(commands.contains(&child));
+        if native {
+            let (server, _) = context_of(&fixture, "octoboard-server-context");
+            assert!(server.contains("have been added to your own skills"));
+            assert!(session.contains("octoboard-server-context"));
+            let skills = private.skills.as_ref().expect("the skills");
+            // A server that refuses the skills keeps the trusted command and is given the
+            // ordinary wording.
+            skills
+                .fallback_context
+                .as_ref()
+                .expect("a fallback")
+                .write()
+                .unwrap();
+            assert_eq!(context_of(&fixture, "octoboard-server-context").0, ordinary);
+            assert!(!ordinary.contains("have been added to your own skills"));
+            let refused = skills.fallback_args(&private.args);
+            assert!(crate::adapter::fits_beside(&refused, COMMAND_LINE_ROOM));
+        } else {
+            assert!(private.skills.is_none());
+            assert_eq!(private.args, overrides_args(&plan.args));
+        }
+    }
+}
+
+/// The `-c` pairs of `args`.
+fn overrides_args(args: &[String]) -> Vec<String> {
+    overrides(args)
+        .into_iter()
+        .flat_map(|value| ["-c".to_string(), value])
+        .collect()
+}
+
+/// Hooks the user's configuration turns off give nothing, so the parts that do not fit are cut as
+/// for a launch without hooks, and nothing is left to a context hook; `hooks` decides over its
+/// legacy alias, as in Codex.
+#[test]
+fn parts_are_cut_where_the_user_has_turned_hooks_off() {
+    for (features, off) in [
+        ("hooks = false", true),
+        ("codex_hooks = false", true),
+        ("codex_hooks = true\nhooks = false", true),
+        ("codex_hooks = false\nhooks = true", false),
+    ] {
+        let (fixture, memory) = crowded_session(true);
+        std::fs::write(
+            fixture.scratch.join("codex-home/config.toml"),
+            format!("[features]\n{features}\n"),
+        )
+        .unwrap();
+        let mut spec = fixture.spec();
+        spec.memory = &memory;
+        spec.memory_enabled = true;
+
+        // Where everything fits, the setting changes nothing.
+        let whole = CodexProvider.plan(&spec).unwrap();
+        let text = instructions_of(&whole.args);
+        assert!(
+            text.contains(MEMORY) && text.contains("entry-000"),
+            "{features}"
+        );
+        assert!(text.contains(COMPATIBILITY), "{features}");
+
+        let model = crowding_model(&mut spec);
+        spec.model = Some(&model);
+        let plan = CodexProvider.plan(&spec).unwrap();
+        let private = private_plan(&plan);
+        let groups = if off { 1 } else { 2 };
+        for args in [&plan.args, &private.args] {
+            assert_eq!(
+                hook_groups(args, "SessionStart").len(),
+                groups,
+                "{features}"
+            );
+        }
+        assert_eq!(private.context_commands.is_empty(), off, "{features}");
+        if !off {
+            continue;
+        }
+        let skills = private.skills.as_ref().expect("the skills");
+        assert!(skills.fallback_context.is_none());
+        for args in [
+            &plan.args,
+            &private.args,
+            &skills.fallback_args(&private.args),
+        ] {
+            assert!(overrides_of(args, "hooks.SubagentStart").is_empty());
+            let text = instructions_of(args);
+            assert!(
+                text.contains("The entries are not listed here") && !text.contains("entry-000"),
+                "{features}"
+            );
+        }
+    }
+}
+
+/// A launch without hooks cuts the memory to what names `list_memories` and puts the source's
+/// text for a started agent in the compatibility section's place.
+#[test]
+fn a_launch_without_hooks_cuts_the_parts_where_its_arguments_do_not_fit() {
+    let (fixture, memory) = crowded_session(false);
+    let mut spec = fixture.spec();
+    spec.memory = &memory;
+    spec.memory_enabled = true;
+    let whole = CodexProvider
+        .reduced_plan(&spec, &unknown_option())
+        .unwrap();
+    assert!(instructions_of(&whole.args).contains("entry-000"));
+
+    let model = crowding_model(&mut spec);
+    spec.model = Some(&model);
+    let plan = CodexProvider
+        .reduced_plan(&spec, &unknown_option())
+        .unwrap();
+    assert!(crate::adapter::fits_beside(&plan.args, COMMAND_LINE_ROOM));
+    assert!(!plan.args.iter().any(|arg| arg.starts_with("hooks.")));
+    let text = instructions_of(&plan.args);
+    assert!(text.contains(MEMORY) && !text.contains("entry-000"));
+    assert!(text.contains("The entries are not listed here: `mcp__octoboard__list_memories`"));
+    assert!(text.contains("`mcp__octoboard__read_memory` gives an entry's content"));
+    assert!(!text.contains("index below") && !text.contains("tags below"));
+    assert!(text.contains("They bind you too"));
+    assert!(!text.contains("List the names and descriptions"));
+}
+
+/// `count` agents, each in a file of its own below `dir`.
+fn write_agents(dir: &std::path::Path, count: usize) {
+    std::fs::create_dir_all(dir).unwrap();
+    for at in 0..count {
+        std::fs::write(
+            dir.join(format!("agent-{at:03}.md")),
+            format!("---\nname: agent-{at:03}\ndescription: Works.\n---\nWork."),
+        )
+        .unwrap();
+    }
+}
+
+/// Where the parts are in context and agents fill what that frees, the private server's arguments,
+/// whose context hook has a longer command than the ordinary launch's, fit too.
+#[test]
+fn agents_filling_the_line_leave_room_for_the_servers_context_hook() {
+    let (fixture, memory) = crowded_session(true);
+    let mut spec = fixture.spec();
+    spec.memory = &memory;
+    spec.memory_enabled = true;
+    // Measured before there are agents to fill what the parts free.
+    let base = crowding_model(&mut spec);
+    write_agents(&fixture.scratch.join("claude/agents"), 200);
+    let mut spec = fixture.spec();
+    spec.memory = &memory;
+    spec.memory_enabled = true;
+    // What the server's arguments are measured by: its overrides and the flag it starts without.
+    let measured = |plan: &crate::adapter::LaunchPlan| {
+        let mut args = private_plan(plan).args.clone();
+        args.push(HOOK_TRUST_BYPASS.to_string());
+        args
+    };
+    spec.model = Some(&base);
+    let first = CodexProvider.plan(&spec).unwrap();
+    let skipped = &first.given.as_ref().expect("agents given").skipped;
+    assert!(!skipped.is_empty(), "the agents fill the line");
+    assert!(!instructions_of(&first.args).contains(MEMORY), "in context");
+    // A model longer by this much leaves the agents, were they measured without the server's
+    // context hook, fewer units after the last of them than the hook's longer command takes.
+    let spare = crate::platform::proc::COMMAND_LINE_LIMIT
+        - COMMAND_LINE_ROOM
+        - crate::platform::term::argument_length(&measured(&first));
+    let model = format!("{base}{}", "m".repeat(spare + 4));
+    spec.model = Some(&model);
+    let plan = CodexProvider.plan(&spec).unwrap();
+    for args in [plan.args.clone(), measured(&plan)] {
+        assert!(crate::adapter::fits_beside(&args, COMMAND_LINE_ROOM));
+    }
+}
+
+/// Where no agent of Claude Code's is given, the instructions are worded again beside the roles
+/// that are, and the skill index, which gave way to them, takes none of their room.
+#[test]
+fn a_skill_index_worded_again_leaves_the_roles_their_room() {
+    use crate::session_tools::skill_index::SKILL_INDEX_LIMIT;
+
+    let mut fixture = spec_fixture();
+    // A short role text, so that the whole index has its place on every host.
+    fixture.git_workflow = None;
+    fixture.ask_questions_as_choices = false;
+    fixture.compatibility_sources = claude_sources();
+    let config = fixture.scratch.join("claude");
+    fixture.shell_env.insert(
+        "CLAUDE_CONFIG_DIR".to_string(),
+        config.to_string_lossy().into_owned(),
+    );
+    // Codex has a role of this name, so it is not given.
+    std::fs::create_dir_all(config.join("agents")).unwrap();
+    std::fs::write(
+        config.join("agents/worker.md"),
+        "---\nname: worker\ndescription: Works.\n---\nWork.",
+    )
+    .unwrap();
+    write_agents(&fixture.scratch.join("kit/agents"), 20);
+    fixture.extensions.agent_plugins = vec![crate::extensions::launch::PluginDir {
+        name: "kit".to_string(),
+        package: "kit-package".to_string(),
+        dir: fixture.scratch.join("kit"),
+    }];
+    fixture.extensions.skills = (0..200)
+        .map(|at| crate::extensions::launch::LaunchSkill {
+            plugin: None,
+            name: format!("skill-{at:03}"),
+            description: Some("d".repeat(400)),
+            dir: format!("/library/skill-{at:03}").into(),
+        })
+        .collect();
+    let mut spec = fixture.spec();
+    // The index has to give up about half of itself.
+    let base = format!(
+        "{}{}",
+        crowding_model(&mut spec),
+        "m".repeat(SKILL_INDEX_LIMIT / 2)
+    );
+    let mut given = 0;
+    // What the shortened index leaves free, and so how many roles fit, follows the model's length.
+    for extra in 0..40 {
+        let model = format!("{base}{}", "m".repeat(extra * 16));
+        let mut spec = fixture.spec();
+        spec.model = Some(&model);
+        let plan = CodexProvider.plan(&spec).unwrap();
+        given += overrides_of(&plan.args, "agents").len();
+        assert!(
+            crate::adapter::fits_beside(&plan.args, COMMAND_LINE_ROOM),
+            "{extra}"
+        );
+    }
+    assert!(given > 0, "a role is given");
+}
+
+/// What nothing can shorten fails the plan where it is past the host's own limit, which starts the
+/// agent without the app's additions rather than leaving the host to refuse the command line; where
+/// the limit is only the daemon's budget, the launch starts.
+#[test]
+fn only_a_launch_past_the_hosts_own_limit_fails_its_plan() {
+    let fixture = spec_fixture();
+    let mut spec = fixture.spec();
+    let model = "m".repeat(crate::platform::proc::COMMAND_LINE_LIMIT);
+    spec.model = Some(&model);
+    match CodexProvider.plan(&spec) {
+        Ok(_) => assert_eq!(crate::platform::proc::HOST_ARGUMENT_LIMIT, None),
+        Err(error) => {
+            assert!(crate::platform::proc::HOST_ARGUMENT_LIMIT.is_some());
+            assert!(error.to_string().contains("command line"), "{error}");
+        }
+    }
+}
+
+/// The context helper prints the hook's output but to an agent of a kind the file excepts.
+#[test]
+fn the_context_helper_gives_nothing_to_an_excepted_agent() {
+    let fixture = spec_fixture();
+    let spec = fixture.spec();
+    let hook = context_hook::ContextHook::new(&spec, "SubagentStart", "probe").unwrap();
+    hook.file("rules", &["reviewer".to_string()])
+        .write()
+        .unwrap();
+    let file = fixture.scratch.join("probe.json");
+    let output = |payload: &str| context_hook::output(&file, payload.as_bytes());
+    assert_eq!(output("{\"agent_type\":\"reviewer\"}"), None);
+    let given = output("{\"agent_type\":\"default\"}").expect("the output");
+    assert!(given.contains("\"additionalContext\":\"rules\""), "{given}");
+    assert_eq!(output("not JSON"), Some(given));
+}
+
+/// Only what a launch has leaves its instructions: a project session without a compatibility
+/// source moves its memory and tells a started agent nothing, and a console session, whose memory
+/// is in its instruction file, moves the compatibility section alone.
+#[test]
+fn only_the_parts_a_launch_has_are_given_as_context() {
+    let (mut project, memory) = crowded_session(false);
+    project.compatibility_sources = Vec::new();
+    let mut spec = project.spec();
+    spec.memory = &memory;
+    spec.memory_enabled = true;
+    let model = crowding_model(&mut spec);
+    spec.model = Some(&model);
+    let plan = CodexProvider.plan(&spec).unwrap();
+    assert_eq!(hook_groups(&plan.args, "SessionStart").len(), 2);
+    assert!(overrides_of(&plan.args, "hooks.SubagentStart").is_empty());
+    assert!(!instructions_of(&plan.args).contains(MEMORY));
+    let (context, _) = context_of(&project, "octoboard-context");
+    assert!(context.starts_with(MEMORY) && !context.contains(COMPATIBILITY));
+
+    let (mut console, memory) = crowded_session(false);
+    console.kind = crate::protocol::SessionKind::Console;
+    console.owner = None;
+    // A role given or left out words the compatibility section differently.
+    std::fs::remove_dir_all(console.scratch.join("claude/agents")).unwrap();
+    let mut spec = console.spec();
+    spec.memory = &memory;
+    spec.memory_enabled = true;
+    let whole = instructions_of(&CodexProvider.plan(&spec).unwrap().args);
+    let model = crowding_model(&mut spec);
+    spec.model = Some(&model);
+    let plan = CodexProvider.plan(&spec).unwrap();
+    let text = instructions_of(&plan.args);
+    let (context, _) = context_of(&console, "octoboard-context");
+    assert!(context.contains(COMPATIBILITY) && !context.contains("entry-000"));
+    // Nothing of the instructions is lost between the two places.
+    assert_eq!(format!("{text}\n\n{context}"), whole);
+}
+
+/// Where shortening the skill index is enough, the parts stay in the instructions with no context
+/// hook; where it is not, they leave, and the index is worded again in the room they freed.
+#[test]
+fn the_skill_index_gives_way_before_the_parts_leave_the_instructions() {
+    use crate::session_tools::skill_index::SKILL_INDEX_LIMIT;
+
+    // A console session's role text is short enough for the whole index beside it on every host.
+    let (mut fixture, _) = crowded_session(false);
+    fixture.kind = crate::protocol::SessionKind::Console;
+    fixture.owner = None;
+    let mut spec = fixture.spec();
+    spec.model = Some("m");
+    let without_skills =
+        crate::platform::term::argument_length(&CodexProvider.plan(&spec).unwrap().args);
+    fixture.extensions.skills = (0..200)
+        .map(|at| crate::extensions::launch::LaunchSkill {
+            plugin: None,
+            name: format!("skill-{at:03}"),
+            description: Some("d".repeat(400)),
+            dir: format!("/library/skill-{at:03}").into(),
+        })
+        .collect();
+    let mut spec = fixture.spec();
+    // The instructions' skill index.
+    let index = |args: &[String]| {
+        let text = instructions_of(args);
+        let (_, rest) = text.split_once("<skills>\n").expect("the index");
+        rest.split_once("</skills>").unwrap().0.to_string()
+    };
+    spec.model = Some("m");
+    let short = CodexProvider.plan(&spec).unwrap().args;
+    let whole_index = index(&short);
+    let spare = crate::platform::proc::COMMAND_LINE_LIMIT
+        - COMMAND_LINE_ROOM
+        - crate::platform::term::argument_length(&short);
+    // What the index, with what introduces it, takes of the line.
+    let skills_length = crate::platform::term::argument_length(&short) - without_skills;
+
+    let model = "m".repeat(1 + spare + SKILL_INDEX_LIMIT / 4);
+    spec.model = Some(&model);
+    let plan = CodexProvider.plan(&spec).unwrap();
+    assert_eq!(hook_groups(&plan.args, "SessionStart").len(), 1);
+    let text = instructions_of(&plan.args);
+    assert!(text.contains(COMPATIBILITY));
+    assert!(index(&plan.args).len() < whole_index.len());
+
+    // Over by more than the whole index can give.
+    let model = "m".repeat(1 + spare + skills_length + 100);
+    spec.model = Some(&model);
+    let plan = CodexProvider.plan(&spec).unwrap();
+    assert_eq!(hook_groups(&plan.args, "SessionStart").len(), 2);
+    assert!(!instructions_of(&plan.args).contains(COMPATIBILITY));
+    assert_eq!(index(&plan.args), whole_index);
+}
+
+/// Past the room kept free on the command line but within what the host takes, with nothing left
+/// to move or shorten, the launch still starts.
+#[test]
+fn a_launch_into_the_command_lines_margin_still_starts() {
+    let fixture = spec_fixture();
+    let mut spec = fixture.spec();
+    spec.model = Some("m");
+    let short = CodexProvider.plan(&spec).unwrap().args;
+    let spare = crate::platform::proc::COMMAND_LINE_LIMIT
+        - COMMAND_LINE_ROOM
+        - crate::platform::term::argument_length(&short);
+    let model = "m".repeat(spare + 2);
+    spec.model = Some(&model);
+    let plan = CodexProvider.plan(&spec).expect("a plan");
+    assert!(!crate::adapter::fits_beside(&plan.args, COMMAND_LINE_ROOM));
+    assert!(!crate::adapter::past_host_limit(&plan.args));
+    assert_eq!(hook_groups(&plan.args, "SessionStart").len(), 1);
+}
+
+/// A context hook prints its text exactly, on one line of ASCII whatever it holds, under its own
+/// event, from a file its owner alone reads; without a file it can read it prints nothing.
+#[test]
+fn a_context_hooks_output_carries_its_text_exactly_in_ascii() {
+    let fixture = spec_fixture();
+    let spec = fixture.spec();
+    let hook = context_hook::ContextHook::new(&spec, "SessionStart", "probe").unwrap();
+    let file = fixture.scratch.join("probe.json");
+    assert_eq!(context_hook::output(&file, b""), None, "no file");
+
+    let text = "\u{9879}\u{76ee} \u{1F680} caf\u{e9} \"q\" 'a' %PATH% a & b | c \\ <x>\nline";
+    hook.file(text, &[]).write().unwrap();
+    let printed = context_hook::output(&file, b"").expect("the output");
+    assert!(printed.is_ascii() && !printed.contains('\n'), "{printed}");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&printed).unwrap(),
+        serde_json::json!({"hookSpecificOutput": {
+            "hookEventName": "SessionStart",
+            "additionalContext": text,
+        }})
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0, "{mode:o}");
+    }
+
+    // A directory in the file's place cannot be read.
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    assert_eq!(context_hook::output(&file, b""), None);
+}
+
+/// The command a context hook registers starts the daemon's `hook-context` helper over the hook's
+/// file, and exits 0 without a word on stderr whatever the helper does.
+#[cfg(unix)]
+#[test]
+fn a_context_hooks_command_runs_the_helper_over_its_file_and_exits_zero() {
+    let mut fixture = spec_fixture();
+    let bin = fixture.scratch.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    crate::test_support::fake_agent(
+        &bin,
+        "octoboardd",
+        "printf '%s\\n' \"$@\"\necho noise >&2\nexit 2",
+    );
+    fixture.self_exe = bin.join("octoboardd").to_string_lossy().into_owned();
+    let spec = fixture.spec();
+    let hook = context_hook::ContextHook::new(&spec, "SessionStart", "probe").unwrap();
+
+    let run = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(&hook.command)
+        .output()
+        .unwrap();
+
+    assert_eq!(run.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        format!(
+            "agent-helper\n--provider\n{}\n--helper\nhook-context\n--\n{}\n",
+            AgentId::CODEX.descriptor().id,
+            fixture.scratch.join("probe.json").display()
+        )
+    );
+    assert_eq!(String::from_utf8_lossy(&run.stderr), "");
+}
+
+const HELPER_FILE_VAR: &str = "OCTOBOARD_TEST_CONTEXT_FILE";
+/// Set where the helper's stdout is to be a pipe nothing reads.
+const HELPER_DEAD_STDOUT_VAR: &str = "OCTOBOARD_TEST_CONTEXT_DEAD_STDOUT";
+
+/// The helper's process of the test below: this test binary running only this test.
+#[test]
+#[ignore = "started by the test below as the hook-context process"]
+fn context_helper_child() {
+    let file = std::env::var(HELPER_FILE_VAR).unwrap();
+    #[cfg(unix)]
+    if std::env::var_os(HELPER_DEAD_STDOUT_VAR).is_some() {
+        let mut ends = [0; 2];
+        // SAFETY: `ends` holds the two descriptors `pipe` writes, and each is this process's own
+        // to close or to duplicate over its stdout.
+        unsafe {
+            assert_eq!(libc::pipe(ends.as_mut_ptr()), 0);
+            libc::close(ends[0]);
+            assert_eq!(libc::dup2(ends[1], 1), 1);
+        }
+    }
+    let status = CodexProvider.run_helper(context_hook::HELPER, &[file]);
+    std::process::exit(status.unwrap_or(99));
+}
+
+/// The helper prints the hook's output and exits 0, and exits 0 without printing one for a file
+/// that is not there, as when nothing reads what it prints.
+#[test]
+fn the_context_helper_exits_zero_without_its_file_or_a_reader() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let fixture = spec_fixture();
+    let spec = fixture.spec();
+    let hook = context_hook::ContextHook::new(&spec, "SessionStart", "probe").unwrap();
+    hook.file("rules", &[]).write().unwrap();
+    let written = fixture.scratch.join("probe.json");
+    let missing = fixture.scratch.join("missing.json");
+
+    let mut cases = vec![(&written, false, true), (&missing, false, false)];
+    if cfg!(unix) {
+        cases.push((&written, true, false));
+    }
+    for (file, dead, prints) in cases {
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "--exact",
+                "adapter::codex::tests::context_helper_child",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env(HELPER_FILE_VAR, file)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if dead {
+            command.env(HELPER_DEAD_STDOUT_VAR, "1");
+        }
+        let mut child = command.spawn().unwrap();
+        // The helper may have ended before the payload is written.
+        let _ = child.stdin.take().unwrap().write_all(b"{}");
+        let output = child.wait_with_output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{dead} {prints}: {stderr}");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(
+            stdout.contains("\"additionalContext\":\"rules\""),
+            prints,
+            "{stdout}"
+        );
     }
 }

@@ -15,15 +15,15 @@ agent. How each agent is given the skills and plugins of Octoboard's library is 
 | What | Claude Code | Codex | Grok Build |
 |---|---|---|---|
 | The session's id | `--session-id <id>` on a new session; `--resume <id>` on a resume | None on a new session (see "Codex" below); `codex resume <id>` on a resume | `--session-id <id>` on a new session; `--resume <id>` on a resume |
-| Status hooks | In the settings passed with `--settings`, a JSON file Octoboard writes for the launch in the session's scratch directory, owner-only since the hooks' address carries the key (see `docs/product/who-can-reach-the-daemon.md`); Claude Code merges them with the settings files rather than replacing them, so the project's own hooks still run | One `-c hooks.<event>=…` override per event. `UserPromptSubmit` runs synchronously for the reminder described in "A message from the user while the set is unanswered" in `docs/product/questions-card.md`. The other status hooks run asynchronously. See "Codex" below for hook trust. | A `hooks/` directory of Octoboard's own in the per-session Grok home (see "The per-session Grok home" below) |
+| Status hooks | In the settings passed with `--settings`, a JSON file Octoboard writes for the launch in the session's scratch directory, owner-only since the hooks' address carries the key (see `docs/product/who-can-reach-the-daemon.md`); Claude Code merges them with the settings files rather than replacing them, so the project's own hooks still run | One `-c hooks.<event>=…` override per event. `UserPromptSubmit` runs synchronously for the reminder described in "A message from the user while the set is unanswered" in `docs/product/questions-card.md`. The other status hooks run asynchronously. See "Codex" below for hook trust, and "When Codex's instructions do not fit the command line" below for the further hooks a launch then has. | A `hooks/` directory of Octoboard's own in the per-session Grok home (see "The per-session Grok home" below) |
 | The cross-project guard, for a project session launched while **Keep sessions to their own project** is on (see "The edit check" in `docs/product/keeping-sessions-to-their-own-project.md`) | A second `PreToolUse` group in the `--settings` file, beside the status hooks', matching Claude Code's file-edit tools (listed in "Which calls it checks" there): a synchronous command line, run through the shell Claude Code runs commands through (Git Bash on Windows), that runs `octoboardd guard-hook --list <list>` and then exits 0 whatever it did | A second `PreToolUse` group in the same `-c hooks.PreToolUse=…` override, matching `apply_patch` and run synchronously, whose command is a per-session script in the session's scratch directory (see `docs/product/files-octoboard-owns.md`), that runs the same mode and exits 0; its trust on a resume with the private app server is described in "Codex's private app server" below | A second `PreToolUse` group in Octoboard's hooks file in the per-session Grok home, matching Grok's edit tools under all their names, whose command is that per-session script |
 | Octoboard's MCP server | `--mcp-config` | `-c mcp_servers.octoboard.command=…` and `-c mcp_servers.octoboard.args=[…]` | An `[mcp_servers.octoboard]` table in the per-session copy of `config.toml` |
 | Running Octoboard's tools without asking | An `allow` rule, `mcp__octoboard`, in the `--settings` file | `-c mcp_servers.octoboard.default_tools_approval_mode="approve"` | Nothing is passed |
 | The agent's time limit on a call to Octoboard's tools | None is set | `-c mcp_servers.octoboard.tool_timeout_sec=660` | `tool_timeout_sec = 660` in that table |
-| The role description | `--append-system-prompt`, added to Claude Code's own system prompt | `-c developer_instructions=…`, a developer message added beside Codex's own prompt, which stays as it is | `--rules`, appended to Grok's system prompt |
+| The role description | `--append-system-prompt`, added to Claude Code's own system prompt | `-c developer_instructions=…`, a developer message added beside Codex's own prompt, which stays as it is; where the command line has no room for all of it, part goes another way (see "When Codex's instructions do not fit the command line" below) | `--rules`, appended to Grok's system prompt |
 | The model and reasoning effort | `--model`, `--effort` | `-c model=…`, `-c model_reasoning_effort=…` | `--model`, `--reasoning-effort` |
 | An explicit permission choice (see "Approval modes" in `docs/product/per-agent-settings.md`) | `--permission-mode`: `auto` for **Auto**, `default` for **Manual**, `acceptEdits` for **Accept edits**, `plan` for **Plan**, `bypassPermissions` for **Bypass permissions** | `-c default_permissions=…`, `-c approval_policy=…` and `-c approvals_reviewer=…` select a complete preset (see "Codex" below); a resume with Codex's private app server applies it to the conversation through the server instead (see "Codex's private app server" below) | `--permission-mode`: `default` for **Ask**, `auto` for **Auto**, `bypassPermissions` for **Always-approve** |
-| Claude compatibility while on (see "Claude compatibility" in `docs/product/per-agent-settings.md`) | Not applicable | A section appended to the `developer_instructions` text, Claude Code's MCP servers as `-c mcp_servers.<name>.…` overrides, its agents as roles in the `agents` override, and its skills and commands given to the private app server (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) | `GROK_CLAUDE_*_ENABLED` in the environment, and, where Claude Code reads another global config file than `$HOME/.claude.json`, Claude Code's MCP servers in the per-session copy of `config.toml`; the models, efforts and limits of Claude Code's agents in that copy and in the per-session Grok home (see "Claude compatibility for Grok Build" in `docs/product/compatibility-between-agents.md`) |
+| Claude compatibility while on (see "Claude compatibility" in `docs/product/per-agent-settings.md`) | Not applicable | A section appended to the `developer_instructions` text, or given another way where the command line has no room for it (see "When Codex's instructions do not fit the command line" below), Claude Code's MCP servers as `-c mcp_servers.<name>.…` overrides, its agents as roles in the `agents` override, and its skills and commands given to the private app server (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) | `GROK_CLAUDE_*_ENABLED` in the environment, and, where Claude Code reads another global config file than `$HOME/.claude.json`, Claude Code's MCP servers in the per-session copy of `config.toml`; the models, efforts and limits of Claude Code's agents in that copy and in the per-session Grok home (see "Claude compatibility for Grok Build" in `docs/product/compatibility-between-agents.md`) |
 | Codex compatibility while on (see "Codex compatibility" in `docs/product/per-agent-settings.md`) | Codex's MCP servers in `--mcp-config`, Codex's skills, custom prompts and agents as a plugin passed with `--plugin-dir`, and a section appended to the `--append-system-prompt` text (see "Codex compatibility for Claude Code" in `docs/product/compatibility-between-agents.md`) | Not applicable | Codex's MCP servers and a `[skills] paths` entry in the per-session copy of `config.toml`, Codex's agents as a plugin of the per-session Grok home, and a section appended to the `--rules` text (see "Codex compatibility for Grok Build" in `docs/product/compatibility-between-agents.md`) |
 | Simple shell commands while on (see "Simple shell commands" in `docs/product/per-agent-settings.md`) | One instruction appended to the `--append-system-prompt` text, after the Codex compatibility section when that is on | Not applicable | Not applicable |
 | Anything else | The status line, and under **Bypass permissions** the acceptance of Claude Code's warning, in the `--settings` file | The overrides listed under "Codex" below | `--no-leader` (see "Grok's leader mode" below) |
@@ -307,8 +307,10 @@ permission as usual (see `docs/product/folder-trust.md`). On a resume:
   terminal attaches, so it takes precedence over the conversation's saved choice as it does at an ordinary resume;
   under **Custom (config.toml)** the saved choice stays;
 - Codex does not honour the hook-trust bypass, so Octoboard trusts only its own generated hook commands — the status
-  hooks' and, where it is injected, the cross-project guard's — by the fingerprint Codex gives each, through overrides
-  of that server start alone. It records no trust in the user's files and grants none to the user's other hooks. Hook trust does not weaken the sandbox or the approval policy.
+  hooks' and, where they are injected, the cross-project guard's and those that give instructions as context (see
+  "When Codex's instructions do not fit the command line" below) — by the fingerprint Codex gives each, through
+  overrides of that server start alone. It records no trust in the user's files and grants none to the user's other
+  hooks. Hook trust does not weaken the sandbox or the approval policy.
 
 **Where the server listens.** On macOS and Linux, a Unix socket in a private directory under `/tmp`, removed with the
 server. On a Windows daemon host, a loopback WebSocket port, which any local process can reach, guarded by a random
@@ -355,6 +357,51 @@ ordinary way: the terminal alone, with every override on its command line, and i
 terminal delivery. Nothing queued for the session is lost by it. When a single message cannot go through the server,
 see "Messages through Codex's private app server" in `docs/product/message-delivery.md`.
 
+### When Codex's instructions do not fit the command line
+
+What Octoboard tells Codex — the role description, with the section on the project's memory and the skill index in it,
+and the "Claude Code compatibility" section — is in the `developer_instructions` override as long as the launch's
+arguments fit the command line: 32,767 UTF-16 units on a Windows daemon host, 96 KiB on macOS and Linux, of which a
+launch keeps about 3 KiB free for what is added later. In practice only Windows runs out. Then the texts give way in
+this order, for the private app server and for a terminal without one alike, and the arguments that are neither
+instructions nor agents are never shortened:
+
+1. **The skill index lists fewer skills**, down to none (see "The skill index" in
+   `docs/product/skills-and-plugins.md`).
+2. **The memory section and the Claude Code compatibility section leave the instructions**, and the skill index again
+   lists what the room allows. The rest of the role description always stays in the instructions.
+
+**How the two sections are then given.** Hooks of the launch add them to the conversation as context. Each hook reads
+its text from a file in the session's scratch directory (see `docs/product/files-octoboard-owns.md`), and Codex waits
+for it, at most 10 seconds, 15 on a Windows host. The texts are the ones the instructions would have held, whole,
+the memory index included: the hooks ask Codex not to cut them, as it does a long hook context otherwise (measured on
+Codex 0.166.0 and 0.175.0).
+
+- **The conversation** is given the sections it has by a `SessionStart` hook, which Codex runs with the first prompt of
+  a new or resumed conversation, and again after a clear or a compaction. A resume adds the texts of the new launch, the
+  memory index as it stands then among them, to what the conversation's history already holds.
+- **An agent the session's agent starts** is given, by a `SubagentStart` hook, what Claude Code's configuration binds it
+  to: to read the `CLAUDE.md` files and the restrictions there before changing anything. It is not given the memory
+  section. The agents Octoboard gave Codex as roles have that text in their own instructions, so the hook gives them
+  nothing. The hook runs only as an agent starts, so an agent that compacts its conversation loses the text. With
+  Claude compatibility off there is no such hook.
+
+**Without usable hooks the sections are shortened instead**, and stay in the instructions: the memory section leaves out
+the index, says that the entries are not listed and names `list_memories` and `read_memory`, which list and read them;
+the compatibility section is replaced by the text a started agent is given, above. This is done in a launch that leaves
+Octoboard's hooks out (see "When Codex exits as it starts" below), and where the user has turned Codex's hooks off in
+the `config.toml` of the Codex home the launch uses, with `hooks = false` under its top-level `[features]`, or with the
+older `codex_hooks = false` where `hooks` is not set. Hooks turned off elsewhere, in a profile, a project's
+configuration or an administrator's policy, are not recognised: the two sections are then missing from the session, and
+nothing tells the user so, only that no hook arrives (see "When the hooks never arrive" in
+`docs/product/launching-without-octoboards-additions.md`).
+
+**When it is still too long.** Arguments that nothing is left to shorten in, as with a very large MCP configuration, are
+handled by the host. On Windows, a launch whose arguments are past what the host starts a program with is not made: the
+session starts plain, and its banner says why (see "What refuses a launch" in
+`docs/product/launching-without-octoboards-additions.md`). One that only takes up some of the room kept free starts as
+it is, as does one past the 96 KiB on macOS and Linux, with a warning in the daemon's log.
+
 ### When Codex exits as it starts
 
 A Codex launch that ends by itself as it starts, before it has drawn anything and before a key was typed into it, is
@@ -374,10 +421,11 @@ started again once with less, according to what Codex wrote as it exited (measur
 - **Anything else**, an option Codex does not take and a refused hook among it: the launch is started again without the
   review bypass, Octoboard's hooks and the private app server, which a release may not take as a whole, and with every
   other addition, the library's skills as the skill index and Claude Code's as what its compatibility section tells
-  Codex to find. The banner `provider.codex.hooks_left_out` says so: the session's status follows what Codex reports
-  through its conversation view, which it does by itself, edits to another project's files are not blocked, and its
-  prompts can be answered only in the conversation view. Its automatic messages take the guarded terminal delivery. A
-  new session started this way has no hook to report its conversation's id, so the banner also carries
+  Codex to find, both as far as the command line has room for them (see "When Codex's instructions do not fit the
+  command line" above). The banner `provider.codex.hooks_left_out` says so: the session's status follows what Codex
+  reports through its conversation view, which it does by itself, edits to another project's files are not blocked, and
+  its prompts can be answered only in the conversation view. Its automatic messages take the guarded terminal delivery.
+  A new session started this way has no hook to report its conversation's id, so the banner also carries
   `conversation_id_unknown`: its next start opens a new conversation.
 
 A key Codex does not know is passed over without a word on 0.167.1, so that release starts as usual without one of

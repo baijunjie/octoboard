@@ -655,6 +655,10 @@ pub(crate) const ARGUMENT_BYTES: usize = 96 * 1024;
 /// carries holds the environment too, whose size is not known here.
 pub(crate) const COMMAND_LINE_LIMIT: usize = ARGUMENT_BYTES;
 
+/// The most the arguments may take where the host itself refuses a longer command line: none here,
+/// where [`COMMAND_LINE_LIMIT`] is a budget of the daemon's own, far below what an `exec` carries.
+pub(crate) const HOST_ARGUMENT_LIMIT: Option<usize> = None;
+
 /// Whether `pid` is a process the host runs to give others a console: none on Unix, where a
 /// terminal is the kernel's.
 pub(crate) fn is_console_host(_pid: ProcessId) -> bool {

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::adapter::codex::context_hook::{output, ContextHook};
 use crate::adapter::codex::private_server::{NativeSkill, NativeSkills, ResumePermissions};
 use crate::adapter::skills::read_front_matter;
 use crate::extensions::launch::LaunchSkill;
@@ -141,6 +142,7 @@ impl Run {
             task: None,
             hook_command: "the-hook".into(),
             guard_command: None,
+            context_commands: Vec::new(),
             resume_thread: resume.then(|| "thread-1".into()),
             resume_permissions: resume.then_some(ResumePermissions {
                 profile: ":workspace",
@@ -151,6 +153,7 @@ impl Run {
                 skills,
                 links: links.clone(),
                 fallback_instructions: "with-the-index".into(),
+                fallback_context: None,
             }),
         };
         let started = CodexTransport::start(
@@ -567,6 +570,7 @@ fn a_skill_codex_already_has_from_the_same_file_is_not_told_of() {
 
 /// The terminal's instructions are those of the server it attaches to: the native ones where the
 /// server took the skills, the index where it refused them; only then is there nothing to tell of.
+/// What the server's context hook gives follows them.
 #[test]
 fn the_terminal_is_given_the_instructions_that_match_what_the_server_took() {
     let instructions = |text: &str| format!("developer_instructions={}", json!(text));
@@ -591,18 +595,23 @@ fn the_terminal_is_given_the_instructions_that_match_what_the_server_took() {
             starts: Arc::default(),
         };
         let args = vec!["-c".to_string(), instructions("native")];
+        let fixture = crate::adapter::tests::spec_fixture();
+        let hook = ContextHook::new(&fixture.spec(), "SessionStart", "context").unwrap();
+        hook.file("native", &[]).write().unwrap();
         let plan = PrivateServerPlan {
             args: args.clone(),
             tui_args: args,
             task: None,
             hook_command: "the-hook".into(),
             guard_command: None,
+            context_commands: Vec::new(),
             resume_thread: None,
             resume_permissions: None,
             skills: Some(NativeSkills {
                 skills: vec![named(&library, "lint", "lint").into()],
                 links: library.join("links"),
                 fallback_instructions: "with-the-index".into(),
+                fallback_context: Some(hook.file("with-the-index", &[])),
             }),
         };
         let started = PrivateServer::start(
@@ -616,6 +625,11 @@ fn the_terminal_is_given_the_instructions_that_match_what_the_server_took() {
         .expect("the server started");
         assert_eq!(started.args[..2], ["-c".to_string(), instructions(told)]);
         assert_eq!(started.given.is_some(), refuses.is_none());
+        let context = output(&fixture.scratch.join("context.json"), b"").expect("the context");
+        assert!(
+            context.contains(&format!("\"additionalContext\":\"{told}\"")),
+            "{context}"
+        );
     }
 }
 

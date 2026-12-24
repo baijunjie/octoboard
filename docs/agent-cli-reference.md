@@ -992,6 +992,28 @@ with `async=false` returned `hookSpecificOutput` with `hookEventName: "UserPromp
 developer message containing that string. This was observed in the interactive terminal and in `codex exec`,
 including an image attachment in the latter. The hook's `prompt` preserved the blank line before a text suffix.
 
+**`SessionStart` and `SubagentStart` hooks can add context too**, through the same `additionalContext` string of a
+synchronous command hook. Measured in December 2026 with an isolated `CODEX_HOME` and a local stand-in for the model
+server, on 0.175.0 (macOS) and 0.166.0 (Windows 11); what was only read in the source says so.
+
+- **Length**: by default the text is cut. On 0.175.0 a `SessionStart` context of about 9,000 characters arrived whole
+  and one of 30,000 as about 10,100 characters with a "truncated output" warning; the source puts the default at 2,500
+  tokens for each handler. With `additionalContextLimit = 0` on the handler, 30,000 characters arrived whole (0.175.0),
+  as did 14,191 (0.166.0). A release without the field ignores it (read in the source of 0.142.5).
+- **Resume**: `SessionStart` runs again and its new text is added; the earlier text stays in the history (0.175.0; on
+  0.166.0 the hook ran on resume and its new text arrived). Changed `developer_instructions` do not reach the model on a
+  resume until the conversation is compacted (both).
+- **Compaction**: `SessionStart` runs again with source `compact` (0.175.0, manual compaction). After a compaction the
+  model has the current `developer_instructions`, and the old ones and the old hook context are gone (both). OpenAI's
+  remote compaction was not tested. `SubagentStart` runs only as a subagent starts or forks, so a subagent that compacts
+  does not get its text again (read in the source of 0.175.0).
+- **Subagents**: `agent_type` in the `SubagentStart` payload is `default` for a default agent and the role's name for an
+  agent with a role (both).
+- **Turning hooks off**: `[features] hooks = false` in `config.toml` also stops a `SessionStart` hook given with `-c`,
+  even with hook trust bypassed (both). `codex_hooks` is an older name for the same flag, and `hooks` wins where both are
+  set. A hook's own `hooks.state.*.enabled = false` and an administrator's `allow_managed_hooks_only` can stop hooks as
+  well. The last two sentences were read in the source, not run.
+
 **A synchronous `PreToolUse` deny blocks a write** (0.167.1, `codex exec` in `workspace-write` with
 `--dangerously-bypass-hook-trust`, a probe command hook printing a `deny` decision with a reason). It blocks
 `apply_patch` and shell commands. The payload of an `apply_patch` call has `tool_name` `"apply_patch"` and

@@ -140,7 +140,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Launching without Octoboard's additions](product/launching-without-octoboards-additions.md) — the launch levels,
   what still refuses a launch, the early-exit relaunch, and hooks that never arrive.
 - [Per-agent launch specifics](product/per-agent-launch-specifics.md) — what individual agents do
-  differently at launch.
+  differently at launch, and how Codex's instructions give way on a full command line.
 - [Compatibility between agents](product/compatibility-between-agents.md) — what a launch is given while a
   compatibility switch is on, what native configuration discovery does without a switch, and which resources each agent loads.
 - [Compatibility switches in launch settings](product/compatibility-switches-in-launch-settings.md) — the

@@ -1,3 +1,4 @@
+use super::ascii_json;
 #[cfg(unix)]
 use super::write_hook_script;
 use crate::adapter::tests::spec_fixture;
@@ -286,4 +287,26 @@ fn a_hook_command_names_its_mark_only_when_given_one() {
     assert!(marked.contains("--fired-by"), "{marked}");
     assert!(marked.contains("/run/s/mcp.json"), "{marked}");
     assert!(marked.contains("/run/s/key"), "{marked}");
+}
+
+#[test]
+fn ascii_json_escapes_every_non_ascii_character_and_changes_nothing_else() {
+    // CJK characters, an astral one (an emoji, a surrogate pair in JSON's escapes) and a
+    // Latin one, in a value and in a key.
+    let value = serde_json::json!({
+        "reason": "in \"\u{9879}\u{76ee} \u{1f680} caf\u{e9}\" at /a b/\\ \n",
+        "name\u{9879}": [1, true, null],
+    });
+
+    let escaped = ascii_json(&value.to_string());
+
+    assert!(escaped.is_ascii(), "{escaped}");
+    assert!(escaped.contains("\\u9879\\u76ee"), "{escaped}");
+    assert!(escaped.contains("\\ud83d\\ude80"), "{escaped}");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&escaped).unwrap(),
+        value
+    );
+    // Text that is ASCII already is left as it is.
+    assert_eq!(ascii_json("{\"a\":\"b\\n\"}"), "{\"a\":\"b\\n\"}");
 }

@@ -282,8 +282,11 @@ the launch environment described below:
   `docs/product/hub-orchestration.md`).
 
 The arguments and files through which each agent is given these are in "How each agent is given the injection" in
-`docs/product/per-agent-launch-specifics.md`. A launch that could not be given them, or whose agent refused them as it
-started, runs without them: see `docs/product/launching-without-octoboards-additions.md`.
+`docs/product/per-agent-launch-specifics.md`. A Codex launch whose command line has no room for its whole role
+description gives the section on the project's memory outside it, or without the index, and lists fewer skills in the
+skill index (see "When Codex's instructions do not fit the command line" there). A launch that could not be given them,
+or whose agent refused them as it started, runs without them: see
+`docs/product/launching-without-octoboards-additions.md`.
 
 Status reports run silently and never fail the turn. Codex's synchronous `UserPromptSubmit` hook can also supply
 the model with a reminder about open questions (see "A message from the user while the set is unanswered" in

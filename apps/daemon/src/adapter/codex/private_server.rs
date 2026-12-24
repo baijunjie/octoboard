@@ -16,6 +16,7 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use super::commands::callable;
+use super::context_hook::ContextFile;
 use super::transport::CodexTransport;
 use crate::adapter::{is_user_only, AdoptedLaunch, FoundSkill};
 use crate::extensions::launch::LaunchSkill;
@@ -57,6 +58,9 @@ pub struct NativeSkills {
     /// The developer instructions that tell of the skills instead, for a server that refuses the
     /// root: they take the place of the launch's, which take the skills for given.
     pub fallback_instructions: String,
+    /// What the server's context hook is to give instead for such a server, where the launch has
+    /// one: written over what it gives, so that its command, which a resume has trusted, stays.
+    pub fallback_context: Option<ContextFile>,
 }
 
 /// One skill to give.
@@ -141,6 +145,16 @@ pub(super) fn instructions_override(text: &str) -> String {
     format!("{INSTRUCTIONS_KEY}={}", super::toml_string(text))
 }
 
+/// Gives `args` the override `value` of a `key=value` in the place of the one of its key, or as one
+/// more where they carry none.
+pub(super) fn set_override(args: &mut Vec<String>, value: String) {
+    let key = value.split_inclusive('=').next().unwrap_or_default();
+    match args.iter_mut().find(|arg| arg.starts_with(key)) {
+        Some(given) => *given = value,
+        None => args.extend(["-c".to_string(), value]),
+    }
+}
+
 /// Gives `args` the developer instructions `text` in the place of those they carry; arguments that
 /// carry none, as those of a launch started again without them, stay as they are.
 pub(super) fn replace_instructions(args: &mut [String], text: &str) {
@@ -161,6 +175,8 @@ pub struct PrivateServerPlan {
     pub hook_command: String,
     /// The cross-project guard's hook command, trusted on a resume the same way.
     pub guard_command: Option<String>,
+    /// The commands of the context hooks, trusted on a resume the same way.
+    pub context_commands: Vec<String>,
     pub resume_thread: Option<String>,
     /// Applied to the resumed thread before the terminal connects; `None` leaves its saved choice.
     pub resume_permissions: Option<ResumePermissions>,
@@ -197,9 +213,18 @@ impl PrivateServerPlan {
             task: task.map(str::to_string),
             hook_command,
             guard_command,
+            context_commands: Vec::new(),
             resume_thread: resume_thread.map(str::to_string),
             resume_permissions: resume_thread.and(resume_permissions),
             skills: None,
+        }
+    }
+
+    /// The plan whose arguments run the context hooks `commands` name.
+    pub fn with_context_commands(self, context_commands: Vec<String>) -> Self {
+        Self {
+            context_commands,
+            ..self
         }
     }
 

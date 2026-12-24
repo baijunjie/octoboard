@@ -845,25 +845,6 @@ fn the_hook_decides_nothing_for_a_call_not_of_the_session_s_own_agent() {
 const UNICODE_NAME: &str = "\u{9879}\u{76EE} \u{1F680} caf\u{e9}";
 
 #[test]
-fn ascii_json_escapes_every_non_ascii_character_and_changes_nothing_else() {
-    let decision = json!({
-        "reason": format!("in project \"{UNICODE_NAME}\" at /a b/\\ \n"),
-        "name\u{9879}": [1, true, null],
-    });
-    let text = decision.to_string();
-
-    let escaped = ascii_json(&text);
-
-    assert!(escaped.is_ascii(), "{escaped}");
-    assert!(escaped.contains("\\u9879\\u76ee"), "{escaped}");
-    // The emoji is one surrogate pair.
-    assert!(escaped.contains("\\ud83d\\ude80"), "{escaped}");
-    assert_eq!(serde_json::from_str::<Value>(&escaped).unwrap(), decision);
-    // Text that is ASCII already is left as it is.
-    assert_eq!(ascii_json("{\"a\":\"b\\n\"}"), "{\"a\":\"b\\n\"}");
-}
-
-#[test]
 fn the_hook_prints_a_decision_naming_a_non_ascii_project_in_ascii_only() {
     let pair = pair();
     let list = GuardList {

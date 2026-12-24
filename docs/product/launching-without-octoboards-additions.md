@@ -39,7 +39,10 @@ adds, refuses a launch, the session's other refusals (a turned-off account, a da
 Anything else that keeps Octoboard from preparing its additions — a file of the user's it cannot carry into the
 launch, a directory or file of its own it cannot write for the session's helpers, a configuration of the agent's still
 waiting on a migration the CLI would run itself, a native program or launcher that would carry the additions but
-cannot be found, a batch script that cannot carry the launch's arguments (see "A batch script on the PATH" below) —
+cannot be found, a batch script that cannot carry the launch's arguments (see "A batch script on the PATH" below), on
+a Windows daemon host a Codex launch whose arguments stay longer than a command line there holds once its instructions
+have been shortened (see "When Codex's instructions do not fit the command line" in
+`docs/product/per-agent-launch-specifics.md`) —
 starts the session plain instead, with the standing notice `launch_enhancements_unavailable`, which
 nests the failure as its reason (its `reason`, `reason_code` and the failure's own parameters, the file or setting it
 names among them), so the banner says why, and the failure's remedy where it has one.

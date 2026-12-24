@@ -96,6 +96,15 @@ pub(crate) const ARGUMENT_BYTES: usize = 24 * 1024;
 /// The most UTF-16 units a command line holds, the program's path and the closing NUL among them.
 pub(crate) const COMMAND_LINE_LIMIT: usize = 32_767;
 
+/// What a program adds to its command line beside its arguments, in UTF-16 units: its path, its
+/// two quotes and the closing NUL. A launch is planned before its program is resolved, so the path
+/// is taken at `MAX_PATH`, whose 260 units count a NUL of their own.
+const PROGRAM_UNITS: usize = 260 + 2;
+
+/// The most the arguments may take of a command line the host itself takes, past which it starts no
+/// program.
+pub(crate) const HOST_ARGUMENT_LIMIT: Option<usize> = Some(COMMAND_LINE_LIMIT - PROGRAM_UNITS);
+
 fn last_error() -> io::Error {
     io::Error::last_os_error()
 }

@@ -69,11 +69,11 @@ pub use account_cli::{
     account_command_of, account_dir, default_account_dir, resolve_account_binary, Unstartable,
 };
 pub(crate) use extension_dirs::{settle_plugins, trim_plugins};
-pub use helper::helper_command;
+pub use helper::{helper_command, write_helper_script};
 pub use hooks::{
-    add_guard_group, guard_command, hook_command, hook_script_path, hook_url, write_guard_script,
-    write_hook_script, COMMAND_HOOK_TIMEOUT_SECS, GUARD_HOOK_TIMEOUT_SECS, HOOK_ROUND_TRIP_TIMEOUT,
-    HTTP_HOOK_TIMEOUT_SECS,
+    add_guard_group, ascii_json, guard_command, hook_command, hook_script_path, hook_url,
+    write_guard_script, write_hook_script, COMMAND_HOOK_TIMEOUT_SECS, GUARD_HOOK_TIMEOUT_SECS,
+    HOOK_ROUND_TRIP_TIMEOUT, HTTP_HOOK_TIMEOUT_SECS,
 };
 pub(crate) use skills::is_user_only;
 pub use skills::SkillScope;
@@ -279,6 +279,7 @@ impl LaunchSpec<'_> {
             user_language: self.user_language,
             memory: self.memory,
             memory_enabled: self.memory_enabled,
+            memory_unlisted: false,
             skills: self.skill_index,
             skill_index_room: None,
         }
@@ -402,6 +403,13 @@ pub fn fits_command_line(args: &[String]) -> bool {
 pub fn fits_beside(args: &[String], room: usize) -> bool {
     crate::platform::term::argument_length(args).saturating_add(room)
         <= crate::platform::proc::COMMAND_LINE_LIMIT
+}
+
+/// Whether `args` are past what the host itself starts a program with
+/// ([`crate::platform::proc::HOST_ARGUMENT_LIMIT`]). Never on a host that states no such limit.
+pub fn past_host_limit(args: &[String]) -> bool {
+    crate::platform::proc::HOST_ARGUMENT_LIMIT
+        .is_some_and(|limit| crate::platform::term::argument_length(args) > limit)
 }
 
 /// Where a plan for `spec` gives a launch's first task `task`, for a provider that takes it on its
@@ -1498,6 +1506,22 @@ pub mod tests {
                 !hooks.announces_session_start(event, &payload),
                 "{agent:?} {event:?}"
             );
+        }
+    }
+
+    /// Arguments are past the host's limit one unit beyond what the host states they may take, and
+    /// never where it states none.
+    #[test]
+    fn arguments_are_past_the_host_limit_only_beyond_what_the_host_states() {
+        // One argument, which takes one unit beside its own on each host: the space before it on
+        // Windows, its NUL elsewhere.
+        let of = |units: usize| vec!["a".repeat(units - 1)];
+        match crate::platform::proc::HOST_ARGUMENT_LIMIT {
+            Some(limit) => {
+                assert!(!super::past_host_limit(&of(limit)));
+                assert!(super::past_host_limit(&of(limit + 1)));
+            }
+            None => assert!(!super::past_host_limit(&of(1 << 20))),
         }
     }
 

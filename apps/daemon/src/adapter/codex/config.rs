@@ -68,6 +68,18 @@ pub(super) fn read_config(codex_home: &Path) -> ConfigFile {
     }
 }
 
+/// Whether a parsed `config.toml` turns Codex's hooks off, the ones a launch gives with `-c` among
+/// them: `[features] hooks`, or where that is absent its legacy alias `codex_hooks`. That the flag
+/// stops `-c` hooks too was observed with `hooks = false` on 0.175.0 and 0.166.0. The alias, and
+/// that Codex applies it first and so lets `hooks` override, are read in the source of 0.175.0.
+pub(super) fn hooks_turned_off(config: &toml::Table) -> bool {
+    let Some(features) = config.get("features") else {
+        return false;
+    };
+    let flag = |key| features.get(key).and_then(toml::Value::as_bool);
+    flag("hooks").or_else(|| flag("codex_hooks")) == Some(false)
+}
+
 /// The names of the MCP servers a parsed `config.toml` defines.
 pub(super) fn server_names(config: &toml::Table) -> BTreeSet<String> {
     config

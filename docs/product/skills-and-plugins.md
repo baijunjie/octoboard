@@ -211,9 +211,10 @@ Names that differ only in case are different names. The session then carries the
 lists each skill left out and why (see "The banner" in `docs/product/standing-session-notices.md`); it depends on the
 project and the account, so it is worked out at every launch. A server that refuses the skills is started again with the
 skill index in its instructions and goes on carrying the session's messages; a launch without the server, one started
-with less included, has the index as well, and its Claude compatibility section sends Codex to find Claude Code's
-skills itself. A session never has both. A conversation resumed keeps the instructions it
-was begun with, so one begun with an index keeps it, and one begun without does not get it when a resume falls back.
+with less included, has the index as well, and its Claude compatibility section, where the launch has room for it
+whole (see "When Codex's instructions do not fit the command line" in `docs/product/per-agent-launch-specifics.md`),
+sends Codex to find Claude Code's skills itself. A session never has both. A conversation resumed keeps the instructions
+it was begun with, so one begun with an index keeps it, and one begun without does not get it when a resume falls back.
 
 ### Grok Build's agents
 
@@ -311,9 +312,10 @@ session's included (see "What is injected on every launch" in `docs/product/laun
 by name, description (at most 300 characters) and the path of its `SKILL.md`, and tells the agent to read a skill's
 `SKILL.md` and follow it when the skill fits the task, and to read no skill that does not; the agent reads nothing else
 of a skill until then. The index is kept to about 4 KiB: skills past that are left out, and the index says how many. A
-Codex launch whose arguments would outgrow the host's command line (Windows' holds 32767 characters) lists fewer, down
-to none. What it lists of the skills' own files is marked as data, never instructions. A skill with
-`disable-model-invocation: true` is not in it, as only the model reads the index.
+Codex launch whose arguments would outgrow the host's command line lists fewer, down to none (see "When Codex's
+instructions do not fit the command line" in `docs/product/per-agent-launch-specifics.md`). What it lists of the skills'
+own files is marked as data, never instructions. A skill with `disable-model-invocation: true` is not in it, as only the
+model reads the index.
 
 ### Plugin MCP servers
 

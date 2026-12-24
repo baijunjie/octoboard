@@ -139,7 +139,7 @@ session's scratch directory), and `git-ref` and `gate-hook` read it from the fil
 listening), call the daemon its owner record names with its recorded key (`src/session_git_hooks/route.rs`, over
 `owner_record::Owner::recorded_in`, with the data directory passed in from `src/cli/mod.rs`). `guard-hook` and
 `agent-helper` call no daemon and take neither of them: `guard-hook` reads only the list file that the launch wrote
-(`--list`), and `agent-helper` only its own arguments and stdin:
+(`--list`), and `agent-helper` only its own arguments, stdin and any file of the launch's that those arguments name:
 
 - `hook` — posts an agent's hook payload from stdin to `POST /hook/:session/:launch` (earlier scripts use `POST /hook/:session`); its optional `--event <name>` goes along as
   the route's optional `event` query parameter, the name of the event for a payload that names none (a name in the
@@ -161,11 +161,12 @@ listening), call the daemon its owner record names with its recorded key (`src/s
   decides only where the process that fired the hook has the mark, as `hook`'s does, the wrapping shells told by the
   list's path; otherwise it prints nothing.
 - `agent-helper` — a provider's helper (`--provider <id> --helper <name> -- <args>`), a command its launch names for the
-  agent to run where the agent takes a command (`adapter::helper_command`, a POSIX shell line the agent runs through its
-  own shell, as it runs the status hooks' command; Antigravity CLI's title command): it reads what the agent writes on
-  stdin and prints what the agent reads, through `AgentProvider::run_helper`; an unknown provider or helper prints
-  nothing, and whatever of stdin the helper did not read is drained after either. It calls no daemon and starts no
-  runtime.
+  agent to run where the agent takes a command: a POSIX shell line the agent runs through its own shell, as it runs the
+  status hooks' command (`adapter::helper_command`; Antigravity CLI's title command), or a script holding it, for an
+  agent that takes a command as a script's path (`adapter::write_helper_script`; Codex's context hooks). It reads what
+  the agent writes on stdin and prints what the agent reads, through `AgentProvider::run_helper`; an unknown provider
+  or helper prints nothing, and whatever of stdin the helper did not read is drained after either. It calls no daemon
+  and starts no runtime.
 - `status-line` — the status line a provider that declares `Capabilities::status_line` injects (`--provider <id>`):
   posts the context window to `POST /context-window/:session` and runs the user's own status line with the same input.
 - `mcp` — the MCP server each adapter registers for a session: speaks MCP on stdin/stdout and forwards tool calls to
@@ -949,10 +950,12 @@ and deadline in `adapter/copilot/models.rs`.
   spare, and without which the launch is told by its tag alone; a held launch (`Containment::for_held_launch`) has its
   group made below the cgroup of the holder that starts its program, `Containment::place_with_host`, which joins it with
   `Containment::join_launch`, and `Containment::note_host` has the daemon look there for groups of an earlier run), a
-  polite request to end or a kill sent to a process or a group, the process identity and its wire form, the bounded pipe
-  reader, the host's request to end the daemon (`shutdown_requested`), its planned-restart request (`restart_requested`,
-  which `request_restart` sends: `SIGUSR1` on Unix; the command line's `restart` sends it only to a daemon whose key is
-  not recorded, asking every other over loopback; on Windows there is no signal and `request_restart` fails as
+  polite request to end or a kill sent to a process or a group, how much of a command line a program's arguments may take
+  (`HOST_ARGUMENT_LIMIT`, past which the host itself starts no program: stated on Windows, none on Unix), the process
+  identity and its wire form, the bounded pipe reader, the host's request to end the daemon (`shutdown_requested`), its
+  planned-restart request (`restart_requested`, which `request_restart` sends: `SIGUSR1` on Unix; the command line's
+  `restart` sends it only to a daemon whose key is not recorded, asking every other over loopback; on Windows there is
+  no signal and `request_restart` fails as
   unsupported), whether a systemd service runs the daemon as its main process (`restarted_by_service_manager`), the
   executable it runs (`running_image`, `running_image_file` and `names_running_image`, which read the open image,
   `/proc/self/exe` on Linux, so that an update replacing the file does not change what they say; `image_of`, the same of
@@ -1186,6 +1189,10 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   `codex/compatibility_agents.rs` is the agents Codex's own `CompatibilitySource` describes; both read Codex's own
   roles through `codex/role_sources.rs`, the layers of its configuration that hold any, their tables and files and
   what of an untrusted project may be read, and `codex/role_fields.rs` says which fields a role file may hold;
+  `codex/instructions.rs` words a launch's developer instructions for the room the host's command line has: the skill
+  index is shortened first, then the memory and compatibility sections go to model context, given by the hooks of
+  `codex/context_hook.rs` (`SessionStart`, and `SubagentStart` for what binds an agent the session's agent starts, with
+  their files and the `hook-context` helper), or, without usable hooks, are cut to what names where to look;
   `claude/skills.rs` and `codex/skills.rs` are their `skills()` listings (Claude Code's skills, custom commands and
   enabled plugins' as `/name`, Codex's skill directories as `$name`; built-in commands and Codex's custom prompts are
   not listed); `claude/compatibility_consumer.rs` and `grok/compatibility_consumer.rs` are Claude Code and Grok Build
@@ -1214,7 +1221,8 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   messages, `initialize_params` and `initialized`), `private_server.rs` (the `PrivateServerPlan` every Codex launch
   with Octoboard's additions carries as its `PrivateServer`, whatever the version: the server's overrides, the arguments of the terminal that attaches
   to it with `--remote`, the permission preset a resume applies, the skills to give, `NativeSkills`: the compatibility
-  source's then the library's, with the instructions for a server that refuses them) and `transport/` (its
+  source's then the library's, with the instructions, and any context hook output, for a server that refuses them,
+  and the context hooks' commands a resume trusts) and `transport/` (its
   `CodexTransport`, the session's `MessageTransport`, in `mod.rs`: identifying the session's conversation, delivering a
   message, steered into the turn the thread runs (`turn/steer`) where the write was told a turn was running
   (`mid_turn`), Octoboard's hooks and Codex both see it running and nothing waits in Codex's queue, otherwise added to
@@ -1244,13 +1252,16 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   there only where the launch starts no script shim (`LaunchSpec::script_launcher`, set by `session::term::launch` from
   `platform::shell::is_script_launcher` for every tier, since the shim's interpreter ends a command line at a line break)
   and its arguments still fit the host's argument budget (`fits_command_line`, measured by
-  `platform::term::argument_length`); `session::term::tiers::plan_launch` sends a bare plan through it too. The shared `hooks.rs` holds the
+  `platform::term::argument_length`; `past_host_limit` tells arguments past what the host itself takes);
+  `session::term::tiers::plan_launch` sends a bare plan through it too. The shared `hooks.rs` holds the
   hook URL, command and script (the command and script name the session's key file, not the key) and the cross-project
   guard's command, script and JSON group (`guard_command`, `write_guard_script`, `add_guard_group`, whose event name is
   passed by the provider; Claude Code registers the command in its JSON hooks, Grok Build the script in its JSON hooks,
-  Codex the script in its launch overrides), and `account_cli.rs` the account directories, commands and short queries
-  (running an agent CLI as an account, also one that leaves what it started running; a directory the agent's variable cannot
-  name is the refusal `Unstartable::DirNotExportable`; `RunHome` holds an isolated run's directory, environment,
+  Codex the script in its launch overrides), and `ascii_json`, which writes a hook's JSON output in ASCII so that no
+  shell's code page garbles it (the guard's and Codex's context hooks'), and `account_cli.rs` the account directories,
+  commands and short queries (running an agent CLI as an account, also one that leaves what it started running; a
+  directory the agent's variable cannot name is the refusal `Unstartable::DirNotExportable`; `RunHome` holds an isolated
+  run's directory, environment,
   cleanup and any lock; `RunHome::make_private_run_dir` creates one removed at drop. Short account queries and quota probes use the same
   account command builder with the provider’s selected home), `skills.rs` what every skills listing shares (`SkillScope`, the
   working directory, shell environment and compatibility sources a listing is made for, which `coordinator/skills.rs`
@@ -1288,9 +1299,10 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   tools while memory is off, and `qualified_tool_name`, the one place that assembles a tool's name as a provider
   presents it, from the prefix, server, separator and tool; then one file per tool family, `memory.rs` among them with
   its console and project wording, `questions.rs` the `ask_questions` and `withdraw_questions` tools and the schemas of a question and of its fields (`question_schema`, `general_question_schema`, `field_schema`), and `schemas.rs` the shared schema builders; `extensions.rs` the extension library's tools), `role.rs` the role description (with a
-  project session's memory section and the skill index), `skill_index.rs` the skill index, the fallback that lists the library's
-  skills for an agent that takes none per launch, `extensions_guide.rs` and `tool_guides.rs` the guides a session reads before
-  it uses a family of tools (the extension library; moving sessions, scheduled tasks and settings), which the console
+  project session's memory section, which `memory_section` also gives alone, and the skill index), `skill_index.rs` the
+  skill index, the fallback that lists the library's skills for an agent that takes none per launch,
+  `extensions_guide.rs` and `tool_guides.rs` the guides a session reads before it uses a family of tools (the extension
+  library; moving sessions, scheduled tasks and settings), which the console
   instruction file and the role descriptions name instead of listing the tools, held to the catalogue by tests, `console_instructions.rs` the console session's instruction text (written to the
   console's directory by `coordinator/console_workdir.rs`; with its memory section), `memory_index.rs` the index of a
   memory as a session is given it at launch, which both of those embed, `page_guide.rs` the

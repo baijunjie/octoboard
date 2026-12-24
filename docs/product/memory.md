@@ -186,6 +186,11 @@ and that the index is **a snapshot taken when the session was launched**, not up
 description of its first launch on resume keeps that launch's snapshot (see "The launch description can remain in the
 conversation after the role changes" in `docs/product/launching-agents.md`), which is why it is worded as one.
 
+A Codex launch whose command line has no room for the section, as can happen on a Windows daemon host, gives it outside
+the role description, as context, with the index as it stands at that launch, or keeps it there without the index: it
+then says that the entries are not listed and names `list_memories` and `read_memory` (see "When Codex's instructions do
+not fit the command line" in `docs/product/per-agent-launch-specifics.md`).
+
 ## Memory left behind
 
 A place's memory that no project of any console is at any more is **left behind**: removing the last project at a

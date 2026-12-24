@@ -2389,6 +2389,7 @@ fn start_fake(mode: &str) -> (Result<CodexTransport>, Vec<fake::Started>) {
         task: None,
         hook_command: fake::HOOK.into(),
         guard_command: None,
+        context_commands: Vec::new(),
         resume_thread: Some("thread-1".into()),
         resume_permissions: Some(super::super::private_server::ResumePermissions {
             profile: ":workspace",
@@ -2954,15 +2955,21 @@ impl ServerHost for RecordingHost {
 }
 
 /// A resume starts the server twice through its host, the first to read the fingerprints of the
-/// hooks to trust: the first goes, and with it its endpoint, before a new endpoint is opened for
-/// the second, which the terminal is then given.
+/// hooks to trust, the context hooks' among them and no one else's: the first goes, and with it
+/// its endpoint, before a new endpoint is opened for the second, which the terminal is then given.
 #[test]
 fn a_resume_restarts_the_server_through_the_host_on_an_endpoint_of_its_own() {
     let (listener, port, token) = listening();
     let serving = ServedAll::start(listener, token.clone(), |method, _| match method {
-        "hooks/list" => Answer::Result(json!({"data":[{"hooks":[{"handlerType":"command",
-            "source":"sessionFlags","command":"the-hook",
-            "key":"/<session-flags>/config.toml:stop:0:0","currentHash":"sha256:the-hash"}]}]})),
+        "hooks/list" => Answer::Result(json!({"data":[{"hooks":[
+            {"handlerType":"command","source":"sessionFlags","command":"the-hook",
+                "key":"/<session-flags>/config.toml:stop:0:0","currentHash":"sha256:the-hash"},
+            {"handlerType":"command","source":"sessionFlags","command":"the-context-hook",
+                "key":"context-key","currentHash":"sha256:context"},
+            {"handlerType":"command","source":"user","command":"the-context-hook",
+                "key":"user-key","currentHash":"sha256:user"},
+            {"handlerType":"command","source":"sessionFlags","command":"another-hook",
+                "key":"other-key","currentHash":"sha256:other"}]}]})),
         "thread/resume" => Answer::Result(json!({"thread":{"id":"thread-1"}})),
         other => panic!("unexpected request {other}"),
     });
@@ -2978,6 +2985,7 @@ fn a_resume_restarts_the_server_through_the_host_on_an_endpoint_of_its_own() {
         task: None,
         hook_command: "the-hook".into(),
         guard_command: None,
+        context_commands: vec!["the-context-hook".into()],
         resume_thread: Some("thread-1".into()),
         resume_permissions: Some(super::super::private_server::ResumePermissions {
             profile: ":workspace",
@@ -3009,6 +3017,10 @@ fn a_resume_restarts_the_server_through_the_host_on_an_endpoint_of_its_own() {
     let starts = host.starts.lock().unwrap().clone();
     assert!(!starts[0].contains("hooks.state"), "{}", starts[0]);
     assert!(starts[1].contains("hooks.state="), "{}", starts[1]);
+    assert!(starts[1].contains("sha256:context"), "{}", starts[1]);
+    for foreign in ["user-key", "other-key"] {
+        assert!(!starts[1].contains(foreign), "{}", starts[1]);
+    }
     for start in &starts {
         assert!(
             start.contains(r#"PortAfter("listening on: ws://127.0.0.1:")"#),

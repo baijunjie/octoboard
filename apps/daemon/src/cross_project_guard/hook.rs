@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::list::{GuardList, GuardedProject};
+use crate::adapter::ascii_json;
 use crate::git::repo_files::repository_of;
 use crate::hostfs::place::Place;
 
@@ -49,25 +50,6 @@ pub fn run(list_file: &Path, admits: impl FnOnce() -> bool) {
     if let Some(decision) = decide(&list, &payload) {
         println!("{}", ascii_json(&decision.to_string()));
     }
-}
-
-/// `json` with every non-ASCII character written as a `\u` escape. A hook's output can pass
-/// through a shell that re-decodes it with the console's code page (PowerShell running the
-/// Windows script for Codex), and ASCII survives any code page. Outside strings JSON holds only
-/// ASCII, so escaping the whole text escapes only string contents.
-fn ascii_json(json: &str) -> String {
-    let mut out = String::with_capacity(json.len());
-    for ch in json.chars() {
-        if ch.is_ascii() {
-            out.push(ch);
-        } else {
-            let mut units = [0u16; 2];
-            for unit in ch.encode_utf16(&mut units) {
-                out.push_str(&format!("\\u{unit:04x}"));
-            }
-        }
-    }
-    out
 }
 
 fn read_list(file: &Path) -> Option<GuardList> {

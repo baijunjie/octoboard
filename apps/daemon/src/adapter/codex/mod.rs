@@ -19,6 +19,13 @@
 //! leaves the rest of the prompt byte-identical. Not `instructions`, which *replaces* the system
 //! prompt.
 //!
+//! The host's command line holds only so much (Windows'). Where the arguments would outgrow it, the
+//! skill index is shortened first; where that is not enough, the memory section and the
+//! compatibility section leave the developer instructions and are given by hooks as model context
+//! ([`context_hook`]), or, for a launch without hooks or a user whose configuration turns them off,
+//! are cut to what names where to look. A launch whose arguments are still past what the host starts
+//! a program with is refused, and starts without Octoboard's additions.
+//!
 //! Codex's update check is turned off for each launch (`check_for_update_on_startup=false`): its
 //! "Update now / Skip" prompt would otherwise sit in front of the trust screen Octoboard watches
 //! for. Only the launch is affected; the user's own setting is left as it is.
@@ -78,11 +85,13 @@ mod commands;
 mod compatibility;
 mod compatibility_agents;
 mod config;
+mod context_hook;
 mod conversation;
 mod feed;
 mod given_skills;
 mod home;
 mod hooks;
+mod instructions;
 mod interaction;
 mod login;
 mod mcp_auth;
@@ -122,10 +131,13 @@ use crate::providers::{codex, ProviderDescriptor};
 use crate::session::screen::ScreenReader;
 use crate::session_tools;
 use claude_compatibility::reserved_env;
-use config::{model_migrations, project_server_names, read_config, server_names, ConfigFile};
+use config::{
+    hooks_turned_off, model_migrations, project_server_names, read_config, server_names, ConfigFile,
+};
+use context_hook::LaunchContext;
+use instructions::{Instructions, Parts};
 use private_server::{
-    instructions_override, replace_instructions, without_overrides_of, NativeSkills,
-    PrivateServerPlan, ResumePermissions,
+    instructions_override, without_overrides_of, NativeSkills, PrivateServerPlan, ResumePermissions,
 };
 use reduced::LeftOut;
 
@@ -192,14 +204,11 @@ const HOOK_TRUST_BYPASS: &str = "--dangerously-bypass-hook-trust";
 /// the hooks a resume states (about 170 for each hook).
 const COMMAND_LINE_ROOM: usize = 3 * 1024;
 
-/// How many bytes the skill index gives up at a time where the command line has no room for it:
-/// about one skill with a long description.
-const SKILL_INDEX_STEP: usize = 512;
-
 /// The events Octoboard's session states are derived from. `Interrupt` is included because it is
 /// mutually exclusive with `Stop` and is the only signal of a cancelled turn Claude Code, Codex or
-/// Grok Build gives. `SubagentStart` / `SubagentStop` are deliberately not injected: they are noise
-/// here, and their payloads' ids cannot be joined back to the parent turn. `PreToolUse` is kept
+/// Grok Build gives. `SubagentStart` / `SubagentStop` are deliberately not injected for a status:
+/// they are noise here, and their payloads' ids cannot be joined back to the parent turn (a
+/// [`context_hook`] of `SubagentStart` reports nothing). `PreToolUse` is kept
 /// although Codex's mapping reads no status from it, so that the deliberate `None` arm in
 /// `crate::hooks` has an event to be about: drop the event and the arm goes with it, and with it
 /// the only written record that the event races the same call's `PermissionRequest`. The other
@@ -267,6 +276,10 @@ impl AgentProvider for CodexProvider {
 
     fn descriptor(&self) -> &'static ProviderDescriptor {
         AgentId::CODEX.descriptor()
+    }
+
+    fn run_helper(&self, name: &str, args: &[String]) -> Option<i32> {
+        (name == context_hook::HELPER).then(|| context_hook::run_helper(args))
     }
 
     fn screen(&self) -> &'static dyn ScreenReader {
@@ -560,6 +573,8 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         .guard
         .as_ref()
         .map(|guard| shell::script_command(guard.script, shell::hook_dialect()));
+    // The status group of `SessionStart`, beside which a context hook goes.
+    let mut start_group = String::new();
     for event in HOOK_EVENTS.iter().filter(|_| hooks) {
         // Prompt context must reach this turn before inference starts.
         let background = *event != PROMPT_SUBMIT;
@@ -568,6 +583,9 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
             toml_string(&command),
             hook_timeout_secs(event)
         );
+        if *event == "SessionStart" {
+            start_group.clone_from(&groups);
+        }
         if let (Some(guard), "PreToolUse") = (&guard_command, *event) {
             groups.push_str(&format!(
                 ",{{matcher=\"apply_patch\",hooks=[{{type=\"command\",command={},timeout={}}}]}}",
@@ -746,22 +764,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         }
     }
 
-    // `given`: what of the source goes to Codex as its own.
-    let instructions = |options: &session_tools::role::RoleOptions<'_>,
-                        given: super::GivenNatively| {
-        let mut text = session_tools::role::role_description(
-            spec.kind,
-            spec.owner.as_ref(),
-            AgentId::CODEX,
-            options,
-        );
-        if let Some(source) = spec.compatibility_source(AgentId::CLAUDE) {
-            let label = AgentId::CODEX.label();
-            text.push_str("\n\n");
-            text.push_str(&source.instructions_beside(label, spec.shell_env, given));
-        }
-        text
-    };
+    let instructions = Instructions::new(spec);
     // The ordinary arguments, for a launch without the private server, hold the index of the
     // library's skills and send Codex to look for the source's.
     let library = &spec.extensions.skills;
@@ -774,9 +777,12 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         agents: of_source > 0 && !without_agents,
         ..Default::default()
     };
-    let mut ordinary_instructions = instructions(&options_with_index, ordinary);
     args.push("-c".to_string());
-    args.push(instructions_override(&ordinary_instructions));
+    args.push(instructions_override(&instructions.text(
+        &options_with_index,
+        ordinary,
+        Parts::Whole,
+    )));
 
     // Codex has no effort flag; the effort is reachable only as a config override, so the
     // model goes the same way to keep the two consistent. Both come before the positional
@@ -804,47 +810,124 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         }
     }
 
+    // The skills the private server is to be given, the commands among them.
+    let mut natively = super::GivenNatively {
+        skills: !found.skills.is_empty(),
+        commands: !found.commands.is_empty(),
+        ..ordinary
+    };
+    let skills = if hooks {
+        given_skills::assemble(spec, found.skills, found.commands)
+    } else {
+        Vec::new()
+    };
+    // The private server's arguments, where it is given skills: the ordinary ones, its
+    // instructions taking those skills for given, and its context hook.
+    let served = |args: &[String], natively, parts, context: Option<&LaunchContext>| {
+        (!skills.is_empty()).then(|| {
+            let mut served = args.to_vec();
+            if let Some(context) = context {
+                context.set_server(&mut served);
+            }
+            instructions.fit(&mut served, spec.role_options(), natively, parts);
+            served
+        })
+    };
+    let fits = |args: &[String]| super::fits_beside(args, COMMAND_LINE_ROOM);
+
     // The skill index gives way where the whole would outgrow the host's command line (Windows'),
     // which the longest role text comes near by itself: a launch that lists fewer skills runs, one
-    // past the limit does not start.
-    while !super::fits_beside(&args, COMMAND_LINE_ROOM) {
-        let room = options_with_index
-            .skill_index_room
-            .unwrap_or(session_tools::skill_index::SKILL_INDEX_LIMIT);
-        if options_with_index.skills.is_empty() || room == 0 {
-            tracing::warn!(session = %spec.session_id, "Codex's arguments leave less room on the command line than a launch keeps free, with no skill index left to shorten");
-            break;
+    // past the limit does not start. Where that is not enough, the parts leave the instructions.
+    let mut parts = Parts::Whole;
+    let mut ordinary_instructions =
+        instructions.fit(&mut args, options_with_index, ordinary, parts);
+    let mut context = None;
+    if !fits(&args) || served(&args, natively, parts, None).is_some_and(|served| !fits(&served)) {
+        // A hook the user has turned off gives nothing, so the parts are cut for them too.
+        let turned_off =
+            hooks && matches!(&config, ConfigFile::Parsed(config) if hooks_turned_off(config));
+        if turned_off {
+            tracing::info!(session = %spec.session_id, "hooks are off in the user's Codex configuration");
         }
-        options_with_index.skill_index_room = Some(room.saturating_sub(SKILL_INDEX_STEP));
-        ordinary_instructions = instructions(&options_with_index, ordinary);
-        replace_instructions(&mut args, &ordinary_instructions);
+        let hooked = hooks && !turned_off;
+        parts = if hooked { Parts::InContext } else { Parts::Cut };
+        tracing::info!(session = %spec.session_id, ?parts, "Codex's instructions do not fit the command line whole");
+        let memory =
+            session_tools::role::memory_section(spec.kind, AgentId::CODEX, &spec.role_options());
+        if hooked && (memory.is_some() || source.is_some()) {
+            let launch_context = LaunchContext::new(
+                spec,
+                start_group,
+                memory,
+                !skills.is_empty(),
+                instructions.source_rules.is_some(),
+            )?;
+            launch_context.set_ordinary(&mut args);
+            context = Some(launch_context);
+        }
+        ordinary_instructions = instructions.fit(&mut args, options_with_index, ordinary, parts);
     }
 
-    // Last of the overrides, as they take what room the others leave on the command line.
-    let source_rules = source.and_then(|source| source.child_instructions(spec.shell_env));
+    // Last of the overrides, as they take what room the others leave on the command line, the
+    // longer of the two launches'.
+    let longest = match served(&args, natively, parts, context.as_ref()) {
+        Some(served)
+            if crate::platform::term::argument_length(&served)
+                > crate::platform::term::argument_length(&args) =>
+        {
+            served
+        }
+        _ => args.clone(),
+    };
     let roles = agents::give(
         spec,
         &home,
         &config,
         &canonical_project(spec.cwd),
-        &args,
+        &longest,
         found_agents,
-        source_rules.as_deref(),
+        instructions.source_rules.as_deref(),
     )?;
-    if ordinary.agents && !roles.first_given.is_some_and(|place| place < of_source) {
-        ordinary.agents = false;
-        ordinary_instructions = instructions(&options_with_index, ordinary);
-        replace_instructions(&mut args, &ordinary_instructions);
-    }
-    let natively = super::GivenNatively {
-        skills: !found.skills.is_empty(),
-        commands: !found.commands.is_empty(),
-        ..ordinary
-    };
     if let Some(roles) = roles.override_arg {
         args.push("-c".to_string());
         args.push(roles);
     }
+    // Worded again beside the roles, which keep their room: the skill index gives way to them.
+    if ordinary.agents && !roles.first_given.is_some_and(|place| place < of_source) {
+        ordinary.agents = false;
+        natively.agents = false;
+        ordinary_instructions = instructions.fit(&mut args, options_with_index, ordinary, parts);
+    }
+    let mut server_args = served(&args, natively, parts, context.as_ref());
+
+    // Nothing is left to give way, as for the MCP servers, which have no limit of their own. A
+    // launch past what the host itself takes fails; one that only leaves less room than is kept
+    // free starts.
+    let all = std::iter::once(&args).chain(&server_args);
+    if all.clone().any(|args| super::past_host_limit(args)) {
+        anyhow::bail!(
+            "the arguments of the app's additions are longer than a command line of this computer \
+             holds; with fewer or shorter MCP servers they may fit"
+        );
+    }
+    if all.clone().any(|args| !fits(args)) {
+        tracing::warn!(session = %spec.session_id, "Codex's arguments leave less room on the command line than a launch keeps free");
+    }
+
+    // What each context hook gives.
+    let mut fallback_context = None;
+    if let Some(context) = &context {
+        fallback_context = context.write(
+            instructions.compatibility(ordinary),
+            instructions.compatibility(natively),
+            instructions.source_rules.as_deref(),
+            &roles.names,
+        )?;
+    }
+    let context_commands = context
+        .as_ref()
+        .map(LaunchContext::commands)
+        .unwrap_or_default();
 
     let left_keys = left_out.map(LeftOut::keys).unwrap_or_default();
     if !left_keys.is_empty() {
@@ -853,6 +936,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
             anyhow::bail!("the launch sets no override for the key Codex refused");
         }
         args = kept;
+        server_args = server_args.map(|args| without_overrides_of(&args, &left_keys));
     }
     // A preset left out is neither applied to a resumed thread nor read as the user's choice.
     if matches!(left_out, Some(LeftOut::Permissions(_))) {
@@ -860,26 +944,23 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     }
     let preset = mode.map(PermissionMode::preset);
 
-    let mut options = args.clone();
+    let server_args = server_args.unwrap_or_else(|| args.clone());
     let first_message = place_task(&mut args, spec);
     // The private server runs the hooks, and a resume through it trusts them by their
     // fingerprints, so a launch without them goes without it too; an exit that names no setting
     // may as well be a refusal of `--remote` as of the hook-trust bypass. Its terminal is given
     // the task as the ordinary one is, on its command line unless that cannot take it.
     let private_server = hooks.then(|| {
-        // Its skills go through it, the commands among them, and its instructions take them for given.
-        let skills = given_skills::assemble(spec, found.skills, found.commands);
-        let skills = (!skills.is_empty()).then(|| {
-            replace_instructions(&mut options, &instructions(&spec.role_options(), natively));
-            NativeSkills {
-                skills,
-                links: spec.scratch.join(super::extension_dirs::SKILLS_DIR),
-                fallback_instructions: ordinary_instructions,
-            }
+        // Its skills go through it.
+        let skills = (!skills.is_empty()).then(|| NativeSkills {
+            skills,
+            links: spec.scratch.join(super::extension_dirs::SKILLS_DIR),
+            fallback_instructions: ordinary_instructions,
+            fallback_context,
         });
         Box::new(
             PrivateServerPlan::new(
-                &options,
+                &server_args,
                 spec.cwd,
                 spec.task
                     .filter(|_| spec.resume_agent_session_id.is_none() && first_message.is_none()),
@@ -888,7 +969,8 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
                 spec.resume_agent_session_id,
                 preset,
             )
-            .with_skills(skills),
+            .with_skills(skills)
+            .with_context_commands(context_commands),
         ) as Box<dyn crate::session::term::PrivateServer>
     });
 

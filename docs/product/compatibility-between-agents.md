@@ -61,6 +61,11 @@ to look for a definition only for one Codex does not have; and where commands we
 them by name, and to look for a command's file only for one that is called for and whose text Codex was not given. A
 conversation resumed keeps the section it was begun with.
 
+Where a launch's command line has no room for the section, as can happen on a Windows daemon host, a hook gives it to
+the conversation as context instead, at a resume too, or a shorter text stands in for it, which only names the
+`CLAUDE.md` files and the restrictions to read and follow (see "When Codex's instructions do not fit the command line"
+in `docs/product/per-agent-launch-specifics.md`).
+
 ### Claude Code's skills
 
 The skills become Codex's own in the session, in its `$` picker and loaded when named, as the extension library's do and
