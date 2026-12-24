@@ -18,6 +18,14 @@
   --field-border-hover: color-mix(in oklab, var(--border) 88%, var(--foreground) 10%);
   --field-border-focus: transparent;
   --field-shadow: 0 0 0 0 transparent inset;
+  /* The first line's text sits where an `Input`'s or a `TextArea`'s does, 11px below the field's top edge and 12px in
+     from its side: their 8px and 12px of padding, less what this field adds, its 1px border and the 4px its 28px line
+     has over their 20px one above the text. One line of it is then as tall as an `Input` (`composerHeight.ts`).
+     This holds for the 14px text of windows wider than 768px; at narrower ones, whose fields take 16px text on a 24px
+     line, the text sits 2px higher than theirs, so that the heights do not depend on the window's width. */
+  padding: 3px 11px;
+  /* HeroUI keeps a text area at least 38px tall, over the 36px of one line here. */
+  min-height: 0;
 }
 
 /* Hovered while it has focus, the field keeps its focus edge: HeroUI's hover rule takes the frame for unfocused, the
@@ -68,14 +76,14 @@
   line-height: 28px;
   /* The caret drawn at a line's start straddles the text's edge, which the scroller would clip to a sliver (an empty
      line's caret all but vanished), and a list's two-digit number reaches 10px out of the start of its slot (`.md-marker`): the
-     scroller reaches over the field's 12px padding on the start side and 2px past the text on the end side, the
+     scroller reaches over the field's 11px padding on the start side and 2px past the text on the end side, the
      content padded back by the same, so the text stays where the field's padding puts it. */
-  margin-inline: -12px -2px;
+  margin-inline: -11px -2px;
 }
 
 .composer-editor .cm-editor .cm-content {
   padding-block: 0;
-  padding-inline: 12px 2px;
+  padding-inline: 11px 2px;
 }
 
 /* The caret and selection the editor draws (`drawSelection`), in the text's colour and the system's selection colour

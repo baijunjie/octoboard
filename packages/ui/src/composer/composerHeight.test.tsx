@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
-import { clampComposerHeight, COMPOSER_DEFAULT_HEIGHT, COMPOSER_MIN_HEIGHT, composerMaxHeight, resetComposerHeight, useComposerHeight, type ComposerHeight } from "./composerHeight";
+import { clampComposerHeight, COMPOSER_DEFAULT_HEIGHT, COMPOSER_MIN_HEIGHT, composerMaxHeight, editorHeightOfRows, resetComposerHeight, useComposerHeight, type ComposerHeight } from "./composerHeight";
 
 const seen: { current?: ComposerHeight } = {};
 /** Hands the hook's latest answer to `seen` after each commit. */
@@ -31,6 +31,13 @@ afterEach(() => {
 });
 
 describe("the composer's editor height bounds", () => {
+  it("takes 28px a row and 8px of frame: one row at the smallest, as tall as a desktop Input, three by default", () => {
+    expect(editorHeightOfRows(1)).toBe(36);
+    expect(editorHeightOfRows(5)).toBe(148);
+    expect(COMPOSER_MIN_HEIGHT).toBe(editorHeightOfRows(1));
+    expect(COMPOSER_DEFAULT_HEIGHT).toBe(editorHeightOfRows(3));
+  });
+
   it("allows one line at least and half of the window at most, never less than one line", () => {
     expect(composerMaxHeight(800)).toBe(400);
     expect(composerMaxHeight(801)).toBe(400);

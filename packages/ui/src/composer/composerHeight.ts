@@ -3,18 +3,17 @@ import { useSyncExternalStore } from "react";
 import { createPersistedPreference, LAYOUT_SCOPE } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 
-/** The height of an editor `rows` lines tall, frame included: 28px a line, and 8px of padding and 1px of border above and
- * below. */
+/** The height of an editor `rows` lines tall, frame included: 28px a line, and 3px of padding and 1px of border above and
+ * below (`composerEditor.css`). */
 export function editorHeightOfRows(rows: number): number {
-  return rows * 28 + 18;
+  return rows * 28 + 8;
 }
 
-/** The editor's smallest height: one line of text in the field (28px a line, 8px of padding and 1px of border above
- * and below). */
+/** The editor's smallest height: one line of text in the field. */
 export const COMPOSER_MIN_HEIGHT = editorHeightOfRows(1);
 
 /** The editor's height before the user drags it: three lines. */
-export const COMPOSER_DEFAULT_HEIGHT = 102;
+export const COMPOSER_DEFAULT_HEIGHT = editorHeightOfRows(3);
 
 /** The editor's height the user chose, kept by this client for itself as the sidebar's width is, and never rewritten by the
  * clamp to the window: a window made short and tall again gives the chosen height back. `undefined` means the default. */

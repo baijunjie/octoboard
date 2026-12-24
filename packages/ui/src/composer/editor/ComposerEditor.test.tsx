@@ -12,6 +12,7 @@ import { t } from "../../i18n/language";
 import { fakeTimers, runOutTimers } from "../../test/clock";
 import { mountHost } from "../../test/mountHost";
 import { testDaemon } from "../../test/testDaemon";
+import { COMPOSER_MIN_HEIGHT, editorHeightOfRows } from "../composerHeight";
 import { tokenMarker, type MentionChip, type PlacedAttachment, type PlacedPath } from "../draftSegments";
 import { COMPOSER_CLIPBOARD_TYPE } from "./chips";
 import { ComposerEditor, type ComposerEditorHandle } from "./ComposerEditor";
@@ -1595,14 +1596,45 @@ describe("the composer's editor", () => {
     expect(container.querySelector(".cm-cursorLayer")).not.toBeNull();
   });
 
+  /** The stylesheet without its comments, and the px of the field's drawn border, block and inline padding and line. */
+  function frameOfStylesheet() {
+    const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
+    const rule = /^\.composer-editor \{([^}]*)\}/mu.exec(css)![1]!;
+    const [, block, inline] = /\bpadding: (\d+)px (\d+)px;/u.exec(rule)!;
+    const border = /--border-width-field: (\d+)px;/u.exec(rule)![1];
+    const line = /\.cm-scroller \{[^}]*line-height: (\d+)px;/u.exec(css)![1];
+    return { css, rule, border: Number(border), block: Number(block), inline: Number(inline), line: Number(line) };
+  }
+
+  it("puts the first line's text where an Input puts its own, through the stylesheet", () => {
+    const { border, block, inline, line } = frameOfStylesheet();
+    // An Input: 8px of padding and 3px of its 20px line above the 14px text box, 12px of padding beside it, no border.
+    expect(border + block + (line - 14) / 2).toBe(11);
+    expect(border + inline).toBe(12);
+  });
+
+  it("is given the height of its rows as the stylesheet draws them", () => {
+    const { border, block, line } = frameOfStylesheet();
+    for (const rows of [1, 3, 5]) expect(editorHeightOfRows(rows)).toBe(rows * line + 2 * (border + block));
+  });
+
+  // The text area frame the editor wears has a smallest height of HeroUI's own (38px), over an Input's 36px; jsdom lays
+  // nothing out, so this reads that the stylesheet lowers it.
+  it("lets the field be as short as one line of the editor, through the stylesheet", () => {
+    const smallest = /\bmin-height: (\d+)(?:px)?;/u.exec(frameOfStylesheet().rule)?.[1];
+    expect(smallest).toBeDefined();
+    expect(Number(smallest)).toBeLessThanOrEqual(COMPOSER_MIN_HEIGHT);
+  });
+
   // The drawn caret's clipping needs layout (checked in WebKit: at a line's start it sat 0.6px outside the scroller's
   // edge, so an empty line's caret all but vanished); here, that the scroller reaches past the text by what the content
   // is padded back.
   it("keeps the caret at a line's start inside what the editor's scroller shows", () => {
-    const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
-    expect(css).toMatch(/\.cm-scroller \{[^}]*margin-inline: -12px -2px;/u);
+    const { css, inline } = frameOfStylesheet();
+    // Over the whole of the field's side padding, and padded back by the same, so the text stays where that puts it.
+    expect(css).toMatch(new RegExp(`\\.cm-scroller \\{[^}]*margin-inline: -${inline}px -2px;`, "u"));
     // On the line's start and end sides, whichever way its text runs.
-    expect(css).toMatch(/\.cm-content \{[^}]*padding-block: 0;[^}]*padding-inline: 12px 2px;/u);
+    expect(css).toMatch(new RegExp(`\\.cm-content \\{[^}]*padding-block: 0;[^}]*padding-inline: ${inline}px 2px;`, "u"));
   });
 
   it("is a multi-line text box named by its label", () => {
