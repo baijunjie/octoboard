@@ -1042,6 +1042,7 @@ mod tests {
             remote_access: None,
             attachments: None,
             message_queues: None,
+            held_messages: None,
             push_service: None,
         });
         assert_eq!(snapshot["shell_terminals"], serde_json::json!([record]));

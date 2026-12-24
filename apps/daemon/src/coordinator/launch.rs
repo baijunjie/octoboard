@@ -838,6 +838,7 @@ fn register_launched(
     let Asked { mut asked, window } = asked;
     let follows_early_exit = asked.early_exit.is_some();
     asked.recorded_conversation = launched.agent_session_id.clone();
+    let task_from = asked.task_from.clone();
     launched.session.startup.keep_asked(asked);
 
     tracing::info!(
@@ -908,7 +909,7 @@ fn register_launched(
     // coming to ask for one in a session nobody writes to.
     if let Some(task) = launched.first_message {
         launched.session.note_first_task_queued();
-        if let Err(err) = state.queue_first_task(session_id, &task) {
+        if let Err(err) = state.queue_first_task(session_id, &task, task_from.as_deref()) {
             state.release_launch_watch(session_id);
             return Err(err);
         }

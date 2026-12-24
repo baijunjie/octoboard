@@ -133,12 +133,14 @@ user's help, so none is an error alert: each is a standing notice of the session
 conversation view while it stands, its sentence as the banner's line and what to do and when it goes away under
 **Details** (see `docs/product/standing-session-notices.md`, where "The notices" says when each is raised and
 withdrawn). Each stands at most once for the session; `draft_save_unconfirmed` and `draft_restore_unconfirmed` never
-stand together, since no stash key goes in while a stash is unsettled.
+stand together, since no stash key goes in while a stash is unsettled. The message that waits has a
+item of its own beside them (see "Messages waiting on the input box" in `docs/product/standing-session-notices.md`), so
+the notices tell of the draft and the typing alone, and `message_waits_on_input` is raised only for windows that predate
+those items: one that shows them does not show the notice.
 
 | Notice | What it says |
 |---|---|
-| `draft_save_unconfirmed` | A message from Octoboard is waiting because the agent did not confirm setting the draft aside; the message waits until the input box is empty, and the user is to send or clear the draft, or Octoboard clears it shortly and shows what it held. Its details add that if the agent did set the draft aside, it puts it back once a prompt is sent, and the notice then goes away. |
-| `draft_save_unconfirmed` with `message: "none"` | Once no message waits on the draft any more, and the input box does not show text: the agent may still hold the draft aside, since it did not confirm setting it aside; it puts the draft back once a prompt is sent, and the notice then goes away. Should a new message be queued meanwhile, the notice keeps this form. |
+| `draft_save_unconfirmed` | The agent may still hold the draft aside, since it did not confirm setting it aside; it puts the draft back once a prompt is sent, and the notice then goes away. The same is said whether or not a message waits. The daemon adds `message: "none"` once no message waits on the draft any more and the input box does not show text, for windows that word the two apart; should a new message be queued meanwhile, the notice keeps it. |
 | `draft_restore_unconfirmed` | The agent did not confirm putting the draft back after the message was sent; the user is to check the input box before sending what it holds. Its details add that what was typed while the draft was set aside goes into the input box as it is now, that the message is not sent again, and that if the agent still holds the draft aside it puts it back once a prompt is sent, and the notice then goes away. |
 | `typing_held` | Some of what was typed while Octoboard wrote a message has not reached the agent yet; the user is to answer any dialog the session shows. Its details add that the agent is showing a dialog or not taking input, that what was held back is typed in, in order, once it takes input again, and that the notice then goes away. |
 | `message_waits_on_input` | A message from Octoboard is waiting because the session's input box cannot be read, and a list or another view may be covering it; the user is to close the list or view, or send or clear what the input box holds, so the message can go in, and otherwise Octoboard writes the message into the input box anyway within 30 seconds (see "The draft grace period" below). |
@@ -236,6 +238,31 @@ into an ended or frozen session. Such holds must clear first. A partial terminal
 Octoboard does not repair a broken paste or replay retained typing into it (see "A message only partly written while
 the draft is stashed" below, and "Messages held until a session can take them" in `docs/product/message-delivery.md`
 for a partial write outside a stash).
+
+## Sending a waiting message now
+
+Every message waiting on the input box has **Send now** in its entry of the banner over the conversation view (see
+"Messages waiting on the input box" in `docs/product/standing-session-notices.md`), for a user who knows the box holds
+nothing that matters. Pressing it ends that message's wait as if its time had run out, the grace period and the 30
+seconds of "When the composer cannot be cleared" below alike, and the message is written at once by the same rules as
+then:
+
+- **Those before it go too.** Messages are written in the order they were sent, so the waits of the messages before it
+  end with its own, and each is written in its turn. The messages after it wait as they did, each its own while.
+- **The draft is no less protected.** It is still stashed, or cleared and handed back by `draft_discarded`, where that
+  can be done; only where it cannot does a message go in together with what the box holds, told by
+  `message_sent_with_draft`.
+- **Only the wait on the input box ends.** A dialog, a folder-trust or permission prompt, a usage limit, a paused queue,
+  an earlier message still unsent and a draft in the middle of being stashed or put back hold a message as before; it
+  goes in once they end, without waiting on the box again. The short waits that keep a write whole stay too: a key typed
+  less than half a second ago, and a frame still being drawn, which hides whether the draft can be cleared. A message
+  is retried while the frame is not whole, for about **two seconds**; a whole frame in that time has the draft cleared
+  first, and past it the message goes in as the box stands. No other wait on the box is kept.
+- **Each message once.** Pressed twice, or in several windows at once, it sends each message once; where the message has
+  just been written or withdrawn, nothing is sent in its place. A message that comes back to the queue unwritten waits
+  again, and so do those behind it that were to go with it.
+
+The button is there only while the input box is what holds the messages, and only with a daemon that tells of the wait.
 
 ## Clearing a draft past the grace period
 

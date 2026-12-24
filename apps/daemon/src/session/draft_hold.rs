@@ -39,13 +39,13 @@ pub(super) struct DraftHold {
 /// redrawing its spinner mid-turn many times a second can, is never quiet long enough for a whole
 /// frame ([`OutputPace::whole_frame`]), and past the grace delivery takes priority over the text a
 /// frame read in part may hide.
-const TORN_FRAME_WAIT: Duration = Duration::from_secs(2);
+pub(super) const TORN_FRAME_WAIT: Duration = Duration::from_secs(2);
 
 /// How long after the last refusal for a frame not drawn whole a refusal still continues its run
 /// ([`TORN_FRAME_WAIT`]); one later starts a run of its own, as the message was not being retried
 /// in between. Several times the period of the session watch's retry of a held queue (two seconds),
 /// so that retries on that period, late by however much a busy host makes them, keep the run going.
-const TORN_RUN_GAP: Duration = Duration::from_secs(10);
+pub(super) const TORN_RUN_GAP: Duration = Duration::from_secs(10);
 
 /// How long a write that is to act on text in the agent's input box (stash it, or clear it) waits
 /// for the screen to show a whole frame before it reads the box ([`LiveSession::wait_for_whole_frame`]).
@@ -77,8 +77,9 @@ thread_local! {
 pub(super) struct PastGraceRefusal {
     pub(super) reason: &'static str,
     /// Whether it waits on text the box may hold that no key can clear, which it does only for
-    /// [`super::draft_clear::UNCLEARABLE_DRAFT_WAIT`]; past that it goes in as the box stands.
-    pub(super) unclearable: bool,
+    /// [`super::draft_clear::UNCLEARABLE_DRAFT_WAIT`], and for what cause; past that it goes in as
+    /// the box stands.
+    pub(super) unclearable: Option<super::draft_clear::WaitCause>,
     /// Whether it waits on the user: a box that cannot be read after keys whose text is not all
     /// known, which a view such as a picker may be hiding, and which would take the message's
     /// keys. A standing notice says so while it waits (`LiveSession::settle_waits_on_input`), for
@@ -95,11 +96,23 @@ impl PastGraceRefusal {
     fn holding(reason: &'static str) -> Self {
         Self {
             reason,
-            unclearable: false,
+            unclearable: None,
             waits_on_user: false,
             message_shown: false,
         }
     }
+}
+
+/// Notes a refusal at `now` for a frame not drawn whole in `run`, the first and the latest refusal of
+/// the run going on, which it continues or, [`TORN_RUN_GAP`] after the latest, starts afresh; says
+/// whether the run has lasted [`TORN_FRAME_WAIT`].
+pub(super) fn torn_run_over(run: &mut Option<(Instant, Instant)>, now: Instant) -> bool {
+    let since = match *run {
+        Some((since, last)) if now.saturating_duration_since(last) < TORN_RUN_GAP => since,
+        _ => now,
+    };
+    *run = Some((since, now));
+    now.saturating_duration_since(since) >= TORN_FRAME_WAIT
 }
 
 impl LiveSession {
@@ -288,7 +301,13 @@ impl LiveSession {
             // a standing notice saying so. Either wait is bounded.
             return Some(PastGraceRefusal {
                 reason: super::draft_clear::HIDDEN_BOX_REFUSAL,
-                unclearable: true,
+                unclearable: Some(if whole.is_none() {
+                    super::draft_clear::WaitCause::TornFrame
+                } else if draft.may_hold_unknown_text() {
+                    super::draft_clear::WaitCause::HiddenBox
+                } else {
+                    super::draft_clear::WaitCause::Text
+                }),
                 waits_on_user: draft.may_hold_unknown_text(),
                 message_shown: false,
             });
@@ -323,7 +342,7 @@ impl LiveSession {
             return Some(PastGraceRefusal {
                 reason: "the session's input box was read empty off a frame not yet drawn whole, \
                          while text typed into it is not known to have left it",
-                unclearable: true,
+                unclearable: Some(super::draft_clear::WaitCause::TornFrame),
                 waits_on_user: false,
                 message_shown: false,
             });
@@ -348,12 +367,7 @@ impl LiveSession {
             .torn_since
             .lock()
             .expect("torn frame lock poisoned");
-        let since = match *torn {
-            Some((since, last)) if now.saturating_duration_since(last) < TORN_RUN_GAP => since,
-            _ => now,
-        };
-        *torn = Some((since, now));
-        now.saturating_duration_since(since) >= TORN_FRAME_WAIT
+        torn_run_over(&mut torn, now)
     }
 
     /// Ends the run of refusals for a frame not drawn whole ([`Self::note_torn_refusal`]), once a

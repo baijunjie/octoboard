@@ -151,9 +151,8 @@ describe("the line a queued message's mark gives for why it came back", () => {
   // another word).
   it("words a message as a mesaj in the Turkish waiting notices and message-not-sent copy", () => {
     const keys: MessageKey[] = [
-      "daemon.draft_save_unconfirmed",
-      "daemon.draft_save_unconfirmed.summary",
-      "daemon.draft_save_unconfirmed.recovery",
+      "queue.wait.unreadable",
+      "queue.wait.announced",
       "daemon.message_waits_on_input",
       "daemon.message_waits_on_input.summary",
       "daemon.message_waits_on_input.recovery",

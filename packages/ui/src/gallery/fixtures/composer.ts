@@ -1,11 +1,11 @@
-import { accountOf, minutesAgo, queuedMessage, SAMPLE, sessionOf, snapshotState } from "../../fixtures/builders";
+import { accountOf, heldMessage, minutesAgo, queuedMessage, SAMPLE, sessionOf, snapshotState, standingNoticeOf } from "../../fixtures/builders";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import { SAMPLE_FILES, sourceUnavailable, type FixtureFile } from "../../fixtures/sampleFiles";
 import { IMAGES } from "../../fixtures/viewerImages";
 import { describing, type Ui } from "../../fixtures/interact";
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { MentionChip } from "../../composer/draftSegments";
-import type { QueuedMessage, Session } from "../../protocol";
+import type { HeldMessage, QueuedMessage, Session, StandingNotice } from "../../protocol";
 import type { Scenario } from "../scenario";
 
 const GROUP = "Terminal";
@@ -69,6 +69,22 @@ const QUEUE: QueuedMessage[] = [
   queuedMessage({ id: "q-3", text: "/compact keep the upgrade plan", command: true }),
 ];
 
+/** The queue of the idle session with its first message waiting on the input box and an ordinary one after it. */
+const WAITING_QUEUE: QueuedMessage[] = [
+  queuedMessage({ id: "q-1", text: "Update the lockfile, then run the whole test suite again.", mode: "manual", state: "sending", wait: { reason: "text", place: 0, within_ms: 28_000 } }),
+  queuedMessage({ id: "q-2", text: "Then open a draft pull request.", mode: "manual" }),
+];
+/** A message another session sent, which goes in after the first of `WAITING_QUEUE`. */
+const HELD_MESSAGE: HeldMessage = heldMessage({ id: "l:2", source: { kind: "session", session: "s-web-1" }, text: "The summary layout is fixed. The new build needs the updated chart package, so before you run the tests:\n\n1. Raise the chart package to its latest version, in the lockfile too, since the old one draws the legend over the last column on a narrow window.\n2. Rebuild the summary page and compare it with the pictures in docs/summary-layout.\n\nTell me when it is done, and whether the comparison showed a difference.", wait: { reason: "behind", place: 1 } });
+const waitingState = (queue: QueuedMessage[], held: HeldMessage[], standing_notices: StandingNotice[] = []) =>
+  snapshotState({
+    consoles: [console_],
+    projects: [web, api],
+    sessions: sessionsWith().map((session) => (session.id === "s-web-2" ? { ...session, standing_notices } : session)),
+    messageQueues: { "s-web-2": queue },
+    heldMessages: { "s-web-2": held },
+  });
+
 const QUEUE_ATTACHMENTS = attachmentFiles(UPGRADE_NOTES, PASTED_IMAGE);
 const preferences = { sessionComposer: true, panelStacks: { project: { open: [], shares: {} } }, sidebarConsole: console_.id, sidebarFocus: `project:${web.id}` } satisfies Scenario["preferences"];
 const MANY_FILES = [
@@ -128,6 +144,38 @@ export const composerScenarios: Scenario[] = [
     state: stateWith(QUEUE, { send_mode: "when_idle" }),
     pathLinks: QUEUE_ATTACHMENTS,
     steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Also check whether the lint rules changed between the two versions"), pressQueueButton(3)],
+  },
+  {
+    ...base,
+    id: "composer-queue-waiting",
+    title: "Queue list with a message waiting on the input box",
+    description: "The session's input box still holds text, so the user's first queued message waits for it. It stays in the list, first, with a Waiting for the input box badge in place of its mode and nothing more: why it waits, until when and Send now are in the banner over the terminal behind the list. Its menu still withdraws it. The other is an ordinary manual message. Another session's message waits after it: it is not in this list, and the button counts two.",
+    state: waitingState(WAITING_QUEUE, [HELD_MESSAGE]),
+    steps: [openIdle, pressQueueButton(2)],
+  },
+  {
+    ...base,
+    id: "message-waiting-bar",
+    title: "One message waiting on the input box, on the warning bar",
+    description: "One of the user's messages waits because the input box still holds text. The warning bar at the top of the terminal says that a message is waiting for the input box, with Details and an × and no Send now of its own.",
+    state: waitingState(WAITING_QUEUE, []),
+    steps: [openIdle],
+  },
+  {
+    ...base,
+    id: "message-waiting-details",
+    title: "One message waiting on the input box, Details open",
+    description: "Details of the bar has been pressed. The popover holds the message alone: whose it is, the whole message, why it waits with what to do about it and the time it goes in at the latest, and a Send now at the end of the entry, with no line above it. Press Send now: the message is written and the bar goes.",
+    state: waitingState(WAITING_QUEUE, []),
+    steps: [openIdle, (ui) => ui.press(ui.t("error.details"))],
+  },
+  {
+    ...base,
+    id: "messages-waiting-list",
+    title: "Two waiting messages and a standing notice, listed",
+    description: "Two messages wait on the input box and a standing notice stands too, so the bar says \"3 items to note\" and All has been pressed. The messages come first, in the order they go in: the user's own with its reason, and one another session sent, named by its title, its text whole, wrapped and with its own line breaks and numbered lines, which only says that it goes in after the one before it and that sending it now sends that one too. Each has its Send now at the end of its own entry. The notice comes last, with none. A hairline stands between one entry and the next only. Press the second Send now: both messages go. The × dismisses all three in this window, and the messages go on waiting.",
+    state: waitingState(WAITING_QUEUE, [HELD_MESSAGE], [standingNoticeOf("draft_save_unconfirmed", { agent: "Claude Code" }, "Claude Code may still hold the draft from this session's input box aside, since it did not confirm saving it. It puts the draft back once a prompt is sent in this session, and this notice goes away.", 1_767_225_600_000)]),
+    steps: [openIdle, (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
   },
   {
     ...base,

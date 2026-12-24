@@ -187,6 +187,7 @@ async fn a_given_up_retry_says_back_in_the_queue_only_while_its_row_stands() {
                     state: QueuedMessageState::Waiting,
                     failure: None,
                     created_at: 1,
+                    wait: None,
                 },
                 Vec::new(),
             )
@@ -950,6 +951,7 @@ fn two_unsent_rows(
                     state: QueuedMessageState::Waiting,
                     failure: None,
                     created_at: 1,
+                    wait: None,
                 },
                 Vec::new(),
             )

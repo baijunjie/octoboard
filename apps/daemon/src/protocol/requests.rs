@@ -865,8 +865,21 @@ pub enum RequestBody {
     /// `resume_session` resumes it, and the message handed over once it can take one. Answered
     /// with `ack` once delivery has taken the message (written or queued) or the resume has
     /// started; a refusal is answered with its error and also set as the message's `failure`.
-    /// Refused with `queued_message_not_found` and `queued_message_sending`.
+    /// For a message waiting on the session's input box (`QueuedMessage::wait`), ends its wait and
+    /// those of the messages before it, as `send_waiting_message` does. Refused with
+    /// `queued_message_not_found` and `queued_message_sending`.
     SendQueuedMessage {
+        session: String,
+        message: String,
+    },
+    /// Ends the wait on the session's input box of the held message `message` (`HeldMessage`) and of
+    /// every message that waits before it, as if their time had run out, and writes them out in
+    /// their order; every other hold on them stands, and a frame not yet drawn whole still holds
+    /// one for about two seconds. Those after it wait as they did. Answered with `ack` once the
+    /// attempt is over, also where the message waits no longer (written or withdrawn since), with
+    /// nothing done. Where another write has the session's queue, `ack` comes before the attempt,
+    /// which that write or the queue's next retry, within about two seconds, makes.
+    SendWaitingMessage {
         session: String,
         message: String,
     },
@@ -2594,6 +2607,7 @@ impl RequestBody {
             | Self::SetQueuedMessageMode { .. }
             | Self::MoveQueuedMessage { .. }
             | Self::SendQueuedMessage { .. }
+            | Self::SendWaitingMessage { .. }
             | Self::WithdrawQueuedMessage { .. }
             | Self::TransferQueuedMessage { .. }
             | Self::SetSessionSendMode { .. }

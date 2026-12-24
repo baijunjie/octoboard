@@ -46,6 +46,7 @@ impl Store {
                     failure: failure
                         .and_then(|text| serde_json::from_str::<QueuedMessageFailure>(&text).ok()),
                     created_at: row.get(6)?,
+                    wait: None,
                 },
             )))
         })?;
@@ -261,6 +262,7 @@ mod tests {
             state: QueuedMessageState::Sending,
             failure: None,
             created_at: 5,
+            wait: None,
         }
     }
 

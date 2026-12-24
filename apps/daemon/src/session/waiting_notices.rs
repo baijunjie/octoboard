@@ -5,10 +5,14 @@
 //! (`super::draft_clear`). Each stands while its state lasts, one of a code for the session, and
 //! goes with the process; none is an alert, since each state ends by itself.
 
+use std::time::Instant;
+
 use super::draft_clear::UNCLEARABLE_DRAFT_WAIT;
 use super::swap::RecoveryPhase;
 use super::LiveSession;
-use crate::protocol::{notice_code, AgentId, Code, Notice};
+use crate::messaging::outbox::DRAFT_WAIT;
+use crate::protocol::{notice_code, AgentId, BoxWaitReason, Code, Notice};
+use crate::state::WaitingOnBox;
 
 /// What left a stash unsettled ([`super::swap::InputSwap::stash_unsettled`]), as the standing
 /// notice that stands for it says ([`LiveSession::settle_draft_notices`]).
@@ -55,18 +59,17 @@ pub(super) struct DraftNotices {
 }
 
 /// The standing notice of `code`, one of the draft protection's ([`DraftNotices`]), for `agent`:
-/// its English text, which the log line that raises it carries too. A `draft_save_unconfirmed`
-/// with no message waiting is [`draft_only_notice`].
+/// its English text, which the log line that raises it carries too. That of
+/// `draft_save_unconfirmed` tells of the draft alone: clients are told of each message that waits
+/// (`AppState::tell_box_wait`).
 fn draft_notice(code: Code, agent: AgentId) -> Notice {
     let label = agent.label();
     let app = crate::APP_NAME;
     let message = if code == notice_code::DRAFT_SAVE_UNCONFIRMED {
         format!(
-            "A message from {app} is waiting because {label} did not confirm saving the draft in \
-             this session's input box. If {label} saved the draft after all, it puts the draft \
-             back once a prompt is sent in this session, and this notice goes away. The message \
-             waits until the input box is empty. Send or clear the draft, or {app} will clear it \
-             shortly and show what it held."
+            "{label} may still hold the draft from this session's input box aside, since it did \
+             not confirm saving it. It puts the draft back once a prompt is sent in this session, \
+             and this notice goes away."
         )
     } else if code == notice_code::DRAFT_RESTORE_UNCONFIRMED {
         format!(
@@ -89,19 +92,14 @@ fn draft_notice(code: Code, agent: AgentId) -> Notice {
 }
 
 /// The `draft_save_unconfirmed` of a stash key `agent` did not confirm once no message waits on
-/// it any more (`message: "none"`): only the draft is left to tell of.
+/// it any more: `message: "none"`, by which a window released before waiting messages were listed
+/// tells it from one that a message waits on.
 fn draft_only_notice(agent: AgentId) -> Notice {
-    let label = agent.label();
-    Notice::new(
-        notice_code::DRAFT_SAVE_UNCONFIRMED,
-        format!(
-            "{label} may still hold the draft from this session's input box aside, since it did \
-             not confirm saving it. It puts the draft back once a prompt is sent in this session, \
-             and this notice goes away."
-        ),
-        &[("agent", label), ("message", "none")],
-    )
-    .standing()
+    let mut notice = draft_notice(notice_code::DRAFT_SAVE_UNCONFIRMED, agent);
+    notice
+        .params
+        .insert("message".to_string(), "none".to_string());
+    notice
 }
 
 /// Whether a message of the session's queue waits on an input box that may be hidden behind a view
@@ -113,6 +111,14 @@ pub(super) struct WaitsOnInput {
     held: bool,
     /// The session's standing `message_waits_on_input` stands.
     shown: bool,
+    /// The queued message whose write this drain pass was refused while it waits on the input
+    /// box, by its identity ([`LiveSession::message_key`]), and whether the box could be read.
+    message: Option<(String, BoxWaitReason)>,
+    /// The message refused last, and when its write was first refused.
+    pub(super) since: Option<(String, Instant)>,
+    /// The messages behind the first whose waits the user ended with its own, by identity: each
+    /// has its wait ended as its turn comes ([`LiveSession::take_released_wait`]).
+    pub(super) released: Vec<String>,
 }
 
 /// The standing notice that a message waits on `agent`'s input box, which cannot be read and may
@@ -181,6 +187,7 @@ impl LiveSession {
         // raised again replaces the one shown.
         let save = |notice: Option<SaveNotice>| {
             notice.map(|notice| match notice {
+                // Raised from the write of the message that waits, or settled by the drain.
                 SaveNotice::MessageWaits => {
                     draft_notice(notice_code::DRAFT_SAVE_UNCONFIRMED, self.agent)
                 }
@@ -258,7 +265,7 @@ impl LiveSession {
 
     /// The session's record of messages waiting on an input box that may be hidden
     /// ([`WaitsOnInput`]).
-    fn waits_on_input(&self) -> std::sync::MutexGuard<'_, WaitsOnInput> {
+    pub(super) fn waits_on_input(&self) -> std::sync::MutexGuard<'_, WaitsOnInput> {
         self.waits_on_input
             .lock()
             .expect("waits on input lock poisoned")
@@ -271,13 +278,113 @@ impl LiveSession {
         self.waits_on_input().held = true;
     }
 
+    /// Notes that the write of the queued message `id` was refused while it waits on the input
+    /// box, for [`Self::settle_waits_on_input`]. Not where the session takes no message at all
+    /// now (a dialog, a trust confirmation, a wait for the user, its output archived) or its input
+    /// is held (a draft being stashed or put back, typing not yet replayed): that hold is not the
+    /// box's.
+    pub(super) fn note_waiting_message(&self, id: &str) {
+        if !self.is_frozen() && !self.input_swap_active() && self.takes_automatic_keys() {
+            let reason = if self.composer().is_none() {
+                BoxWaitReason::Unreadable
+            } else {
+                BoxWaitReason::Text
+            };
+            let mut waits = self.waits_on_input();
+            waits.message = Some((id.to_string(), reason));
+            if waits
+                .since
+                .as_ref()
+                .is_none_or(|(waiting, _)| waiting != id)
+            {
+                waits.since = Some((id.to_string(), Instant::now()));
+            }
+        }
+    }
+
+    /// The message waiting on the session's input box, as this drain pass found it.
+    fn waiting_on_box(&self, waits: &WaitsOnInput) -> Option<WaitingOnBox> {
+        let (message, reason) = waits.message.clone()?;
+        let since = waits.since.as_ref()?.1;
+        Some(WaitingOnBox {
+            reason: if self.box_wait_skipped(&message) || waits.released.contains(&message) {
+                BoxWaitReason::Sending
+            } else {
+                reason
+            },
+            since,
+            until: self
+                .unclearable_wait_ends(&message)
+                .unwrap_or(since + DRAFT_WAIT + UNCLEARABLE_DRAFT_WAIT),
+            released: waits
+                .released
+                .iter()
+                .filter_map(|id| crate::messaging::outbox::Outbox::ticket_of(id))
+                .collect(),
+            usage_limit: self.usage_limit.holds(),
+            message,
+        })
+    }
+
+    /// Has the wait of the message refused last begun `by` earlier.
+    #[cfg(test)]
+    pub(crate) fn age_box_wait(&self, by: std::time::Duration) {
+        let mut waits = self.waits_on_input();
+        let since = &mut waits.since.as_mut().expect("a message was refused").1;
+        *since = since.checked_sub(by).expect("a clock that reaches back");
+    }
+
+    /// Ends the wait on the input box of `message` and of every message before it, as if their
+    /// time had run out, where clients are told that it waits, and says whether they are. The
+    /// messages after it wait as they did, and the order stands.
+    pub(crate) fn release_told_waits(&self, state: &crate::state::AppState, message: &str) -> bool {
+        let first = state.told_waiting(&self.id);
+        let messages = state.release_told_waits(&self.id, message);
+        for id in &messages {
+            // The one that waits now is let go at once, for a write under way to see. One behind it
+            // only in its turn: what ends the wait before it would end its own too
+            // ([`Self::end_unclearable_wait`]).
+            if first.as_ref() == Some(id) {
+                self.skip_box_wait(id);
+            } else {
+                let mut waits = self.waits_on_input();
+                if !waits.released.contains(id) {
+                    waits.released.push(id.clone());
+                }
+            }
+        }
+        !messages.is_empty()
+    }
+
+    /// Ends the wait on the input box of the message `id`, whose turn to be written has come, where
+    /// the user ended it ahead of its turn ([`Self::release_told_waits`]).
+    pub(crate) fn take_released_wait(&self, id: &str) {
+        let released = {
+            let mut waits = self.waits_on_input();
+            let before = waits.released.len();
+            waits.released.retain(|released| released != id);
+            waits.released.len() != before
+        };
+        if released {
+            self.skip_box_wait(id);
+        }
+    }
+
+    /// Forgets the waits the user ended ahead of their turn: a message before them came back to
+    /// the queue and waits again, and so do they, behind it.
+    pub(crate) fn forget_released_waits(&self) {
+        self.waits_on_input().released.clear();
+    }
+
     /// Notes that no message of the session's queue is known to wait on its input box any more,
     /// for [`Self::settle_waits_on_input`]: a drain begins a pass, whose refusal on a hidden box
     /// says so again (a refusal ends the pass, so no later write of the same pass can undo it); a
     /// flush found the queue held before any write (the session not idle, a dialog, a hold); or a
     /// message was taken off the queue unwritten with none left to write.
     pub(crate) fn forget_waits_on_input(&self) {
-        self.waits_on_input().held = false;
+        let mut waits = self.waits_on_input();
+        waits.held = false;
+        waits.message = None;
     }
 
     /// Whether the session's standing `message_waits_on_input` stands
@@ -291,22 +398,27 @@ impl LiveSession {
     /// view ([`Self::refuse_waiting_on_box`]), and withdraws it where none is any more: written
     /// (its wait over or the box seen again), refused for another reason, taken off the queue or
     /// refused by the agent. One notice for the session, however many messages wait behind it; it
-    /// goes with the session's process.
+    /// goes with the session's process. Has clients told of the message that waits, whatever the
+    /// box holds or hides, and of those behind it (`AppState::tell_box_wait`).
     pub(crate) fn settle_waits_on_input(&self, state: &crate::state::AppState) {
         let mut waits = self.waits_on_input();
-        if waits.held == waits.shown {
-            return;
+        if waits.held != waits.shown {
+            waits.shown = waits.held;
+            if waits.held {
+                state.raise_standing_notice(
+                    &self.id,
+                    waits_on_input_notice(self.agent),
+                    crate::time::now_millis(),
+                );
+            } else {
+                state.withdraw_standing_notice(&self.id, notice_code::MESSAGE_WAITS_ON_INPUT, None);
+            }
         }
-        waits.shown = waits.held;
-        if waits.held {
-            state.raise_standing_notice(
-                &self.id,
-                waits_on_input_notice(self.agent),
-                crate::time::now_millis(),
-            );
-        } else {
-            state.withdraw_standing_notice(&self.id, notice_code::MESSAGE_WAITS_ON_INPUT, None);
+        let waiting = self.waiting_on_box(&waits);
+        if waiting.is_none() {
+            waits.since = None;
         }
+        state.tell_box_wait(&self.id, waiting);
     }
 }
 
@@ -375,7 +487,6 @@ mod tests {
     fn the_notices_name_the_app_and_the_wait_from_what_they_are() {
         let app = crate::APP_NAME;
         for code in [
-            notice_code::DRAFT_SAVE_UNCONFIRMED,
             notice_code::DRAFT_RESTORE_UNCONFIRMED,
             notice_code::TYPING_HELD,
         ] {

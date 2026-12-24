@@ -295,6 +295,7 @@ mod tests {
             remote_access: None,
             attachments: None,
             message_queues: None,
+            held_messages: None,
             push_service: None,
         })
         .unwrap();

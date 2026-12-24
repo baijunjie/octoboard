@@ -1363,6 +1363,18 @@ mod first_message {
         first_message: Option<&str>,
         agent_session_id: Option<&str>,
     ) -> Result<()> {
+        let asked = crate::coordinator::launch::Asked::plain();
+        register_asked(state, live, first_message, agent_session_id, asked)
+    }
+
+    /// [`register`] for a launch that was asked `asked`.
+    fn register_asked(
+        state: &Arc<crate::state::AppState>,
+        live: &StandIn,
+        first_message: Option<&str>,
+        agent_session_id: Option<&str>,
+        asked: crate::coordinator::launch::Asked,
+    ) -> Result<()> {
         let claim = state.begin_launch("s").unwrap();
         register_launched(
             state,
@@ -1378,7 +1390,7 @@ mod first_message {
                 server_override_check: None,
                 captured_environment: None,
             },
-            crate::coordinator::launch::Asked::plain(),
+            asked,
         )
     }
 
@@ -1453,6 +1465,27 @@ mod first_message {
             .map(|(text, _)| text)
             .collect();
         assert_eq!(queued, ["the first task", "queued while it launched"]);
+    }
+
+    /// The first task is on record as sent by the session that gave it, so it is shown as that
+    /// session's while it waits.
+    #[tokio::test]
+    async fn a_first_message_is_noted_as_sent_by_the_session_that_gave_it() {
+        for from in [Some("boss"), None] {
+            let (state, _dir, live) = launched("coordinator-launch-first-sender");
+            let mut asked = crate::coordinator::launch::Asked::plain();
+            asked.asked.task_from = from.map(str::to_string);
+            register_asked(&state, &live, Some("the first task"), None, asked).unwrap();
+
+            let senders: Vec<_> = state
+                .outbox
+                .queued("s")
+                .into_iter()
+                .map(|queued| queued.sender)
+                .collect();
+            let boss = from.map(|from| crate::messaging::outbox::Sender::Session(from.to_string()));
+            assert_eq!(senders, [boss]);
+        }
     }
 
     /// A hold for the agent's startup that ended before the first task was queued leaves nothing

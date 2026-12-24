@@ -54,11 +54,26 @@ const UNSEEN_CLEAR_HOLD: Duration = Duration::from_secs(30);
 /// forced write also sends the next message and asserts it waits out its own grace and bound.
 pub(super) const UNCLEARABLE_DRAFT_WAIT: Duration = Duration::from_secs(30);
 
+/// The message whose wait on the input box the user ended ([`LiveSession::skip_box_wait`]).
+#[derive(Debug)]
+pub(super) struct SkippedWait {
+    /// The message, as [`LiveSession::message_key`] knows it.
+    message: String,
+    /// The first and the latest refusal of its run of refusals for a frame not yet drawn whole
+    /// going on since the wait was ended ([`WaitCause::TornFrame`],
+    /// [`super::draft_hold::torn_run_over`]).
+    pub(super) torn_run: Option<(Instant, Instant)>,
+}
+
 /// What a message's wait on the box is for, as its log names it ([`LiveSession::wait_on_box`]).
 #[derive(Debug, Clone, Copy)]
 pub(super) enum WaitCause {
     /// Text in the box that cannot be got out of the message's way.
     Text,
+    /// Text the box may hold behind a frame not yet drawn whole, which a whole frame lets the clear
+    /// take out: the one cause a wait the user ended keeps, for
+    /// [`super::draft_hold::TORN_FRAME_WAIT`] ([`LiveSession::skip_box_wait`]).
+    TornFrame,
     /// A hold on the session's input.
     InputHold,
     /// A box that may be hidden behind a view only the user can close: waited on for
@@ -206,8 +221,8 @@ enum Found {
         /// the only draft of the user's there, where the box holds both.
         after_queued: Option<String>,
     },
-    /// Text no key may clear now, and why.
-    Unclearable(&'static str),
+    /// Text no key may clear now, why, and what the message's wait on it is for.
+    Unclearable(&'static str, WaitCause),
 }
 
 impl LiveSession {
@@ -235,6 +250,7 @@ impl LiveSession {
                 message,
                 prompt,
                 "the session's input box holds text and no key is known to clear it",
+                WaitCause::Text,
                 finish,
             );
         }
@@ -325,6 +341,7 @@ impl LiveSession {
             match composer {
                 _ if incomplete => Found::Unclearable(
                     "a key typed into the session never got the rest of its bytes",
+                    WaitCause::Text,
                 ),
                 Some(text) if text.is_empty() => {
                     if whole.is_some() {
@@ -341,10 +358,12 @@ impl LiveSession {
                     Found::Unclearable(
                         "the session's input box holds only the message written before, which \
                          is not cleared",
+                        WaitCause::Text,
                     )
                 }
                 Some(_) if whole.is_none() => Found::Unclearable(
                     "the session's input box shows text off a frame not yet drawn whole",
+                    WaitCause::TornFrame,
                 ),
                 Some(text) => {
                     drop(draft);
@@ -356,6 +375,7 @@ impl LiveSession {
                         Found::Unclearable(
                             "a key clearing the session's input box was not seen to change it, \
                              and the box has not changed since",
+                            WaitCause::Text,
                         )
                     } else {
                         Found::Draft {
@@ -368,14 +388,21 @@ impl LiveSession {
                         }
                     }
                 }
-                None => Found::Unclearable("the session's input box cannot be read to clear it"),
+                None => Found::Unclearable(
+                    "the session's input box cannot be read to clear it",
+                    if whole.is_none() {
+                        WaitCause::TornFrame
+                    } else {
+                        WaitCause::Text
+                    },
+                ),
             }
         };
         let (draft, rows, mut writes, given_back, remainder, after_queued) = match found {
             // Emptied since it was read: nothing is left to clear.
             Found::Empty => return self.write_empty_message_input(message, prompt, true, finish),
-            Found::Unclearable(reason) => {
-                return self.write_unclearable(message, prompt, reason, finish)
+            Found::Unclearable(reason, cause) => {
+                return self.write_unclearable(message, prompt, reason, cause, finish)
             }
             Found::Draft {
                 text,
@@ -717,25 +744,27 @@ impl LiveSession {
     }
 
     /// Writes `message` into a box that holds text no key may clear now, as the box stands, once
-    /// [`UNCLEARABLE_DRAFT_WAIT`] has passed for it; until then refuses it, for `reason`, to be
-    /// retried. A box that cannot be read after keys that may have put text in it nothing knows
-    /// of waits as one that may be hidden ([`WaitCause::HiddenBox`]), the standing notice saying
-    /// so from the first attempt.
+    /// the wait for `cause` is over for it; until then refuses it, for `reason`, to be retried. A
+    /// box that cannot be read after keys that may have put text in it nothing knows of waits as
+    /// one that may be hidden ([`WaitCause::HiddenBox`]), the standing notice saying so from the
+    /// first attempt.
     fn write_unclearable(
         &self,
         message: &[Input],
         prompt: &str,
         reason: &'static str,
+        cause: WaitCause,
         finish: super::Finish<'_>,
     ) -> Result<(), PartialWrite> {
-        let may_be_hidden = self.read_box().0.is_none()
+        let (composer, whole, _) = self.read_box();
+        let may_be_hidden = composer.is_none()
             && self
                 .draft
                 .lock()
                 .expect("draft lock poisoned")
                 .may_hold_unknown_text();
         if may_be_hidden {
-            if !self.hidden_box_wait_over(prompt) {
+            if !self.hidden_box_wait_over(prompt, whole.is_some()) {
                 return Err(self.refuse_waiting_on_box(
                     prompt,
                     WaitCause::HiddenBox,
@@ -743,7 +772,7 @@ impl LiveSession {
                     || {},
                 ));
             }
-        } else if !self.unclearable_wait_over(prompt) {
+        } else if !self.wait_on_box(prompt, cause) {
             return Err(blocked(reason));
         }
         self.write_message_into_box(
@@ -785,15 +814,25 @@ impl LiveSession {
     /// ([`WaitCause::HiddenBox`]): the same wait, a standing notice saying so meanwhile
     /// ([`Self::settle_waits_on_input`]), after which the message is written as the box stands.
     /// What a view does with its keys then is told as any write's outcome is: a dialog that
-    /// discards it has it written again, a message left unsent goes back to its queue.
-    pub(super) fn hidden_box_wait_over(&self, prompt: &str) -> bool {
-        self.wait_on_box(prompt, WaitCause::HiddenBox)
+    /// discards it has it written again, a message left unsent goes back to its queue. Read off a
+    /// frame not drawn `whole`, the box may only be missing from it, which a wait the user ended
+    /// goes on for a little ([`WaitCause::TornFrame`]).
+    pub(super) fn hidden_box_wait_over(&self, prompt: &str, whole: bool) -> bool {
+        let cause = if whole {
+            WaitCause::HiddenBox
+        } else {
+            WaitCause::TornFrame
+        };
+        self.wait_on_box(prompt, cause)
     }
 
     /// The wait of the message `prompt` on the box ([`Self::unclearable_wait_over`]), started where
     /// it was not, for `cause`, as whether it is over.
-    fn wait_on_box(&self, prompt: &str, cause: WaitCause) -> bool {
+    pub(super) fn wait_on_box(&self, prompt: &str, cause: WaitCause) -> bool {
         let key = self.message_key(prompt);
+        if self.skipped_wait_over(&key, cause) {
+            return true;
+        }
         let mut since = self
             .unclearable_since
             .lock()
@@ -803,6 +842,13 @@ impl LiveSession {
             _ => {
                 *since = Some((key, Instant::now()));
                 match cause {
+                    WaitCause::TornFrame => tracing::warn!(
+                        session = %self.id,
+                        wait_secs = UNCLEARABLE_DRAFT_WAIT.as_secs(),
+                        "the session's input box was read off a frame not yet drawn whole, which \
+                         may hide text in a message's way; the message waits, then goes in as the \
+                         box stands"
+                    ),
                     WaitCause::Text => tracing::warn!(
                         session = %self.id,
                         wait_secs = UNCLEARABLE_DRAFT_WAIT.as_secs(),
@@ -857,8 +903,85 @@ impl LiveSession {
         blocked(reason)
     }
 
-    /// Ends the wait of a message on text no key could clear, once a message has gone in.
+    /// Has the wait on the input box of the message known as `key` ([`Self::message_key`]) count
+    /// as over from now, its draft's grace included, as the user asked: its next write does what
+    /// one past [`UNCLEARABLE_DRAFT_WAIT`] does, the stash and the clear tried first, and every
+    /// other hold stands. Only a frame not yet drawn whole, which keeps the clear from a draft it
+    /// could take, still holds it, for [`super::draft_hold::TORN_FRAME_WAIT`]. It ends with the
+    /// wait ([`Self::end_unclearable_wait`]), so it is for this message alone and once.
+    pub(super) fn skip_box_wait(&self, key: &str) {
+        tracing::info!(session = %self.id, message = %key, "the user ended a message's wait on the input box");
+        let mut skipped = self
+            .box_wait_skipped
+            .lock()
+            .expect("skipped box wait lock poisoned");
+        // Asked for again, the short wait on a frame goes on from where it began.
+        if skipped.as_ref().is_none_or(|wait| wait.message != key) {
+            *skipped = Some(SkippedWait {
+                message: key.to_string(),
+                torn_run: None,
+            });
+        }
+    }
+
+    /// Whether the user ended the wait of the message known as `key` and that ends its wait for
+    /// `cause` too: at once for what the box holds or hides, or, for a frame not yet drawn whole,
+    /// once the refusals for it since have lasted [`super::draft_hold::TORN_FRAME_WAIT`]. Never
+    /// for a hold on the session's input, which is not the box's and lasts as long as without it.
+    fn skipped_wait_over(&self, key: &str, cause: WaitCause) -> bool {
+        let mut skipped = self
+            .box_wait_skipped
+            .lock()
+            .expect("skipped box wait lock poisoned");
+        let Some(wait) = skipped.as_mut().filter(|wait| wait.message == key) else {
+            return false;
+        };
+        match cause {
+            WaitCause::InputHold => false,
+            WaitCause::TornFrame => {
+                super::draft_hold::torn_run_over(&mut wait.torn_run, Instant::now())
+            }
+            WaitCause::Text | WaitCause::HiddenBox | WaitCause::BoxBefore => true,
+        }
+    }
+
+    /// Forgets that the user ended the wait of the message known as `key`, for one queued again
+    /// after it was written: what they ended was the wait before that write.
+    pub(crate) fn forget_skipped_wait(&self, key: &str) {
+        self.box_wait_skipped
+            .lock()
+            .expect("skipped box wait lock poisoned")
+            .take_if(|wait| wait.message == key);
+    }
+
+    /// Whether the user ended the wait on the input box of the message known as `key`
+    /// ([`Self::skip_box_wait`]).
+    pub(crate) fn box_wait_skipped(&self, key: &str) -> bool {
+        self.box_wait_skipped
+            .lock()
+            .expect("skipped box wait lock poisoned")
+            .as_ref()
+            .is_some_and(|wait| wait.message == key)
+    }
+
+    /// When the wait of the message known as `key` on the box runs out, where it has begun
+    /// ([`Self::wait_on_box`]).
+    pub(super) fn unclearable_wait_ends(&self, key: &str) -> Option<Instant> {
+        self.unclearable_since
+            .lock()
+            .expect("unclearable wait lock poisoned")
+            .as_ref()
+            .filter(|(waiting, _)| waiting == key)
+            .map(|(_, at)| *at + UNCLEARABLE_DRAFT_WAIT)
+    }
+
+    /// Ends the wait of a message on text no key could clear, once a message has gone in or the
+    /// box was seen empty, and what the user ended of it ([`Self::skip_box_wait`]).
     pub(super) fn end_unclearable_wait(&self) {
+        *self
+            .box_wait_skipped
+            .lock()
+            .expect("skipped box wait lock poisoned") = None;
         *self
             .unclearable_since
             .lock()

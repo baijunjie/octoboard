@@ -129,3 +129,26 @@ it("does not queue an arrival it has said again when a deferral ends", () => {
   expect(vi.getTimerCount()).toBe(0);
   expect(said()).toBe("Notice b");
 });
+
+it("does not say an item again that leaves after it was said and comes back, another subject shown meanwhile or not", () => {
+  const { render, advance, said } = setup({ keys: [] });
+  render({ keys: ["a"] });
+  advance(AFTER_FOCUS_MOVE_DELAY_MS);
+  expect(said()).toBe("Notice a");
+  for (const between of [{ keys: [] }, { subject: "t", keys: [] }]) {
+    render(between);
+    render({ keys: [] });
+    render({ keys: ["a"] });
+    advance(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(said()).toBe("");
+  }
+});
+
+it("says an item that left before it was said once it comes back", () => {
+  const { render, advance, said } = setup({ keys: [] });
+  render({ keys: ["a"] });
+  render({ keys: [] });
+  render({ keys: ["a"] });
+  advance(AFTER_FOCUS_MOVE_DELAY_MS);
+  expect(said()).toBe("Notice a");
+});

@@ -1984,6 +1984,7 @@ async fn a_transferred_messages_files_are_moved_or_copied_by_the_rules() {
             state: QueuedMessageState::Waiting,
             failure: None,
             created_at: 0,
+            wait: None,
         };
         state
             .composer_add("s", message, vec![image.to_string()])

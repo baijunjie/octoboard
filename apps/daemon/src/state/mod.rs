@@ -94,6 +94,7 @@ pub(crate) use background::EMPTY_TASKS_DELAY;
 pub(crate) use claims::session_archived;
 pub use claims::{ClaimKind, LaunchClaim};
 pub use clean_up_run::StartWork;
+pub(crate) use composer::WaitingOnBox;
 pub use conversation_feeds::{ConversationFeeds, FeedChannel};
 pub(crate) use field_versions::SETTINGS_FIELDS;
 pub use field_versions::{FieldVersions, RecordKey, Stamp};

@@ -52,7 +52,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use crate::messaging::texts;
 use crate::platform::term::PartialWrite;
+use crate::protocol::HeldSource;
+use crate::records::history::from_octoboard;
 use crate::session::dialogs::Sighting;
 use crate::session::term::{self, pieces_as_text, Piece, Route, Shape, Writing};
 use crate::session::LiveSession;
@@ -223,6 +226,14 @@ pub trait PromptSignal {
     fn write_went_elsewhere(&self) -> bool {
         false
     }
+    /// Records that the message `ticket`, written and then discarded, is about to go back to its
+    /// queue: nothing asked for before that write is for the next one.
+    fn queued_again(&self, _ticket: Ticket) {}
+    /// The message `ticket` has gone into the session; what became of it there is still looked for.
+    fn message_written(&self, _ticket: Ticket) {}
+    /// The drain is through with the message `ticket`, off the queue for good, whether it was
+    /// written, refused or lost: right after [`Self::composer_outcome`] where that is told.
+    fn message_placed(&self, _ticket: Ticket) {}
     /// Tells of the message `ticket`, which read `text`, that it went elsewhere
     /// ([`Self::write_went_elsewhere`]): right before the drain stops on it.
     fn went_elsewhere(&self, _ticket: Ticket, _text: &str) {}
@@ -260,7 +271,9 @@ pub trait PromptSignal {
     }
     /// A drain holds the session's queue and begins a pass over it.
     fn drain_pass_begun(&self) {}
-    /// A drain found the session's queue held by another, which writes whatever is queued.
+    /// A drain left the session's queue to another, which writes whatever is queued: one that
+    /// holds it now, or the one started once a short pause of the queue is over
+    /// ([`Outbox::pause`]).
     fn drained_elsewhere(&self) {}
 }
 
@@ -385,11 +398,12 @@ pub struct Outbox {
     /// reporting its text sent withdraws it ([`Self::withdraw_dropped`]). Locked after the
     /// held-back set.
     dropped: Mutex<HashSet<Ticket>>,
-    /// The session that sent each message a session sent, by ticket ([`Self::note_sender`]): kept
+    /// Who sent each message whose sender is on record, by ticket ([`Self::note_sender`],
+    /// [`Self::note_from_user`]): kept
     /// past the write, as long as a cancel or a turn's end can still show the message was not
-    /// carried out, and bounded by [`SENDERS_KEPT`]. The user's messages and Octoboard's own have
-    /// none. Locked on its own, or after the queues (`Self::push_again`).
-    senders: Mutex<BTreeMap<Ticket, String>>,
+    /// carried out, and bounded by [`SENDERS_KEPT`]. Octoboard's own messages have none.
+    /// Locked on its own, or after the queues (`Self::push_again`).
+    senders: Mutex<BTreeMap<Ticket, Sender>>,
     /// The messages handed over from a session's composer queue ([`Self::mark_composer`]), by
     /// ticket, while this queue holds them or a drain writes them: what becomes of each is told
     /// back through [`PromptSignal::composer_outcome`], and none is ever carried elsewhere as
@@ -541,6 +555,56 @@ struct Keeps {
     written: Vec<i64>,
 }
 
+/// Who sent a message, where it is on record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Sender {
+    /// The user, whatever the message's text begins like ([`Outbox::note_from_user`]).
+    User,
+    /// The session with this id ([`Outbox::note_sender`]).
+    Session(String),
+}
+
+/// A message on a session's queue, as [`Outbox::queued`] reads it.
+pub(crate) struct Queued {
+    pub(crate) ticket: Ticket,
+    pub(crate) text: String,
+    /// Whether a composer queue's row stands for it.
+    pub(crate) composer: bool,
+    /// Who sent it, where that is on record.
+    pub(crate) sender: Option<Sender>,
+    /// Whether a hold for the account's usage limit does not hold it
+    /// ([`Outbox::push_past_usage_limit`]).
+    pub(crate) past_usage_limit: bool,
+    /// Whether no drain takes it until another message is taken ([`Outbox::redeliver_held`]).
+    pub(crate) held_back: bool,
+}
+
+impl Queued {
+    /// The message as clients show it where no composer queue's row stands for it: where it comes
+    /// from, by the sender on record, else by what its text begins like, and its text for the
+    /// user to read.
+    pub(crate) fn shown_to_the_user(&self) -> (HeldSource, String) {
+        let text = &self.text;
+        let sender = self.sender.clone().or_else(|| {
+            texts::header_sender(text).map(|session| Sender::Session(session.to_string()))
+        });
+        let (source, text) = match sender {
+            Some(Sender::User) => (HeldSource::User, text.clone()),
+            // The entry names the session, so the header that names it to the agent is left out.
+            Some(Sender::Session(session)) => (
+                HeldSource::Session { session },
+                texts::body_for_the_user(text),
+            ),
+            None if texts::from_a_session(text) => {
+                (HeldSource::Unknown, texts::body_for_the_user(text))
+            }
+            None if from_octoboard(text) => (HeldSource::Octoboard, text.clone()),
+            None => (HeldSource::User, text.clone()),
+        };
+        (source, text.trim_matches(['\r', '\n']).to_string())
+    }
+}
+
 impl Outbox {
     /// An outbox whose tickets start at the microseconds since the Unix epoch, so that a later
     /// daemon run, adopting a session whose agent still queues messages an earlier run wrote,
@@ -648,8 +712,18 @@ impl Outbox {
     /// and forgotten once the message leaves the queue unwritten, or among the oldest past
     /// [`SENDERS_KEPT`].
     pub(crate) fn note_sender(&self, ticket: Ticket, sender: &str) {
+        self.note(ticket, Sender::Session(sender.to_string()));
+    }
+
+    /// Notes that the message `ticket` is the user's own, so that nobody takes its sender from
+    /// what its text begins like. Kept as [`Self::note_sender`] keeps a session.
+    pub(crate) fn note_from_user(&self, ticket: Ticket) {
+        self.note(ticket, Sender::User);
+    }
+
+    fn note(&self, ticket: Ticket, sender: Sender) {
         let mut senders = self.senders.lock().expect("outbox senders lock poisoned");
-        senders.insert(ticket, sender.to_string());
+        senders.insert(ticket, sender);
         while senders.len() > SENDERS_KEPT {
             senders.pop_first();
         }
@@ -658,7 +732,14 @@ impl Outbox {
     /// The session that sent the message the queue wrote as `logical_id` (`<launch id>:<ticket>`,
     /// see [`Self::drain`]), where a session sent it ([`Self::note_sender`]).
     pub(crate) fn sender_of(&self, logical_id: &str) -> Option<String> {
-        let ticket = redelivery::ticket_of(logical_id)?;
+        match self.noted_sender(redelivery::ticket_of(logical_id)?)? {
+            Sender::Session(session) => Some(session),
+            Sender::User => None,
+        }
+    }
+
+    /// Who sent the message `ticket`, where that is on record.
+    pub(crate) fn noted_sender(&self, ticket: Ticket) -> Option<Sender> {
         self.senders
             .lock()
             .expect("outbox senders lock poisoned")
@@ -1217,9 +1298,11 @@ impl Outbox {
     pub fn drain(&self, session: &LiveSession, prompts: &impl PromptSignal) -> Drain {
         self.drain_with(
             &session.id,
-            &mut |ticket, text, writing| {
+            &mut |ticket, text, mut writing| {
                 let logical_id = format!("{}:{ticket}", session.launch_id);
-                match self.shape_of(ticket) {
+                session.take_released_wait(&logical_id);
+                writing.past_grace |= session.box_wait_skipped(&logical_id);
+                let written = match self.shape_of(ticket) {
                     Some(shape) => term::send_shaped_with_id(
                         session,
                         text,
@@ -1233,7 +1316,11 @@ impl Outbox {
                             prompts.writes_stopped()
                         })
                     }
+                };
+                if !matches!(&written, Err(partial) if partial.written == 0) {
+                    prompts.message_written(ticket);
                 }
+                written
             },
             prompts,
         )
@@ -1255,7 +1342,11 @@ impl Outbox {
         // The claim is released before the queue is re-read, so there is no ordering in which the
         // producer both fails to claim and lets this loop exit.
         loop {
-            if self.blocks_writes(id) || self.is_paused(id) {
+            if self.blocks_writes(id) {
+                return Drain::Pending;
+            }
+            if self.is_paused(id) {
+                prompts.drained_elsewhere();
                 return Drain::Pending;
             }
             let Some(claim) = self.claim(id) else {
@@ -1281,7 +1372,11 @@ impl Outbox {
     ) -> Drain {
         loop {
             // Re-read for every message: a hold taken while this pass runs stops it at the next one.
-            if self.blocks_writes(id) || self.is_paused(id) {
+            if self.blocks_writes(id) {
+                return Drain::Pending;
+            }
+            if self.is_paused(id) {
+                prompts.drained_elsewhere();
                 return Drain::Pending;
             }
             if prompts.unsent_waiting()
@@ -1331,7 +1426,9 @@ impl Outbox {
             // Says whether the message's row is marked back in its composer queue for it.
             let tell = |left: ComposerLeft| {
                 let told = (composer && self.leaves_composer(ticket)) || followed;
-                told && prompts.composer_outcome(ticket, left)
+                let marked = told && prompts.composer_outcome(ticket, left);
+                prompts.message_placed(ticket);
+                marked
             };
             let protection_started = protection_started.unwrap_or_else(Instant::now);
             // A slash command is no prompt: a built-in one reports none, so its hook is not waited
@@ -1420,6 +1517,7 @@ impl Outbox {
                         // Its paste went to a dialog that discarded it, so unlike an unsent
                         // message nothing of it is in the input box.
                         tracing::warn!(session = %id, "a dialog discarded a written message");
+                        prompts.queued_again(ticket);
                         self.push_front(id, ticket, text, Some(protection_started));
                         return Drain::Discarded(ticket);
                     }
@@ -1604,6 +1702,50 @@ impl Outbox {
                 }
             }
         }
+    }
+
+    /// Has the grace of everything queued for the session begun `by` earlier.
+    #[cfg(test)]
+    pub(crate) fn age_grace(&self, id: &str, by: Duration) {
+        let mut queues = self.queues.lock().expect("outbox lock poisoned");
+        for (_, _, since) in queues.get_mut(id).into_iter().flatten() {
+            *since = Some(since.unwrap_or_else(Instant::now) - by);
+        }
+    }
+
+    /// What is queued for the session, in the order it is written in.
+    pub(crate) fn queued(&self, id: &str) -> Vec<Queued> {
+        let queue: Vec<(Ticket, String)> = self
+            .queues
+            .lock()
+            .expect("outbox lock poisoned")
+            .get(id)
+            .into_iter()
+            .flatten()
+            .map(|(ticket, text, _)| (*ticket, text.clone()))
+            .collect();
+        let past = self
+            .past_usage_limit
+            .lock()
+            .expect("outbox usage limit lock poisoned")
+            .clone();
+        let held = self
+            .held_back
+            .lock()
+            .expect("outbox held-back lock poisoned")
+            .clone();
+        let senders = self.senders.lock().expect("outbox senders lock poisoned");
+        queue
+            .into_iter()
+            .map(|(ticket, text)| Queued {
+                ticket,
+                text,
+                composer: self.is_composer(ticket),
+                sender: senders.get(&ticket).cloned(),
+                past_usage_limit: past.contains(&ticket),
+                held_back: held.contains(&ticket),
+            })
+            .collect()
     }
 
     /// How many messages are still queued for this session, the ones held back until another is

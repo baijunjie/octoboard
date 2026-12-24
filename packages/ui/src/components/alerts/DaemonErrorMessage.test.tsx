@@ -1368,7 +1368,7 @@ it("no longer says that an unconfirmed draft save may have sent the message with
   const error = new CodedError("plain", "draft_save_unconfirmed", { agent: "Claude Code" });
   const { body } = mountApart(error);
   const text = body.textContent ?? "";
-  expect(text).toContain("A message from the app is waiting");
+  expect(text).toContain("may still hold the draft");
   expect(text).not.toMatch(/may have been sent|may include|with the draft|unfinished/i);
 });
 

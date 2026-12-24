@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { queuedMessage, sessionOf, snapshotState, SAMPLE } from "./builders";
+import { heldMessage, queuedMessage, sessionOf, snapshotState, SAMPLE } from "./builders";
 import { createFixtureDaemon } from "./fixtureDaemon";
 import { SAMPLE_SKILLS } from "./sampleSkills";
 import { afterQueuedWork } from "../test/clock";
@@ -195,5 +195,25 @@ describe("the fixture daemon's transfer of a queued message", () => {
       .rejects.toMatchObject({ code: "limit_exceeded", params: { limit: "queued_messages", max: "100" } });
     expect(queueOf(daemon, "from").map((message) => message.id)).toEqual(["a"]);
     expect(queueOf(daemon, "to")).toHaveLength(100);
+  });
+});
+
+describe("the fixture daemon's messages waiting on the input box", () => {
+  it("writes them up to the one sent now, a held one and a queued one alike, and has the next wait by itself", async () => {
+    const daemonWith = () => createFixtureDaemon({
+      state: snapshotState({
+        consoles: [SAMPLE.console], projects: [SAMPLE.web], sessions: SAMPLE.sessions,
+        messageQueues: { [SESSION]: [queuedMessage({ id: "q", text: "mine", state: "sending", wait: { reason: "behind", place: 1 } })] },
+        heldMessages: { [SESSION]: [heldMessage({ id: "h", text: "theirs" })] },
+      }),
+    });
+    const daemon = daemonWith();
+    await daemon.request({ type: "send_waiting_message", session: SESSION, message: "h" });
+    expect(daemon.store.getState().heldMessages?.get(SESSION)).toBeUndefined();
+    expect(queueOf(daemon)[0]!.wait).toMatchObject({ reason: "text", place: 0 });
+    const both = daemonWith();
+    await both.request({ type: "send_queued_message", session: SESSION, message: "q" });
+    expect(queueOf(both)).toEqual([]);
+    expect(both.store.getState().heldMessages?.get(SESSION)).toBeUndefined();
   });
 });

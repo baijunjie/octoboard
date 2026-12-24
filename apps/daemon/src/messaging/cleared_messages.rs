@@ -546,6 +546,7 @@ mod tests {
                     state: QueuedMessageState::Waiting,
                     failure: None,
                     created_at: 1,
+                    wait: None,
                 },
                 Vec::new(),
             )

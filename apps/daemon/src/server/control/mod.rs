@@ -552,6 +552,7 @@ fn snapshot(state: &Arc<AppState>) -> anyhow::Result<Event> {
         remote_access: state.remote_access.info(state),
         attachments: Some(crate::session::attachment::limits()),
         message_queues: Some(state.message_queues()),
+        held_messages: Some(state.held_messages()),
         push_service: crate::coordinator::push::service(state),
     })
 }
@@ -1027,6 +1028,7 @@ mod tests {
                     state: QueuedMessageState::Waiting,
                     failure: None,
                     created_at: 5,
+                    wait: None,
                 },
                 Vec::new(),
             )

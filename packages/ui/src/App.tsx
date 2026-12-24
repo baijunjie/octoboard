@@ -57,7 +57,7 @@ import { useInterfaceLanguage } from "./lifecycle/useInterfaceLanguage";
 import { useNativeAppsSync } from "./lifecycle/useNativeAppsSync";
 import { useStrayFileDrops } from "./lifecycle/useStrayFileDrops";
 import { useDropUploadsShown } from "./terminal/dropUploads";
-import { useShownStandingNotices } from "./terminal/StandingNoticeBanner";
+import { useSessionWarnings } from "./terminal/StandingNoticeBanner";
 import { menuKeyOf } from "./statusItem/macosMenuKeys";
 import { useStatusItemMenu } from "./statusItem/useStatusItemMenu";
 import { useWaitingNotifications } from "./lifecycle/useWaitingNotifications";
@@ -395,8 +395,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // The top bar is always available.
   // The notice with Cancel over a session whose dropped files are uploading is a stop of its own, as the terminal takes Tab.
   const uploadsShown = useDropUploadsShown(selectedSession?.id) && !archiveOpen && !agentAreaInert && !pageShown;
-  // So is the banner of the session's standing notices, for its Details and dismiss controls.
-  const noticesShown = useShownStandingNotices(selectedSession).length > 0 && !archiveOpen && !agentAreaInert && !pageShown;
+  // So is the banner of the items to note in the session, for its Details and dismiss controls.
+  const noticesShown = useSessionWarnings(selectedSession).length > 0 && !archiveOpen && !agentAreaInert && !pageShown;
   const composerOn = useComposerShown(selectedSession);
   // The queue entry is reached through the composer while it is open, and has its own stop over the terminal otherwise.
   const queueShown = useHasQueuedMessages(selectedSession?.id) && !composerOn && selectedSession?.status !== "archived" && !archiveOpen && !agentAreaInert && !pageShown;

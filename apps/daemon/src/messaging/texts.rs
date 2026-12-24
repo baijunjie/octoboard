@@ -293,6 +293,71 @@ pub(crate) fn render_instruction(owner: &Session, text: &str) -> String {
     )
 }
 
+/// The body of `text`, a message a session sent, for the user to read: without the header that
+/// names its sender to the agent, and without the quotation marks Octoboard puts on every line of
+/// the kinds in [`QUOTED_OPENINGS`]; any other kind's marks are its author's own. `text` as it is
+/// where it has no such header.
+pub(crate) fn body_for_the_user(text: &str) -> String {
+    match text.split_once("\n\n") {
+        Some((_, body))
+            if QUOTED_OPENINGS
+                .iter()
+                .any(|opening| text.starts_with(opening)) =>
+        {
+            body.lines()
+                .map(|line| {
+                    line.strip_prefix('>')
+                        .map_or(line, |line| line.strip_prefix(' ').unwrap_or(line))
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+        Some((_, body)) if crate::records::history::from_octoboard(text) => body.to_string(),
+        _ => text.to_string(),
+    }
+}
+
+/// Whether `text` is a message Octoboard wrote into a session for another session, which its
+/// header names to the agent ([`header_sender`]).
+pub(crate) fn from_a_session(text: &str) -> bool {
+    [INSTRUCTION_OPENING, LEGACY_REPORT_OPENING]
+        .iter()
+        .chain(&QUOTED_OPENINGS)
+        .chain(&[
+            super::sharing::LEGACY_INFO_OPENING,
+            super::sharing::LEGACY_INFO_COPY_OPENING,
+        ])
+        .any(|opening| text.starts_with(opening))
+}
+
+/// The id of the session that sent `text`, as its header names it ([`naming::named_session`]),
+/// for a message whose sender is not on record: one kept in the store, one an earlier build
+/// carried over a restart, or a copy of information. None where no header names one.
+pub(crate) fn header_sender(text: &str) -> Option<&str> {
+    let opening = [INSTRUCTION_OPENING]
+        .into_iter()
+        .chain(QUOTED_OPENINGS)
+        .find(|opening| text.starts_with(opening))?;
+    let (header, _) = text.split_once("\n\n")?;
+    // The first line of a copy names the session the information was shared with.
+    let named = if opening == super::sharing::INFO_COPY_OPENING {
+        header.split_once("\nSent by ")?.1
+    } else {
+        &header[opening.len()..]
+    };
+    let (_, rest) = named.lines().next()?.split_once(" session `")?;
+    rest.split_once("` (\"").map(|(id, _)| id)
+}
+
+/// How the messages whose body Octoboard quotes line by line ([`naming::quote`]) begin.
+const QUOTED_OPENINGS: [&str; 5] = [
+    REPORT_OPENING,
+    super::sharing::INFO_PARENT_OPENING,
+    super::sharing::INFO_CHILD_OPENING,
+    super::sharing::INFO_OTHER_OPENING,
+    super::sharing::INFO_COPY_OPENING,
+];
+
 /// How [`request_opening_prompt`] begins.
 pub(crate) const REQUEST_OPENING: &str = "You were started at the request of the session ";
 
@@ -650,6 +715,23 @@ mod tests {
         ] {
             assert!(note.contains(rule), "{rule}");
         }
+    }
+
+    /// The user reads a message without its header and without Octoboard's quotation marks; the
+    /// marks an author wrote into work it hands on stay.
+    #[test]
+    fn a_message_is_shown_without_its_header_and_octoboards_quotation_marks_alone() {
+        let body = "Do this:\n\n> as they wrote\n\nthen that";
+        let quoted = naming::quote(body);
+        for (opening, sent) in [
+            (super::super::sharing::INFO_PARENT_OPENING, &quoted),
+            (REPORT_OPENING, &quoted),
+            (INSTRUCTION_OPENING, &body.to_string()),
+        ] {
+            let shown = body_for_the_user(&format!("{opening}x.\n\n{sent}"));
+            assert_eq!(shown, body, "{opening}");
+        }
+        assert_eq!(body_for_the_user("mine\n\n> quoted"), "mine\n\n> quoted");
     }
 
     /// A note to a sender is a notice of Octoboard's own, names the session written into, and

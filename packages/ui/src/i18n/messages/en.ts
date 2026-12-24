@@ -425,12 +425,8 @@ export const en = {
   "daemon.submit_retry_failed.recovery":
     "Check the input box. If the message is still there, press {enter} without pasting it again.",
   "daemon.draft_save_unconfirmed.summary":
-    "A message from the app is waiting because {agent} did not confirm saving the draft in this session's input box.",
-  "daemon.draft_save_unconfirmed.recovery":
-    "The message waits until the input box is empty. Send or clear the draft, or the app will clear it shortly and show what it held.",
-  "daemon.draft_save_unconfirmed.details": "If {agent} saved the draft after all, it puts the draft back once a prompt is sent in this session, and this notice goes away.",
-  "daemon.draft_save_unconfirmed.draft.summary": "{agent} may still hold the draft from this session's input box aside, since it did not confirm saving it.",
-  "daemon.draft_save_unconfirmed.draft.details": "It puts the draft back once a prompt is sent in this session, and this notice goes away.",
+    "{agent} may still hold the draft from this session's input box aside, since it did not confirm saving it.",
+  "daemon.draft_save_unconfirmed.details": "It puts the draft back once a prompt is sent in this session, and this notice goes away.",
   "daemon.draft_discarded.summary":
     "The app cleared the draft in this session's input box so that a message would not be sent together with it.",
   "daemon.draft_discarded.recovery": "To keep the draft, copy it below and paste it back into the input box.",
@@ -975,8 +971,7 @@ export const en = {
   "daemon.submit_retry_failed":
     "{agent} did not confirm sending a message the app wrote into this session, and the app could not press {enter} again. Check the input box. If the message is still there, press {enter} without pasting it again. Reason: {detail}",
   "daemon.draft_save_unconfirmed":
-    "A message from the app is waiting because {agent} did not confirm saving the draft in this session's input box. If {agent} saved the draft after all, it puts the draft back once a prompt is sent in this session, and this notice goes away. The message waits until the input box is empty. Send or clear the draft, or the app will clear it shortly and show what it held.",
-  "daemon.draft_save_unconfirmed.draft": "{agent} may still hold the draft from this session's input box aside, since it did not confirm saving it. It puts the draft back once a prompt is sent in this session, and this notice goes away.",
+    "{agent} may still hold the draft from this session's input box aside, since it did not confirm saving it. It puts the draft back once a prompt is sent in this session, and this notice goes away.",
   "daemon.draft_discarded":
     "The app cleared the draft in this session's input box so that a message would not be sent together with it. To keep the draft, paste it back into the input box.",
   "daemon.draft_discarded.part": "The app cleared part of the draft in this session's input box so that a message would not be sent together with it. The message waits until the input box is empty, and the app tries again once the box changes. To keep the draft, copy it below; part of it may still be in the input box.",
@@ -1609,9 +1604,11 @@ export const en = {
   "terminal.reconnecting": "Reconnecting the terminal…",
   "terminal.disconnected": "Terminal disconnected",
   "terminal.recovered.title": "Recovered terminal display",
-  "terminal.standingNotice.all": "All notices",
-  "terminal.standingNotice.dismiss": "Dismiss notice",
-  "terminal.standingNotice.list": "Notices about this session",
+  "terminal.standingNotice.count": { one: "{count} item to note", other: "{count} items to note" },
+  "terminal.standingNotice.dismiss": "Dismiss",
+  "terminal.standingNotice.dismissAll": "Dismiss all",
+  "terminal.standingNotice.all": "All",
+  "terminal.standingNotice.list": "Items to note in this session",
   "terminal.standingNotice.skipped.nameTaken": "{agent} or the project already has one with this name.",
   "terminal.standingNotice.skipped.nameRepeated": "Another one in this session has the same name, and only one of them can be used.",
   "terminal.standingNotice.skipped.nameRepeated.switch": "To use the one left out, turn off the one in use, then restart the session.",
@@ -5084,6 +5081,17 @@ export const en = {
   "queue.view": "View",
   "queue.view.label": { one: "View {count} queued message", other: "View {count} queued messages" },
   "queue.sendNow": "Send now",
+  "queue.wait": "Waiting for the input box",
+  "queue.wait.text": "This session's input box still holds text. Send or clear it. Otherwise, this message goes in by {time}, and the app shows what the box held.",
+  "queue.wait.unreadable": "This session's input box cannot be read. A list or another view may be covering it. Close that view, or send or clear what the box holds. Otherwise, this message goes in by {time}.",
+  "queue.wait.behind": "Goes in after the message before it.",
+  "queue.wait.sendsBefore": "Sending it now also sends the messages waiting before it.",
+  "queue.wait.announced": "A message is waiting for the input box",
+  "queue.from": "Sent to this session by {source}",
+  "queue.from.app": "Sent to this session by {appName}",
+  "queue.from.session": "Sent to this session by another session",
+  "queue.from.unknown": "Sender unknown",
+  "queue.from.user": "Your message",
   "queue.withdraw": "Withdraw",
   "queue.edit": "Edit",
   "queue.editUnreadable": "This message holds content this version of the app cannot show, which an edit would lose.",

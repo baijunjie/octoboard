@@ -228,6 +228,13 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// Runs `act` on this thread once the next message has been written, before the wait for the agent
+/// to report sending it.
+#[cfg(test)]
+pub(crate) fn on_next_send_wait(act: impl FnOnce() + 'static) {
+    ON_SEND_WAIT.with(|on_wait| *on_wait.borrow_mut() = Some(Box::new(act)));
+}
+
 /// A running session's prompts as its hooks report them, for the outbox to tell a message the agent
 /// sent from one it left in the input box.
 struct HookPrompts<'a> {
@@ -400,6 +407,20 @@ impl PromptSignal for HookPrompts<'_> {
         wait_for_report(queued_report_wait(), || {
             self.live.queued_message_reported(&logical_id)
         })
+    }
+
+    fn queued_again(&self, ticket: Ticket) {
+        let logical_id = format!("{}:{ticket}", self.live.launch_id);
+        self.live.forget_skipped_wait(&logical_id);
+        self.live.forget_released_waits();
+    }
+
+    fn message_written(&self, ticket: Ticket) {
+        self.state.box_wait_written(&self.live.id, ticket);
+    }
+
+    fn message_placed(&self, ticket: Ticket) {
+        self.state.box_wait_over(&self.live.id, ticket);
     }
 
     fn composer_outcome(&self, ticket: Ticket, left: ComposerLeft) -> bool {
@@ -732,10 +753,14 @@ impl AppState {
     /// while it was being launched, and keeps it in the store until it has been written, as a
     /// message for an interrupted session is kept: the task can wait for as long as a startup
     /// screen goes unanswered, and a queue lost meanwhile (a daemon that exits without saving it)
-    /// leaves the row, which the session's next launch queues again.
-    pub(crate) fn queue_first_task(&self, id: &str, task: &str) -> Result<()> {
+    /// leaves the row, which the session's next launch queues again. `from` is the session that gave
+    /// the task, where one did ([`super::outbox::Outbox::note_sender`]).
+    pub(crate) fn queue_first_task(&self, id: &str, task: &str, from: Option<&str>) -> Result<()> {
         let row = self.store.add_kept_message(id, task)?;
-        if self.outbox.push_kept_first(id, task, row).is_some() {
+        if let Some(ticket) = self.outbox.push_kept_first(id, task, row) {
+            if let Some(from) = from {
+                self.outbox.note_sender(ticket, from);
+            }
             self.note_activity(id);
         }
         Ok(())
@@ -778,14 +803,20 @@ impl AppState {
         let notes = FlushNotes::default();
         let outcome = self.flush_outbox_once(id, status, true, &notes);
         if let Some(live) = self.live_session(id) {
-            // A drain of another flush holds the queue: whether a message waits on the box is for
-            // it to say. Otherwise a flush that wrote nothing (the queue held for something else)
-            // leaves none waiting on it.
+            // A drain of another flush holds the queue, or one is to come as a pause ends: whether a
+            // message waits on the box is for it to say. Otherwise a flush that wrote nothing (the
+            // queue held for something else) leaves none waiting on it.
             if !notes.elsewhere.load(Ordering::Acquire) {
                 if !notes.passed.load(Ordering::Acquire) {
                     live.forget_waits_on_input();
                 }
                 live.settle_waits_on_input(self);
+                // Its process may have ended meanwhile, and what clients were told with it been
+                // taken back (`AppState::after_live_removed`) before this told them again.
+                if !self.is_current(&live) {
+                    live.forget_waits_on_input();
+                    live.settle_waits_on_input(self);
+                }
             }
             if self.outbox.len(id) == 0 {
                 live.settle_save_without_message();
@@ -795,8 +826,8 @@ impl AppState {
         outcome
     }
 
-    /// Once a message was taken off session `id`'s delivery queue unwritten, where the session's
-    /// standing `message_waits_on_input` stands, perhaps for that message: withdrawn where nothing
+    /// Once a message was taken off session `id`'s delivery queue unwritten, where one is told of
+    /// as waiting on the session's input box, perhaps that message: told no more where nothing
     /// is left to write, and otherwise the queue written out again, whose drain says whether the
     /// next message waits on the box too (`LiveSession::settle_waits_on_input`).
     pub(crate) fn after_queue_withdrawal(self: &Arc<Self>, id: &str) {
@@ -806,15 +837,32 @@ impl AppState {
         if self.outbox.len(id) == 0 {
             live.settle_save_without_message();
         }
-        if !live.waits_on_input_shown() {
+        if !live.waits_on_input_shown() && self.told_waiting(id).is_none() {
             return;
         }
-        if self.outbox.takeable(id) == 0 {
+        // A message being written is off the queue meanwhile, and its drain says what it waits on.
+        if self.outbox.is_pending(id) {
+            self.retry_pending_outbox(id);
+        } else {
             live.forget_waits_on_input();
             live.settle_waits_on_input(self);
-        } else {
-            self.retry_pending_outbox(id);
         }
+    }
+
+    /// `send_waiting_message`: ends the wait on the session's input box of `message`, one its
+    /// clients are told waits on it, and of those before it, as if their time had run out, and writes
+    /// the queue out in its order under every other hold. Nothing for a message that does not wait
+    /// any more, so a request made twice, or late, neither writes a message again nor reaches the
+    /// next one. **Blocks** as
+    /// [`Self::flush_outbox`] does.
+    pub(crate) fn send_waiting_message(&self, id: &str, message: &str) -> Result<()> {
+        self.session_record(id)?;
+        if let Some(live) = self.live_session(id) {
+            if live.release_told_waits(self, message) {
+                self.flush_pending_outbox(id);
+            }
+        }
+        Ok(())
     }
 
     /// What the session's composer queue does once its delivery queue has been drained: a turn
@@ -2569,6 +2617,7 @@ mod tests {
                         state: QueuedMessageState::Waiting,
                         failure: None,
                         created_at: 1,
+                        wait: None,
                     },
                     Vec::new(),
                 )
@@ -2647,6 +2696,7 @@ mod tests {
                     state: QueuedMessageState::Waiting,
                     failure: None,
                     created_at: 1,
+                    wait: None,
                 },
                 Vec::new(),
             )
@@ -2694,6 +2744,7 @@ mod tests {
                         state: QueuedMessageState::Waiting,
                         failure: None,
                         created_at: 1,
+                        wait: None,
                     },
                     Vec::new(),
                 )
@@ -2756,6 +2807,7 @@ mod tests {
                     state: QueuedMessageState::Waiting,
                     failure: None,
                     created_at: 1,
+                    wait: None,
                 },
                 Vec::new(),
             )
@@ -2825,6 +2877,7 @@ mod tests {
                     state: QueuedMessageState::Waiting,
                     failure: None,
                     created_at: 1,
+                    wait: None,
                 },
                 Vec::new(),
             )
@@ -2922,6 +2975,7 @@ mod tests {
                         state: QueuedMessageState::Waiting,
                         failure: None,
                         created_at: 1,
+                        wait: None,
                     },
                     vec![image],
                 )

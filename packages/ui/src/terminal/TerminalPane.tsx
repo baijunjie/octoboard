@@ -32,7 +32,7 @@ import { TerminalSurface } from "./TerminalSurface";
 import { TerminalCover } from "./TerminalCover";
 import { dropUploads, useDropProgress } from "./dropUploads";
 import { TerminalNoticeBar, TerminalNoticeSlot } from "./TerminalNoticeBar";
-import { StandingNoticeBanner, useShownStandingNotices, useStandingNoticeAnnouncement } from "./StandingNoticeBanner";
+import { StandingNoticeBanner, useSessionWarnings, useShownStandingNotices, useStandingNoticeAnnouncement } from "./StandingNoticeBanner";
 import { useAnnouncedOnArrival } from "./useAnnouncedOnArrival";
 import { useAnnouncedOnRise } from "./useAnnouncedOnRise";
 import { useHeldWhileHidden } from "./useHeldWhileHidden";
@@ -509,7 +509,9 @@ export function TerminalPane({
   // The session's standing notices (`Session.standing_notices`), less those dismissed in this window: a banner in the
   // top slot, each spoken once as it arrives for the session on screen, as the recovered display is, and held while the
   // pane is out of reach or covered by a process the daemon cannot reach.
+  // The messages that wait on the input box are shown with them, and spoken by `SessionQueueLine`.
   const standingNotices = useShownStandingNotices(session);
+  const warnings = useSessionWarnings(session);
   const newestNotice = standingNotices[standingNotices.length - 1];
   const noticeSaid = useAnnouncedOnArrival(
     session?.id,
@@ -640,11 +642,15 @@ export function TerminalPane({
             {questionsBanner}
           </div>
         )}
-        {/* The standing notices' banner: a stop of the F6 cycle (`notices`) while it shows, focus on
+        {/* The banner of the items to note in the session: a stop of the F6 cycle (`notices`) while it shows, focus on
             one of its controls handed back to the terminal when it goes (`held`). */}
-        {session && standingNotices.length > 0 && (
+        {session && warnings.length > 0 && (
           <div data-region="notices" {...held} className="contents">
-            <StandingNoticeBanner notices={standingNotices} onDismiss={(notice) => dismissStandingNotice(store, standingNoticeKey(session.id, notice))} />
+            <StandingNoticeBanner
+              session={session.id}
+              warnings={warnings}
+              onDismiss={(dismissed) => dismissed.forEach(({ key }) => dismissStandingNotice(store, key))}
+            />
           </div>
         )}
         {uploadBar && session && (

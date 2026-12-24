@@ -26,6 +26,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::hostfs::replace::{remove_replaced, replace_beside, Permissions};
+use crate::messaging::outbox::Sender;
 use crate::state::{AppState, StartWork};
 
 /// The version of the file's format this build writes and reads; a file of another is dropped. A
@@ -65,6 +66,13 @@ struct SavedMessage {
     /// The store row it is also kept in (`Store::add_kept_message`), deleted once it is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     kept_row: Option<i64>,
+    /// The session that sent it, where one is on record (`Outbox::note_sender`). A file without
+    /// it (an earlier build's) leaves the sender to what the message's own header says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sender: Option<String>,
+    /// Whether it is on record as the user's own (`Outbox::note_from_user`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    from_user: bool,
 }
 
 /// Reads the file at `path` and deletes it, so that no later start queues its messages again. A
@@ -120,18 +128,22 @@ impl AppState {
                 }
                 continue;
             };
-            messages.extend(
-                queue
-                    .into_iter()
-                    .map(|(ticket, text, kept_row)| SavedMessage {
-                        id: format!("{token}-{ticket}"),
-                        session: session.clone(),
-                        launch: live.launch_id.clone(),
-                        text,
-                        ticket: Some(ticket),
-                        kept_row,
-                    }),
-            );
+            messages.extend(queue.into_iter().map(|(ticket, text, kept_row)| {
+                let noted = self.outbox.noted_sender(ticket);
+                SavedMessage {
+                    id: format!("{token}-{ticket}"),
+                    session: session.clone(),
+                    from_user: noted == Some(Sender::User),
+                    sender: match noted {
+                        Some(Sender::Session(session)) => Some(session),
+                        _ => None,
+                    },
+                    launch: live.launch_id.clone(),
+                    text,
+                    ticket: Some(ticket),
+                    kept_row,
+                }
+            }));
         }
         let saved = messages.len();
         let written = if messages.is_empty() {
@@ -177,17 +189,19 @@ impl AppState {
             if !seen.insert(message.id.clone()) {
                 continue;
             }
-            match (message.ticket, message.kept_row) {
+            let queued = match (message.ticket, message.kept_row) {
                 (Some(ticket), kept_row) => {
                     self.outbox
-                        .push_restored(&message.session, &message.text, kept_row, ticket);
+                        .push_restored(&message.session, &message.text, kept_row, ticket)
                 }
-                (None, Some(row)) => {
-                    self.outbox.push_kept(&message.session, &message.text, row);
-                }
-                (None, None) => {
-                    self.outbox.push(&message.session, &message.text);
-                }
+                (None, Some(row)) => self.outbox.push_kept(&message.session, &message.text, row),
+                (None, None) => self.outbox.push(&message.session, &message.text),
+            };
+            if let (Some(ticket), Some(sender)) = (queued, &message.sender) {
+                self.outbox.note_sender(ticket, sender);
+            }
+            if let (Some(ticket), true) = (queued, message.from_user) {
+                self.outbox.note_from_user(ticket);
             }
             let pair = (message.session, message.launch);
             if !sessions.contains(&pair) {
@@ -229,6 +243,7 @@ mod tests {
     use std::time::Duration;
 
     use crate::messaging::delivery::{write_message, WhenBlocked};
+    use crate::messaging::outbox::Sender;
     use crate::protocol::{error_code, AgentId, SessionStatus};
     use crate::state::test_support::insert_record;
     use crate::test_support::{app_state, code_of, fake_live_session};
@@ -243,9 +258,11 @@ mod tests {
         insert_record(&state, &dir, "s", SessionStatus::Working);
         let live = fake_live_session("s", AgentId::CLAUDE, 80, 24, "sleep 30");
         state.register_live(live.clone());
-        state.queue_message("s", "one");
+        let one = state.queue_message("s", "one").unwrap();
+        state.outbox.note_from_user(one);
         state.queue_kept_message("s", "kept", 7);
-        state.queue_message("s", "two");
+        let two = state.queue_message("s", "two").unwrap();
+        state.outbox.note_sender(two, "boss");
         let path = dir.join("restart-outbox.json");
         assert_eq!(state.save_restart_outbox(&path), 3);
         #[cfg(unix)]
@@ -266,6 +283,20 @@ mod tests {
         next.register_live(live.clone());
         next.end_adoption();
         assert!(next.outbox.is_row_queued(7));
+        let senders: Vec<_> = next
+            .outbox
+            .queued("s")
+            .into_iter()
+            .map(|queued| queued.sender)
+            .collect();
+        assert_eq!(
+            senders,
+            [
+                Some(Sender::User),
+                None,
+                Some(Sender::Session("boss".to_string()))
+            ]
+        );
         assert_eq!(next.take_queued("s"), ["one", "kept", "two"]);
     }
 

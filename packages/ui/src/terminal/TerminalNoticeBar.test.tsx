@@ -23,7 +23,7 @@ it("hides its sentence from assistive technology and leaves the one button reach
 it("leads with the warning mark in its warning kind only, hidden from assistive technology, so the kind is not told by colour alone", () => {
   const plain = mountHost(<TerminalNoticeBar sentence="Ended." action="Restart" variant="secondary" onPress={() => {}} />);
   expect(warningMark(plain)).toBeNull();
-  const warning = mountHost(<TerminalNoticeBar kind="warning" sentence="Runs without hooks." action="Details" variant="secondary" onPress={() => {}} />);
+  const warning = mountHost(<TerminalNoticeBar kind="warning" sentence="3 items to note" action="Details" variant="secondary" onPress={() => {}} />);
   expect(warningMark(warning)?.getAttribute("aria-hidden")).toBe("true");
 });
 
@@ -32,13 +32,13 @@ it("ends with the controls it is given in place of one button", () => {
     <TerminalNoticeBar
       kind="warning"
       compact
-      sentence="Runs without hooks."
+      sentence="3 items to note"
       controls={<><Button size="xs" variant="secondary">Details</Button><Button size="xs" variant="ghost" label="Dismiss notice">x</Button></>}
     />,
   );
   const names = [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent);
   expect(names).toEqual(["Details", "Dismiss notice"]);
-  expect(container.querySelector("span[aria-hidden=true]")!.textContent).toBe("Runs without hooks.");
+  expect(container.querySelector("span[aria-hidden=true]")!.textContent).toBe("3 items to note");
 });
 
 it("stacks the bars that share a slot, centred, at the edge it is given", () => {

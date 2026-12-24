@@ -357,4 +357,29 @@ mod tests {
             );
         }
     }
+
+    /// A message whose sender is not on record is told by its header: the sender of the
+    /// information, not the session a copy says it was shared with.
+    #[test]
+    fn the_sender_is_read_back_from_the_header() {
+        use crate::messaging::texts::{from_a_session, header_sender};
+        let sender = session("s", "Sender");
+        let receiver = session("r", "Receiver");
+        for standing in [Standing::Parent, Standing::Child, Standing::Other] {
+            for text in [
+                render_info(&sender, standing, true, "x"),
+                render_info_copy(&sender, standing, &receiver, "x"),
+            ] {
+                assert!(from_a_session(&text), "{text}");
+                assert_eq!(header_sender(&text), Some("s"), "{text}");
+            }
+        }
+        for text in ["mine", "mine about the session `s` (\"Sender\")\n\nx"] {
+            assert!(!from_a_session(text), "{text}");
+            assert_eq!(header_sender(text), None, "{text}");
+        }
+        let nameless = format!("{LEGACY_INFO_OPENING}\n\nx");
+        assert!(from_a_session(&nameless));
+        assert_eq!(header_sender(&nameless), None);
+    }
 }

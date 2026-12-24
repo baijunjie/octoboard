@@ -265,6 +265,12 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         message_queues: Option<Vec<super::SessionMessageQueue>>,
+        /// The messages on no composer queue that wait on their session's input box, of every
+        /// session that has any, sent by every daemon that tells of them; absent from one that
+        /// predates them, whose `message_waits_on_input` a client then shows instead.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        held_messages: Option<Vec<super::SessionHeldMessages>>,
         /// The push service the daemon sends alerts to phones through; absent from a daemon that
         /// has none configured or predates them, and a client then offers no remote notifications
         /// and sends none of their requests.
@@ -996,6 +1002,12 @@ pub enum Event {
     SessionMessageQueue {
         session: String,
         messages: Vec<super::QueuedMessage>,
+    },
+    /// The messages on no composer queue that wait on the session's input box changed: all of
+    /// them, in the order they are written in, empty once none waits.
+    SessionHeldMessages {
+        session: String,
+        messages: Vec<super::HeldMessage>,
     },
     /// The reply to `create_attachment_upload`: `upload` is the handle its parts and its
     /// `save_attachment` name, valid on this connection only.

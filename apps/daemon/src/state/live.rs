@@ -367,6 +367,7 @@ impl AppState {
             // They belong to the launch that ended; a later launch raises its own. Not for a
             // process another launch already replaced, whose notices are the newer launch's.
             self.forget_standing_notices(id);
+            self.tell_box_wait(id, None);
         }
         // A session deleted while its process ran has had its ended launches forgotten already,
         // before this one was added to them.

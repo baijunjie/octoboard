@@ -8,6 +8,7 @@ import { queuedMessage, sessionOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
 import { t } from "../i18n/language";
 import type { ClientRequestBody, QueuedMessage, Session } from "../protocol";
+import { withShownWaits } from "../store/boxWaits";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { daemonError } from "../test/daemonError";
 import { flushPromises } from "../test/clock";
@@ -21,6 +22,8 @@ afterEach(() => acknowledgeAllAlerts());
 const first = queuedMessage({ id: "m1", text: "first" });
 const second = queuedMessage({ id: "m2", text: "second" });
 const third = queuedMessage({ id: "m3", text: "third" });
+/** When the rows are told of their waits, on this window's clock. */
+const NOW = new Date(2026, 0, 2, 10, 20, 0).getTime();
 
 const openMenuItems = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')];
 
@@ -49,7 +52,7 @@ function setUp(messages: QueuedMessage[], { editing, refuseMove = false, refuseT
   });
   const context = { store: daemon.store, request: daemon.request, t };
   const render = (shown: QueuedMessage[]) => (
-    <QueuedMessageList session="s" messages={shown} context={context} editing={editing} onEdit={editable ? () => {} : undefined} label="Queued" />
+    <QueuedMessageList session="s" messages={shown.map((message) => withShownWaits([message], undefined, NOW)[0]!)} context={context} editing={editing} onEdit={editable ? () => {} : undefined} label="Queued" />
   );
   const container = mountHost(render(messages), { daemon });
   const row = (id: string) => container.querySelector<HTMLElement>(`[data-queued="${id}"]`)!;
@@ -508,5 +511,51 @@ describe("a message's Transfer to submenu", () => {
     await click(items.find((item) => item.textContent === "Newer peer"));
     await flushPromises();
     expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("queue.transferFailedTitle"));
+  });
+});
+
+describe("messages waiting on the input box", () => {
+  const waitingFirst = queuedMessage({ id: "m2", text: "second", state: "sending", wait: { reason: "text", place: 0, within_ms: 30_000 } });
+  const last = queuedMessage({ id: "m4", text: "fourth", state: "sending", wait: { reason: "behind", place: 2 } });
+  const sendNow = (row: HTMLElement) => row.querySelector<HTMLElement>('button[aria-label="Send now"]');
+
+  it("are listed first, in the order they are written in, whatever the queue's own order", () => {
+    expect(setUp([first, last, third, waitingFirst]).order()).toEqual(["m2", "m4", "m1", "m3"]);
+  });
+
+  it("carry a badge alone: no reason, no time and no Send now, which the banner over the terminal has", () => {
+    const { row } = setUp([waitingFirst, last]);
+    for (const [id, text] of [["m2", "second"], ["m4", "fourth"]] as const) {
+      expect(row(id).textContent, id).toBe(`${text}, Waiting for the input box`);
+      expect(sendNow(row(id)), id).toBeNull();
+      expect(row(id).querySelector('button[aria-label="Message actions"]'), id).not.toBeNull();
+    }
+  });
+
+  it("are busy on their way in, as any message being handed over", () => {
+    const { row } = setUp([{ ...waitingFirst, wait: { reason: "sending", place: 0 } }]);
+    expect(sendNow(row("m2"))!.getAttribute("aria-busy")).toBe("true");
+    expect(row("m2").textContent).not.toContain("Waiting for the input box");
+  });
+
+  it("hand focus on from the Send now that goes as the wait is told, to the row's own menu, wherever it now stands", async () => {
+    const { row, rerender } = setUp([first, second, { ...third, state: "sending" }]);
+    sendNow(row("m3"))!.focus();
+    rerender([first, second, { ...third, state: "sending", wait: { reason: "behind", place: 1 } }]);
+    await flushPromises();
+    expect(sendNow(row("m3"))).toBeNull();
+    expect(document.activeElement).toBe(row("m3").querySelector('button[aria-label="Message actions"]'));
+  });
+
+  it("leave a handle only where two messages can change places", () => {
+    expect(setUp([first, waitingFirst]).row("m1").querySelector(".cursor-grab")).toBeNull();
+    expect(setUp([first, second, waitingFirst]).row("m1").querySelector(".cursor-grab")).not.toBeNull();
+  });
+
+  it("are passed by a move, which names the place among the queue's own messages", async () => {
+    const { sent, openMenu } = setUp([first, waitingFirst, third]);
+    expect(isDisabled(itemNamed(await openMenu("m1"), "Move earlier"))).toBe(true);
+    await act(async () => itemNamed(await openMenu("m3"), "Move earlier")!.click());
+    expect(sent).toEqual([{ type: "move_queued_message", session: "s", message: "m3", position: 0 }]);
   });
 });

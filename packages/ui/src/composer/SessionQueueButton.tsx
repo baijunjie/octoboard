@@ -10,8 +10,8 @@ import { joinPhrases } from "../i18n/joinPhrases";
 import { textDirection } from "../i18n/languages";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { Badge, BadgedControl, Button, Popover, PopoverContent } from "../primitives";
-import type { QueuedMessage } from "../protocol";
 import { useDaemon } from "../store";
+import type { ShownQueuedMessage } from "../store/boxWaits";
 import { chooseEditedMode, editedModeOf, editQueuedMessage } from "./composerActions";
 import { focusComposer, useComposerDraft } from "./composerDrafts";
 import { failedCount } from "./messageQueue";
@@ -39,7 +39,7 @@ export function FailedBadge({ failed }: { failed: number }): React.ReactElement 
  * `compact` is an icon without its label. */
 export function SessionQueueButton({ session, messages, anchor, inComposer = false, compact = false }: {
   session: string;
-  messages: readonly QueuedMessage[];
+  messages: readonly ShownQueuedMessage[];
   anchor?: React.RefObject<HTMLElement | null>;
   inComposer?: boolean;
   /** Whether the composer toolbar is too narrow for its buttons' labels (`ComposerToolbar`). */

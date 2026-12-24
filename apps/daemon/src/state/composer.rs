@@ -25,6 +25,10 @@ use crate::protocol::{
     Notice, QueuedMessage, QueuedMessageFailure, QueuedMessageFailureKind, QueuedMessageState,
     QueuedMode, SessionMessageQueue, SessionStatus,
 };
+use box_waits::ToldWaits;
+
+mod box_waits;
+pub(crate) use box_waits::WaitingOnBox;
 
 /// The most messages one session's queue holds.
 pub const MAX_QUEUED: usize = 100;
@@ -85,6 +89,8 @@ struct Inner {
     /// directory, by message id: the only files withdrawing or editing it may remove. Stored
     /// with the message's row (`queued_messages.owned`), never sent to clients.
     owned: HashMap<String, Vec<String>>,
+    /// What each session's clients are told of its messages waiting on its input box.
+    waits: HashMap<String, ToldWaits>,
 }
 
 /// How long a session must still read idle after a slash command from its queue was written
@@ -163,34 +169,39 @@ enum Placed {
     WrittenAlready,
 }
 
-/// A change to a queue, to broadcast once the lock is let go.
+/// A change to a queue, to broadcast before the lock is let go.
 struct Changed(Option<Event>);
 
 impl Changed {
     fn of(session: &str, inner: &Inner) -> Self {
         Self(Some(Event::SessionMessageQueue {
             session: session.to_string(),
-            messages: inner.queues.get(session).cloned().unwrap_or_default(),
+            messages: inner.shown_queue(session),
         }))
     }
 }
 
 impl AppState {
     /// Runs `change` on the composer's state, loaded from the store the first time; what it
-    /// answers with a change is broadcast after the lock is let go.
+    /// answers with a change is broadcast before the lock is let go: each event carries the whole
+    /// queue, so two sent in another order than they were made in would leave clients with the older.
+    /// The publication lock a broadcast takes is taken inside this one, and never the other way
+    /// around.
     fn composer_change<R>(
         &self,
         change: impl FnOnce(&mut Inner) -> Result<(R, Changed)>,
     ) -> Result<R> {
-        let (answer, changed) = {
-            let mut inner = self.composer.inner.lock().expect("composer lock poisoned");
-            self.composer_load(&mut inner)?;
-            change(&mut inner)?
-        };
+        let mut inner = self.composer.inner.lock().expect("composer lock poisoned");
+        self.composer_load(&mut inner)?;
+        let (answer, changed) = change(&mut inner)?;
+        self.broadcast_composer(changed);
+        Ok(answer)
+    }
+
+    fn broadcast_composer(&self, changed: Changed) {
         if let Some(event) = changed.0 {
             self.broadcast(event);
         }
-        Ok(answer)
     }
 
     fn composer_load(&self, inner: &mut Inner) -> Result<()> {
@@ -278,9 +289,9 @@ impl AppState {
                     .queues
                     .iter()
                     .filter(|(_, messages)| !messages.is_empty())
-                    .map(|(session, messages)| SessionMessageQueue {
+                    .map(|(session, _)| SessionMessageQueue {
                         session: session.clone(),
-                        messages: messages.clone(),
+                        messages: inner.shown_queue(session),
                     })
                     .collect(),
                 Changed(None),
@@ -384,7 +395,7 @@ impl AppState {
         take_out: impl FnOnce(Ticket) -> bool,
     ) -> Result<Vec<String>> {
         let id = read.id.as_str();
-        let (removable, source) = self.composer_change(|inner| {
+        self.composer_change(|inner| {
             // Made again here, where the queues change: either session may have been archived or
             // deleted since the caller looked.
             for open in [session, to] {
@@ -419,13 +430,9 @@ impl AppState {
                 inner.queues.insert(session.to_string(), from_queue);
             }
             inner.queues.insert(to.to_string(), to_queue);
-            let source = Changed::of(session, inner);
-            Ok(((removable, source), Changed::of(to, inner)))
-        })?;
-        if let Some(event) = source.0 {
-            self.broadcast(event);
-        }
-        Ok(removable)
+            self.broadcast_composer(Changed::of(session, inner));
+            Ok((removable, Changed::of(to, inner)))
+        })
     }
 
     /// Changes the waiting message `id` with `change`, clearing its failure, and answers the
@@ -534,7 +541,13 @@ impl AppState {
                     true
                 }
             });
-            Ok((Some((session, early)), Changed(None)))
+            // A write may have been refused, and its wait told, before the row had its ticket.
+            let changed = if inner.tells_wait_of(&session, ticket) {
+                Changed::of(&session, inner)
+            } else {
+                Changed(None)
+            };
+            Ok((Some((session, early)), changed))
         });
         let Ok(Some((session, early))) = noted else {
             return false;

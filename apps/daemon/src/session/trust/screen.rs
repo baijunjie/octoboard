@@ -891,6 +891,14 @@ impl TrustState {
         self.note_hook();
     }
 
+    /// Has the session stand at its trust screen, sighted and not answered, until
+    /// [`Self::end_watch`], for a test's stand-in.
+    #[cfg(test)]
+    pub(crate) fn stand_at_screen(&self) {
+        self.hook_seen.store(false, Ordering::Release);
+        self.sighted.store(true, Ordering::Release);
+    }
+
     /// For a press that has sent its key: says that it waits for the hook's carry. Taken back by
     /// [`Self::stop_awaiting_carry`].
     pub(super) fn await_carry(&self) {

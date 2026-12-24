@@ -3135,7 +3135,28 @@
             "session",
             "message"
           ],
-          "description": "Sends a waiting queued message now, whatever its mode and the session's status, through the\nsession's message delivery under its own holds. A session with no process is resumed as\n`resume_session` resumes it, and the message handed over once it can take one. Answered\nwith `ack` once delivery has taken the message (written or queued) or the resume has\nstarted; a refusal is answered with its error and also set as the message's `failure`.\nRefused with `queued_message_not_found` and `queued_message_sending`."
+          "description": "Sends a waiting queued message now, whatever its mode and the session's status, through the\nsession's message delivery under its own holds. A session with no process is resumed as\n`resume_session` resumes it, and the message handed over once it can take one. Answered\nwith `ack` once delivery has taken the message (written or queued) or the resume has\nstarted; a refusal is answered with its error and also set as the message's `failure`.\nFor a message waiting on the session's input box (`QueuedMessage::wait`), ends its wait and\nthose of the messages before it, as `send_waiting_message` does. Refused with\n`queued_message_not_found` and `queued_message_sending`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "send_waiting_message"
+            }
+          },
+          "required": [
+            "type",
+            "session",
+            "message"
+          ],
+          "description": "Ends the wait on the session's input box of the held message `message` (`HeldMessage`) and of\nevery message that waits before it, as if their time had run out, and writes them out in\ntheir order; every other hold on them stands, and a frame not yet drawn whole still holds\none for about two seconds. Those after it wait as they did. Answered with `ack` once the\nattempt is over, also where the message waits no longer (written or withdrawn since), with\nnothing done. Where another write has the session's queue, `ack` comes before the attempt,\nwhich that write or the queue's next retry, within about two seconds, makes."
         },
         {
           "type": "object",

@@ -46,7 +46,7 @@ const session = sessionOf("s", "c", undefined, "Work", "working", { standing_not
 
 it("shows a session's standing notices less those dismissed in this window, until one is raised again", () => {
   receive({ type: "session_upserted", session });
-  const shown = () => shownStandingNotices(daemon.store.getState().sessions.get("s"), daemon.store.getState().dismissedStandingNotices);
+  const shown = () => shownStandingNotices(daemon.store.getState().sessions.get("s"), daemon.store.getState().dismissedStandingNotices, false);
   expect(shown()).toEqual([hooks, record]);
 
   dismissStandingNotice(daemon.store, standingNoticeKey("s", record));
@@ -64,7 +64,7 @@ it("shows a message waiting on the input box from the session's record, with no 
   const waiting = standingNoticeOf("message_waits_on_input", { agent: "Claude Code" }, "A message waits.", 4);
   receive({ type: "session_notice", session: "s", code: "message_waits_on_input", params: { agent: "Claude Code" }, message: "A message waits.", standing: true });
   expect(notifications).toEqual([]);
-  const shown = () => shownStandingNotices(daemon.store.getState().sessions.get("s"), daemon.store.getState().dismissedStandingNotices);
+  const shown = () => shownStandingNotices(daemon.store.getState().sessions.get("s"), daemon.store.getState().dismissedStandingNotices, false);
   receive({ type: "session_upserted", session: { ...session, standing_notices: [waiting] } });
   expect(shown()).toEqual([waiting]);
 
@@ -128,6 +128,13 @@ it("keeps the dismissals of another session when one is deleted", () => {
 });
 
 it("shows no notice for a session with none, or none at all", () => {
-  expect(shownStandingNotices(undefined, new Set())).toEqual([]);
-  expect(shownStandingNotices(sessionOf("s", "c", undefined, "Work", "working"), new Set())).toEqual([]);
+  expect(shownStandingNotices(undefined, new Set(), false)).toEqual([]);
+  expect(shownStandingNotices(sessionOf("s", "c", undefined, "Work", "working"), new Set(), false)).toEqual([]);
+});
+
+it("leaves out the notice of a waiting message where the waiting messages are listed", () => {
+  const waits = standingNoticeOf("message_waits_on_input", { agent: "Claude Code" }, "", 3);
+  const waiting = { ...session, standing_notices: [hooks, waits] };
+  expect(shownStandingNotices(waiting, new Set(), false)).toEqual([hooks, waits]);
+  expect(shownStandingNotices(waiting, new Set(), true)).toEqual([hooks]);
 });

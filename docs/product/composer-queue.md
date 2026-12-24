@@ -58,6 +58,31 @@ it queued and has not written it; not while it is being handed over or written. 
 message delivery held and then dropped unwritten — the session's process ended, or a relaunch or a handoff took
 delivery's queue — comes back as it was, waiting, with no mark and its mode kept.
 
+## Messages waiting on the input box
+
+A message Octoboard is to write into a session waits while the session's input box holds text that is not the message's,
+or cannot be read (see "Draft preservation has a bounded wait" in `docs/product/draft-preservation.md`). None disappears
+between being sent and arriving:
+
+- **Every waiting message is an item** in the banner over the session's conversation view, the user's own and those
+  another session or Octoboard sent alike, with why it waits and **Send now** (see "Messages waiting on the input box"
+  in `docs/product/standing-session-notices.md`).
+- **The user's own also keep their row** on the session's list of queued messages until they are written, those sent
+  straight from the composer included, with the badge **Waiting for the input box** in place of the mode and nothing
+  more: no reason, no time and no Send now, which are in the banner. They come first, in the order they are written in,
+  and the rest of the queue follows in queue order. That order is delivery's, so a waiting row is not moved or dragged;
+  it can still be withdrawn from its menu.
+- **Messages that were never on the queue** — another session's instruction, report or information, Octoboard's own
+  notices, and one the user sent by another way — are not on the list and not in its count. They cannot be edited,
+  moved, transferred or withdrawn.
+- **Short waits are not told.** A wait shorter than about two seconds, such as for a screen being drawn, is
+  not in the banner, and the row of a message of the queue is busy as for any hand-over.
+- **Held by something else.** While a dialog, a permission wait, a usage limit or another hold keeps the messages back,
+  no wait on the box is told: a queue's message keeps its row without the badge. Of a queue the usage limit holds, only
+  the messages that go past it are told of.
+- **When the process ends** or the daemon restarts, a message of the queue is back on it as it was (see "Lifetime of the
+  queue" below), and one on no queue follows the rules of `docs/product/message-delivery.md`; none is written twice.
+
 ## Messages that come back
 
 A message the queue handed over is never lost silently, and never sent twice by itself:
@@ -230,10 +255,12 @@ Screen readers hear the count once when the queue first receives messages while 
 politely, when a queued message is first marked while none was, that a queued message was not delivered (with the
 count where several were marked at once); a further mark while one stands is not announced, the badge and each row's
 mark carrying it. A send now refused with its message marked on its row is announced once with the reason its row
-gives, which stands in for the first-mark announcement it would otherwise bring. These announcements are made whether
+gives, which stands in for the first-mark announcement it would otherwise bring. When a message starts to wait on the input
+box, whoever sent it, they hear that once for that message, in place of the count it may add to. These announcements are made whether
 the line or the composer's button shows the queue, and are held while the conversation view is out of reach.
 
-The popover lists the messages in queue order under **Queued messages**. Each row shows the following.
+The popover lists the messages in queue order under **Queued messages**, those waiting on the input box first (see
+"Messages waiting on the input box" above). Each row shows the following.
 
 - the start of the message on one line, its mentions, images and files as the chips the editor shows (see "Chips" in
   `docs/product/message-composer.md`), display only: a chip here opens nothing. A slash command is in a monospaced
@@ -276,7 +303,7 @@ QueuedMessage { id, segments: MessageSegment[], command,
                 mode: "when_idle"|"manual",
                 state: "waiting"|"sending",
                 failure?: { kind: "not_delivered"|"refused", code, params, message },
-                created_at }
+                created_at, wait?: BoxWait }
 MessageSegment { kind: "text", text }
              | { kind: "mention", mention: "file"|"directory"|"session", label, content }
              | { kind: "image", path }

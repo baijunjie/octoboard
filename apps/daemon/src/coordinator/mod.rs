@@ -1131,6 +1131,14 @@ async fn handle_inner(
             Ok(None)
         }
 
+        RequestBody::SendWaitingMessage { session, message } => {
+            let state = state.clone();
+            // The write blocks on the terminal, and on the presses that clear a draft.
+            tokio::task::spawn_blocking(move || state.send_waiting_message(&session, &message))
+                .await??;
+            Ok(None)
+        }
+
         RequestBody::WithdrawQueuedMessage { session, message } => {
             composer::withdraw(state, &session, &message)?;
             Ok(None)

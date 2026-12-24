@@ -16,8 +16,9 @@ import { sessionAgentLabel } from "../sessions/sessionLabel";
 import { transferTargets } from "../sessions/order";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { Button } from "../primitives";
-import type { QueuedMessage, QueuedMessageFailure, QueuedMode } from "../protocol";
+import type { QueuedMessageFailure, QueuedMode } from "../protocol";
 import { useDaemonStore } from "../store";
+import type { ShownQueuedMessage } from "../store/boxWaits";
 import type { ComposerContext } from "./composerActions";
 import { readsEverySegment } from "./draftSegments";
 import { moveQueued, sendQueuedNow, setQueuedMode, transferQueued, withdrawQueued } from "./composerActions";
@@ -26,6 +27,7 @@ import { SEND_MODE_ICONS } from "./sendModeIcons";
 import { QueuedMessageExcerpt } from "./QueuedMessageExcerpt";
 import { queueFailureLine } from "./queueRefusals";
 import { beginRowDrag } from "./rowDrag";
+import { inWriteOrder, movedPlace } from "./writeOrder";
 
 /** Why a queued message came back, in the user's language: the daemon's notice or refusal as a line of its own, with the
  * daemon's English text under it where that says more. Not for a failure that carries the message's own text for an
@@ -39,8 +41,8 @@ function FailureMark({ failure }: { failure: QueuedMessageFailure }): React.Reac
 }
 
 /**
- * A session's composer queue, in queue order, each message with its text, attachments, mode and state, and what can be
- * done with it: sent now, withdrawn, transferred to another session's queue, dragged by its handle to another place (the
+ * A session's composer queue, in the order its messages are written; each message with its text, attachments, mode and
+ * state, and what can be done with it: sent now, withdrawn, transferred to another session's queue, dragged by its handle to another place (the
  * menu's Move earlier and Move later for every input), given another mode, and edited where `onEdit` is given (a window
  * with the composer on), which `editing` marks. The order shown is the daemon's: a drop shows the new order only until
  * the daemon's queue changes, or its move is refused. Focus on a message that leaves goes to the message now in its
@@ -48,31 +50,41 @@ function FailureMark({ failure }: { failure: QueuedMessageFailure }): React.Reac
  */
 export function QueuedMessageList({ session, messages, context, editing, editedMode, onEditedMode, onEdit, label }: {
   session: string;
-  messages: readonly QueuedMessage[];
+  messages: readonly ShownQueuedMessage[];
   context: ComposerContext;
   editing?: string;
   /** The mode the message being edited is to wait in once its edit ends, which its menu shows and changes through
    * `onEditedMode` in place of the daemon's: while it is edited the message is held back as manual. */
   editedMode?: QueuedMode;
   onEditedMode?: (mode: QueuedMode) => void;
-  onEdit?: (message: QueuedMessage) => void;
+  onEdit?: (message: ShownQueuedMessage) => void;
   /** The list's accessible name. */
   label: string;
 }): React.ReactElement {
   const listRef = useListMotion<HTMLUListElement>();
   const [elements] = useState(() => new Map<string, HTMLElement>());
   // The order a drop asked for, shown until the queue the daemon sends changes (or the move is refused).
-  const [dropped, setDropped] = useState<{ order: string[]; from: readonly QueuedMessage[] } | null>(null);
-  const shown = dropped && dropped.from === messages
-    ? dropped.order.flatMap((id) => messages.filter((message) => message.id === id))
-    : messages;
-  const ids = shown.map((message) => message.id);
+  const [dropped, setDropped] = useState<{ order: string[]; from: readonly ShownQueuedMessage[] } | null>(null);
+  const entries = inWriteOrder(messages);
+  // The rows that can take another place: a message that waits on the input box is delivery's already.
+  const movable = entries.filter((message) => !message.wait);
+  const ordered = dropped && dropped.from === messages
+    ? dropped.order.flatMap((id) => movable.filter((message) => message.id === id))
+    : movable;
+  const shown = [...entries.filter((message) => message.wait), ...ordered];
+  const ids = ordered.map((message) => message.id);
+  // With one row that can take another place there is none to take, and no row has a handle.
+  const handles = ids.length > 1;
+  // The place in the daemon's queue that `id` takes `by` rows from where it stands among `ids`.
+  const placeBeside = (id: string, by: number) => movedPlace(messages, id, ids[ids.indexOf(id) + by]);
   // Where the message that last held focus stood, which the one taking its place is found by once it has gone.
-  const focusedAt = useRef(0);
+  const focused = useRef({ id: "", at: 0 });
   const handoff = useHandoffAfterRemoval(() => {
     const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-queued]") ?? [])].filter((row) => row.isConnected && !row.hasAttribute("inert"));
-    const row = rows[Math.min(focusedAt.current, rows.length - 1)];
-    return row?.querySelector<HTMLElement>("[data-row-actions] button[aria-haspopup]") ?? null;
+    // A row whose Send now alone went is still there, wherever its new state has put it.
+    const still = rows.findIndex((row) => row.dataset.queued === focused.current.id);
+    const at = still >= 0 ? still : Math.min(focused.current.at, rows.length - 1);
+    return rows[at]?.querySelector<HTMLElement>("[data-row-actions] button[aria-haspopup]") ?? null;
   });
   const dragStart = useStableHandler((id: string, event: PointerEvent) => {
     beginRowDrag({
@@ -81,10 +93,12 @@ export function QueuedMessageList({ session, messages, context, editing, editedM
       elements,
       event,
       onDrop: (order, to, moved) => {
+        const place = movedPlace(messages, moved, ids[to]);
+        if (place === undefined) return;
         const row = elements.get(moved);
         if (row) releaseListMotion(row);
         setDropped({ order, from: messages });
-        void moveQueued(context, session, moved, to).then((taken) => {
+        void moveQueued(context, session, moved, place).then((taken) => {
           if (!taken) setDropped(null);
         });
       },
@@ -103,7 +117,7 @@ export function QueuedMessageList({ session, messages, context, editing, editedM
           }}
           // The row being dragged is lifted: opaque on the surface it sits on, shadowed, without its separator.
           className="hairline-b [&:not(:has(~[data-list-motion]))]:border-b-0 data-row-dragging:rounded-lg data-row-dragging:border-b-0 data-row-dragging:bg-overlay data-row-dragging:shadow-overlay"
-          onFocus={() => { focusedAt.current = index; }}
+          onFocus={() => { focused.current = { id: message.id, at: index }; }}
         >
           {handoff(`[data-queued="${CSS.escape(message.id)}"]`)}
           <QueuedMessageRow
@@ -114,9 +128,10 @@ export function QueuedMessageList({ session, messages, context, editing, editedM
             editedMode={editedMode}
             onEditedMode={onEditedMode}
             onEdit={onEdit}
-            index={index}
-            count={shown.length}
-            onDragStart={shown.length > 1 ? dragStart : undefined}
+            earlier={placeBeside(message.id, -1)}
+            later={placeBeside(message.id, 1)}
+            onDragStart={handles ? dragStart : undefined}
+            sendNowGone={handoff(`[data-queued="${CSS.escape(message.id)}"] [data-send-now]`)}
           />
         </li>
       ))}
@@ -124,21 +139,26 @@ export function QueuedMessageList({ session, messages, context, editing, editedM
   );
 }
 
-function QueuedMessageRow({ session, message, context, editing, editedMode, onEditedMode, onEdit, index, count, onDragStart }: {
+function QueuedMessageRow({ session, message, context, editing, editedMode, onEditedMode, onEdit, earlier, later, onDragStart, sendNowGone }: {
   session: string;
-  message: QueuedMessage;
+  message: ShownQueuedMessage;
   context: ComposerContext;
   editing: boolean;
   editedMode?: QueuedMode;
   onEditedMode?: (mode: QueuedMode) => void;
-  onEdit?: (message: QueuedMessage) => void;
-  index: number;
-  count: number;
+  onEdit?: (message: ShownQueuedMessage) => void;
+  /** The places Move earlier and Move later take it to; none where it has nowhere to go. */
+  earlier: number | undefined;
+  later: number | undefined;
   onDragStart?: (id: string, event: PointerEvent) => void;
+  /** Hands focus on where Send now goes while its row stays; it goes right before the button. */
+  sendNowGone: React.ReactElement;
 }): React.ReactElement {
   const t = useT();
   const popoverOwner = useContext(PopoverOwnerContext);
   const sending = message.state === "sending";
+  // One that waits on the input box has its Send now in the banner over the terminal (`WaitingMessageEntry`).
+  const waits = message.wait !== undefined && message.wait.reason !== "sending";
   // While the message is edited its menu shows and records the mode it is to wait in afterwards, sending nothing: the
   // daemon holds it as manual until the edit ends.
   const mode = editing && editedMode ? editedMode : queuedMode(message);
@@ -173,8 +193,8 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
     "separator",
     transferEntry(),
     "separator",
-    { label: t("queue.moveEarlier"), icon: ArrowUp, disabled: sending || index <= 0, onClick: () => void moveQueued(context, session, message.id, index - 1) },
-    { label: t("queue.moveLater"), icon: ArrowDown, disabled: sending || index >= count - 1, onClick: () => void moveQueued(context, session, message.id, index + 1) },
+    { label: t("queue.moveEarlier"), icon: ArrowUp, disabled: sending || earlier === undefined, onClick: () => earlier !== undefined && void moveQueued(context, session, message.id, earlier) },
+    { label: t("queue.moveLater"), icon: ArrowDown, disabled: sending || later === undefined, onClick: () => later !== undefined && void moveQueued(context, session, message.id, later) },
     "separator",
     // The daemon can still accept a withdrawal during part of delivery.
     { label: t("queue.withdraw"), icon: X, destructive: true, onClick: () => void withdrawQueued(context, session, message.id) },
@@ -198,10 +218,14 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
       <div className="min-w-0 flex-1">
         <QueuedMessageExcerpt message={message} controls />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-muted">
-          <StatusBadge variant="soft" className="inline-flex items-center gap-1">
-            <ModeIcon className="size-3.5" />
-            {t(`composer.mode.${mode}`)}
-          </StatusBadge>
+          {/* The mode says when delivery takes the message, which it has where the message waits on the input box. */}
+          {waits && <StatusBadge variant="soft" color="warning">{t("queue.wait")}</StatusBadge>}
+          {!message.wait && (
+            <StatusBadge variant="soft" className="inline-flex items-center gap-1">
+              <ModeIcon className="size-3.5" />
+              {t(`composer.mode.${mode}`)}
+            </StatusBadge>
+          )}
           {message.command && <StatusBadge>{t("queue.command")}</StatusBadge>}
           {attachments > 0 && (
             <span className="inline-flex items-center gap-1">
@@ -222,10 +246,11 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
         {/* The actions menu's trigger look (`ICON_TRIGGER_CLASS`), so the row's icon buttons read as one set. */}
         {/* Not while the message is being edited: what would go is not what the editor holds. While it is handed over it
             is pending, whose spinner tells that it is being sent and which, unlike disabling it, keeps the focus it
-            holds. */}
-        <Button variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.sendNow")} tooltip={t("queue.sendNow")} pending={sending} disabled={editing} onPress={() => void sendQueuedNow(context, session, message.id)}>
+            holds; while it waits on the input box it has none. */}
+        {!waits && sendNowGone}
+        {!waits && <Button data-send-now="" variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.sendNow")} tooltip={t("queue.sendNow")} pending={sending} disabled={editing} onPress={() => void sendQueuedNow(context, session, message.id)}>
           <Send className="size-4" />
-        </Button>
+        </Button>}
         <ActionMenu label={t("queue.actions")} items={items} popoverOwner={popoverOwner} />
       </div>
     </div>

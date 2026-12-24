@@ -318,6 +318,15 @@ export function sendQueuedNow({ request, t }: ComposerContext, session: string, 
   );
 }
 
+/** Ends the wait on `session`'s input box of the held `message` (`HeldMessage`) and of those before it, so they are sent
+ * without waiting any longer, in their order. */
+export function sendHeldNow({ request, t }: ComposerContext, session: string, message: string): Promise<void> {
+  return request({ type: "send_waiting_message", session, message }).then(
+    () => {},
+    (error: unknown) => raiseError(error, { title: t("composer.sendFailedTitle"), session }),
+  );
+}
+
 /** Takes the queued `message` off the queue. */
 export function withdrawQueued({ request, t }: ComposerContext, session: string, message: string): Promise<void> {
   return request({ type: "withdraw_queued_message", session, message }).then(

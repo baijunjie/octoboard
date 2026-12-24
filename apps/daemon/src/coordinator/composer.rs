@@ -55,6 +55,7 @@ pub(super) async fn create(
         state: QueuedMessageState::Waiting,
         failure: None,
         created_at: now_millis(),
+        wait: None,
     };
     let id = message.id.clone();
     // Stage the copies before publishing their paths. The originals stay available
@@ -323,6 +324,7 @@ pub(super) async fn transfer(
         state: QueuedMessageState::Waiting,
         failure: None,
         created_at: now_millis(),
+        wait: None,
     };
     let new_id = message.id.clone();
     let swapped =
@@ -432,6 +434,11 @@ where
 {
     let record = state.session_record(session)?;
     refuse_archived(record.status, session)?;
+    if let Some(waiting) = state.row_told_waiting(session, id) {
+        let (state, session) = (state.clone(), session.to_string());
+        return tokio::task::spawn_blocking(move || state.send_waiting_message(&session, &waiting))
+            .await?;
+    }
     // A session still starting or ending reads as running with no process registered: delivery
     // answers for it as for any message of the user's.
     if record.status.has_no_process() {

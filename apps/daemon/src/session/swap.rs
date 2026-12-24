@@ -149,7 +149,7 @@ pub(crate) enum RecoveryPhase {
 
 impl InputSwap {
     /// Moves to `phase`, noting when the input began to be held where it was not.
-    fn enter(&mut self, phase: RecoveryPhase) {
+    pub(super) fn enter(&mut self, phase: RecoveryPhase) {
         if self.phase.is_none() {
             self.held_since = Some(Instant::now());
         }
@@ -157,7 +157,7 @@ impl InputSwap {
     }
 
     /// Ends the phase, and the hold on the input with it.
-    fn leave(&mut self) {
+    pub(super) fn leave(&mut self) {
         self.phase = None;
         self.held_since = None;
         self.forced = None;
@@ -654,7 +654,13 @@ impl LiveSession {
         }
         *self.writing.lock().expect("writing lock poisoned") = Some(id.to_string());
         let _writing = Writing(self);
-        self.write_message_input_with(message, prompt, past_grace, finish)
+        let written = self.write_message_input_with(message, prompt, past_grace, finish);
+        if written.as_ref().is_err_and(|refusal| {
+            refusal.written == 0 && refusal.error.kind() == io::ErrorKind::WouldBlock
+        }) {
+            self.note_waiting_message(id);
+        }
+        written
     }
 
     /// `Ok` means the entire payload reached the CLI, even when restoration is still pending.

@@ -23,6 +23,7 @@ fn message(id: &str, mode: QueuedMode) -> QueuedMessage {
         state: QueuedMessageState::Waiting,
         failure: None,
         created_at: 1,
+        wait: None,
     }
 }
 

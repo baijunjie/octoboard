@@ -207,6 +207,9 @@ pub struct LiveSession {
     /// [`draft_clear::UNCLEARABLE_DRAFT_WAIT`] has passed and the box still cannot be emptied, it
     /// goes into the box as the box stands. Forgotten once a message goes in.
     unclearable_since: Mutex<Option<(String, Instant)>>,
+    /// The message whose wait on the input box the user ended, by the same identity: its grace
+    /// and its wait count as over ([`Self::box_wait_skipped`]). Forgotten with the wait.
+    box_wait_skipped: Mutex<Option<draft_clear::SkippedWait>>,
     /// Whether a message of the queue waits on a box only the user can bring back into view, and
     /// whether the session's standing notice says so
     /// (`LiveSession::settle_waits_on_input`).
@@ -413,6 +416,7 @@ impl LiveSession {
             draft_hold: draft_hold::DraftHold::default(),
             unseen_clear: Mutex::new(None),
             unclearable_since: Mutex::new(None),
+            box_wait_skipped: Mutex::new(None),
             waits_on_input: Mutex::new(waiting_notices::WaitsOnInput::default()),
             writing: Mutex::new(None),
             uncertain_at: Mutex::new(None),
@@ -1027,18 +1031,21 @@ impl LiveSession {
                 box_before_waited = true;
             }
             if let Some(refusal) = self.past_grace_refusal(&draft) {
-                if refusal.waits_on_user && !self.hidden_box_wait_over(prompt) {
-                    return Err(self.refuse_waiting_on_box(
-                        prompt,
-                        draft_clear::WaitCause::HiddenBox,
-                        refusal.reason,
-                        || {
-                            drop(draft);
-                            drop(input);
-                        },
-                    ));
-                }
-                if !refusal.unclearable || !self.unclearable_wait_over(prompt) {
+                if !refusal
+                    .unclearable
+                    .is_some_and(|cause| self.wait_on_box(prompt, cause))
+                {
+                    if refusal.waits_on_user {
+                        return Err(self.refuse_waiting_on_box(
+                            prompt,
+                            draft_clear::WaitCause::HiddenBox,
+                            refusal.reason,
+                            || {
+                                drop(draft);
+                                drop(input);
+                            },
+                        ));
+                    }
                     return Err(swap::refused_over_box(
                         refusal.reason,
                         refusal.message_shown,
@@ -1076,7 +1083,8 @@ impl LiveSession {
             // it as long. Past that it is written as the box stands. Asked only of a box that
             // cannot be read, so no wait starts for one that can.
             let (hidden, before) = if composer.is_none() {
-                let hidden = draft.may_hold_unknown_text() && !self.hidden_box_wait_over(prompt);
+                let hidden = draft.may_hold_unknown_text()
+                    && !self.hidden_box_wait_over(prompt, whole.is_some());
                 let before = !hidden
                     && needs_box_before
                     && !box_before_waited

@@ -3,15 +3,16 @@ import { act } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { press } from "../components/alerts/detailsTestSupport";
-import { sessionOf, standingNoticeOf } from "../fixtures/builders";
+import { heldMessage, queuedMessage, sessionOf, snapshotState, standingNoticeOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
-import type { ItemSource, SkippedItem } from "../protocol";
-import { dismissStandingNotice, useDaemonStore } from "../store";
+import { t } from "../i18n/language";
+import type { ClientRequestBody, HeldMessage, ItemSource, QueuedMessage, SkippedItem, StandingNotice } from "../protocol";
+import { applyDaemonEvent, dismissStandingNotice, useDaemonStore } from "../store";
 import { standingNoticeKey } from "../store/standingNotices";
 import { fakeTimers, runOutTimers } from "../test/clock";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
-import { StandingNoticeBanner, useShownStandingNotices, useStandingNoticeAnnouncement } from "./StandingNoticeBanner";
+import { StandingNoticeBanner, useSessionWarnings, useShownStandingNotices, useStandingNoticeAnnouncement, type SessionWarning } from "./StandingNoticeBanner";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,35 +67,72 @@ function fakeOverflow(scrollHeight: number, clientHeight: number): void {
 /** The text without whitespace and the isolation marks around values, which only space and direct it. */
 const comparable = (text: string): string => text.replace(/[\s\u2066-\u2069]/g, "");
 
+/** `notices`, in the order raised, as the banner is given them. */
+const warningsOf = (notices: readonly StandingNotice[]) => [...notices].reverse().map((notice): SessionWarning => ({ kind: "notice", key: standingNoticeKey("s", notice), notice }));
+
 function mountBanner(notices = [plain, signedOut], onDismiss = vi.fn()) {
   fakeTimers();
-  const container = mountHost(<StandingNoticeBanner notices={notices} onDismiss={onDismiss} />, { daemon: testDaemon() });
+  const banner = (shown: typeof notices) => <StandingNoticeBanner session="s" warnings={warningsOf(shown)} onDismiss={onDismiss} />;
+  const container = mountHost(banner(notices), { daemon: testDaemon() });
+  const rerender = (shown: typeof notices) => container.render(banner(shown));
   const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === name || candidate.getAttribute("aria-label") === name);
-  const list = () => document.querySelector<HTMLElement>("[role=dialog][aria-label='Notices about this session']");
+  const list = () => document.querySelector<HTMLElement>("[role=dialog][aria-label='Items to note in this session']");
   const entries = () => [...list()!.querySelectorAll("section")];
-  return { container, button, list, entries, onDismiss };
+  return { container, button, list, entries, onDismiss, rerender };
 }
 
 describe("the banner", () => {
-  it("is a warning bar of the newest notice's summary, hidden from assistive technology, with the warning mark", () => {
-    const { container } = mountBanner([plain, hooks]);
+  it("is a warning bar of a lone notice's summary, hidden from assistive technology, with the warning mark", () => {
+    const { container } = mountBanner([hooks]);
     const sentence = [...container.querySelectorAll("span[aria-hidden=true]")].find((candidate) => candidate.textContent?.includes("has not reported"))!;
     expect(sentence.textContent).toContain(`${isolate("Claude Code")} has not reported to the app`);
     expect(sentence.textContent).not.toContain("Reason:");
     expect(container.querySelector("svg[class*=triangle-alert][aria-hidden=true]")).not.toBeNull();
   });
 
-  it("offers Details for one notice and All notices for several, each opening the list", () => {
+  it("offers Details for one notice, opening the list", () => {
     const one = mountBanner([plain]);
     // The list says what the bar's sentence does not: the remedy of the failure it nests.
     const bar = one.container.querySelector("span[aria-hidden=true]")!.textContent!;
     expect(bar).not.toContain("Fix or skip the slow step in the shell");
     expect(bar).not.toContain("env -0");
     expect(one.button("Details")).toBeDefined();
-    expect(one.button("All notices")).toBeUndefined();
     press(one.button("Details")!);
     expect(one.entries()).toHaveLength(1);
     expect(one.entries()[0]!.textContent).toContain("Fix or skip the slow step in the shell");
+  });
+
+  it("says only how many several notices are, with All in place of Details, as they come and go", () => {
+    const { container, button, rerender } = mountBanner([plain, signedOut]);
+    const bar = () => container.querySelector("span[aria-hidden=true]")!.textContent;
+    const describedBy = (name: string) => button(name)!.getAttribute("aria-describedby")?.split(" ")
+      .map((id) => document.getElementById(id)!.textContent).join(" ");
+    expect(bar()).toBe("2 items to note");
+    expect(button("Details")).toBeUndefined();
+    expect(describedBy("All")).toBe("2 items to note");
+    rerender([plain, signedOut, hooks]);
+    expect(bar()).toBe("3 items to note");
+    rerender([plain]);
+    expect(button("All")).toBeUndefined();
+    expect(button("Details")!.getAttribute("aria-describedby")).toBeFalsy();
+    expect(describedBy("Dismiss")).toBe(bar());
+  });
+
+  it("dismisses every notice the bar stands for", () => {
+    const { button, onDismiss } = mountBanner([plain, signedOut, hooks]);
+    press(button("Dismiss all")!);
+    expect(onDismiss.mock.calls).toEqual([[warningsOf([plain, signedOut, hooks])]]);
+  });
+
+  it("keeps a way in for focus when the list goes with the notice that needed it", () => {
+    const { button, list, rerender } = mountBanner([waiting, unknown]);
+    press(button("All")!);
+    runOutTimers();
+    act(() => list()!.focus());
+    rerender([unknown]);
+    runOutTimers();
+    expect(list()).toBeNull();
+    expect(document.activeElement).toBe(button("Dismiss"));
   });
 
   // A notice whose entry has no remedy and no details would list the bar's summary again; a clipped summary is read whole
@@ -102,13 +140,11 @@ describe("the banner", () => {
   it("offers no Details for a lone notice whose entry has neither a remedy nor details", () => {
     const { button } = mountBanner([hooks]);
     expect(button("Details")).toBeUndefined();
-    expect(button("All notices")).toBeUndefined();
-    expect(button("Dismiss notice")).toBeDefined();
+    expect(button("Dismiss")).toBeDefined();
   });
 
   it("offers Details for a lone notice that nests a reason a provider words a remedy for, and lists that remedy", () => {
     const { button, entries } = mountBanner([migrating]);
-    expect(button("All notices")).toBeUndefined();
     press(button("Details")!);
     expect(entries()[0]!.textContent).toContain("migrates it itself as this session starts");
   });
@@ -161,7 +197,7 @@ describe("the banner", () => {
   });
 
   it.each([
-    [saveUnconfirmed, "A message from the app is waiting because Claude Code did not confirm saving the draft in this session's input box.", "Send or clear the draft"],
+    [saveUnconfirmed, "Claude Code may still hold the draft from this session's input box aside, since it did not confirm saving it.", "puts the draft back once a prompt is sent"],
     [restoreUnconfirmed, "Claude Code did not confirm putting the draft back into this session's input box after the app sent its message.", "Check the input box before sending what it holds."],
     [typingHeld, "Some of what was typed into this session while the app wrote a message into it has not reached Claude Code yet.", "If the session shows a dialog, answer it."],
   ] as const)("says on the bar what the draft protection waits on (%#), and under Details what to do and when it goes away", (notice, bar, entry) => {
@@ -175,21 +211,19 @@ describe("the banner", () => {
   it("offers no Details for a lone notice of a code this window has no words for", () => {
     const { button } = mountBanner([unknown]);
     expect(button("Details")).toBeUndefined();
-    expect(button("All notices")).toBeUndefined();
-    expect(button("Dismiss notice")).toBeDefined();
+    expect(button("Dismiss")).toBeDefined();
   });
 
-  it("offers All notices for several notices even when none of them adds anything to its sentence", () => {
+  it("offers All for several notices even when none of them adds anything to its sentence", () => {
     const another = standingNoticeOf("conversation_record_not_found", { agent: "Claude Code" }, "No record.", 8);
     const { button, entries } = mountBanner([hooks, another]);
-    expect(button("Details")).toBeUndefined();
-    press(button("All notices")!);
+    press(button("All")!);
     expect(entries()).toHaveLength(2);
   });
 
-  it("offers All notices for several notices of which only the earlier adds something", () => {
+  it("offers All for several notices of which only the earlier adds something", () => {
     const { button, entries } = mountBanner([migrating, hooks]);
-    press(button("All notices")!);
+    press(button("All")!);
     expect(entries()).toHaveLength(2);
   });
 
@@ -230,12 +264,12 @@ describe("the banner", () => {
   it.each([[1000, true], [100, false]])("scrolls the list, a stop named like the popover only while it overflows (%i tall)", (scrollHeight, overflows) => {
     fakeOverflow(scrollHeight, 100);
     const { button, list } = mountBanner([hooks, signedOut]);
-    press(button("All notices")!);
+    press(button("All")!);
     runOutTimers();
     const region = list()!.querySelector<HTMLElement>("[role=region]");
     expect(region !== null).toBe(overflows);
     if (!region) return;
-    expect(region.getAttribute("aria-label")).toBe("Notices about this session");
+    expect(region.getAttribute("aria-label")).toBe("Items to note in this session");
     expect(region.tabIndex).toBe(0);
     expect(region.querySelectorAll("section")).toHaveLength(2);
   });
@@ -377,7 +411,7 @@ describe("the banner", () => {
 
   it("describes the dismiss button by the bar's summary, so a screen reader reaching the bar hears it", () => {
     const { button } = mountBanner([hooks]);
-    const describedBy = button("Dismiss notice")!.getAttribute("aria-describedby");
+    const describedBy = button("Dismiss")!.getAttribute("aria-describedby");
     expect(describedBy).toBeTruthy();
     const description = document.getElementById(describedBy!.split(" ")[0]!)!;
     expect(description.textContent).toContain(`${isolate("Claude Code")} has not reported to the app`);
@@ -385,15 +419,14 @@ describe("the banner", () => {
 
   it("describes the dismiss button by the summary alone where the notice nests a failure with a recovery line", () => {
     const { button } = mountBanner([missing]);
-    const description = document.getElementById(button("Dismiss notice")!.getAttribute("aria-describedby")!.split(" ")[0]!)!;
+    const description = document.getElementById(button("Dismiss")!.getAttribute("aria-describedby")!.split(" ")[0]!)!;
     expect(description.textContent).toContain("installation is missing its native program");
     expect(description.textContent).not.toContain("Reinstall");
   });
 
   it("lists the notices newest first, the earlier one with the failure it nests as its reason, its own remedy and the details of that failure", () => {
     const { button, list, entries } = mountBanner([plain, signedOut]);
-    expect(button("Details")).toBeUndefined();
-    press(button("All notices")!);
+    press(button("All")!);
     expect(list()).not.toBeNull();
     const [newest, earlier] = entries();
     expect(newest!.textContent).toContain("was last read as logged out");
@@ -409,7 +442,7 @@ describe("the banner", () => {
   // no remedy line under the sentence.
   it("adds no remedy line under the sentence of an account read as logged out, which says what to do itself", () => {
     const { button, entries } = mountBanner([signedOut, hooks]);
-    press(button("All notices")!);
+    press(button("All")!);
     const entry = entries().find((candidate) => candidate.textContent?.includes("was last read as logged out"))!;
     expect(entry.querySelectorAll("p")).toHaveLength(1);
     expect(entry.textContent).not.toContain("Choose another account");
@@ -418,15 +451,8 @@ describe("the banner", () => {
 
   it("shows the daemon's own text for a code this window has no words for, with no remedy of its own", () => {
     const { button, entries } = mountBanner([hooks, unknown]);
-    press(button("All notices")!);
+    press(button("All")!);
     expect(entries()[0]!.textContent).toBe("A notice this window has no words for.");
-  });
-
-  it("dismisses the notice the bar shows, which is the newest, and no other", () => {
-    const { button, onDismiss } = mountBanner([plain, hooks]);
-    press(button("Dismiss notice")!);
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(onDismiss).toHaveBeenCalledWith(hooks);
   });
 });
 
@@ -452,5 +478,197 @@ describe("the notices a window shows", () => {
   it("are none for an archived session, whose history covers its terminal", () => {
     const archived = testDaemon({ state: { sessions: new Map([["s", { ...session, status: "archived" as const }]]) } });
     expect(mountHost(<Probe id="s" />, { daemon: archived }).textContent).toBe("");
+  });
+});
+
+describe("messages waiting on the input box", () => {
+  const boss = sessionOf("boss", "c", undefined, "Lead the release", "idle");
+  const own = queuedMessage({ id: "q", text: "mine", state: "sending", wait: { reason: "text", place: 0, within_ms: 30_000 } });
+  const peer = heldMessage({ id: "l:7", source: { kind: "session", session: "boss" }, text: "Report\n\n  - back", wait: { reason: "behind", place: 1 } });
+
+  function Shown({ onDismiss }: { onDismiss: (keys: string[]) => void }) {
+    const warnings = useSessionWarnings(useDaemonStore((state) => state.sessions.get("s")));
+    return warnings.length > 0 ? <StandingNoticeBanner session="s" warnings={warnings} onDismiss={(gone) => onDismiss(gone.map(({ key }) => key))} /> : null;
+  }
+  function mountWaits(queue: QueuedMessage[], held: HeldMessage[], notices: StandingNotice[] = []) {
+    fakeTimers();
+    const sent: ClientRequestBody[] = [];
+    const daemon = testDaemon({
+      state: snapshotState({ sessions: [sessionOf("s", "c", undefined, "Work", "idle", { standing_notices: notices }), boss], messageQueues: { s: queue }, heldMessages: { s: held } }),
+      request: async (body) => {
+        sent.push(body);
+        return { type: "ack", id: null };
+      },
+    });
+    const container = mountHost(<Shown onDismiss={(keys) => keys.forEach((key) => dismissStandingNotice(daemon.store, key))} />, { daemon });
+    const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === name || candidate.getAttribute("aria-label") === name);
+    const entry = (id: string) => document.querySelector<HTMLElement>(`[data-waiting="${id}"]`)!;
+    const sendNow = (id: string) => [...entry(id).querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === "Send now");
+    const tell = (messages: QueuedMessage[], others: HeldMessage[]) => act(() => {
+      applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages });
+      applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: others });
+    });
+    const entries = () => [...document.querySelectorAll<HTMLElement>("[role=dialog] section")];
+    const bar = () => container.querySelector("span[aria-hidden=true]")?.textContent;
+    return { container, button, entry, entries, sendNow, tell, sent, bar };
+  }
+
+  /** Presses with the mouse: `press` carries no pointer type, and reads as a screen reader's. */
+  const click = (element: Element) => act(() => {
+    for (const type of ["pointerdown", "pointerup"]) {
+      element.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "mouse", pointerId: 1, button: 0, isPrimary: true, width: 1, height: 1, pressure: 0.5 }));
+    }
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+  });
+
+  it("are each an entry before the notices, in the order they are written in, and count with them", () => {
+    const { bar, button, entries } = mountWaits([{ ...own, wait: { reason: "behind", place: 1 } }], [{ ...peer, wait: { reason: "text", place: 0, within_ms: 1 } }], [hooks]);
+    expect(bar()).toBe("3 items to note");
+    expect(button("Send now")).toBeUndefined();
+    press(button("All")!);
+    expect(entries().map((entry) => entry.dataset.waiting)).toEqual(["l:7", "q", undefined]);
+  });
+
+  it("alone say so on the bar, with Send now in Details only", () => {
+    const { bar, button, sendNow } = mountWaits([own], []);
+    expect(bar()).toBe("A message is waiting for the input box");
+    expect(button("Send now")).toBeUndefined();
+    press(button("Details")!);
+    expect(sendNow("q")).toBeDefined();
+  });
+
+  it("say who wrote them, what they read, why the first waits and until when, and of one behind only that", () => {
+    const { button, entry } = mountWaits([own], [peer]);
+    press(button("All")!);
+    expect(entry("q").textContent).toContain("Your message");
+    expect(entry("q").textContent).toContain("mine");
+    expect(entry("q").textContent).toMatch(/still holds text\. Send or clear it\. Otherwise, this message goes in by .*\d/);
+    expect(entry("q").textContent).not.toContain("also sends");
+    expect(comparable(entry("l:7").textContent!)).toContain(comparable("Sent to this session by Lead the release"));
+    expect(entry("l:7").textContent).toContain("Report\n\n  - back");
+    expect(entry("l:7").textContent).toContain("Goes in after the message before it.");
+    expect(entry("l:7").textContent).toContain("Sending it now also sends the messages waiting before it.");
+    expect(entry("l:7").textContent).not.toContain("Send or clear");
+  });
+
+  it("are whole, a queue's with its chips where they stand and a command in monospace, and say of one this window cannot read that it cannot", () => {
+    const long = `${"word ".repeat(300)}end`;
+    const { button, entry } = mountWaits([
+      { ...own, segments: [{ kind: "text", text: `${long}\nthen  read ` }, { kind: "file", path: "/notes.md" }] },
+      { ...own, id: "c", segments: [{ kind: "text", text: "/compact" }], command: true, wait: { reason: "behind", place: 1 } },
+      { ...own, id: "u", segments: [{ kind: "video", path: "/a.mp4" } as never], wait: { reason: "behind", place: 2 } },
+    ], []);
+    press(button("All")!);
+    expect(entry("q").textContent).toContain(`${long}\nthen  read /notes.md`);
+    expect(entry("q").querySelector("[data-attachment-chip=file]")).not.toBeNull();
+    expect(entry("c").querySelector(".font-mono")!.textContent).toBe("/compact");
+    expect(entry("u").textContent).toContain(t("queue.editUnreadable.reason"));
+  });
+
+  it("name the app, the user and a session this window does not hold, and no sender of a kind it does not know", () => {
+    const from = (id: string, place: number, source: HeldMessage["source"]) => ({ ...peer, id, source, wait: { reason: "behind" as const, place } });
+    const { button, entry } = mountWaits([], [
+      from("l:1", 0, { kind: "octoboard" }),
+      from("l:2", 1, { kind: "user" }),
+      from("l:3", 2, { kind: "session", session: "gone" }),
+      from("l:4", 3, { kind: "newer" } as unknown as HeldMessage["source"]),
+    ]);
+    press(button("All")!);
+    expect(entry("l:1").textContent).toContain(t("queue.from.app"));
+    expect(entry("l:2").textContent).toContain("Your message");
+    expect(entry("l:3").textContent).toContain("Sent to this session by another session");
+    expect(entry("l:4").textContent).toContain("Sender unknown");
+    // The first has none before it.
+    expect(entry("l:1").textContent).not.toContain("Goes in after");
+  });
+
+  it("are sent now by the request of their kind, one behind another included", () => {
+    const { button, sendNow, sent } = mountWaits([own], [peer]);
+    press(button("All")!);
+    press(sendNow("q")!);
+    press(sendNow("l:7")!);
+    expect(sent).toEqual([{ type: "send_queued_message", session: "s", message: "q" }, { type: "send_waiting_message", session: "s", message: "l:7" }]);
+  });
+
+  it("are busy on their way in, and have no Send now for a reason this window does not know", () => {
+    const { button, sendNow, sent } = mountWaits([{ ...own, wait: { reason: "sending", place: 0 } }], [{ ...peer, wait: { reason: "newer" as "text", place: 1 } }]);
+    press(button("All")!);
+    expect(sendNow("q")!.getAttribute("aria-busy")).toBe("true");
+    press(sendNow("q")!);
+    expect(sent).toEqual([]);
+    expect(sendNow("l:7")).toBeUndefined();
+  });
+
+  it("take no press on the Send now that moves up as one goes, however long the clicks go on, until they stop", () => {
+    const { button, sendNow, tell, sent } = mountWaits([own], [peer]);
+    press(button("All")!);
+    click(sendNow("q")!);
+    tell([], [{ ...peer, wait: { reason: "text", place: 0, within_ms: 1 } }]);
+    for (let clicks = 0; clicks < 5; clicks += 1) {
+      click(sendNow("l:7")!);
+      act(() => void vi.advanceTimersByTime(400));
+    }
+    expect(sent).toHaveLength(1);
+    act(() => void vi.advanceTimersByTime(400));
+    click(sendNow("l:7")!);
+    expect(sent).toEqual([{ type: "send_queued_message", session: "s", message: "q" }, { type: "send_waiting_message", session: "s", message: "l:7" }]);
+  });
+
+  it("take no click on another Send now right after one, before any entry has gone", () => {
+    const { button, sendNow, sent } = mountWaits([own], [peer]);
+    press(button("All")!);
+    click(sendNow("q")!);
+    click(sendNow("l:7")!);
+    expect(sent).toHaveLength(1);
+    act(() => void vi.advanceTimersByTime(600));
+    click(sendNow("l:7")!);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("take every press by the keyboard or a screen reader, right after another and as an entry goes", () => {
+    const { button, sendNow, tell, sent } = mountWaits([own], [peer, { ...peer, id: "l:8", wait: { reason: "behind", place: 2 } }]);
+    press(button("All")!);
+    const enter = (element: HTMLElement) => act(() => {
+      element.focus();
+      for (const type of ["keydown", "keyup"]) element.dispatchEvent(new KeyboardEvent(type, { key: "Enter", bubbles: true }));
+    });
+    enter(sendNow("q")!);
+    tell([], [{ ...peer, wait: { reason: "text", place: 0, within_ms: 1 } }, { ...peer, id: "l:8" }]);
+    enter(sendNow("l:7")!);
+    // A screen reader's activation is a click with no pointer.
+    act(() => sendNow("l:8")!.click());
+    expect(sent.map((request) => (request as { message: string }).message)).toEqual(["q", "l:7", "l:8"]);
+  });
+
+  it("keep focus in the list, on no other Send now, as the one that holds it goes", () => {
+    const { button, sendNow, tell } = mountWaits([own], [peer, { ...peer, id: "l:8", wait: { reason: "behind", place: 2 } }]);
+    press(button("All")!);
+    runOutTimers();
+    act(() => sendNow("q")!.focus());
+    tell([], [{ ...peer, wait: { reason: "text", place: 0, within_ms: 1 } }, { ...peer, id: "l:8" }]);
+    runOutTimers();
+    expect(document.activeElement).toBe(document.querySelector("[role=dialog]"));
+  });
+
+  it("stay dismissed as their time, reason or place changes, and only a message newly held shows the bar again", () => {
+    const { button, bar, tell } = mountWaits([own], [peer]);
+    press(button("Dismiss all")!);
+    expect(bar()).toBeUndefined();
+    tell([], [{ ...peer, wait: { reason: "unreadable", place: 0, within_ms: 9_000 } }]);
+    expect(bar()).toBeUndefined();
+    tell([], [{ ...peer, wait: { reason: "unreadable", place: 0, within_ms: 9_000 } }, { ...peer, id: "l:9" }]);
+    expect(bar()).toBe("A message is waiting for the input box");
+  });
+
+  it("show again for a queued message sent anew, though not for one held on while no wait is told", () => {
+    const { button, bar, tell } = mountWaits([own], []);
+    press(button("Dismiss")!);
+    const { wait: _wait, ...untold } = own;
+    tell([untold], []);
+    tell([own], []);
+    expect(bar()).toBeUndefined();
+    tell([{ ...untold, state: "waiting" }], []);
+    tell([own], []);
+    expect(bar()).toBe("A message is waiting for the input box");
   });
 });

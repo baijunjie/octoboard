@@ -1,9 +1,10 @@
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { FOLLOWING_GIT_WORKFLOW, GIT_WORKFLOW_ITEM_KEYS } from "../git/gitWorkflow";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
-import { PROTOCOL_GENERATION, type Account, type AccountQuota, type Component, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Console, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice, type VisibleWhen } from "../protocol";
+import { PROTOCOL_GENERATION, type Account, type AccountQuota, type Component, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Console, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type HeldMessage, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice, type VisibleWhen } from "../protocol";
 import { type MessageParams } from "../errors/codedError";
 import type { SessionRequest, State, TrustPrompt } from "../store";
+import { withShownWaits } from "../store/boxWaits";
 import type { NotificationFixture } from "./fixture";
 import { FIXTURE_AGENTS, FIXTURE_PROVIDERS, availabilityOf } from "./fixtureProviders";
 
@@ -468,6 +469,9 @@ export function snapshotState(parts: {
   /** Each session's composer queue (`snapshot.message_queues`): left out, the daemon keeps queues and none holds
    * anything; `null` is a daemon that predates the queue. */
   messageQueues?: Record<string, QueuedMessage[]> | null;
+  /** Each session's messages on no queue that wait on its input box (`snapshot.held_messages`): left out, there is
+   * none; `null` is a daemon that predates them. */
+  heldMessages?: Record<string, HeldMessage[]> | null;
 }): Partial<State> {
   return {
     connectionState: parts.connectionState ?? "open",
@@ -493,7 +497,8 @@ export function snapshotState(parts: {
     accountSharing: accountSharingOf(parts.accountSharing ?? []),
     homeDir: parts.homeDir ?? "/Users/dev",
     attachmentLimits: parts.attachmentLimits === undefined ? { max_bytes: 100 * 1024 * 1024, max_part_bytes: 1024 * 1024 } : parts.attachmentLimits,
-    messageQueues: parts.messageQueues === null ? null : new Map(Object.entries(parts.messageQueues ?? {}).filter(([, messages]) => messages.length > 0)),
+    messageQueues: parts.messageQueues === null ? null : new Map(Object.entries(parts.messageQueues ?? {}).filter(([, messages]) => messages.length > 0).map(([session, messages]) => [session, withShownWaits(messages, undefined, Date.now())])),
+    heldMessages: parts.heldMessages === null ? null : new Map(Object.entries(parts.heldMessages ?? {}).map(([session, messages]) => [session, withShownWaits(messages, undefined, Date.now())])),
     ...(parts.host && { host: parts.host }),
   };
 }
@@ -555,6 +560,7 @@ export const standingNoticeNotification = (session: string, code: string, params
 export const standingNoticeOf = (code: string, params: MessageParams = {}, message = "", at = 1_767_225_600_000, skipped?: StandingNotice["skipped"]): StandingNotice =>
   ({ code, params, message, at, ...(skipped && { skipped }) });
 
+
 /** An error the daemon sends that answers no request and names no session, shown as the app shows the real one. */
 export const broadcastErrorNotification = (code: string, params: MessageParams = {}, message = ""): NotificationFixture =>
   ({ kind: "broadcast", event: { type: "error", id: null, code, params, message } });
@@ -610,6 +616,12 @@ export function currentExportedProviderSettings(effective: Settings["provider_se
     if (carried.length > 0) current[id] = Object.fromEntries(carried);
   }
   return current;
+}
+
+/** A message on no queue that waits on the session's input box: another session's, the first one waiting for the text the
+ * box holds, unless `fields` say otherwise. */
+export function heldMessage({ id, ...fields }: Partial<HeldMessage> & Pick<HeldMessage, "id" | "text">): HeldMessage {
+  return { id, source: { kind: "octoboard" }, wait: { reason: "text", place: 0, within_ms: 30_000 }, ...fields };
 }
 
 /** A message waiting in a session's composer queue: a plain one waiting to be sent once the agent is idle, unless

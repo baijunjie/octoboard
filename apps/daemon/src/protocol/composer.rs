@@ -223,6 +223,81 @@ pub struct QueuedMessage {
     #[cfg_attr(test, ts(optional))]
     pub failure: Option<QueuedMessageFailure>,
     pub created_at: i64,
+    /// The message's wait on the session's input box, while delivery holds it for one: absent on
+    /// a message that is not being sent, one waiting on something else, and one whose wait is
+    /// still too short to tell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub wait: Option<BoxWait>,
+}
+
+/// What a message that delivery holds for the session's input box waits for.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BoxWaitReason {
+    /// The box holds text that is not the message's.
+    Text,
+    /// The box cannot be read; a list or another view may cover it.
+    Unreadable,
+    /// On its way in: the user ended the wait (`send_queued_message`, `send_waiting_message`) of it
+    /// or of one behind it, or it has gone in and its outcome is not known yet.
+    Sending,
+    /// A message written before this one waits on the box.
+    Behind,
+}
+
+/// A message's wait on the session's input box.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BoxWait {
+    pub reason: BoxWaitReason,
+    /// The message's place, from 0, in the order the messages waiting on the box are written in,
+    /// the composer queue's and the held ones ([`HeldMessage`]) together.
+    pub place: u32,
+    /// How long from now, at the latest, the message is written into the box as it stands, in
+    /// milliseconds: a length and not a time, as the client's clock may differ. Only for `text`
+    /// and `unreadable`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub within_ms: Option<u32>,
+}
+
+/// Who wrote a held message.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum HeldSource {
+    /// Another session: an instruction, a report or information.
+    Session { session: String },
+    /// Octoboard itself: a notice, the answers to a question set.
+    Octoboard,
+    /// The user, by a way other than the composer queue, or in a message the queue wrote already
+    /// and delivery writes again.
+    User,
+    /// Another session, which the daemon can no longer name.
+    Unknown,
+}
+
+/// A message on no composer queue that delivery holds for the session's input box, for clients to
+/// show among the session's waiting messages. It cannot be edited, moved, transferred or withdrawn;
+/// `send_waiting_message` ends its wait.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HeldMessage {
+    pub id: String,
+    pub source: HeldSource,
+    /// Its whole text, without the header that names a sending session to the agent.
+    pub text: String,
+    pub wait: BoxWait,
+}
+
+/// The messages of a session held for its input box, in the order they are written in.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SessionHeldMessages {
+    pub session: String,
+    pub messages: Vec<HeldMessage>,
 }
 
 /// A session's composer queue, in queue order.

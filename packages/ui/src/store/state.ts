@@ -2,7 +2,8 @@ import { createStore, type StoreApi } from "zustand";
 
 import type { ConnectionState } from "../daemon-client";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QuestionSet, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
+import type { ShownHeldMessage, ShownQueuedMessage } from "./boxWaits";
 import { NO_RANK_ENTRIES, type RankEntries } from "../sessions/order";
 import type { SessionRequest } from "./sessionRequests";
 
@@ -239,7 +240,12 @@ export interface State {
    * `snapshot` (`message_queues`) or `session_message_queue` said; a session with nothing queued has no entry. Null
    * where the daemon predates the queue (its snapshot carries no `message_queues`), which a client then offers no queue
    * for, and until the first snapshot. */
-  messageQueues: ReadonlyMap<string, readonly QueuedMessage[]> | null;
+  messageQueues: ReadonlyMap<string, readonly ShownQueuedMessage[]> | null;
+  /** Each session's messages on no composer queue that wait on its input box (another session's, the app's), in the
+   * order they are written in, as the last `snapshot` (`held_messages`) or `session_held_messages` said; a session with
+   * none has no entry. Null where the daemon predates them, whose `message_waits_on_input` notice the window then shows
+   * (`shownStandingNotices`), and until the first snapshot. */
+  heldMessages: ReadonlyMap<string, readonly ShownHeldMessage[]> | null;
   /** Whether the daemon is holding its host awake (Prevent sleep) as the last `snapshot` or `keep_awake_held_updated`
    * said. False until the first snapshot. */
   keepAwakeHeld: boolean;
@@ -320,6 +326,7 @@ const initialState: State = {
   host: null,
   attachmentLimits: null,
   messageQueues: null,
+  heldMessages: null,
   keepAwakeHeld: false,
   daemonUpdate: null,
   daemonUpdateStale: false,

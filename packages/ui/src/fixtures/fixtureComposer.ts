@@ -1,7 +1,7 @@
 // What the fixture daemon answers for the composer queue: putting a message on a session's queue, editing, re-moding,
 // moving, sending, withdrawing and transferring one, and a session's default send mode, each change broadcast as the whole
 // queue (`session_message_queue`) as the daemon does; and the skills a session's agent offers the skill picker.
-import type { QueuedMessage, QueuedMessageBase } from "../protocol";
+import type { BoxWait, HeldMessage, QueuedMessage, QueuedMessageBase } from "../protocol";
 import { transferableBetween } from "../sessions/order";
 import { applyDaemonEvent } from "../store";
 import { sameValue } from "../values/sameValue";
@@ -21,6 +21,19 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
   let created = 0;
   const queueOf = (session: string): QueuedMessage[] => [...(store.getState().messageQueues?.get(session) ?? [])];
   const broadcast = (session: string, messages: QueuedMessage[]) => applyDaemonEvent(store, { type: "session_message_queue", session, messages });
+  const heldOf = (session: string): HeldMessage[] => [...(store.getState().heldMessages?.get(session) ?? [])];
+  /** Writes the messages waiting on the session's input box up to the one at `place`, in their order, and moves up those
+   * after it: the next one now waits for what the box holds. */
+  const releaseThrough = (session: string, place: number) => {
+    const after = <M extends { wait?: BoxWait }>(messages: M[]): M[] => messages.flatMap((message) => {
+      if (!message.wait) return [message];
+      const left = message.wait.place - place - 1;
+      if (left < 0) return [];
+      return [{ ...message, wait: left === 0 ? { reason: "text", place: 0, within_ms: 30_000 } : { ...message.wait, place: left } }];
+    });
+    broadcast(session, after(queueOf(session)));
+    applyDaemonEvent(store, { type: "session_held_messages", session, messages: after(heldOf(session)) });
+  };
   const sessionOf = (id: string) => {
     const session = store.getState().sessions.get(id);
     if (!session) return fail({ code: "unknown_session", params: { session: id }, message: `unknown session ${id}` });
@@ -99,9 +112,21 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
     },
     send_queued_message: (body) => {
       const message = messageOf(body.session, body.message);
-      if (message.state === "sending") return fail({ code: "queued_message_sending", params: { session: body.session, message: body.message }, message: "the message is being sent" });
+      const waits = message.wait && message.wait.reason !== "sending" ? message.wait : undefined;
+      if (message.state === "sending" && !waits) return fail({ code: "queued_message_sending", params: { session: body.session, message: body.message }, message: "the message is being sent" });
       refuse();
-      replace(body.session, body.message, () => undefined);
+      if (waits) releaseThrough(body.session, waits.place);
+      else replace(body.session, body.message, () => undefined);
+      return { type: "ack", id: null };
+    },
+    // As the daemon ends the waits: the message goes in after those before it; one named late changes nothing.
+    send_waiting_message: (body) => {
+      sessionOf(body.session);
+      const message = heldOf(body.session).find((held) => held.id === body.message);
+      if (message) {
+        refuse();
+        releaseThrough(body.session, message.wait.place);
+      }
       return { type: "ack", id: null };
     },
     withdraw_queued_message: (body) => {

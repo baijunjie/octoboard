@@ -2,7 +2,8 @@ import type { ConnectionState } from "../daemon-client";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountKey, loginIsActive } from "../accounts/accountRecords";
 import { sameValue } from "../values/sameValue";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Console, type Event, type Page, type Project, type QueuedMessage, type QuestionSet, type Session, type ScheduledTask, type Settings, type ShellTerminal } from "../protocol";
+import { withShownWaits, type WithShownWait } from "./boxWaits";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type BoxWait, type Console, type Event, type Page, type Project, type QuestionSet, type Session, type ScheduledTask, type Settings, type ShellTerminal } from "../protocol";
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
@@ -11,7 +12,7 @@ import { sessionRequestOf, withRequest } from "./sessionRequests";
 import { trackRankEntries } from "../sessions/order";
 import { indexSessions } from "../sessions/sessionIndex";
 import { agentStatus } from "../sessions/sessionStatus";
-import { standingNoticeSession } from "./standingNotices";
+import { keptDismissals, standingNoticeSession } from "./standingNotices";
 
 export type Action =
   | { kind: "connection"; state: ConnectionState }
@@ -227,6 +228,7 @@ function withoutSessions(state: State, ids: ReadonlySet<string>): State {
     sessionRequests: state.sessionRequests.filter((r) => !ids.has(r.session)),
     dismissedStandingNotices: new Set(Array.from(state.dismissedStandingNotices).filter((key) => !ids.has(standingNoticeSession(key)))),
     messageQueues: state.messageQueues && new Map(Array.from(state.messageQueues).filter(kept)),
+    heldMessages: state.heldMessages && new Map(Array.from(state.heldMessages).filter(kept)),
   };
 }
 
@@ -237,15 +239,34 @@ function withoutStaleQuestionSets(sets: Map<string, QuestionSet>, sessions: Read
   return kept.length === sets.size ? sets : new Map(kept);
 }
 
-/** The queues a snapshot names (`message_queues`), each kept as `previous` holds it where it is the same; null for a
- * daemon that predates the queue. A session whose queue is empty has no entry. */
-function snapshotQueues(previous: State["messageQueues"], queues: Array<{ session: string; messages: QueuedMessage[] }> | undefined): State["messageQueues"] {
+/** The messages a snapshot names for each session (`message_queues`, `held_messages`), each list kept as `previous` holds it where it is the same; null for a
+ * daemon that sends none. A session whose list is empty has no entry. */
+function snapshotLists<M extends { id: string; wait?: BoxWait }>(
+  previous: ReadonlyMap<string, ReadonlyArray<WithShownWait<M>>> | null,
+  queues: Array<{ session: string; messages: M[] }> | undefined,
+): ReadonlyMap<string, ReadonlyArray<WithShownWait<M>>> | null {
   if (queues === undefined) return null;
   const next = new Map(queues.filter((queue) => queue.messages.length > 0).map((queue) => {
     const held = previous?.get(queue.session);
-    return [queue.session, held !== undefined && sameValue(held, queue.messages) ? held : queue.messages] as const;
+    const messages = withShownWaits(queue.messages, held, Date.now());
+    return [queue.session, held !== undefined && sameValue(held, messages) ? held : messages] as const;
   }));
   return previous !== null && next.size === previous.size && [...next].every(([id, messages]) => previous.get(id) === messages) ? previous : next;
+}
+
+/** `lists` with `messages`, a session's whole list, just told; the same map where nothing changed. */
+function withList<M extends { id: string; wait?: BoxWait }>(
+  lists: ReadonlyMap<string, ReadonlyArray<WithShownWait<M>>> | null,
+  session: string,
+  told: M[],
+): ReadonlyMap<string, ReadonlyArray<WithShownWait<M>>> {
+  const held = lists?.get(session);
+  const messages = withShownWaits(told, held, Date.now());
+  if (lists && (messages.length === 0 ? held === undefined : held !== undefined && sameValue(held, messages))) return lists;
+  const next = new Map(lists);
+  if (messages.length === 0) next.delete(session);
+  else next.set(session, messages);
+  return next;
 }
 
 /** `state` after `action`, with the rank entries of its sessions brought up to date as of the moment the action is
@@ -357,6 +378,7 @@ function reduce(state: State, action: Action): State {
           return { ...state, daemon: { version: event.daemon_version, generation: event.generation }, daemonUpdateStale: true, restartAwaited: false };
         case "snapshot": {
           const sessions = keepSame(state.sessions, event.sessions, (s) => s.id);
+          const messageQueues = snapshotLists(state.messageQueues, event.message_queues);
           return {
             ...state,
             hosts: new Map(event.hosts.map((h) => [h.id, h])),
@@ -399,7 +421,9 @@ function reduce(state: State, action: Action): State {
             homeDir: event.home_dir,
             host: sameValue(state.host, event.host) ? state.host : event.host,
             attachmentLimits: sameValue(state.attachmentLimits, event.attachments ?? null) ? state.attachmentLimits : (event.attachments ?? null),
-            messageQueues: snapshotQueues(state.messageQueues, event.message_queues),
+            messageQueues,
+            dismissedStandingNotices: keptDismissals(state.dismissedStandingNotices, messageQueues),
+            heldMessages: snapshotLists(state.heldMessages, event.held_messages),
             keepAwakeHeld: event.keep_awake_held,
             daemonUpdate: sameValue(state.daemonUpdate, event.daemon_update) ? state.daemonUpdate : event.daemon_update,
             daemonUpdateStale: false,
@@ -574,13 +598,12 @@ function reduce(state: State, action: Action): State {
         case "session_message_queue": {
           // A broadcast from a daemon that serves the queue, so a store that took none from the snapshot (one that
           // predates the queue would send no such event) starts holding them here.
-          const queues = state.messageQueues ?? new Map<string, readonly QueuedMessage[]>();
-          const held = queues.get(event.session);
-          if (event.messages.length === 0 ? held === undefined && state.messageQueues !== null : held !== undefined && sameValue(held, event.messages)) return state;
-          const messageQueues = new Map(queues);
-          if (event.messages.length === 0) messageQueues.delete(event.session);
-          else messageQueues.set(event.session, event.messages);
-          return { ...state, messageQueues };
+          const messageQueues = withList(state.messageQueues, event.session, event.messages);
+          return messageQueues === state.messageQueues ? state : { ...state, messageQueues, dismissedStandingNotices: keptDismissals(state.dismissedStandingNotices, messageQueues) };
+        }
+        case "session_held_messages": {
+          const heldMessages = withList(state.heldMessages, event.session, event.messages);
+          return heldMessages === state.heldMessages ? state : { ...state, heldMessages };
         }
         case "trust_prompt": {
           if (state.trustPrompts.some((p) => p.session === event.session)) return state;

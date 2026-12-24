@@ -342,6 +342,11 @@ fn write_message_inner(
         sender,
         queued,
     } = write;
+    let note_sender = |ticket: Ticket| match (origin, sender) {
+        (Origin::User, _) => state.outbox.note_from_user(ticket),
+        (Origin::Automatic, Some(sender)) => state.outbox.note_sender(ticket, sender),
+        (Origin::Automatic, None) => {}
+    };
     // Marked as the composer's as it is queued (`Outbox::push_composer`), and its ticket given to
     // the composer queue right after. Taken back out of delivery where the composer queue no
     // longer holds it as being handed over: withdrawn meanwhile, it must not be written.
@@ -388,9 +393,7 @@ fn write_message_inner(
             };
             match held {
                 Some(Some(ticket)) => {
-                    if let Some(sender) = sender {
-                        state.outbox.note_sender(ticket, sender);
-                    }
+                    note_sender(ticket);
                     note_queued(ticket)?;
                     true
                 }
@@ -459,9 +462,7 @@ fn write_message_inner(
     };
     // Noted before the drain: what tells the sender later finds it by ticket, whichever drain
     // writes the message.
-    if let Some(sender) = sender {
-        state.outbox.note_sender(ticket, sender);
-    }
+    note_sender(ticket);
     note_queued(ticket)?;
     // Whichever drain meets the message gone elsewhere keeps that for this writer to answer with,
     // rather than telling its sender apart (`HookPrompts::went_elsewhere`).

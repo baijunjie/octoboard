@@ -2661,24 +2661,22 @@ describe("the standing notices' banner", () => {
     expect(errorAlerts.getSnapshot()).toEqual([]);
   });
 
-  it("shows the newest notice, lists all of them under All notices, and words a code it does not know by the daemon's text", async () => {
+  it("says how many several notices are, lists them all, and words a code it does not know by the daemon's text", async () => {
     const { container, root } = mount();
     render(root, { ...session, standing_notices: [hooks, unknown] });
-    expect(banner(container)!.textContent).toContain("A notice this window has no words for.");
-    await act(async () => button("All notices")!.click());
-    const list = document.querySelector<HTMLElement>("[role=dialog][aria-label='Notices about this session']")!;
+    expect(banner(container)!.textContent).toContain("2 items to note");
+    await act(async () => button("All")!.click());
+    const list = document.querySelector<HTMLElement>("[role=dialog][aria-label='Items to note in this session']")!;
     const entries = [...list.querySelectorAll("section")].map((entry) => entry.textContent);
     expect(entries).toHaveLength(2);
     expect(entries[0]).toBe("A notice this window has no words for.");
     expect(entries[1]).toContain("Claude Code has not reported to the app");
   });
 
-  it("is dismissed in this window notice by notice, and shows a notice raised again", () => {
+  it("is dismissed in this window as a whole, and shows a notice raised later or again", () => {
     const { container, root } = mount();
     render(root, { ...session, standing_notices: [hooks, unknown] });
-    act(() => button("Dismiss notice")!.click());
-    expect(banner(container)!.textContent).toContain(HOOKS);
-    act(() => button("Dismiss notice")!.click());
+    act(() => button("Dismiss all")!.click());
     expect(banner(container)).toBeNull();
     // Raised again by a later launch, it has a new time and shows again.
     render(root, { ...session, standing_notices: [{ ...hooks, at: 5 }] });
@@ -2729,6 +2727,15 @@ describe("the standing notices' banner", () => {
     render(root, { ...session, standing_notices: [hooks] }, true);
     advance(AFTER_FOCUS_MOVE_DELAY_MS);
     expect(spoken(container, HOOKS)).toBe(1);
+  });
+
+  it("does not show the notice that a message waits where the daemon tells of each one, and shows the notice of one that does not", () => {
+    const waiting = standingNoticeOf("message_waits_on_input", { agent: "Claude Code" }, "A message waits.", 3);
+    const { container, root } = mount();
+    render(root, { ...session, standing_notices: [waiting] });
+    expect(banner(container)).not.toBeNull();
+    act(() => daemon.store.setState({ heldMessages: new Map() }));
+    expect(banner(container)).toBeNull();
   });
 
   it("is not drawn over an archived session's history", () => {

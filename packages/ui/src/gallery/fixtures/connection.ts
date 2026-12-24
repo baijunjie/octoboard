@@ -51,7 +51,6 @@ const degradedNotices = [
     reason_code: "provider.antigravity.user_config_unusable",
     path: ANTIGRAVITY_SETTINGS,
   }, "The app's additions to Antigravity CLI could not be prepared, so it started as it does in a plain terminal.", 1_767_225_600_000),
-  standingNoticeOf("conversation_record_not_found", { agent: "Antigravity CLI" }, "The conversation's record was not found; it was resumed anyway.", 1_767_225_601_000),
   standingNoticeOf("account_sign_in_unconfirmed", {
     agent: "Antigravity CLI",
     agent_id: "antigravity",
@@ -77,7 +76,7 @@ const skippedSkill = sessionOf("s-skipped-skill", console_.id, project.id, "Add 
 
 // A session whose launch left out skills, an agent and a command, for several reasons and from several places, one with
 // the agent's own words, and whose agents that could not be matched to a model run on their starter's: the two notices a
-// launch raises for these, in the order the daemon raises them, so the second is the one the banner shows.
+// launch raises for these, in the order the daemon raises them, so the second is the first in the list.
 const skippedItems = sessionOf("s-skipped-items", console_.id, project.id, "Tidy the release scripts", "idle", {
   agent: "codex",
   standing_notices: [
@@ -375,8 +374,8 @@ export const connectionScenarios: Scenario[] = [
     group: TERMINAL,
     category: "normal",
     title: "A standing notice with its Details open",
-    description: "A message from the app waits on the session's input box because Claude Code did not confirm saving the draft there (the draft protection's waiting state), so the warning bar says so on one line and, unlike a notice that has nothing to add, has a Details button before the ×; it has been pressed. Its popover holds the summary, then what to do (send or clear the draft) and, last, when the notice goes away. The other waiting states of the draft protection, a message waiting on an input box that cannot be read, a draft restore not confirmed and typing held back, stand in the same bar and popover with their own wording.",
-    notifications: [standingNoticeNotification("s-working", "draft_save_unconfirmed", { agent: "Claude Code" }, "A message from the app is waiting because Claude Code did not confirm saving the draft in this session's input box. If Claude Code saved the draft after all, it puts the draft back once a prompt is sent in this session, and this notice goes away. The message waits until the input box is empty. Send or clear the draft, or the app will clear it shortly and show what it held.")],
+    description: "Claude Code did not confirm saving the draft in the session's input box, so the warning bar says so on one line and, unlike a notice that has nothing to add, has a Details button before the ×; it has been pressed. Its popover holds the summary, then when the draft comes back and the notice goes away.",
+    notifications: [standingNoticeNotification("s-working", "draft_save_unconfirmed", { agent: "Claude Code" }, "Claude Code may still hold the draft from this session's input box aside, since it did not confirm saving it. It puts the draft back once a prompt is sent in this session, and this notice goes away.")],
     state: connected("open"),
     steps: [pickSession, (ui) => ui.press(ui.t("error.details"))],
   },
@@ -394,7 +393,7 @@ export const connectionScenarios: Scenario[] = [
     group: TERMINAL,
     category: "normal",
     title: "Several standing notices, listed",
-    description: "Four standing notices stand on the session, so the bar's button reads All notices, and it has been pressed: the list opens under it, newest first, each entry laid out as its notice needs. The newest is of a code this window has no words for, shown by the daemon's English text alone; then an account read as logged out, its sentence followed by the account's own advice on what to do; then the resume that went ahead on a record not found, a sentence alone; last the launch whose additions could not be prepared, with the agent's own failure as its reason (the file's path set as code) and that failure's remedy under it. The bar itself shows the newest notice's sentence.",
+    description: "Three standing notices stand on the session, so the bar names none of them: it says \"3 items to note\", with an All button and an × that dismisses all three in this window (its name is Dismiss all). All has been pressed: the list opens under it, newest first, a hairline between one entry and the next, each laid out as its notice needs. The newest is of a code this window has no words for, shown by the daemon's English text alone; then an account read as logged out, its sentence followed by the account's own advice on what to do; last the launch whose additions could not be prepared, with the agent's own failure as its reason (the file's path set as code) and that failure's remedy under it.",
     state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, degraded] }),
     steps: [pickSessionTitled("Resume the parser rewrite"), (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
   },
@@ -403,7 +402,7 @@ export const connectionScenarios: Scenario[] = [
     group: TERMINAL,
     category: "normal",
     title: "Standing notices of items left out and of agent models not matched",
-    description: "Codex's launch left out some of the skills, agents and commands the session was to have, and could not match the model two agents ask for. The bar shows the newer notice's summary, \"9 skills, agents or commands were left out of this session.\"; All notices has been pressed. In the list, newest first: that summary and each item's name as plain text with its kind in a bordered badge (Skill, Agent or Command) and the reason under it in grey, one of them with a long name that wraps and Codex's own words in a diagnostic block. Where an item comes from stands under its reason as a From line (Octoboard extensions, the Claude Code project or user configuration, a plugin) on the items that tell it, the others having none; lint, left out for its name, has In use and Left out lines and how to switch instead. Then \"Some agents run on the model of the agent that starts them.\" with the two agents named and the reason under it. The list is long, so it scrolls inside the popover with a fade; choose a short Height to check that its end can still be reached. The × dismisses the notice the bar shows, in this window only; the other then takes its place with a Details button instead of All notices.",
+    description: "Codex's launch left out some of the skills, agents and commands the session was to have, and could not match the model two agents ask for. The bar says \"2 items to note\"; All has been pressed. In the list, newest first: \"9 skills, agents or commands were left out of this session.\" and each item's name as plain text with its kind in a bordered badge (Skill, Agent or Command) and the reason under it in grey, one of them with a long name that wraps and Codex's own words in a diagnostic block. Where an item comes from stands under its reason as a From line (Octoboard extensions, the Claude Code project or user configuration, a plugin) on the items that tell it, the others having none; lint, left out for its name, has In use and Left out lines and how to switch instead. Then \"Some agents run on the model of the agent that starts them.\" with the two agents named and the reason under it. The list is long, so it scrolls inside the popover with a fade; choose a short Height to check that its end can still be reached. The × dismisses both, in this window only.",
     state: snapshotState({ consoles: [console_], projects: [project], sessions: [...sessions, skippedItems] }),
     steps: [pickSessionTitled("Tidy the release scripts"), (ui) => ui.press(ui.t("terminal.standingNotice.all"))],
   },

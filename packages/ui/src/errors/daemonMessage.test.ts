@@ -1041,11 +1041,10 @@ it("words the timeout a script was stopped at in its unit, whatever the language
   expect(daemonMessage("ja", "script_timed_out", { timeout_seconds: "7200" }, "x", records)).toContain("2 時間以内");
 });
 
-it("words an unconfirmed stash with no message waiting on it as the draft alone", () => {
-  expect(messageCode("draft_save_unconfirmed", { agent: "Claude Code" })).toBe("draft_save_unconfirmed");
-  const params = { agent: "Claude Code", message: "none" };
-  expect(messageCode("draft_save_unconfirmed", params)).toBe("draft_save_unconfirmed.draft");
-  const message = daemonMessage("en", "draft_save_unconfirmed", params, "fallback", records);
-  expect(message).toContain("may still hold the draft");
-  expect(message).not.toContain("waiting");
+it("words an unconfirmed stash as the draft alone, whether or not a message waits on it", () => {
+  for (const params of [{ agent: "Claude Code" }, { agent: "Claude Code", message: "none" }] as Array<Record<string, string>>) {
+    const message = daemonMessage("en", "draft_save_unconfirmed", params, "fallback", records);
+    expect(message).toContain("may still hold the draft");
+    expect(message).not.toContain("waiting");
+  }
 });

@@ -496,6 +496,29 @@ export type BackgroundTask = {
 };
 
 /**
+ * A message's wait on the session's input box.
+ */
+export type BoxWait = {
+  reason: Received<BoxWaitReason>,
+  /**
+   * The message's place, from 0, in the order the messages waiting on the box are written in,
+   * the composer queue's and the held ones ([`HeldMessage`]) together.
+   */
+  place: number,
+  /**
+   * How long from now, at the latest, the message is written into the box as it stands, in
+   * milliseconds: a length and not a time, as the client's clock may differ. Only for `text`
+   * and `unreadable`.
+   */
+  within_ms?: number,
+};
+
+/**
+ * What a message that delivery holds for the session's input box waits for.
+ */
+export type BoxWaitReason = "text" | "unreadable" | "sending" | "behind";
+
+/**
  * One local branch of a project's repository, as `list_project_branches` lists it: its name below
  * `refs/heads/`, as a wire path, and the object id its reference named when it was listed — the
  * commit at its tip, unless the branch is broken (a missing object, or not a commit).
@@ -2589,6 +2612,12 @@ export type Event = {
    */
   message_queues?: Array<SessionMessageQueue>,
   /**
+   * The messages on no composer queue that wait on their session's input box, of every
+   * session that has any, sent by every daemon that tells of them; absent from one that
+   * predates them, whose `message_waits_on_input` a client then shows instead.
+   */
+  held_messages?: Array<SessionHeldMessages>,
+  /**
    * The push service the daemon sends alerts to phones through; absent from a daemon that
    * has none configured or predates them, and a client then offers no remote notifications
    * and sends none of their requests.
@@ -3215,6 +3244,11 @@ export type Event = {
   "type": "session_message_queue",
   session: string,
   messages: Array<QueuedMessage>,
+}
+| {
+  "type": "session_held_messages",
+  session: string,
+  messages: Array<HeldMessage>,
 }
 | {
   "type": "attachment_upload_created",
@@ -4105,6 +4139,38 @@ export type GitWorkflowSettingsChanges = {
   rebase_before_delivery?: boolean,
   delivery?: GitDelivery,
   revert_gate?: boolean,
+};
+
+/**
+ * A message on no composer queue that delivery holds for the session's input box, for clients to
+ * show among the session's waiting messages. It cannot be edited, moved, transferred or withdrawn;
+ * `send_waiting_message` ends its wait.
+ */
+export type HeldMessage = {
+  id: string,
+  source: HeldSource,
+  /**
+   * Its whole text, without the header that names a sending session to the agent.
+   */
+  text: string,
+  wait: BoxWait,
+};
+
+/**
+ * Who wrote a held message.
+ */
+export type HeldSource = {
+  "kind": "session",
+  session: string,
+}
+| {
+  "kind": "octoboard"
+}
+| {
+  "kind": "user"
+}
+| {
+  "kind": "unknown"
 };
 
 /**
@@ -5959,6 +6025,12 @@ export type QueuedMessage = {
   state: Received<QueuedMessageState>,
   failure?: QueuedMessageFailure,
   created_at: number,
+  /**
+   * The message's wait on the session's input box, while delivery holds it for one: absent on
+   * a message that is not being sent, one waiting on something else, and one whose wait is
+   * still too short to tell.
+   */
+  wait?: BoxWait,
 };
 
 /**
@@ -6869,6 +6941,11 @@ export type Request = {
 }
   | {
   "type": "send_queued_message",
+  session: string,
+  message: string,
+}
+  | {
+  "type": "send_waiting_message",
   session: string,
   message: string,
 }
@@ -8403,6 +8480,11 @@ export type RequestBody = {
 }
 | {
   "type": "send_queued_message",
+  session: string,
+  message: string,
+}
+| {
+  "type": "send_waiting_message",
   session: string,
   message: string,
 }
@@ -10043,6 +10125,14 @@ export type SessionContext = {
    * together with `window`.
    */
   used_percent?: number,
+};
+
+/**
+ * The messages of a session held for its input box, in the order they are written in.
+ */
+export type SessionHeldMessages = {
+  session: string,
+  messages: Array<HeldMessage>,
 };
 
 export type SessionKind = "console" | "project";

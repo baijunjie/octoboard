@@ -19,6 +19,8 @@ use crate::protocol::{AgentId, Notice, SessionStatus, TerminalAppearance};
 #[derive(Debug, Clone)]
 pub struct LaunchAsked {
     pub task: Option<String>,
+    /// The session that gave `task`, where one did.
+    pub task_from: Option<String>,
     pub resume_agent_session_id: Option<String>,
     pub terminal_appearance: Option<TerminalAppearance>,
     pub shell_env: Option<crate::env_shell::LaunchEnv>,
@@ -42,6 +44,7 @@ impl LaunchAsked {
     ) -> Self {
         Self {
             task,
+            task_from: None,
             resume_agent_session_id,
             terminal_appearance,
             shell_env,

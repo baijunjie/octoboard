@@ -4,9 +4,10 @@ import "../input/focusGuard";
 import { act, createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
-import type { ClientRequestBody, QueuedMessage } from "../protocol";
-import { applyDaemonEvent } from "../store";
+import { heldMessage, queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
+import type { ClientRequestBody, HeldMessage, QueuedMessage } from "../protocol";
+import { applyDaemonEvent, dismissStandingNotice } from "../store";
+import { waitingMessageKey } from "../store/standingNotices";
 import { AFTER_FOCUS_MOVE_DELAY_MS, READ_TIME_MS } from "../components/announce/StatusAnnouncer";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { fakeTimers } from "../test/clock";
@@ -19,12 +20,15 @@ import { tellSendNowRefused } from "./queueRefusals";
 import { SessionQueueButton } from "./SessionQueueButton";
 import { SessionQueueLine } from "./SessionQueueLine";
 
-const held = { onFocus: () => {}, onBlur: () => {} };
+const heldFocus = { onFocus: () => {}, onBlur: () => {} };
 
-function setUp(queue: QueuedMessage[], { offered = true, composerOn = false, compact = false } = {}) {
+function setUp(
+  queue: QueuedMessage[],
+  { offered = true, composerOn = false, compact = false, held = [] as HeldMessage[] } = {},
+) {
   const sent: ClientRequestBody[] = [];
   const daemon = testDaemon({
-    state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")], messageQueues: offered ? { s: queue } : null }),
+    state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")], messageQueues: offered ? { s: queue } : null, heldMessages: { s: held } }),
     request: async (body) => {
       sent.push(body);
       return { type: "ack", id: null };
@@ -34,7 +38,7 @@ function setUp(queue: QueuedMessage[], { offered = true, composerOn = false, com
   const container = mountHost(
     composerOn && offered
       ? <div ref={anchor}><SessionQueueButton session="s" messages={queue} anchor={anchor} inComposer compact={compact} /></div>
-      : <SessionQueueLine session="s" held={held} />,
+      : <SessionQueueLine session="s" held={heldFocus} />,
     { daemon },
   );
   return { sent, container, daemon };
@@ -48,6 +52,12 @@ describe("SessionQueueLine", () => {
     expect(container.textContent).toContain("2 messages queued");
     expect(container.querySelector('[data-region="queue"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="View 2 queued messages"]')?.textContent).toBe("View");
+  });
+
+  it("does not count a message on no queue that waits on the input box, nor shows for it alone", () => {
+    const waiting = heldMessage({ id: "l:1", text: "from elsewhere" });
+    expect(setUp(two, { held: [waiting] }).container.textContent).toContain("2 messages queued");
+    expect(setUp([], { held: [waiting] }).container.querySelector('[data-region="queue"]')).toBeNull();
   });
 
   const failure = { kind: "not_delivered" as const, code: "message_not_taken", params: {}, message: "Not taken." };
@@ -204,9 +214,9 @@ describe("the queue line's announcement", () => {
     setAttended(attended);
     fakeTimers();
     const daemon = testDaemon({ state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle"), sessionOf("t", "c", "p", "Other", "idle")], messageQueues: { s: queue, t: two } }) });
-    const container = mountHost(<SessionQueueLine session="s" held={held} deferred={startDeferred} />, { daemon });
+    const container = mountHost(<SessionQueueLine session="s" held={heldFocus} deferred={startDeferred} />, { daemon });
     const render = (session: string, deferred = startDeferred, composerOn = false) =>
-      container.render(<SessionQueueLine session={session} held={held} deferred={deferred} composerOn={composerOn} />);
+      container.render(<SessionQueueLine session={session} held={heldFocus} deferred={deferred} composerOn={composerOn} />);
     return { daemon, container, setAttended, render };
   }
 
@@ -272,6 +282,93 @@ describe("the queue line's announcement", () => {
     queue(3);
     wait();
     expect(spoken()).not.toContain("3");
+  });
+
+  it("says once for each message that starts to wait on the input box, and nothing as its place changes", () => {
+    const { daemon } = announcing(two);
+    wait();
+    const held = heldMessage({ id: "l:1", text: "from elsewhere" });
+    act(() => applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: [held] }));
+    wait();
+    expect(spoken()).toBe("A message is waiting for the input box");
+    act(() => void vi.advanceTimersByTime(READ_TIME_MS));
+    act(() => applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: [held, { ...held, id: "l:2", wait: { reason: "behind", place: 1 } }] }));
+    wait();
+    expect(spoken()).toBe("A message is waiting for the input box");
+    act(() => void vi.advanceTimersByTime(READ_TIME_MS));
+    act(() => applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: [{ ...held, id: "l:2" }] }));
+    wait();
+    expect(spoken()).toBe("");
+  });
+
+  it("does not say a wait again as it is told of anew, but says one of a message sent again", () => {
+    const { daemon } = announcing([]);
+    const held = heldMessage({ id: "l:1", text: "from elsewhere" });
+    const waiting = { ...two[0]!, state: "sending" as const, wait: { reason: "text" as const, place: 1, within_ms: 30_000 } };
+    const tell = (messages: QueuedMessage[], others: HeldMessage[]) => {
+      act(() => {
+        applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages });
+        applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: others });
+      });
+      wait();
+      const said = spoken();
+      act(() => void vi.advanceTimersByTime(READ_TIME_MS));
+      return said;
+    };
+    expect(tell([waiting], [held])).toBe("A message is waiting for the input box");
+    expect(tell([{ ...two[0]!, state: "sending" }], [])).toBe("");
+    expect(tell([waiting], [held])).toBe("");
+    expect(tell([two[0]!], [held])).toBe("");
+    expect(tell([waiting], [held])).toBe("A message is waiting for the input box");
+  });
+
+  it("does not say a wait the user dismissed", () => {
+    const { daemon } = announcing([]);
+    const held = heldMessage({ id: "l:1", text: "from elsewhere" });
+    const tell = (messages: HeldMessage[]) => act(() => applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages }));
+    tell([held]);
+    act(() => dismissStandingNotice(daemon.store, waitingMessageKey("s", "held", "l:1")));
+    wait();
+    expect(spoken()).toBe("");
+    tell([]);
+    tell([held]);
+    wait();
+    expect(spoken()).toBe("");
+  });
+
+  it("says nothing again as a wait ends with messages still queued", () => {
+    const { daemon } = announcing([]);
+    const queue = (messages: QueuedMessage[]) => act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages }));
+    queue([two[0]!]);
+    wait();
+    expect(spoken()).toBe("1 message queued");
+    act(() => void vi.advanceTimersByTime(READ_TIME_MS));
+    queue([{ ...two[0]!, state: "sending", wait: { reason: "text", place: 0, within_ms: 30_000 } }, two[1]!]);
+    wait();
+    expect(spoken()).toBe("A message is waiting for the input box");
+    act(() => void vi.advanceTimersByTime(READ_TIME_MS));
+    queue([two[1]!]);
+    expect(spoken()).toBe("");
+    wait();
+    expect(spoken()).toBe("");
+  });
+
+  it("does not repeat the wait as a mark goes, and says a wait that starts while one stands", () => {
+    const failure = { kind: "not_delivered" as const, code: "message_not_taken", params: {}, message: "Not taken." };
+    const { daemon } = announcing(two);
+    const queue = (messages: QueuedMessage[]) => act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages }));
+    const waiting = { ...two[0]!, state: "sending" as const, wait: { reason: "text" as const, place: 0, within_ms: 30_000 } };
+    queue([two[0]!, { ...two[1]!, failure }]);
+    wait();
+    expect(spoken()).toBe("A queued message was not delivered");
+    act(() => void vi.advanceTimersByTime(READ_TIME_MS));
+    queue([waiting, { ...two[1]!, failure }]);
+    wait();
+    expect(spoken()).toBe("A message is waiting for the input box");
+    act(() => void vi.advanceTimersByTime(READ_TIME_MS));
+    queue([waiting, two[1]!]);
+    wait();
+    expect(spoken()).toBe("");
   });
 
   it("says once when the first queued message comes back marked, not again for the next", () => {

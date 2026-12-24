@@ -600,13 +600,21 @@ async fn finish_open(
             &claim,
             &session,
             &cwd,
-            crate::session::relaunch::LaunchAsked::new(
-                task.clone(),
-                resume_agent_session_id,
-                terminal_appearance,
-                resume_shell_env,
-                notices,
-            ),
+            crate::session::relaunch::LaunchAsked {
+                // A session another session opened has its task from that one, which it reports to;
+                // one the user or a schedule opened may report to a session too.
+                task_from: session
+                    .bound_to
+                    .clone()
+                    .filter(|_| session.origin == Origin::Console),
+                ..crate::session::relaunch::LaunchAsked::new(
+                    task.clone(),
+                    resume_agent_session_id,
+                    terminal_appearance,
+                    resume_shell_env,
+                    notices,
+                )
+            },
             launch,
         )
         .await

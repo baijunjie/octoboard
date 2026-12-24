@@ -206,8 +206,8 @@ const CORE_CODES = {
   // Standing notices (the banner over the conversation view), not alerts: each stands while the draft protection waits
   // on it and goes away by itself. The summary is the banner's line; what to do and when it goes away are under Details.
   draft_restore_unconfirmed: { origin: "daemon", recovery: "none", recoveryLine: true },
-  // With no message waiting on the draft any more (`message: "none"`), only that the agent may still hold it aside.
-  draft_save_unconfirmed: { origin: "daemon", recovery: "none", recoveryLine: true, variantOf: (params) => (params.message === "none" ? "draft" : undefined) },
+  // Worded as the draft alone, with `message: "none"` or not: each message that waits is an entry of its own in the banner.
+  draft_save_unconfirmed: { origin: "daemon", recovery: "none", detailsApart: true },
   // Files dropped on a terminal that the window refuses before sending anything (`terminal/droppedFiles.ts`): the alert says only why.
   dropped_file_empty: { origin: "ui", causeOnly: true, codeParams: ["name"] },
   dropped_file_folder: { origin: "ui", causeOnly: true, codeParams: ["name"] },

@@ -1,10 +1,15 @@
+import { useMemo } from "react";
+
 import type { QueuedMessage, QueuedMode, SendMode } from "../protocol";
 import { useDaemonStore } from "../store";
+import type { ShownHeldMessage, ShownQueuedMessage } from "../store/boxWaits";
 import { knownValues } from "../values/knownValue";
 import { unquotedPath } from "../terminal/pastedPath";
 import { segmentsOfMessage, type MentionChip, type ShownSegment } from "./draftSegments";
+import { waitingMessages, type WaitingMessage } from "./writeOrder";
 
-const NO_MESSAGES: readonly QueuedMessage[] = [];
+const NO_MESSAGES: readonly ShownQueuedMessage[] = [];
+const NO_HELD: readonly ShownHeldMessage[] = [];
 
 /** The send modes the composer offers, in the order its selector lists them. */
 export const SEND_MODES = ["now", "when_idle", "manual"] as const satisfies readonly SendMode[];
@@ -25,8 +30,15 @@ export function sendModeOf(raw: string | undefined): SendMode | undefined {
 }
 
 /** `session`'s composer queue in queue order, as the daemon last sent it; empty with nothing queued. */
-export function useMessageQueue(session: string | undefined): readonly QueuedMessage[] {
+export function useMessageQueue(session: string | undefined): readonly ShownQueuedMessage[] {
   return useDaemonStore((s) => (session === undefined ? NO_MESSAGES : (s.messageQueues?.get(session) ?? NO_MESSAGES)));
+}
+
+/** `session`'s messages that wait on its input box, in the order they are written in. */
+export function useWaitingMessages(session: string | undefined): readonly WaitingMessage[] {
+  const messages = useMessageQueue(session);
+  const held = useDaemonStore((s) => (session === undefined ? NO_HELD : (s.heldMessages?.get(session) ?? NO_HELD)));
+  return useMemo(() => waitingMessages(messages, held), [messages, held]);
 }
 
 /** How many of `messages` came back marked Not delivered or Refused (`failure`): the queue entry says so while the
@@ -35,7 +47,7 @@ export function failedCount(messages: readonly QueuedMessage[]): number {
   return messages.filter((message) => message.failure).length;
 }
 
-/** Whether the daemon's queue for this session has any messages. */
+/** Whether this session has any queued messages. */
 export function useHasQueuedMessages(session: string | undefined): boolean {
   return useDaemonStore((s) => session !== undefined && (s.messageQueues?.get(session)?.length ?? 0) > 0);
 }

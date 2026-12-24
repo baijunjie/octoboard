@@ -738,6 +738,56 @@
       ],
       "description": "One piece of work a session's agent left running in the background when its turn ended: a\nshell command, a monitor, an MCP call or an agent, as the agent itself lists it."
     },
+    "BoxWait": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/BoxWaitReason"
+        },
+        "place": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "The message's place, from 0, in the order the messages waiting on the box are written in,\nthe composer queue's and the held ones ([`HeldMessage`]) together."
+        },
+        "within_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "How long from now, at the latest, the message is written into the box as it stands, in\nmilliseconds: a length and not a time, as the client's clock may differ. Only for `text`\nand `unreadable`."
+        }
+      },
+      "required": [
+        "reason",
+        "place"
+      ],
+      "description": "A message's wait on the session's input box."
+    },
+    "BoxWaitReason": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "text",
+          "description": "The box holds text that is not the message's."
+        },
+        {
+          "type": "string",
+          "const": "unreadable",
+          "description": "The box cannot be read; a list or another view may cover it."
+        },
+        {
+          "type": "string",
+          "const": "sending",
+          "description": "On its way in: the user ended the wait (`send_queued_message`, `send_waiting_message`) of it\nor of one behind it, or it has gone in and its outcome is not known yet."
+        },
+        {
+          "type": "string",
+          "const": "behind",
+          "description": "A message written before this one waits on the box."
+        }
+      ],
+      "description": "What a message that delivery holds for the session's input box waits for."
+    },
     "BranchInfo": {
       "type": "object",
       "properties": {
@@ -4980,6 +5030,13 @@
               },
               "description": "The composer queue of every session that has queued messages, sent by every daemon\nthat keeps one; absent from one that predates it, and a client then offers no queue."
             },
+            "held_messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SessionHeldMessages"
+              },
+              "description": "The messages on no composer queue that wait on their session's input box, of every\nsession that has any, sent by every daemon that tells of them; absent from one that\npredates them, whose `message_waits_on_input` a client then shows instead."
+            },
             "push_service": {
               "description": "The push service the daemon sends alerts to phones through; absent from a daemon that\nhas none configured or predates them, and a client then offers no remote notifications\nand sends none of their requests.",
               "$ref": "#/$defs/PushService"
@@ -7310,6 +7367,30 @@
         {
           "type": "object",
           "properties": {
+            "session": {
+              "type": "string"
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HeldMessage"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "session_held_messages"
+            }
+          },
+          "required": [
+            "type",
+            "session",
+            "messages"
+          ],
+          "description": "The messages on no composer queue that wait on the session's input box changed: all of\nthem, in the order they are written in, empty once none waits."
+        },
+        {
+          "type": "object",
+          "properties": {
             "id": {
               "type": [
                 "string",
@@ -9369,6 +9450,92 @@
         "revert_gate"
       ],
       "description": "The values the git workflow settings take, application-wide or resolved for a project."
+    },
+    "HeldMessage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/HeldSource"
+        },
+        "text": {
+          "type": "string",
+          "description": "Its whole text, without the header that names a sending session to the agent."
+        },
+        "wait": {
+          "$ref": "#/$defs/BoxWait"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "text",
+        "wait"
+      ],
+      "description": "A message on no composer queue that delivery holds for the session's input box, for clients to\nshow among the session's waiting messages. It cannot be edited, moved, transferred or withdrawn;\n`send_waiting_message` ends its wait."
+    },
+    "HeldSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "session"
+            }
+          },
+          "required": [
+            "kind",
+            "session"
+          ],
+          "description": "Another session: an instruction, a report or information."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "octoboard"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "Octoboard itself: a notice, the answers to a question set."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "user"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "The user, by a way other than the composer queue, or in a message the queue wrote already\nand delivery writes again."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "unknown"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "Another session, which the daemon can no longer name."
+        }
+      ],
+      "description": "Who wrote a held message."
     },
     "HistoryMessage": {
       "type": "object",
@@ -12942,6 +13109,10 @@
         "created_at": {
           "type": "integer",
           "format": "int64"
+        },
+        "wait": {
+          "description": "The message's wait on the session's input box, while delivery holds it for one: absent on\na message that is not being sent, one waiting on something else, and one whose wait is\nstill too short to tell.",
+          "$ref": "#/$defs/BoxWait"
         }
       },
       "required": [
@@ -14621,6 +14792,25 @@
         "tokens"
       ],
       "description": "How much the main conversation's latest request carried, as the agent's own session record\nshows it: a gauge of whether continuing the session is getting expensive, not a running total."
+    },
+    "SessionHeldMessages": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HeldMessage"
+          }
+        }
+      },
+      "required": [
+        "session",
+        "messages"
+      ],
+      "description": "The messages of a session held for its input box, in the order they are written in."
     },
     "SessionKind": {
       "type": "string",
