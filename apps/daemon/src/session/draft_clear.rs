@@ -990,7 +990,7 @@ impl LiveSession {
 
     /// Tells every client about the session that a message went into its input box with `held`,
     /// the text the box showed before the write (`None` where it showed none or could not be
-    /// read), so the two may be sent together; `kind` says what that text was. A write into the box
+    /// read), so the two may have been sent together; `kind` says what that text was. A write into the box
     /// as it stands tells exactly one notice, this one with the box read before any clear or
     /// `draft_discarded`, so the user's text is never lost unseen nor reported twice.
     pub(super) fn report_sent_with_draft(&self, held: Option<&str>, kind: Held) {
@@ -1000,7 +1000,7 @@ impl LiveSession {
             chars = held.map_or(0, |text| text.chars().count()),
             held = ?kind,
             "the input box could not be emptied in time; wrote a message into it as it stood, with \
-             its Enter, so it was sent together with what the box held (the unsent check reports it \
+             its Enter, so it may have been sent together with what the box held (the unsent check reports it \
              if the Enter did not take)"
         );
         const UNSENT_CHECK: &str =
@@ -1011,8 +1011,8 @@ impl LiveSession {
                 notice_code::MESSAGE_SENT_WITH_DRAFT,
                 format!(
                     "The session's input box still held the message written before, unsent, so a \
-                     message was written into it with its Enter and sent together with that \
-                     message. {UNSENT_CHECK}"
+                     message was written into it with its Enter and may have been sent together with \
+                     that message. {UNSENT_CHECK}"
                 ),
                 &[("agent", agent), ("held", "message")],
             ),
@@ -1020,7 +1020,7 @@ impl LiveSession {
                 notice_code::MESSAGE_SENT_WITH_DRAFT,
                 format!(
                     "The session's input box could not be cleared in time, so a message was written \
-                     into it with its Enter and sent together with what it held. {UNSENT_CHECK} It \
+                     into it with its Enter and may have been sent together with what it held. {UNSENT_CHECK} It \
                      held:\n{text}"
                 ),
                 &[("agent", agent), ("detail", text)],
@@ -1029,7 +1029,7 @@ impl LiveSession {
                 notice_code::MESSAGE_SENT_WITH_DRAFT,
                 format!(
                     "The session's input box could not be cleared in time, so a message was written \
-                     into it with its Enter and sent together with whatever it held. {UNSENT_CHECK}"
+                     into it with its Enter and may have been sent together with whatever it held. {UNSENT_CHECK}"
                 ),
                 &[("agent", agent)],
             ),

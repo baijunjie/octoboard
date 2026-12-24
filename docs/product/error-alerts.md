@@ -539,21 +539,43 @@ Details, in an empty-state failure, where it is on the details surface, or in a 
 
 ## Notices to acknowledge
 
-A notice about a session that is no failure, but that the user has to have read before going on, is shown in the error
-alert instead of a toast, and stays until the user dismisses it with its acknowledgement button or its close button. It
-is for a notice a toast that closes after five seconds would lose: one of two or three sentences with paths, saying, for
-instance, that the user's own settings, permission rules among them, are not in force for a launch.
+**The danger tone is for what certainly failed or was lost.** A notice about a session that the user has to have read
+before going on, but that tells of no certain failure or loss, is shown in the error alert in the warning tone instead,
+and stays until the user dismisses it with its acknowledgement button or its close button. It is for a notice a toast
+that closes after five seconds would lose, of one of these kinds:
 
-- **Which notices**: only those the agent's provider marks so, on the notice's own code. A notice that is not marked is
-  a toast, exactly as before, for every agent; no notice of Octoboard's own and none of Claude Code, Codex or Grok Build
-  is marked. A standing notice is never shown here, even where its code is marked: it is shown in the banner over its
-  session's conversation view (see `docs/product/standing-session-notices.md`). A window of an earlier build, which does not
-  know a notice as standing, still shows a marked one here.
+- **Nothing failed**: one of two or three sentences with paths, saying, for instance, that the user's own settings,
+  permission rules among them, are not in force for a launch.
+- **The outcome is not known**: Octoboard judged it from what the agent reported or its screen showed, and may be
+  mistaken, or the matter is still being tried.
+- **Something was taken away and is handed back** whole, for the user to copy.
+
+What follows from that:
+
+- **Which notices**: those an agent's provider marks so, on the notice's own code, and these of Octoboard's own:
+
+  | Notice | Why it is a warning |
+  |---|---|
+  | `message_sent_with_draft`, in every form | What the input box held is read off the screen, so the message may have gone in alone; a draft that was read is handed back |
+  | `message_acceptance_unconfirmed` | The agent may have taken the message |
+  | `submit_retry_failed` | The agent did not confirm sending the message, which may have been sent; the system's text for the failed key stays under **Error details** |
+  | `message_maybe_dropped_at_cancel` | The message may have been carried out |
+  | `message_not_sent` while its submit key is still to be pressed once more (`submit_retry: "once"`) | The message may yet be sent, or have been sent already |
+  | `draft_discarded`, `cleared: "part"` included | The draft is handed back |
+
+  Every other notice of a message that was not sent, delivered, taken or carried out, among them `message_not_sent`
+  once nothing more is tried for it, keeps the danger tone, as do typing that was lost or blocked, messages dropped, a
+  command not carried out, and a failed launch or account change. A request refused with one of the codes above
+  (`message_acceptance_unconfirmed`) is drawn in the warning tone too. A notice that is not marked is an error alert or
+  a toast, as its own section says. A standing notice is never shown here, even where its code is marked: it is shown
+  in the banner over its session's conversation view (see `docs/product/standing-session-notices.md`). A window of an
+  earlier build, which does not know a notice as standing, still shows a marked one here.
 - **Its alert** is the error alert, with the same acknowledgement and close buttons and no dismissal by Escape, an
-  outside press or time, but drawn as what it is, no failure: the warning icon in place of the danger one, and its
+  outside press or time, but drawn as what it is: the warning icon in place of the danger one, and its
   acknowledgement button in the accent colour, not the danger one. It is titled "Session notice" unless the notice has a title of its own, names the
   session and where it is first, then says the notice's own sentence; a notice with a next step of its own says it
-  after the sentence. It is never presented as unexpected, and offers no **Report issue**.
+  after the sentence, and one that hands text back or carries the system's text shows them as an error alert does (see
+  "Names and diagnostic details" above). It is never presented as unexpected, and offers no **Report issue**.
 - **Several of one launch are each shown**: each is queued as an alert of its own, in the order the daemon sent them,
   one shown at a time, none replacing another. Only an identical copy of one still waiting (the same session, notice
   and parameters) is not queued again, as for any alert.
@@ -561,7 +583,8 @@ instance, that the user's own settings, permission rules among them, are not in 
 ## Recovery and unexpected errors
 
 The alert distinguishes failures with a known user remedy from unexpected failures. Both use the danger presentation
-and require acknowledgement.
+and require acknowledgement; what is not certain to have failed is drawn as a warning (see "Notices to acknowledge"
+above).
 
 **An actionable failure** includes a specific next step alongside its reason, any raw text staying under Error
 details. References to controls such as Retry, Browse and Unlock appear as inline references rather than quoted text.

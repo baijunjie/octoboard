@@ -105,11 +105,13 @@ carries the text the composer held as `detail` (see "When the composer cannot be
 showed none or could not be read, and `held: "message"`, with no `detail`, where that text was only the message
 Octoboard wrote last.
 
-**Notices that hand something back or report what cannot be undone are error alerts.** `draft_discarded`,
+**Notices that hand something back or report what cannot be undone are alerts.** `draft_discarded`,
 `message_cleared_after_cancel`, `message_dropped_at_cancel`, `message_sent_with_draft`, `typing_blocked` and
-`typing_lost` are sent whenever they apply, and the window shows each as an error alert (see
-`docs/product/error-alerts.md`) naming the session and where it is: a known failure with no remedy beyond its own text,
-not an unexpected one.
+`typing_lost` are sent whenever they apply, and the window shows each in the error alert (see
+`docs/product/error-alerts.md`) naming the session and where it is, with no remedy beyond its own text and never as
+unexpected. `draft_discarded` and `message_sent_with_draft` are drawn there as warnings, not failures: the draft is
+handed back, and what the input box held is only read off the screen (see "Notices to acknowledge" in
+`docs/product/error-alerts.md`). The others tell of a failure or a loss, and are drawn so.
 
 | Notice | Alert title | What the alert says |
 |---|---|---|
@@ -118,9 +120,9 @@ not an unexpected one.
 | `message_cleared_after_cancel` | "Message not carried out" | When the turn was interrupted, the agent put a message Octoboard had written for the session, which it was holding, back in the input box unsent, and Octoboard cleared it from the input box and could not write it again, so it was not carried out; to have it carried out, the user copies it from the block below the text and sends it again. Sent only where the message could not be written again (see "A message given back at a cancel" under "Clearing a draft past the grace period" below); the alert does not say why. |
 | `message_cleared_after_cancel` with `cleared: "part"` | "Message not carried out" | As above, under the same title, which says what did not get done, but Octoboard cleared only part of the message; part of it may still be in the input box. The alert does not say what became of the next message, which waits for the box to empty or, its wait over, went in with what was left. |
 | `message_dropped_at_cancel` | "Message not carried out" | When the turn was cancelled, the agent dropped a message Octoboard had written for the session, which it was holding, and Octoboard could not write it again, so it was not carried out; to have it carried out, the user copies it from the block below the text and sends it again. Nothing was put back in the input box and nothing was cleared from it. Sent only for an agent whose provider declares that a cancel drops the messages it holds, and only where the message could not be written again (see "Messages held until a session can take them" in `docs/product/message-delivery.md`); the alert does not say why. |
-| `message_sent_with_draft` | "Message sent with the draft" | Octoboard could not clear the draft from the input box, so its message was sent together with the draft; the user is to check the session, and can copy the draft from the block below the text. |
-| `message_sent_with_draft` with neither `detail` nor `held` | "Message sent with the input box's content" | Octoboard could not clear the input box, so its message was sent together with whatever the box held; the user is to check the session. |
-| `message_sent_with_draft` with `held: "message"` | "Message sent with the previous one" | The input box still held Octoboard's previous message, unsent, so the new message was sent together with it; the user is to check the session. |
+| `message_sent_with_draft` | "Message may have been sent with the draft" | Octoboard could not clear the draft from the input box, so its message may have been sent together with the draft; the user is to check the session, and can copy the draft from the block below the text. |
+| `message_sent_with_draft` with neither `detail` nor `held` | "Message may have been sent with the input box's content" | Octoboard could not clear the input box, so its message may have been sent together with whatever the box held; the user is to check the session. |
+| `message_sent_with_draft` with `held: "message"` | "Message may have been sent with the previous one" | The input box still held Octoboard's previous message, unsent, so the new message may have been sent together with it; the user is to check the session. |
 | `typing_blocked` | "Message partly written" | Only part of a message Octoboard wrote reached the input box, and it will not be sent again; the user is to check the input box and remove what is left of the message before sending a prompt. Its details add that what was typed while the message was written is discarded on the next key, that typing goes straight to the agent from then on, and that Octoboard's other messages wait until the user has typed into the session and a prompt is sent, each for about 30 seconds at most, after which each goes into the input box together with whatever the box holds. |
 | `typing_lost` | "Typing lost" | The session ended before the agent confirmed putting its draft back, so what was typed meanwhile is lost and is not typed in when the session is resumed. |
 

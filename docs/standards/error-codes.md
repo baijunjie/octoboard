@@ -65,10 +65,15 @@ What `packages/ui/src/daemonCodes.test.ts` cannot check:
   guess at the cause: the unexpected alert already says what to do, and a remedy in the sentence contradicts it.
 - **A code worded by a param uses `variantOf`**, with `daemon.<code>.<variant>` per variant; the code's own key is
   worded for any variant (what an unknown variant shows), never as a placeholder.
-- **A notice shown as an error alert sets `failureNotice: true`**; nothing else makes it one.
-- **A notice the user has to read before going on (`docs/standards/ui.md`, "Where an error is shown") sets
-  `acknowledgedNotice: true`, never `failureNotice`**: it shows in the alert until dismissed, titled "Session notice"
-  unless it has an `alertTitle`, with its record's remedy if any; a provider's record may set it. Every other notice is
+- **A notice shown as an error alert sets `failureNotice: true`**; nothing else makes it one. It is for a certain
+  failure or loss.
+- **A notice the user has to read before going on (`docs/standards/ui.md`, "Where an error is shown") that tells of no
+  certain failure or loss sets `acknowledgedNotice: true`, never `failureNotice`**: nothing failed, the outcome is not
+  known, or what was taken away is handed back whole. It shows in the alert in the warning tone until dismissed, titled
+  "Session notice" unless it has an `alertTitle`, with its record's remedy if any; a provider's record may set it. A
+  code that is a failure in some variants only sets `failureNotice` and marks the others in `variants`
+  (`variants: { retry: { acknowledgedNotice: true } }`); no call site decides the tone. The core's marked codes and
+  variants are listed in `daemonCodes.test.ts`. Every other notice is
   a toast and draws no remedy: its record gives none (`recovery` unset, except on a code the daemon also raises as an
   error), and its sentence says what to do.
 - **Never add a per-code flag to force a code's catalog sentence**: a code is worded once every placeholder of its

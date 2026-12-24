@@ -8,7 +8,7 @@ import { CodedError } from "./errors/codedError";
 import { CODES, codeRecord, type CodeRecord, type MessageFacets } from "./errors/codes";
 import { messageCode, RECORD_NAMES } from "./errors/daemonMessage";
 import { messageKey } from "./errors/codes";
-import { noticeKind } from "./errors/errorPresentation";
+import { isAcknowledgedNotice, noticeKind } from "./errors/errorPresentation";
 import { classifyError } from "./errors/errorRecovery";
 import { en } from "./i18n/messages/en";
 import { zhCN } from "./i18n/messages/zh-CN";
@@ -125,7 +125,7 @@ describe("the registry in errors/codes.ts", () => {
   });
 
   // The shared alert is exercised in `shell/Toasts.acknowledgedNotice.test.tsx` and the gallery.
-  it("marks a notice to acknowledge only on a code the daemon sends as a notice, and never on a failure notice", () => {
+  it("marks a notice to acknowledge as a whole only on a code the daemon sends as a notice, and never on a failure notice", () => {
     for (const [code, record] of records) {
       if (!record.acknowledgedNotice) continue;
       expect(REGISTRY.notice_code, code).toContain(code);
@@ -135,16 +135,60 @@ describe("the registry in errors/codes.ts", () => {
     }
   });
 
-  // The mark changes nothing for a code without it: a failure notice is an error alert and any other notice a toast,
-  // as before the mark existed. Only providers declare acknowledged notices.
-  it("leaves every notice without the mark shown as it was", () => {
+  // Danger is for a certain failure or loss; an outcome that is not known, or a draft taken away and handed back, is a
+  // warning. Each of the core's own warnings is listed, with every variant of its code, so that a mark added or dropped
+  // is a decision made here too.
+  const WARNINGS: [code: string, params: Record<string, string>][] = [
+    ["message_sent_with_draft", { detail: "draft" }],
+    ["message_sent_with_draft", {}],
+    ["message_sent_with_draft", { held: "message" }],
+    ["message_acceptance_unconfirmed", {}],
+    ["submit_retry_failed", { detail: "Broken pipe (os error 32)" }],
+    ["message_maybe_dropped_at_cancel", { detail: "message" }],
+    ["message_not_sent", { submit_retry: "once" }],
+    ["draft_discarded", { detail: "draft" }],
+    ["draft_discarded", { detail: "draft", cleared: "part" }],
+  ];
+  const FAILURES: [code: string, params: Record<string, string>][] = [
+    ["message_not_sent", {}],
+    ["message_not_sent", { queue: "back" }],
+    ["message_not_delivered", { detail: "message" }],
+    ["message_not_taken", { detail: "message" }],
+    ["message_left_in_part", {}],
+    ["message_left_in_part", { queue: "back" }],
+    ["message_refused", { detail: "too long" }],
+    ["message_cleared_after_cancel", { detail: "message" }],
+    ["message_cleared_after_cancel", { detail: "message", cleared: "part" }],
+    ["message_given_back_unsent", { detail: "message" }],
+    ["message_dropped_at_cancel", { detail: "message" }],
+    ["typing_blocked", {}],
+    ["typing_lost", { bytes: "3" }],
+    ["queued_message_discarded", { detail: "message" }],
+    ["queued_messages_dropped", {}],
+  ];
+
+  it.each(WARNINGS)("shows %s %o as a warning", (code, params) => {
+    expect(REGISTRY.notice_code).toContain(code);
+    expect(noticeKind(code, params)).toBe("acknowledged");
+    expect(classifyError(new CodedError("text", code, params)).kind).toBe("actionable");
+  });
+
+  it.each(FAILURES)("shows %s %o as a failure", (code, params) => {
+    expect(REGISTRY.notice_code).toContain(code);
+    expect(noticeKind(code, params)).toBe("error");
+  });
+
+  // No session notice: the window raises it itself for keys the terminal's connection lost.
+  it("shows typed input the terminal lost as a failure", () => {
+    expect(isAcknowledgedNotice("terminal_input_lost", {})).toBe(false);
+  });
+
+  it("marks no other notice of the core as one to acknowledge", () => {
+    const listed = new Set(WARNINGS.map(([code]) => code));
     for (const [code, record] of records) {
-      if (record.acknowledgedNotice) {
-        expect(code, code).toMatch(/^provider\./);
-        continue;
-      }
-      if (!REGISTRY.notice_code.includes(code)) continue;
-      expect(noticeKind(code, {}), code).toBe(record.failureNotice ? "error" : "notice");
+      const marked = record.acknowledgedNotice || Object.values(record.variants ?? {}).some((variant) => variant.acknowledgedNotice);
+      if (marked) expect(listed.has(code) || code.startsWith("provider."), code).toBe(true);
+      else if (REGISTRY.notice_code.includes(code)) expect(noticeKind(code, {}), code).toBe(record.failureNotice ? "error" : "notice");
     }
   });
 

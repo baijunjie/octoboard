@@ -44,10 +44,13 @@ export interface CodeRecord extends MessageFacets {
   nested?: "failure" | "failureAndRemedy";
   /** A session notice that is a failure, shown as an error alert rather than a toast (`noticeKind`). */
   failureNotice?: true;
-  /** A session notice that is no failure and has to be read: shown in the shared alert until the user dismisses it,
-   * rather than as a toast that closes by itself (`noticeKind`). It keeps its record's remedy where it has one, and is
+  /** A session notice that has to be read and tells of no certain failure or loss (nothing failed, the outcome is not
+   * known, or what was taken away is handed back): shown in the shared alert, in the warning tone, until the user
+   * dismisses it, rather than as a toast that closes by itself (`noticeKind`). A refusal of a request carrying such a
+   * code is drawn the same way. It keeps its record's remedy where it has one, and is
    * otherwise a notice with nothing to do (`classifyError`); with no `alertTitle` of its own it takes the title every
-   * such notice shares. Never beside `failureNotice`. */
+   * such notice shares. Never beside `failureNotice`: a code that is
+   * a failure in some of its variants only is marked on the others (`variants`). */
   acknowledgedNotice?: true;
   /** `daemon.<code>.alertTitle` exists: the alert's own title, which wins over the caller's except in a dialog's
    * submit or confirmation (and in a dialog's closing, after-the-fact alert for `handoff_archive_failed` and
@@ -91,8 +94,9 @@ export interface CodeRecord extends MessageFacets {
    * nothing for the code's own message. `os` is the operating system of the daemon's host, for a message whose wording
    * is that of one system. Each variant it can name has its message in every catalog. */
   variantOf?: (params: MessageParams, os: PlatformHost["os"]) => string | undefined;
-  /** The message's params under a variant `variantOf` names, where they differ from the code's own. */
-  variants?: Record<string, MessageFacets>;
+  /** What differs from the code's own under a variant `variantOf` names: the message's params, and whether it is a notice
+   * to acknowledge (`acknowledgedNotice`) where the code itself is a failure. */
+  variants?: Record<string, MessageFacets & { acknowledgedNotice?: true }>;
 }
 
 /** The operations `provider_unsupported` is worded under, as its variants. */
@@ -202,7 +206,7 @@ const CORE_CODES = {
   directory_unavailable: { origin: "daemon", recovery: "openFileManager", detailBlock: true, noSummary: true },
   directory_unreachable: { origin: "daemon", recovery: "path", codeParams: ["path"], variants: { accountPermissions: { codeParams: ["path"] } }, variantOf: (_params, os) => notMacOS(os) },
   directory_unreadable: { origin: "daemon", recovery: "access", detailBlock: true, recoveryLine: true, codeParams: ["path"], variants: { accountPermissions: { codeParams: ["path"] } }, variantOf: (_params, os) => notMacOS(os) },
-  draft_discarded: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.cleared === "part" ? "part" : undefined) },
+  draft_discarded: { origin: "daemon", recovery: "none", acknowledgedNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.cleared === "part" ? "part" : undefined) },
   // Standing notices (the banner over the conversation view), not alerts: each stands while the draft protection waits
   // on it and goes away by itself. The summary is the banner's line; what to do and when it goes away are under Details.
   draft_restore_unconfirmed: { origin: "daemon", recovery: "none", recoveryLine: true },
@@ -351,18 +355,18 @@ const CORE_CODES = {
   memory_content_too_long: { origin: "daemon", recovery: "none" },
   memory_full: { origin: "daemon", recovery: "none" },
   memory_place_in_use: { origin: "daemon", recovery: "none" },
-  message_acceptance_unconfirmed: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true },
+  message_acceptance_unconfirmed: { origin: "daemon", recovery: "none", acknowledgedNotice: true, alertTitle: true, recoveryLine: true },
   message_refused: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, detailBlock: true },
   message_not_written: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, detailBlock: true },
   message_discarded_by_dialog: { origin: "daemon" },
   message_diverted_by_view: { origin: "daemon" },
   // Not sent: with its submit key still to be pressed once more (`submit_retry: "once"`), or left as a draft in the box, back
   // in its composer queue as not delivered where it came from one (`queue: "back"`).
-  message_not_sent: { origin: "daemon", recovery: "unsentMessage", failureNotice: true, alertTitle: true, variantOf: (params) => (params.submit_retry === "once" ? "retry" : params.queue === "back" ? "queued" : undefined) },
+  message_not_sent: { origin: "daemon", recovery: "unsentMessage", failureNotice: true, alertTitle: true, variants: { retry: { acknowledgedNotice: true } }, variantOf: (params) => (params.submit_retry === "once" ? "retry" : params.queue === "back" ? "queued" : undefined) },
   // Only part of the message is in the box: the user clears it, then sends the message again, from the queue where it went
   // back to one (`queue: "back"`).
   message_left_in_part: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, variantOf: (params) => (params.queue === "back" ? "queued" : undefined) },
-  message_sent_with_draft: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.held === "message" ? "previous" : params.detail ? undefined : "unread") },
+  message_sent_with_draft: { origin: "daemon", recovery: "none", acknowledgedNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.held === "message" ? "previous" : params.detail ? undefined : "unread") },
   // A standing notice (the banner over the conversation view), not an alert: its summary is the banner's line, and its
   // remedy, what to do to let the message in, is listed under Details.
   message_waits_on_input: { origin: "daemon", recovery: "none", recoveryLine: true },
@@ -373,7 +377,7 @@ const CORE_CODES = {
   // Nothing given back and nothing cleared, unlike the two above: the agent held the message for the turn and
   // dropped it when the turn was cancelled.
   message_dropped_at_cancel: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true },
-  message_maybe_dropped_at_cancel: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true },
+  message_maybe_dropped_at_cancel: { origin: "daemon", recovery: "none", acknowledgedNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true },
   message_not_delivered: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true },
   message_not_taken: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true },
   // A relaunch that ends at once with a new model most likely does not take that model, and leaves the session not
@@ -509,7 +513,7 @@ const CORE_CODES = {
   // call site's title says. The `recovery` here is the one for the cause `other`, which `classifyError` never reaches
   // for a failure that carries a cause, as every one does.
   store_write_failed: { origin: "daemon", recovery: "appDataOther", detailBlock: true },
-  submit_retry_failed: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailBlock: true, codeParams: ["enter"], uiParams: { enter: "Enter" } },
+  submit_retry_failed: { origin: "daemon", recovery: "none", acknowledgedNotice: true, alertTitle: true, recoveryLine: true, detailBlock: true, codeParams: ["enter"], uiParams: { enter: "Enter" } },
   // A switch whose relaunch ended at once leaves the session interrupted on the account it had, resumable as before.
   switch_did_not_come_up: { origin: "daemon", recovery: "switchRelaunch", recordIds: ["session"], nameParams: ["session"] },
   terminal_input_lost: { origin: "daemon", recovery: "none", alertTitle: true, detailBlock: true, recoveryLine: true, recordIds: ["session", "shell_terminal"], variants: { session: { nameParams: ["session"] }, shell: { nameParams: ["shell_terminal"] } }, variantOf: (params) => params.session ? "session" : params.shell_terminal ? "shell" : undefined },

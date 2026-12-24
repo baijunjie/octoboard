@@ -172,3 +172,43 @@ it("words the shared title in every language", () => {
     if (language !== "en") expect(title, language).not.toBe(format("en", "notice.acknowledged.title"));
   }
 });
+
+it("hands the draft back in a warning about a message sent with it, the text there to copy", () => {
+  const { deliver } = mountWindow();
+  deliver(notice("message_sent_with_draft", { detail: "half a sentence" }));
+  const alert = shownAlert()!;
+  expect(tone(alert)).toEqual({ icon: ["alert-dialog__icon--warning"], danger: [] });
+  expect(alert.querySelector("h2")?.textContent).toBe("Message may have been sent with the draft");
+  expect(plain(alert)).toContain("Hub");
+  expect(plain(alert)).toContain("half a sentence");
+  expect(plain(alert)).not.toContain("Report issue");
+  act(() => void vi.advanceTimersByTime(NOTICE_DURATION_MS + 1));
+  expect(shownAlert()).not.toBeNull();
+});
+
+it("keeps what the system said behind Error details in a warning that carries it", () => {
+  const { deliver } = mountWindow();
+  deliver(notice("submit_retry_failed", { detail: "Broken pipe (os error 32)" }));
+  const alert = shownAlert()!;
+  expect(tone(alert).icon).toEqual(["alert-dialog__icon--warning"]);
+  const disclosure = [...alert.querySelectorAll("button")].find((button) => button.textContent === "Error details")!;
+  expect(disclosure).toBeDefined();
+  act(() => disclosure.click());
+  expect(plain(shownAlert())).toContain("Broken pipe (os error 32)");
+});
+
+it("tells the variants of one code apart: unsent while its submit key is retried is a warning, given up a failure", () => {
+  const { deliver } = mountWindow();
+  deliver(notice("message_not_sent", { submit_retry: "once" }));
+  expect(shownAlert()!.querySelector("h2")?.textContent).toBe("Message not yet confirmed as sent");
+  expect(tone(shownAlert()!).icon).toEqual(["alert-dialog__icon--warning"]);
+  act(() => errorAlerts.acknowledge());
+  deliver(notice("message_not_sent", {}));
+  expect(tone(shownAlert()!).icon).toEqual(["alert-dialog__icon--danger"]);
+});
+
+it("draws a refused request in the tone of its code", () => {
+  mountWindow();
+  act(() => raiseError(new CodedError("raw", "message_acceptance_unconfirmed", { agent: "Codex" }), { title: "Could not send the message" }));
+  expect(tone(shownAlert()!)).toEqual({ icon: ["alert-dialog__icon--warning"], danger: [] });
+});

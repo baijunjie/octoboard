@@ -113,7 +113,7 @@ without those reports (one whose hooks the user switched off in their own settin
 additions, or one whose hooks never arrived; see `docs/product/launching-without-octoboards-additions.md`) has nothing written again at its
 cancel, as its provider answers for that launch: a message the turn took could not be told from one the cancel dropped,
 and would run twice. Instead every client is sent, for each message Octoboard wrote into that turn's terminal, a
-`message_maybe_dropped_at_cancel` notice with its text, shown as an error alert titled "Message may not have been
+`message_maybe_dropped_at_cancel` notice with its text, shown as a warning in the error alert, titled "Message may not have been
 carried out", for the user to check against the conversation and send again if the session did not act on it; a later
 cancel of the same turn names none of them again. The session that sent it, where a session did (an instruction, a
 report, shared information), is told the same with its text, in a notice of Octoboard's own ("Message from
@@ -672,8 +672,8 @@ A message Octoboard sends on its own account is taken as possibly delivered when
   the held report (see "When the selected model is at capacity" in `docs/product/turns-hooks-do-not-report.md`).
 
 Every client is sent the `message_acceptance_unconfirmed` notice about that session, naming its agent (`agent`),
-provided the session's process that was written to is still running. The window shows it as an error alert (see
-`docs/product/error-alerts.md`) titled "Message not confirmed", naming the session and where it is: the agent did not
+provided the session's process that was written to is still running. The window shows it as a warning in the error alert
+(see "Notices to acknowledge" in `docs/product/error-alerts.md`) titled "Message not confirmed", naming the session and where it is: the agent did not
 confirm accepting a message Octoboard wrote into the session, and the user is to check the conversation before deciding
 whether to send it again. Its details add that the message may already be queued and will not be sent again, and that
 later messages are held for at most three seconds or until another prompt is sent. The alert, and the error a client's
@@ -788,18 +788,20 @@ below, and no submit key is retried into a box not read.
 - Every client is sent the `message_not_sent` notice about that session, naming its agent, provided the session's
   process that was written to is still running when the check ends; with `queue: "back"` where the message is back on
   its composer queue's row, which raises no alert. Otherwise the window shows it as an error alert (see
-  `docs/product/error-alerts.md`) titled "Message not sent", naming the session and where it is:
-  - For a message the check above left unsent the notice carries `submit_retry: "once"`, and the alert says the agent
-    has not confirmed sending the message, and that Octoboard will press its submit key once more after three seconds,
-    without pasting the text again, but only if the input box holds nothing but the message. The user is told to answer
-    pending dialogs first and check the automatic retry; if the message still waits in the composer, press Enter
-    without pasting it again.
-  - Without `submit_retry` the message is **left in the input box whole**, nothing more to be tried for it: the alert
-    says the agent did not send the message, so it was not delivered, and that later messages are not held for it, and
-    tells the user to send the message again and remove it from the session's input box if it is still there. This is
-    sent for a Codex message left in its input box on a Windows host (its Enter held back, or pressed and not taken),
-    for a command or a message with images left in the box (see `docs/product/slash-commands-and-image-messages.md`),
-    and again for a message whose submit-key retry ended without its key (below).
+  `docs/product/error-alerts.md`), naming the session and where it is:
+  - For a message the check above left unsent the notice carries `submit_retry: "once"`, and the alert, titled
+    "Message not yet confirmed as sent", says the agent has not confirmed sending the message, as a warning rather
+    than a failure (see "Notices to acknowledge" in `docs/product/error-alerts.md`), and that Octoboard will press its
+    submit key once more after three seconds, without pasting the text again, but only if the input box holds nothing
+    but the message. The user is told to answer pending dialogs first and check the automatic retry; if the message
+    still waits in the composer, press Enter without pasting it again.
+  - Without `submit_retry` the message is **left in the input box whole**, nothing more to be tried for it: the alert,
+    titled "Message not sent", says the agent did not send the message, so it was not delivered, and that later
+    messages are not held for it, and tells the user to send the message again and remove it from the session's input
+    box if it is still there. This is sent for a Codex message left in its input box on a Windows host (its Enter held
+    back, or pressed and not taken), for a command or a message with images left in the box (see
+    `docs/product/slash-commands-and-image-messages.md`), and again for a message whose submit-key retry ended without
+    its key (below).
 - A message with images that stopped before its last piece is **left in the input box only in part**, told by
   `message_left_in_part` rather than `message_not_sent` (see "Sending images with a message" in
   `docs/product/slash-commands-and-image-messages.md`); it is never counted as sent by a prompt reported after it.
@@ -811,7 +813,7 @@ below, and no submit key is retried into a box not read.
   does not tell it as not taken.
 - **The notice is withdrawn** by a prompt the agent reports for the message: every client is sent
   `session_notice_withdrawn` naming the session and the code `message_not_sent`, and the window closes that session's
-  "Message not sent" alert, or drops it from the alerts waiting to be shown. A client not showing the notice ignores
+  alert of it, or drops it from the alerts waiting to be shown. A client not showing the notice ignores
   the withdrawal. While the submit key is still to be retried, any prompt the agent reports after the message
   withdraws it — the message's own report arriving late, or the user pressing Enter. Once the retry has pressed its
   key, only a prompt reported after it that reads as the message's text does: another may be the user's own, sent
@@ -834,7 +836,7 @@ below, and no submit key is retried into a box not read.
   without `submit_retry`. A recognised dialog or trust confirmation must clear first. Once the attempt is made, the
   hold clears even without another submitted-prompt report, and later messages can proceed under the other holds
   above. If writing the submit key fails, every client is sent the `submit_retry_failed` notice about that session,
-  naming its agent and carrying the failed write's reason. The window shows it as an error alert titled "Submit not
+  naming its agent and carrying the failed write's reason. The window shows it as a warning in the error alert, titled "Submit not
   confirmed", saying the agent has not confirmed sending the message and Octoboard could not press Enter again, and
   telling the user to check the input box and, if the message is still there, press Enter without pasting it again.
   The key is not retried again and the message is not written again.

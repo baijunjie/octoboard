@@ -78,22 +78,31 @@ export function isWordedFailure(error: { code: string; params: MessageParams }):
   return hasWordedParams(error.code, params);
 }
 
-/** How a session notice is shown: a failure (`failureNotice` in `codes.ts`) as an error alert, a notice its record
- * marks as one to acknowledge (`acknowledgedNotice`) in the same alert, where it stays until dismissed, anything else
- * as a toast. A trust entry not carried over is a notice, Grok Build only asking again the next time, unless it carries
- * what the system said (a `store_io_failed` detail, or a reason the catalog has no words for), which only an error
- * alert keeps, behind its "Error details". */
 /** Whether a daemon notice or refusal is about a message back in its session's composer queue (`queue: "back"`): that
  * message's row carries it as its failure, and is where a window shows it, rather than an alert. */
 export function isBackInQueue(params: Readonly<Record<string, string>> | null | undefined): boolean {
   return params?.queue === "back";
 }
 
-export function noticeKind(code: string, params: MessageParams): "error" | "acknowledged" | "notice" {
+/** Whether a daemon notice or refusal is one to acknowledge rather than a failure (`acknowledgedNotice` in `codes.ts`),
+ * which its code's record says of the code or of the variant it is worded under. */
+export function isAcknowledgedNotice(code: string, params: MessageParams): boolean {
   const record = codeRecord(code);
-  if (record?.failureNotice) return "error";
+  if (record?.acknowledgedNotice) return true;
+  const variants = record?.variants;
+  return variants !== undefined && Object.entries(variants).some(([variant, facets]) => facets.acknowledgedNotice && messageCode(code, params) === `${code}.${variant}`);
+}
+
+/** How a session notice is shown: one to acknowledge (`isAcknowledgedNotice`) in the shared alert in the warning tone,
+ * a failure (`failureNotice` in `codes.ts`) in the same alert as an error, anything else as a toast. A trust entry not
+ * carried over is a notice, Grok Build only asking again the next time, unless it carries what the system said (a
+ * `store_io_failed` detail, or a reason the catalog has no words for), which only an error alert keeps, behind its
+ * "Error details". */
+export function noticeKind(code: string, params: MessageParams): "error" | "acknowledged" | "notice" {
+  if (isAcknowledgedNotice(code, params)) return "acknowledged";
+  if (codeRecord(code)?.failureNotice) return "error";
   if (code === CODE.trust_not_carried_over && (hasTrustDiagnostic(code, params) || unwordedReason(code, params) !== undefined)) return "error";
-  return record?.acknowledgedNotice ? "acknowledged" : "notice";
+  return "notice";
 }
 
 /** A launch failure retains the nested cause code and params even when it has no special markup.

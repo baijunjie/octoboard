@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CodedError } from "../errors/codedError";
 import { daemonMessage, type RecordNames } from "../errors/daemonMessage";
 import type { ErrorRecovery } from "../errors/errorRecovery";
-import { errorPresentation, noticeErrorPresentation, noticeKind } from "../errors/errorPresentation";
+import { errorPresentation, isAcknowledgedNotice, noticeErrorPresentation, noticeKind } from "../errors/errorPresentation";
 import { errorText } from "../errors/errorText";
 import type { Language } from "../i18n/languages";
 import type { Event } from "../protocol";
@@ -72,10 +72,12 @@ export interface AlertOptions {
 }
 
 /** The error notification `raiseError` builds for `error`, with the daemon's code and params kept when it is an error that
- * has them. */
+ * has them; one whose code tells of no certain failure (a message whose acceptance was not confirmed) is one to
+ * acknowledge, as its notice is. */
 export function errorNotification(error: unknown, { title, session, recovery, content, keepTitle }: AlertOptions): NotificationRequest {
   const presentation = errorPresentation(error);
-  return { kind: "error", message: errorText(presentation), session, title, content, keepTitle, error, daemonError: presentation, recovery };
+  const kind = presentation instanceof CodedError && isAcknowledgedNotice(presentation.code, presentation.params) ? "acknowledged" : "error";
+  return { kind, message: errorText(presentation), session, title, content, keepTitle, error, daemonError: presentation, recovery };
 }
 
 /** The two events the daemon sends that are shown as a notification: a notice about a session, and an `error` that answers no

@@ -167,6 +167,7 @@ describe("the line a queued message's mark gives for why it came back", () => {
       "daemon.message_not_sent.queued",
       "daemon.message_not_sent.retry",
       "daemon.message_not_sent.alertTitle",
+      "daemon.message_not_sent.retry.alertTitle",
       "daemon.draft_restore_unconfirmed",
       "daemon.draft_restore_unconfirmed.summary",
       "daemon.draft_restore_unconfirmed.details",

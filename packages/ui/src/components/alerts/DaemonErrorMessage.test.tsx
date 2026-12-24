@@ -1319,15 +1319,15 @@ describe("a message sent with the text in an input box that could not be cleared
     expect(description.textContent).not.toContain(CHINESE);
     expect(description.contains(alert.querySelector("pre"))).toBe(false);
     expect(alert.querySelector("pre")!.textContent).toBe(CHINESE);
-    expect(alert.querySelector("h2")?.textContent).toBe("Message sent with the draft");
+    expect(alert.querySelector("h2")?.textContent).toBe("Message may have been sent with the draft");
     const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", createStateStore({}).getState());
     expect(text.endsWith(`\n${CHINESE}`)).toBe(true);
     expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
   });
 
   it.each([
-    ["Message sent with the previous one", { agent: "Codex", held: "message" }, ["previous message", "still unsent"]],
-    ["Message sent with the input box's content", { agent: "Codex" }, ["whatever the box held"]],
+    ["Message may have been sent with the previous one", { agent: "Codex", held: "message" }, ["previous message", "still unsent"]],
+    ["Message may have been sent with the input box's content", { agent: "Codex" }, ["whatever the box held"]],
   ] as const)("explains '%s' without a draft block when no text could be returned", (title, params, wording) => {
     const error = new CodedError("plain", "message_sent_with_draft", params);
     const { body } = mountApart(error);
