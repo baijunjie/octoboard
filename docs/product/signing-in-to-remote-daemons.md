@@ -9,9 +9,9 @@ connects, as which user, and how it proves who it is are set on the daemon's for
 
 A saved daemon names a **Host**, and optionally a **User** and an **SSH port**. The host is a host name, an address, or
 a name the owner's SSH configuration, `~/.ssh/config` in the home folder, defines. That configuration is read again at
-every connection, whichever way the daemon signs in, and when this computer's key is taken back from the host (see
-"Taking the key back" in `docs/product/this-computers-key-on-remote-hosts.md`); the system-wide SSH configuration is
-not read.
+every connection, whichever way the daemon signs in, and when a device whose host has this computer's key added is saved
+or the key is taken back from the host (see "Changing a remote device whose key is added" and "Taking the key back" in
+`docs/product/this-computers-key-on-remote-hosts.md`); the system-wide SSH configuration is not read.
 
 - **What applies**: the `Host` blocks whose patterns match the host as the daemon names it (`*` and `?` wildcards, `!`
   for a pattern that excludes, case ignored), including the files they `Include` (a relative path is taken from
@@ -33,19 +33,22 @@ not read.
 ### Which user a saved daemon signs in as
 
 A saved daemon signs in as its own User, or, where that is blank, as the user its destination resolves to above.
-Wherever the application names the user a saved daemon signs in as — the line of its This computer's key card, the
-question about adding the key, the dialog asking for a password or a private key, and the alerts and the clean-up
-that name a key left on a host — it names that user, with the host as the daemon names it. Where no user resolves, the
-dialog asking for a password or a private key names the daemon alone. The device's page header shows the destination
-as saved, a blank User or SSH port left out (see "A saved device" in `docs/product/remote-devices-page.md`).
+Wherever the application names the user a saved daemon signs in as — the question about adding this computer's key and
+the dialog asking for a password or a private key — it names that user. Where no user resolves, the dialog asking for a
+password or a private key names the daemon alone. What names a key already added — the line of the device's This
+computer's key card, the question before a save removes the key, and the alerts and the clean-up that name a key left on
+a host — names the user and host where the key last signed in instead (see "Changing a remote device whose key is added"
+in `docs/product/this-computers-key-on-remote-hosts.md`). The device's page header shows the destination as saved, a
+blank User or SSH port left out (see "A saved device" in `docs/product/remote-devices-page.md`).
 
 ## Sign-in methods
 
 A saved daemon signs in in one of four ways, chosen under **Sign-in** on the form: **Automatic**, what a new saved
-daemon starts with, **Password**, **Private key file** and **Private key text**. Once this computer's key has been
-added for it, it signs in with that key instead, and the form shows no choice until the key is turned off (see
-`docs/product/this-computers-key-on-remote-hosts.md`). Nothing the owner types or pastes to sign in — a password, a
-passphrase, a private key — is ever saved: it is kept in memory for that connection and its reconnections only.
+daemon starts with, **Password**, **Private key file** and **Private key text**. Once this computer's key has been added
+for it, it signs in with that key instead, unless its destination has come to resolve to another user, and the form
+shows no choice until the key is turned off (see `docs/product/this-computers-key-on-remote-hosts.md`). Nothing the
+owner types or pastes to sign in — a password, a passphrase, a private key — is ever saved: it is kept in memory for
+that connection and its reconnections only.
 
 Signing in has its own time limit of 20 seconds, after the host has been reached; for an automatic sign-in it applies
 to each step instead, the SSH agent's signing having a limit of its own (below). A sign-in that does not finish in time

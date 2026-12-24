@@ -395,7 +395,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   and the four methods: Automatic (SSH agent and key files), Password, Private key file and Private key text.
 - [This computer's key on remote hosts](product/this-computers-key-on-remote-hosts.md) — the app's own SSH key on a
   remote host: offered only after a Password or Private key text sign-in, asking, installing, turning it off and on,
-  and taking one or every key back.
+  changing a device whose key is added (when it is kept, when a save asks), and taking one or every key back.
 - [Updating a remote daemon](product/updating-a-remote-daemon.md) — updating a remote daemon to the application's own
   version, from the version mismatch dialog (`octoboardd update --to` over SSH) or with Update to in a remote window's
   Settings (the daemon installs it itself): when each is offered, the restart question, the failures and reconnecting

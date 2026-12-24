@@ -102,7 +102,7 @@ Sebelum mulai:
 
 </Steps>
 
-Setelah kata sandi dimatikan, jangan ubah <strong>Host</strong>, <strong>Port SSH</strong>, atau <strong>Pengguna</strong> perangkat tersimpan itu: saat perubahan disimpan, aplikasi mengambil kembali kuncinya dari alamat lama, dan setelah itu aplikasi hanya bisa masuk dengan berkas kunci, atau dengan mengaktifkan kembali kata sandi di host.
+Setelah kata sandi dimatikan, jangan ubah <strong>Pengguna</strong> perangkat tersimpan itu atau memilih <strong>Hapus sidik jari</strong>: untuk menyimpan salah satu perubahan itu, kunci komputer ini harus dihapus, dan setelah itu aplikasi hanya bisa masuk dengan berkas kunci, atau dengan mengaktifkan kembali kata sandi di host. Anda dapat mengubah <strong>Host</strong> atau <strong>Port SSH</strong> untuk server yang sama: kuncinya tetap dipertahankan.
 
 ### Cara membatalkan
 
@@ -157,7 +157,7 @@ Pakai hanya jika Anda tidak bisa memakai Tailscale maupun UU Remote. Cara ini me
 4. Matikan login dengan kata sandi di host dan periksa, seperti di [Matikan login dengan kata sandi](#matikan-login-dengan-kata-sandi).
 5. Pastikan Anda masih bisa bekerja langsung di host, kalau ada yang salah.
 6. Baru sekarang atur router untuk meneruskan satu port ke port <code dir="ltr">{sshAccess.port}</code> milik host.
-7. Di perangkat jarak jauh tersimpan itu, ubah <strong>Host</strong> menjadi alamat publik atau nama DNS dinamis dan <strong>Port SSH</strong> menjadi port yang diteruskan, lalu simpan dan hubungkan. Aplikasi tidak punya kunci sendiri di perangkat ini, jadi tidak ada yang diambil kembali.
+7. Di perangkat jarak jauh tersimpan itu, ubah <strong>Host</strong> menjadi alamat publik atau nama DNS dinamis dan <strong>Port SSH</strong> menjadi port yang diteruskan, lalu simpan dan hubungkan.
 
 </Steps>
 

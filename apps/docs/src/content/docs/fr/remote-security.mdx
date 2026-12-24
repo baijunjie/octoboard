@@ -102,7 +102,7 @@ Avant de commencer :
 
 </Steps>
 
-Une fois les mots de passe désactivés, ne modifiez plus ensuite <strong>Hôte</strong>, <strong>Port SSH</strong> ni <strong>Utilisateur</strong> de cet appareil enregistré : en enregistrant la modification, l’app retire sa clé de l’ancienne adresse, et seul un fichier de clé, ou la réactivation des mots de passe sur l’hôte, lui permet alors d’entrer.
+Une fois les mots de passe désactivés, ne modifiez plus ensuite l’<strong>Utilisateur</strong> de cet appareil enregistré et ne choisissez pas <strong>Effacer l’empreinte</strong> : pour enregistrer l’un de ces changements, il faut supprimer la clé de cet ordinateur, et seul un fichier de clé, ou la réactivation des mots de passe sur l’hôte, permet alors à l’app d’entrer. Vous pouvez modifier <strong>Hôte</strong> ou <strong>Port SSH</strong> pour le même serveur : la clé est conservée.
 
 ### Annuler
 
@@ -157,7 +157,7 @@ N’y recourez que si vous ne pouvez utiliser ni Tailscale ni UU Remote. Cela ou
 4. Désactivez la connexion par mot de passe sur l’hôte et vérifiez-le, comme dans [Désactiver la connexion par mot de passe](#désactiver-la-connexion-par-mot-de-passe).
 5. Assurez-vous de pouvoir toujours travailler sur l’hôte lui-même, au cas où quelque chose tournerait mal.
 6. Seulement maintenant, configurez votre routeur pour rediriger un port vers le port <code dir="ltr">{sshAccess.port}</code> de l’hôte.
-7. Dans cet appareil distant enregistré, changez <strong>Hôte</strong> en adresse publique ou nom DNS dynamique et <strong>Port SSH</strong> en port redirigé, puis enregistrez et connectez-vous. L’app n’a pas de clé propre sur ce service, donc rien n’est retiré.
+7. Dans cet appareil distant enregistré, changez <strong>Hôte</strong> en adresse publique ou nom DNS dynamique et <strong>Port SSH</strong> en port redirigé, puis enregistrez et connectez-vous.
 
 </Steps>
 

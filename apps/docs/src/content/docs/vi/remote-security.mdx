@@ -102,7 +102,7 @@ Trước khi bắt đầu:
 
 </Steps>
 
-Khi đã tắt mật khẩu, đừng đổi <strong>Máy chủ</strong>, <strong>Cổng SSH</strong> hay <strong>Người dùng</strong> của thiết bị đã lưu đó về sau: lưu thay đổi khiến ứng dụng lấy lại khóa của nó từ địa chỉ cũ, và sau đó ứng dụng chỉ vào được bằng tệp khóa, hoặc bằng cách bật lại mật khẩu trên máy đích.
+Khi đã tắt mật khẩu, về sau đừng đổi <strong>Người dùng</strong> của thiết bị đã lưu đó hay chọn <strong>Xóa dấu vân tay</strong>: để lưu một trong hai thay đổi này phải xóa khóa của máy tính này, và sau đó ứng dụng chỉ vào được bằng tệp khóa, hoặc bằng cách bật lại mật khẩu trên máy đích. Bạn có thể đổi <strong>Máy chủ</strong> hoặc <strong>Cổng SSH</strong> của cùng một máy chủ: khóa được giữ nguyên.
 
 ### Cách hoàn tác
 
@@ -157,7 +157,7 @@ Chỉ dùng khi bạn không thể dùng Tailscale hay UU Remote. Cách này m�
 4. Tắt đăng nhập bằng mật khẩu trên máy đích và kiểm tra, như trong [Tắt đăng nhập bằng mật khẩu](#tắt-đăng-nhập-bằng-mật-khẩu).
 5. Đảm bảo bạn vẫn thao tác được ngay trên máy đích, phòng khi có sự cố.
 6. Đến lúc này mới cấu hình router để chuyển tiếp một cổng tới cổng <code dir="ltr">{sshAccess.port}</code> của máy đích.
-7. Trong thiết bị từ xa đã lưu đó, đổi <strong>Máy chủ</strong> thành địa chỉ công khai hoặc tên DNS động và <strong>Cổng SSH</strong> thành cổng đã chuyển tiếp, rồi lưu và kết nối. Ứng dụng không có khóa riêng trên thiết bị này, nên không có gì bị lấy lại.
+7. Trong thiết bị từ xa đã lưu đó, đổi <strong>Máy chủ</strong> thành địa chỉ công khai hoặc tên DNS động và <strong>Cổng SSH</strong> thành cổng đã chuyển tiếp, rồi lưu và kết nối.
 
 </Steps>
 

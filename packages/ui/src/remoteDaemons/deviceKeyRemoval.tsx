@@ -19,7 +19,7 @@ import type { RemoteDeviceKeyRemoval } from "../platform";
  * incomplete (rewriting it failed, and so did putting its content back), an alert of its own says so and names the
  * copy the server kept, since other keys may be missing from the file until the owner restores it. What the server, the connection or the store said
  * is behind each alert's Error details. Whatever asked for the key to be taken back (removing the remote daemon,
- * pointing it elsewhere, turning the key off) has been done all the same.
+ * saving it as one the key cannot serve, turning the key off) has been done all the same.
  */
 export function reportKeyRemoval(t: Translate, removal: RemoteDeviceKeyRemoval): void {
   const { line, privateKeyLeft } = removal;

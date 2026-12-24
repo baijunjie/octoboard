@@ -102,7 +102,7 @@ Bevor du anfängst:
 
 </Steps>
 
-Ändere bei ausgeschalteten Passwörtern später nicht <strong>Host</strong>, <strong>SSH-Port</strong> oder <strong>Benutzer</strong> dieses gespeicherten Remote-Geräts: Beim Speichern lässt die App seinen Schlüssel von der alten Adresse zurücknehmen, und danach kommt sie nur noch mit einer Schlüsseldatei hinein oder wenn du am Host die Passwörter wieder einschaltest.
+Ändere bei ausgeschalteten Passwörtern später nicht den <strong>Benutzer</strong> dieses gespeicherten Remote-Geräts und wähle nicht <strong>Fingerabdruck löschen</strong>: Um eine dieser Änderungen zu speichern, muss der Schlüssel dieses Computers entfernt werden, und danach kommt die App nur noch mit einer Schlüsseldatei hinein oder wenn du am Host die Passwörter wieder einschaltest. <strong>Host</strong> oder <strong>SSH-Port</strong> desselben Servers kannst du ändern: Der Schlüssel bleibt erhalten.
 
 ### Rückgängig machen
 
@@ -157,7 +157,7 @@ Nutze das nur, wenn du weder Tailscale noch UU Remote nutzen kannst. Es öffnet 
 4. Schalte die Passwort-Anmeldung auf dem Host aus und prüfe sie, wie unter [Passwort-Anmeldung ausschalten](#passwort-anmeldung-ausschalten).
 5. Stelle sicher, dass du weiter am Host selbst arbeiten kannst, falls etwas schiefgeht.
 6. Richte erst jetzt im Router die Weiterleitung eines Ports auf den Port <code dir="ltr">{sshAccess.port}</code> des Hosts ein.
-7. Ändere in diesem gespeicherten Remote-Gerät <strong>Host</strong> auf die öffentliche Adresse oder den DNS-Namen und <strong>SSH-Port</strong> auf den weitergeleiteten Port, speichere und verbinde. Die App hat bei diesem Dienst keinen eigenen Schlüssel, daher wird nichts zurückgenommen.
+7. Ändere in diesem gespeicherten Remote-Gerät <strong>Host</strong> auf die öffentliche Adresse oder den DNS-Namen und <strong>SSH-Port</strong> auf den weitergeleiteten Port, speichere und verbinde.
 
 </Steps>
 

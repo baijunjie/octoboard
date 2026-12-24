@@ -59,6 +59,11 @@ pub fn load_or_make(store: &dyn Store, service: &str, id: &str) -> Result<Kept, 
     if let Some(key) = load(store, service, id) {
         return Ok(Kept { key, made: false });
     }
+    make(store, service, id)
+}
+
+/// Makes a device key for the entry `id` and keeps it, in place of any kept for it before.
+pub fn make(store: &dyn Store, service: &str, id: &str) -> Result<Kept, String> {
     let key = generate()?;
     let encoded = key
         .to_openssh(LineEnding::LF)
@@ -218,6 +223,14 @@ mod tests {
         assert_eq!(made.key.public_key(), again.key.public_key());
         let other = load_or_make(&store, "svc", "b").unwrap();
         assert_ne!(made.key.public_key(), other.key.public_key());
+        // One made anew takes the place of the one kept.
+        let anew = make(&store, "svc", "a").unwrap();
+        assert!(anew.made);
+        assert_ne!(made.key.public_key(), anew.key.public_key());
+        assert_eq!(
+            load(&store, "svc", "a").unwrap().public_key(),
+            anew.key.public_key()
+        );
         assert_eq!(forget(&store, "svc", "a"), Ok(()));
         assert!(load(&store, "svc", "a").is_none());
         assert_eq!(store.accounts(), vec!["b".to_owned()]);

@@ -922,6 +922,10 @@ describe("the remote daemons", () => {
     invoke.mockResolvedValueOnce(saved);
     expect(await remoteDaemons!.save(input)).toEqual(saved);
     expect(invoke).toHaveBeenLastCalledWith("remote_daemon_save", { entry: input });
+    const asked = { keyGiveUp: { reason: "account", host: "h", user: "u", confirmation: "shown" } };
+    invoke.mockResolvedValueOnce(asked);
+    expect(await remoteDaemons!.save(input, "shown")).toEqual(asked);
+    expect(invoke).toHaveBeenLastCalledWith("remote_daemon_save", { entry: input, confirmed: "shown" });
     const left = {
       line: { result: "left_on_host", mark: "Octoboard on Desk", file: null, host: "h", user: "u", detail: "unreachable" },
       privateKeyLeft: { service: "app.remote-daemon-key", account: "a", host: "h", user: "u", detail: "locked" },

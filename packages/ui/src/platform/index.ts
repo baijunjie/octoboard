@@ -819,6 +819,10 @@ export interface RemoteDaemonDeviceKey {
    * given up or refused: the method alone, never the secret. Absent with no key installed, and for a key an earlier
    * version installed, which signed in with a password. */
   previousAuth?: "password" | "keyText";
+  /** Where the key last signed in, which stays as it is while the entry is pointed at another address, until the key has
+   * signed in there. Absent with no key installed, and for a key an earlier version installed that has not signed in
+   * since. */
+  place?: { host: string; port: number | null; user: string; fingerprint: string | null };
 }
 
 /** One remote daemon the shell can connect to, as the shell keeps it. The password or passphrase is never part of it.
@@ -881,11 +885,25 @@ export interface RemoteDeviceKeyRemoval {
   privateKeyLeft: RemoteDevicePrivateKeyLeft | null;
 }
 
-/** An entry as it was saved, and what became of the device key the save gave up (another host, port or user). */
+/** An entry as it was saved, and what became of the device key the save gave up, once the owner had agreed to it. */
 export interface RemoteDaemonSaved {
   entry: RemoteDaemonEntry;
   keyRemoval: RemoteDeviceKeyRemoval;
 }
+
+/** What the owner is asked before a save gives up the device key installed for its entry: why the key cannot serve the
+ * entry as it would be saved (it signs in as another user, is no longer held to the host key the key was installed
+ * under, or signs in another way), and the host and user the key is installed for. `confirmation` is sent with the same
+ * save once the owner agrees; the shell asks again where the entry has changed since. */
+export interface RemoteDaemonKeyGiveUp {
+  reason: "account" | "host_key" | "sign_in";
+  host: string;
+  user: string;
+  confirmation: string;
+}
+
+/** How a save ended: saved, or, with nothing changed anywhere, asking to give up the entry's device key first. */
+export type RemoteDaemonSaveOutcome = RemoteDaemonSaved | { keyGiveUp: RemoteDaemonKeyGiveUp };
 
 export interface RemoteDaemonConnectRequest {
   id: string;
@@ -948,6 +966,10 @@ export type RemoteDaemonConnectOutcome =
   /** The server no longer accepts this device's key; the owner signs in as the entry did before the key, with `kind`, a
    * password or a pasted private key, and is then asked about the key as at a first connection. */
   | { outcome: "device_key_refused"; kind: "password" | "keyText" }
+  /** This device's key was added for `user` at `host`, and the entry now signs in as another user, `signsInAs` (a changed
+   * SSH config, say), so the key was not offered and stays as it is; the owner signs in with `kind`, as for
+   * `device_key_refused`. */
+  | { outcome: "device_key_elsewhere"; kind: "password" | "keyText"; host: string; user: string; signsInAs: string }
   /** The owner signed in with a password or a pasted private key, and is asked before this device's key is installed: a line
    * marked `mark` would be added to `file` for the user on the server. Nothing was written there and the connection was
    * ended; it is made again with the answer (`deviceKey`). */
@@ -1007,10 +1029,11 @@ export interface RemoteDaemonsCapability {
   /** Calls `listener` when the list or a connection changed (an entry saved or removed, a remote window opened or
    * closed, a connection dropped or back), for the caller to read both again. Returns the unsubscribe. */
   onChanged(listener: () => void): () => void;
-  /** Saves a new entry or changes one; rejects with the shell's reason when the entry is not valid. A save that points
-   * an entry with this device's key installed at another host, port or user takes the key back from the server it was
-   * installed on first, which may take seconds. */
-  save(entry: RemoteDaemonEntryInput): Promise<RemoteDaemonSaved>;
+  /** Saves a new entry or changes one; rejects with the shell's reason when the entry is not valid. An entry with this
+   * device's key installed keeps it at another address of the same account and server. A save the key cannot serve
+   * resolves with what to ask the owner (`keyGiveUp`) and changes nothing; sent again with that question's
+   * `confirmation` as `confirmed`, it saves the entry and then takes the key back, which may take seconds. */
+  save(entry: RemoteDaemonEntryInput, confirmed?: string): Promise<RemoteDaemonSaveOutcome>;
   /** Removes an entry, its device key taken back from the server first, which may take seconds. */
   remove(id: string): Promise<RemoteDeviceKeyRemoval>;
   /** Turns this device's key on or off for an entry. Off takes an installed key back and keeps the entry, which then

@@ -20,7 +20,7 @@ export function RemoteDaemonSecretDialog({ kind, name, user, message, onSubmit, 
   kind: "password" | "passphrase" | "keyText";
   name: string;
   user?: string;
-  message?: string;
+  message?: React.ReactNode;
   onSubmit: (secret: string) => void;
   onClose: () => void;
 }): React.ReactElement {

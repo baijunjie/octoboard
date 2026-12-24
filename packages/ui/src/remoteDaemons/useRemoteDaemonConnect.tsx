@@ -44,7 +44,7 @@ const KNOWN_UPDATE_FAILURES: Record<string, UpdateFailureKey> = {
 type Step =
   /** `pending`: an update the owner asked for, which the shell answered by asking for a secret (a restart question
    * handed back with none in hand): it runs with the secret, from the dialog that asked for it. */
-  | { kind: "secret"; secretKind: "password" | "passphrase" | "keyText"; deviceKeyRefused?: boolean; pending?: PendingUpdate }
+  | { kind: "secret"; secretKind: "password" | "passphrase" | "keyText"; deviceKey?: DeviceKeyUnused; pending?: PendingUpdate }
   | { kind: "host_key"; fingerprint: string }
   | { kind: "no_daemon" }
   | { kind: "application_not_running"; detail: string }
@@ -71,6 +71,18 @@ interface Flow {
   /** The owner's answer about this computer's key, once given. */
   deviceKey?: boolean;
   step: Step;
+}
+
+/** Why this computer's key does not sign in: the server refused it, or it was added for `user` at `host` and the
+ * connection signs in as `signsInAs`, whom the entry read before the SSH config changed may not say. */
+type DeviceKeyUnused = "refused" | { host: string; user: string; signsInAs: string };
+
+/** Says why a password or a private key is asked for although this computer's key was added. */
+function DeviceKeyUnusedMessage({ kind, unused }: { kind: "password" | "keyText"; unused: DeviceKeyUnused }): React.ReactElement {
+  const suffix = kind === "keyText" ? ".keyText" : "";
+  return unused === "refused"
+    ? <Message id={`remoteDaemons.secret.deviceKeyRefused.signIn${suffix}`} />
+    : <Message id={`remoteDaemons.secret.deviceKeyElsewhere.signIn${suffix}`} params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(unused)}</InlineReference> }} />;
 }
 
 /** The command that prints a server's host key fingerprint, as the host key dialog tells the owner to run it. */
@@ -198,7 +210,10 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
         break;
       }
       case "device_key_refused":
-        ask({ kind: "secret", secretKind: outcome.kind, deviceKeyRefused: true });
+        ask({ kind: "secret", secretKind: outcome.kind, deviceKey: "refused" });
+        break;
+      case "device_key_elsewhere":
+        ask({ kind: "secret", secretKind: outcome.kind, deviceKey: { host: outcome.host, user: outcome.user, signsInAs: outcome.signsInAs } });
         break;
       case "device_key_offered":
         ask({ kind: "device_key", mark: outcome.mark, file: outcome.file, browser });
@@ -313,7 +328,10 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             at({ kind: "secret", secretKind: outcome.kind, pending: { action, step } });
             break;
           case "device_key_refused":
-            at({ kind: "secret", secretKind: outcome.kind, deviceKeyRefused: true, pending: { action, step } });
+            at({ kind: "secret", secretKind: outcome.kind, deviceKey: "refused", pending: { action, step } });
+            break;
+          case "device_key_elsewhere":
+            at({ kind: "secret", secretKind: outcome.kind, deviceKey: { host: outcome.host, user: outcome.user, signsInAs: outcome.signsInAs }, pending: { action, step } });
             break;
           default:
             setFlow(undefined);
@@ -383,7 +401,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     const errorTitle = t("remoteDaemons.error.failed.title");
     switch (step.kind) {
       case "secret":
-        dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={signedInUser(entry) || undefined} message={step.deviceKeyRefused ? t(step.secretKind === "keyText" ? "remoteDaemons.secret.deviceKeyRefused.signIn.keyText" : "remoteDaemons.secret.deviceKeyRefused.signIn") : undefined} onSubmit={(value) => {
+        dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={(typeof step.deviceKey === "object" ? step.deviceKey.signsInAs : signedInUser(entry)) || undefined} message={step.deviceKey && <DeviceKeyUnusedMessage kind={step.secretKind === "keyText" ? "keyText" : "password"} unused={step.deviceKey} />} onSubmit={(value) => {
           // A passphrase unlocks the key the flow already has; anything else is the secret itself.
           const given = step.secretKind === "passphrase" ? { secret, passphrase: value } : { secret: value, passphrase };
           const pending = step.pending;
@@ -500,6 +518,8 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             tried={step.tried}
             onSave={async (path) => {
               const saved = await capability.save({ ...entry, octoboarddPath: path });
+              // The path alone gives up no key: the device was changed since this connection read it.
+              if ("keyGiveUp" in saved) throw new Error("Saving the path of octoboardd would have given up this computer's key, so nothing was saved.");
               void attempt(saved.entry, secret, passphrase, confirmFingerprint, null, false, deviceKey);
             }}
             onClose={end}

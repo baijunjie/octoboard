@@ -59,6 +59,64 @@ pub struct DeviceKey {
     /// which signed in with a password. Only the method: never the password or the key's text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub previous_auth: Option<Auth>,
+    /// Where the key last signed in; `None` with no key installed, and for a key an earlier build
+    /// installed that has not signed in since, whose place is taken to be the entry's own destination:
+    /// which account that was, where the entry leaves the user blank, is only known as the SSH
+    /// configuration says it now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<KeyPlace>,
+}
+
+/// The account and server a device key was last accepted at. It stays as it is while the entry is
+/// pointed at another address, until the key has signed in there, so that the key's line can still
+/// be taken out of the host's file where that address turns out to be wrong.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyPlace {
+    /// As the entry named it: an alias stays one, for the SSH configuration to resolve.
+    pub host: String,
+    pub port: Option<u16>,
+    /// The user signed in as, never the blank an entry leaves to the SSH configuration.
+    pub user: String,
+    /// The host key it was accepted under.
+    pub fingerprint: Option<String>,
+}
+
+impl KeyPlace {
+    /// Whether the key installed here may be offered to a host that signs in `user` and is held to
+    /// the host key `pinned`: the same account of the same server, whatever its address.
+    pub fn serves(&self, user: &str, pinned: Option<&str>) -> bool {
+        self.user == user
+            && match (&self.fingerprint, pinned) {
+                (Some(own), Some(pinned)) => same_fingerprint(own, pinned),
+                // With none pinned the host is refused before anything is offered to it.
+                _ => true,
+            }
+    }
+}
+
+/// What a save does with the device key installed for the entry it changes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyFate {
+    /// Nothing the key depends on changes, or none is installed.
+    Unchanged,
+    /// The entry names another address of the same account and server: the key goes on being used,
+    /// installed at this place.
+    Kept(KeyPlace),
+    /// The key cannot serve the entry as it would be saved, and is taken back once the owner agrees.
+    GivenUp(GiveUpReason),
+}
+
+/// Why a device key cannot serve an entry as it would be saved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GiveUpReason {
+    /// It signs in as another user, or as one that is not known.
+    Account,
+    /// It is not held to the host key the key was installed under.
+    HostKey,
+    /// It does not sign in with the key.
+    SignIn,
 }
 
 impl Auth {
@@ -126,8 +184,9 @@ impl Entry {
         format!("ssh:{}@{}:{port}", self.user, self.host)
     }
 
-    /// Whether the device key installed for `previous` is of no use to this entry: it names another
-    /// destination, where the key was never installed.
+    /// Whether this entry names another destination than `previous`, where a private key kept for
+    /// `previous` with no line installed is of no use. An installed key may serve there all the
+    /// same, which is `key_fate`'s to say.
     pub fn outlives_device_key_of(&self, previous: &Entry) -> bool {
         self.identity() != previous.identity()
     }
@@ -151,11 +210,61 @@ impl Entry {
         self.auth == Auth::Device
     }
 
-    /// Whether saving this entry in place of `previous` gives up the device key installed for
-    /// `previous`, which is then taken back from its host first.
-    pub fn gives_up_device_key_of(&self, previous: &Entry) -> bool {
-        previous.has_device_key() && !self.has_device_key()
+    /// Where the device key of this entry is installed, `user` being the one the entry signs in as.
+    pub fn key_place(&self, user: String) -> KeyPlace {
+        self.device_key.place.clone().unwrap_or_else(|| KeyPlace {
+            host: self.host.clone(),
+            port: self.port,
+            user,
+            fingerprint: self.fingerprint.clone(),
+        })
     }
+
+    /// Whether this device's key may be offered to a host this entry resolves to, which signs in
+    /// `user` and is held to the host key `pinned`. A changed SSH configuration can lead an entry
+    /// nobody edited to another account.
+    pub fn device_key_serves(&self, user: &str, pinned: Option<&str>) -> bool {
+        self.device_key
+            .place
+            .as_ref()
+            .is_none_or(|place| place.serves(user, pinned))
+    }
+}
+
+/// What saving `planned`, asked to sign in with `auth`, in place of `previous` does with the device
+/// key installed for `previous`; `user_of` gives the user an entry signs in as, blank where none is
+/// known.
+pub fn key_fate(
+    previous: &Entry,
+    planned: &Entry,
+    auth: Auth,
+    user_of: impl Fn(&Entry) -> String,
+) -> KeyFate {
+    if !previous.has_device_key() {
+        return KeyFate::Unchanged;
+    }
+    if auth != Auth::Device {
+        return KeyFate::GivenUp(GiveUpReason::SignIn);
+    }
+    let moved = planned.outlives_device_key_of(previous);
+    let same_pin = match (&previous.fingerprint, &planned.fingerprint) {
+        (Some(before), Some(after)) => same_fingerprint(before, after),
+        // An entry with nothing pinned may be given a host key to be held to where it is, but there
+        // is nothing to tell the server by at another address.
+        (None, _) => !moved,
+        (Some(_), None) => false,
+    };
+    if !moved && same_pin {
+        return KeyFate::Unchanged;
+    }
+    let place = previous.key_place(user_of(previous));
+    if place.user.is_empty() || user_of(planned) != place.user {
+        return KeyFate::GivenUp(GiveUpReason::Account);
+    }
+    if !same_pin || !place.serves(&place.user, planned.fingerprint.as_deref()) {
+        return KeyFate::GivenUp(GiveUpReason::HostKey);
+    }
+    KeyFate::Kept(place)
 }
 
 /// The entries kept at `path`: none when there is no such file, and an error, with the system's
@@ -234,7 +343,8 @@ fn validated(input: EntryInput) -> Result<EntryInput, String> {
 /// `new_id` makes, and returns the entry as saved. The device key is kept only by an entry that
 /// already has one installed at the same destination; any other entry asking for it is saved to
 /// authenticate as the saved entry did without the key (`Entry::auth_without_device_key`), a
-/// password for a new one, which installs a key again.
+/// password for a new one, which installs a key again. Whether a key follows an entry to another
+/// destination is not decided here (`key_fate`, `keep_device_key`).
 pub fn upsert(
     entries: &mut Vec<Entry>,
     input: EntryInput,
@@ -275,12 +385,56 @@ pub fn upsert(
         entry.device_key.file = None;
         entry.device_key.mark = None;
         entry.device_key.previous_auth = None;
+        entry.device_key.place = None;
     }
     match entries.iter_mut().find(|existing| existing.id == id) {
         Some(existing) => *existing = entry.clone(),
         None => entries.push(entry.clone()),
     }
     Ok(entry)
+}
+
+/// Has the entry `id` go on signing in with the device key `kept` tells of, installed at `place`,
+/// after it was saved for another address; the entry as it then is.
+pub fn keep_device_key(
+    entries: &mut [Entry],
+    id: &str,
+    kept: &DeviceKey,
+    place: &KeyPlace,
+) -> Option<Entry> {
+    let entry = entries.iter_mut().find(|entry| entry.id == id)?;
+    entry.auth = Auth::Device;
+    entry.key_path = None;
+    entry.device_key = DeviceKey {
+        place: Some(place.clone()),
+        ..kept.clone()
+    };
+    Some(entry.clone())
+}
+
+/// Has the entry `id` sign in as it did before its device key, which is given up without the owner
+/// having said no to one; the entry as it then is.
+pub fn give_up_device_key(entries: &mut [Entry], id: &str) -> Option<Entry> {
+    let entry = entries.iter_mut().find(|entry| entry.id == id)?;
+    entry.auth = entry.auth_without_device_key();
+    entry.device_key = DeviceKey {
+        declined: entry.device_key.declined,
+        ..DeviceKey::default()
+    };
+    Some(entry.clone())
+}
+
+/// Notes that the device key of the entry `id` signed in at `place`, unless the owner has pointed
+/// the entry away from `identity` since; whether it is noted now.
+pub fn note_key_place(entries: &mut [Entry], id: &str, identity: &str, place: &KeyPlace) -> bool {
+    let Some(entry) = entries
+        .iter_mut()
+        .find(|entry| entry.id == id && entry.has_device_key() && entry.identity() == identity)
+    else {
+        return false;
+    };
+    entry.device_key.place = Some(place.clone());
+    true
 }
 
 /// Pins `fingerprint` for the entry `id`, unless the owner has pinned another one since; whether
@@ -299,15 +453,16 @@ pub fn pin(entries: &mut [Entry], id: &str, fingerprint: &str) -> bool {
 }
 
 /// Switches the entry `id` to this device's key, installed for `identity` as a line marked `mark`
-/// in the host's `file`, unless the owner has pointed it at another destination since; whether it
-/// is switched now. How the entry signed in until then is kept, to go back to without the key; a
-/// key installed again for an entry that has one keeps what the first one kept.
+/// in the host's `file` at `place`, unless the owner has pointed it at another destination since;
+/// whether it is switched now. How the entry signed in until then is kept, to go back to without the
+/// key; a key installed again for an entry that has one keeps what the first one kept.
 pub fn use_device_key(
     entries: &mut [Entry],
     id: &str,
     identity: &str,
     file: &str,
     mark: &str,
+    place: KeyPlace,
 ) -> bool {
     let Some(entry) = entries
         .iter_mut()
@@ -323,6 +478,7 @@ pub fn use_device_key(
         file: Some(file.to_owned()),
         mark: Some(mark.to_owned()),
         previous_auth: Some(previous_auth),
+        place: Some(place),
     };
     true
 }
@@ -393,14 +549,17 @@ mod tests {
     use super::*;
     use crate::config_dir::test_support::Scratch;
 
-    /// Switches the entry to a key installed in the usual file under the usual mark.
+    /// Switches the entry to a key installed in the usual file under the usual mark, for the user
+    /// `me` at the destination of the first entry.
     fn install(entries: &mut [Entry], id: &str, identity: &str) -> bool {
+        let place = entries[0].key_place("me".into());
         use_device_key(
             entries,
             id,
             identity,
             "~/.ssh/authorized_keys",
             "Octoboard on Desk",
+            place,
         )
     }
 
@@ -556,6 +715,7 @@ mod tests {
                 mark: Some("Octoboard on Desk".into()),
                 // A key file is not what a key is installed after; a password is what is left.
                 previous_auth: Some(Auth::Password),
+                place: Some(saved.key_place("me".into())),
             }
         );
     }
@@ -576,7 +736,6 @@ mod tests {
         let kept = upsert(&mut entries, renamed, || unreachable!()).unwrap();
         assert_eq!(kept.auth, Auth::Device);
         assert!(!kept.outlives_device_key_of(&saved));
-        assert!(!kept.gives_up_device_key_of(&entries[0].clone()));
         assert_eq!(kept.device_key.mark.as_deref(), Some("Octoboard on Desk"));
         // Pointed at another destination, it signs in with a password again.
         let mut moved = input(Some("a"));
@@ -587,7 +746,7 @@ mod tests {
         assert!(moved.outlives_device_key_of(&kept));
         // The key installed at the destination it left is given up, and nothing says where a line
         // is any more; it was never declined, so the new destination is asked about.
-        assert!(moved.gives_up_device_key_of(&kept));
+        assert!(!moved.has_device_key());
         assert_eq!(moved.device_key, DeviceKey::default());
     }
 
@@ -599,10 +758,8 @@ mod tests {
         let installed = entries[0].clone();
         let changed = upsert(&mut entries, input(Some("a")), || unreachable!()).unwrap();
         assert_eq!(changed.auth, Auth::Password);
-        assert!(changed.gives_up_device_key_of(&installed));
+        assert!(installed.has_device_key() && !changed.has_device_key());
         assert_eq!(changed.device_key, DeviceKey::default());
-        // An entry without a key gives none up.
-        assert!(!changed.gives_up_device_key_of(&changed));
     }
 
     #[test]
@@ -638,6 +795,7 @@ mod tests {
                 file: Some("~/.ssh/authorized_keys".into()),
                 mark: Some("Octoboard on Desk".into()),
                 previous_auth: Some(Auth::Password),
+                place: Some(saved.key_place("me".into())),
             }
         );
         assert!(allow_device_key(&mut entries, "a"));
@@ -715,7 +873,7 @@ mod tests {
         moved.auth = Auth::Device;
         let moved = upsert(&mut entries, moved, || unreachable!()).unwrap();
         assert_eq!(moved.auth, Auth::KeyText);
-        assert!(moved.gives_up_device_key_of(&installed));
+        assert!(installed.has_device_key() && !moved.has_device_key());
         assert_eq!(moved.device_key, DeviceKey::default());
         // A new entry asking for the key has nothing to go back to but a password.
         let mut asked = input(None);
@@ -724,6 +882,104 @@ mod tests {
             upsert(&mut entries, asked, || "b".into()).unwrap().auth,
             Auth::Password
         );
+    }
+
+    #[test]
+    fn a_key_follows_an_entry_to_another_address_and_stays_noted_where_it_signed_in() {
+        let mut entries = Vec::new();
+        let mut pinned = input(None);
+        pinned.fingerprint = Some("SHA256:own".into());
+        let saved = upsert(&mut entries, pinned, || "a".into()).unwrap();
+        assert!(install(&mut entries, "a", &saved.identity()));
+        let previous = entries[0].clone();
+        let fate = |change: &dyn Fn(&mut Entry)| {
+            let mut planned = previous.clone();
+            change(&mut planned);
+            key_fate(&previous, &planned, Auth::Device, |entry| {
+                entry.user.clone()
+            })
+        };
+        assert_eq!(fate(&|entry| entry.name = "n".into()), KeyFate::Unchanged);
+        // The same host key written another way is the same one.
+        assert_eq!(
+            fate(&|entry| entry.fingerprint = Some("own".into())),
+            KeyFate::Unchanged
+        );
+        let place = previous.key_place("me".into());
+        assert_eq!(
+            fate(&|entry| entry.host = "elsewhere.example".into()),
+            KeyFate::Kept(place.clone())
+        );
+        assert_eq!(
+            fate(&|entry| entry.port = None),
+            KeyFate::Kept(place.clone())
+        );
+        // Another account is said to be one, whatever else changes with it.
+        assert_eq!(
+            fate(&|entry| {
+                entry.user = "other".into();
+                entry.fingerprint = None;
+            }),
+            KeyFate::GivenUp(GiveUpReason::Account)
+        );
+        // With no user known, nothing says it is the same account.
+        assert_eq!(
+            key_fate(
+                &previous,
+                &Entry {
+                    host: "h".into(),
+                    ..previous.clone()
+                },
+                Auth::Device,
+                |_| String::new()
+            ),
+            KeyFate::GivenUp(GiveUpReason::Account)
+        );
+        // An entry with nothing pinned has nothing to tell the server by at another address.
+        let unpinned = Entry {
+            fingerprint: None,
+            ..previous.clone()
+        };
+        let moved = Entry {
+            host: "h".into(),
+            ..unpinned.clone()
+        };
+        assert_eq!(
+            key_fate(&unpinned, &moved, Auth::Device, |entry| entry.user.clone()),
+            KeyFate::GivenUp(GiveUpReason::HostKey)
+        );
+
+        // Kept, it signs in with the key again, and the place is replaced once the key signed in.
+        let mut moved = input(Some("a"));
+        moved.host = "elsewhere.example".into();
+        moved.auth = Auth::Device;
+        upsert(&mut entries, moved, || unreachable!()).unwrap();
+        let kept = keep_device_key(&mut entries, "a", &previous.device_key, &place).unwrap();
+        assert_eq!(kept.auth, Auth::Device);
+        assert_eq!(kept.device_key.mark, previous.device_key.mark);
+        assert_eq!(kept.key_place("me".into()), place);
+        let now = KeyPlace {
+            host: "elsewhere.example".into(),
+            ..place.clone()
+        };
+        assert!(!note_key_place(
+            &mut entries,
+            "a",
+            &previous.identity(),
+            &now
+        ));
+        assert!(note_key_place(&mut entries, "a", &kept.identity(), &now));
+        assert_eq!(entries[0].device_key.place, Some(now));
+        let written = serde_json::to_value(&entries[0]).unwrap();
+        assert_eq!(
+            written["deviceKey"]["place"],
+            serde_json::json!({
+                "host": "elsewhere.example", "port": 22, "user": "me", "fingerprint": "SHA256:own"
+            })
+        );
+        // It goes with the key.
+        assert!(decline_device_key(&mut entries, "a"));
+        assert_eq!(entries[0].device_key.place, None);
     }
 
     #[test]
@@ -738,7 +994,8 @@ mod tests {
             written["deviceKey"],
             serde_json::json!({
                 "declined": false, "file": "~/.ssh/authorized_keys",
-                "mark": "Octoboard on Desk", "previousAuth": "keyText"
+                "mark": "Octoboard on Desk", "previousAuth": "keyText",
+                "place": {"host": "server.example", "port": 22, "user": "me", "fingerprint": null}
             })
         );
         // Nothing is written for an entry without a key.
@@ -924,7 +1181,7 @@ mod tests {
         let changed = upsert(&mut entries, automatic, || unreachable!()).unwrap();
         assert_eq!(changed.auth, Auth::Auto);
         assert_eq!(changed.key_path, None);
-        assert!(changed.gives_up_device_key_of(&installed));
+        assert!(installed.has_device_key() && !changed.has_device_key());
         assert_eq!(changed.device_key, DeviceKey::default());
     }
 

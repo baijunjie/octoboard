@@ -102,7 +102,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 </Steps>
 
-關閉密碼之後，不要再修改那個已儲存遠端裝置的<strong>主機</strong>、<strong>SSH 連接埠</strong>或<strong>使用者</strong>：儲存修改時應用程式會從舊位址收回它的金鑰，之後應用程式只能用金鑰檔案進入，或在主機上重新開啟密碼。
+關閉密碼之後，不要再修改那個已儲存遠端裝置的<strong>使用者</strong>，也不要選擇<strong>清除指紋</strong>：儲存其中任何一項修改都需要移除本機金鑰，之後應用程式只能用金鑰檔案進入，或在主機上重新開啟密碼。同一台伺服器的<strong>主機</strong>或<strong>SSH 連接埠</strong>可以修改，金鑰會保留。
 
 ### 如何復原
 
@@ -157,7 +157,7 @@ SSH 對每項設定採用它最先讀到的值。檔名以 <code dir="ltr">{sshA
 4. 依[關閉密碼登入](#關閉密碼登入)在主機上關閉密碼登入，並檢查結果。
 5. 確保你仍能直接在主機上操作，以防出問題。
 6. 到這一步才在路由器上設定，把某個連接埠轉送到主機的 <code dir="ltr">{sshAccess.port}</code> 連接埠。
-7. 在那個已儲存的遠端裝置裡，把<strong>主機</strong>改為公開位址或動態網域名稱，把<strong>SSH 連接埠</strong>改為轉送的連接埠，然後儲存並連線。這台裝置上應用程式沒有自己的金鑰，所以不會收回任何東西。
+7. 在那個已儲存的遠端裝置裡，把<strong>主機</strong>改為公開位址或動態網域名稱，把<strong>SSH 連接埠</strong>改為轉送的連接埠，然後儲存並連線。
 
 </Steps>
 

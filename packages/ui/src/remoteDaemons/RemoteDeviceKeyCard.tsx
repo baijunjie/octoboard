@@ -27,7 +27,9 @@ export function RemoteDeviceKeyCard({ entry }: { entry: RemoteDaemonEntry }): Re
   const label = t("remoteDaemons.form.auth.device");
   let description: React.ReactNode = t("remoteDaemons.deviceKey.off");
   if (installed) {
-    description = <Message id="remoteDaemons.deviceKey.installed" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost({ host: entry.host, user: signedInUser(entry) })}</InlineReference> }} />;
+    // Where the key last signed in, which an address saved since, not connected to yet, does not change.
+    const place = entry.deviceKey.place ?? { host: entry.host, user: signedInUser(entry) };
+    description = <Message id="remoteDaemons.deviceKey.installed" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(place)}</InlineReference> }} />;
   } else if (on) {
     description = t("remoteDaemons.deviceKey.asks");
   }

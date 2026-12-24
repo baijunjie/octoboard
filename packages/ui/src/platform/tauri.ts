@@ -27,7 +27,7 @@ import type {
   RemoteDaemonEntry,
   RemoteDaemonHandedOutcome,
   RemoteDaemonLeftBehind,
-  RemoteDaemonSaved,
+  RemoteDaemonSaveOutcome,
   RemoteDaemonsCapability,
   RemoteForward,
   RemoteFilesCapability,
@@ -698,9 +698,9 @@ function tauriRemoteDaemons(): RemoteDaemonsCapability {
       return invoke<RemoteDaemonStatus[]>("remote_daemons_status");
     },
     onChanged: (listener) => listenTo("remote-daemons-changed", listener),
-    async save(entry) {
+    async save(entry, confirmed) {
       const { invoke } = await import("@tauri-apps/api/core");
-      return invoke<RemoteDaemonSaved>("remote_daemon_save", { entry });
+      return invoke<RemoteDaemonSaveOutcome>("remote_daemon_save", { entry, confirmed });
     },
     async remove(id) {
       const { invoke } = await import("@tauri-apps/api/core");

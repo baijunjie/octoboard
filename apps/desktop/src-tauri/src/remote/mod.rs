@@ -14,13 +14,13 @@
 //! application asks the owner whether to install a key of this device's own for the remote user,
 //! and where they agree connects with it from then on (`device_key`), its private key kept in the
 //! system's credential store (`credentials`). The key is taken back, its line out of the host's
-//! file and the private key out of the credential store, when the saved daemon is removed or
-//! pointed elsewhere, when its key is turned off, and for all of them at once before an uninstall
-//! (`key_removal`). The host's file is written from one place alone (`authorized_keys`), and the
-//! saved daemons are read and changed through one place too (`saved`). The user's OpenSSH
-//! configuration applies to every connection (`ssh_config`): a host alias is connected to as the
-//! configuration says, and an entry that signs in automatically uses the SSH agent's keys and the
-//! key files, as `ssh` does.
+//! file and the private key out of the credential store, when the saved daemon is removed or, with
+//! the owner's agreement, saved as one the key cannot serve, when its key is turned off, and for all
+//! of them at once before an uninstall (`key_removal`). The host's file is written from one place
+//! alone (`authorized_keys`), and the saved daemons are read and changed through one place too
+//! (`saved`). The user's OpenSSH configuration applies to every connection (`ssh_config`): a host
+//! alias is connected to as the configuration says, and an entry that signs in automatically uses
+//! the SSH agent's keys and the key files, as `ssh` does.
 //!
 //! The owner reaches a remote daemon from the Remote devices page the main window provides
 //! (`page::request_page`, from the Remote Devices item), which lists, adds and connects to the
@@ -82,7 +82,7 @@ pub use outcome::{ConnectOutcome, ConnectRequest, ConnectionState, Status, ViaNa
 pub use restore::{
     begin as begin_restore, holding_main, remember as remember_windows, RestoreState,
 };
-pub use saved::SavedEntry;
+pub use saved::SaveOutcome;
 
 /// What the application keeps of the remote windows it has open.
 #[derive(Default)]
@@ -419,9 +419,14 @@ pub fn remote_daemons_list(app: AppHandle) -> Result<Vec<Listed>, String> {
 /// Saves a remote daemon, new or changed, as the dialog shows it: every field is taken as given,
 /// the pinned host key fingerprint included, so a dialog that shows the pin sends it back and one
 /// that sends `null` removes it. The UI keeps the pin when the owner pastes nothing over it. A
-/// save that gives up the entry's device key takes the key back first, and says what became of it.
+/// save that would give up the entry's device key changes nothing and says so, until it is sent
+/// again with what the owner agreed to as `confirmed`; it then says what became of the key.
 #[tauri::command]
-pub async fn remote_daemon_save(app: AppHandle, entry: EntryInput) -> Result<SavedEntry, String> {
+pub async fn remote_daemon_save(
+    app: AppHandle,
+    entry: EntryInput,
+    confirmed: Option<String>,
+) -> Result<SaveOutcome, String> {
     let before = entry.id.as_deref().and_then(|id| {
         saved(&app)
             .ok()?
@@ -429,12 +434,14 @@ pub async fn remote_daemon_save(app: AppHandle, entry: EntryInput) -> Result<Sav
             .into_iter()
             .find(|one| one.id == id)
     });
-    let saved = saved(&app)?.save(entry).await?;
-    left_behind::saved(&app, before.as_ref(), &saved.entry);
-    // Outside the entries' lock: rebuilding the menus reads them again, on the main thread, which
-    // may be this one.
-    entries_changed(&app);
-    Ok(saved)
+    let outcome = saved(&app)?.save(entry, confirmed.as_deref()).await?;
+    if let SaveOutcome::Saved(saved) = &outcome {
+        left_behind::saved(&app, before.as_ref(), &saved.entry);
+        // Outside the entries' lock: rebuilding the menus reads them again, on the main thread,
+        // which may be this one.
+        entries_changed(&app);
+    }
+    Ok(outcome)
 }
 
 /// Removes a remote daemon, its device key taken back first; a window open on it stays until it is
@@ -493,11 +500,12 @@ impl Exception for DeviceKeys {
 /// The device key of the saved daemon `entry`, as the clean-up lists it: installed on the host
 /// where the entry signs in with it, and otherwise only its private half, kept on this computer.
 fn key_change(entry: &Entry) -> Change {
+    let place = key_removal::place_of(ssh::home_dir().as_deref(), entry);
     Change::DeviceKey {
         id: entry.id.clone(),
         name: entry.name.clone(),
-        host: entry.host.clone(),
-        user: ssh_config::user_of(ssh::home_dir().as_deref(), entry),
+        host: place.host,
+        user: place.user,
         on_server: entry.has_device_key(),
     }
 }
@@ -814,6 +822,7 @@ mod tests {
                 file: Some("~/.ssh/authorized_keys".into()),
                 mark: Some("Octoboard on Desk".into()),
                 previous_auth: None,
+                place: None,
             },
         };
         let handed = serde_json::to_value(&entry).unwrap();

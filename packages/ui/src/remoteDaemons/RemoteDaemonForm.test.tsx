@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { LanguageProvider } from "../i18n/react";
-import type { FilePickerCapability, PlatformAdapter, RemoteDaemonEntry, RemoteDaemonEntryInput } from "../platform";
+import type { FilePickerCapability, PlatformAdapter, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonKeyGiveUp } from "../platform";
 import { BROWSER_HOST } from "../test/hosts";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { buttons, click, inputLabelled, type } from "../test/dom";
@@ -26,7 +26,7 @@ const SAVED: RemoteDaemonEntry = {
   deviceKey: { declined: false, file: null, mark: null },
 };
 
-const onSave = vi.fn(async (_entry: RemoteDaemonEntryInput) => {});
+const onSave = vi.fn(async (_entry: RemoteDaemonEntryInput, _confirmed?: string): Promise<RemoteDaemonKeyGiveUp | undefined> => undefined);
 const onCancel = vi.fn();
 beforeEach(() => {
   acknowledgeAllAlerts();
@@ -239,9 +239,11 @@ it("takes a blank key file path for the same as none, and a typed one for a chan
   expect(isDisabled("Save")).toBe(false);
 });
 
-it("names the destination of this computer's key by its host alone where the entry leaves the user blank", () => {
+it("names where this computer's key is by its host alone where no user is known", async () => {
+  onSave.mockResolvedValue({ reason: "account", host: "staging.example.com", user: "", confirmation: "shown" });
   mount({ ...SAVED, auth: "device", user: "" });
   type(field("Host"), "other.example.com");
+  await press("Save");
   const shown = text().replace(/[\u2068\u2069]/g, "");
   expect(shown).toContain("Saving removes this computer’s key from staging.example.com.");
   expect(shown).not.toContain("@staging.example.com");
@@ -269,41 +271,83 @@ it("says turning off a key installed after a pasted key goes back to private key
   expect(text()).toContain("Connections sign in with this computer’s key. To use private key text or a private key file instead, turn the key off.");
 });
 
-/** What describes `input`, by the ids its `aria-describedby` names, without the isolates around what is substituted. */
-const describedBy = (input: HTMLInputElement) =>
-  (input.getAttribute("aria-describedby") ?? "")
-    .split(" ")
-    .map((id) => document.getElementById(id)?.textContent ?? "")
-    .join(" ")
-    .replace(/[\u2068\u2069]/g, "");
-const REPOINT_WARNING = "Saving removes this computer’s key from deploy@staging.example.com.";
+const INSTALLED: RemoteDaemonEntry = { ...SAVED, auth: "device", deviceKey: { declined: false, file: "~/.ssh/authorized_keys", mark: "Octoboard on Desk" } };
+/** The text without the isolates around what is substituted. */
+const plainText = () => text().replace(/[\u2068\u2069]/g, "");
+const question = (over: Partial<RemoteDaemonKeyGiveUp> = {}): RemoteDaemonKeyGiveUp => ({ reason: "account", host: "staging.example.com", user: "deploy", confirmation: "shown", ...over });
 
-it("warns that saving another host, port or user removes this computer's key from where it was added, before the save", () => {
-  mount({ ...SAVED, auth: "device" });
-  const shown = () => text().replace(/[\u2068\u2069]/g, "");
-  // Nothing warns while the destination is the saved one, whatever else is edited.
-  expect(shown()).not.toContain(REPOINT_WARNING);
-  type(field("Name"), "Renamed");
-  expect(shown()).not.toContain(REPOINT_WARNING);
-  for (const [label, changed, back] of [["User", "ops", "deploy"], ["Host", "other.example.com", "staging.example.com"], ["SSH port", "22", "2222"]] as const) {
-    type(field(label), changed);
-    // The warning names where the key is now, says what the next connection does, and describes the three fields.
-    expect(shown()).toContain("The key does not move to the new address");
-    expect(shown()).toContain(REPOINT_WARNING);
-    expect(shown()).toContain("The next connection asks before adding it at the new address.");
-    for (const described of ["User", "Host", "SSH port"]) expect(describedBy(field(described))).toContain(REPOINT_WARNING);
-    // Back at the saved destination, the save removes nothing and nothing warns.
-    type(field(label), back);
-    expect(shown()).not.toContain(REPOINT_WARNING);
-    expect(describedBy(field(label))).not.toContain(REPOINT_WARNING);
-  }
+it("saves another address of a daemon with this computer's key without a warning or a question", async () => {
+  mount(INSTALLED);
+  type(field("Host"), "other.example.com");
+  type(field("SSH port"), "22");
+  expect(plainText()).not.toContain("removes this computer’s key");
+  await press("Save");
+  expect(onSave).toHaveBeenCalledOnce();
+  expect(saved()).toMatchObject({ host: "other.example.com", port: 22, user: "deploy", auth: "device", fingerprint: "SHA256:pinned" });
+  expect(button("Remove and save")).toBeUndefined();
 });
 
-it("warns of nothing when a daemon without this computer's key is pointed elsewhere", () => {
-  mount(SAVED);
-  type(field("Host"), "other.example.com");
-  expect(text()).not.toContain("removes this computer’s key");
-  expect(describedBy(field("Host"))).not.toContain("removes this computer’s key");
+it("asks before a save that gives this computer's key up, and keeps the draft with nothing saved on Cancel", async () => {
+  onSave.mockResolvedValue(question());
+  mount(INSTALLED);
+  type(field("User"), "ops");
+  await press("Save");
+  expect(onSave.mock.calls).toEqual([[expect.objectContaining({ user: "ops" }), undefined]]);
+  expect(plainText()).toContain("Saving removes this computer’s key from deploy@staging.example.com.");
+  expect(plainText()).toContain("The key signs in only as the user it was added for.");
+  expect(plainText()).toContain("Later connections ask for the password.");
+  expect(plainText()).toContain("To keep the key, cancel and add a new remote device instead.");
+  const cancel = [...document.querySelectorAll<HTMLElement>("[role=alertdialog] button, [role=dialog] button")].find((one) => one.textContent?.trim() === "Cancel")!;
+  await act(async () => cancel.click());
+  expect(onSave).toHaveBeenCalledOnce();
+  expect(button("Remove and save")).toBeUndefined();
+  expect(field("User").value).toBe("ops");
+  expect(isDisabled("Save")).toBe(false);
+});
+
+it("sends the same save again with what the owner agreed to, and asks again where the device changed meanwhile", async () => {
+  onSave.mockResolvedValueOnce(question()).mockResolvedValueOnce(question({ confirmation: "changed", host: "moved.example.com" }));
+  mount(INSTALLED);
+  type(field("User"), "ops");
+  await press("Save");
+  await press("Remove and save");
+  expect(onSave.mock.calls[1]).toEqual([onSave.mock.calls[0][0], "shown"]);
+  expect(plainText()).toContain("deploy@moved.example.com");
+  await press("Remove and save");
+  expect(onSave.mock.calls[2]).toEqual([onSave.mock.calls[0][0], "changed"]);
+  expect(button("Remove and save")).toBeUndefined();
+  // Save has nothing left to do, so focus goes to the form's first field rather than nowhere.
+  await vi.waitFor(() => expect(document.activeElement).toBe(field("Name")));
+});
+
+it.each([
+  ["host_key", "The key is used only with the host key that was pinned when it was added.", true],
+  ["sign_in", "The new way of signing in does not use the key.", false],
+] as const)("says why the key goes for %s", async (reason, why, offersAnother) => {
+  onSave.mockResolvedValue(question({ reason }));
+  mount(INSTALLED);
+  type(field("Name"), "Renamed");
+  await press("Save");
+  expect(plainText()).toContain(why);
+  expect(plainText()).toContain("the private key is removed from this computer");
+  expect(plainText().includes("add a new remote device instead")).toBe(offersAnother);
+});
+
+it("keeps the question open with the failure told when the confirmed save fails", async () => {
+  onSave.mockResolvedValueOnce(question()).mockRejectedValueOnce(new Error("disk full"));
+  mount(INSTALLED);
+  type(field("User"), "ops");
+  await press("Save");
+  await press("Remove and save");
+  expect(errorAlerts.getSnapshot()).toHaveLength(1);
+  expect(field("User").value).toBe("ops");
+});
+
+it("says that clearing the host key gives up this computer's key where one is installed", async () => {
+  mount(INSTALLED);
+  await press("Clear fingerprint");
+  expect(plainText()).toContain("This computer’s key is used only with the pinned host key, so saving asks to remove this computer’s key first.");
+  expect(plainText()).not.toContain("Sign-in keys are not affected.");
 });
 
 it("shows an entry as it is saved, with Save and Revert unavailable until something is changed", () => {

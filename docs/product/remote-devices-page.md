@@ -101,9 +101,10 @@ The card holds one switch row, **This computer's key**, which shows and changes 
 the device (see `docs/product/this-computers-key-on-remote-hosts.md`). The switch is on in two of the three states, so
 its line, which says which state it is, is also the switch's description to assistive technology:
 
-- **Added**: the switch is on, and its line says the key is added for the device's `user@host`, naming the user it
-  signs in as (see "Which user a saved daemon signs in as" in `docs/product/signing-in-to-remote-daemons.md`), and
-  that connections from this computer sign in with it without asking for a password or passphrase.
+- **Added**: the switch is on, and its line says the key is added for the `user@host` where it last signed in, which
+  after the device is saved with another address stays the earlier one until the key has signed in at the new one (see
+  "Changing a remote device whose key is added" in `docs/product/this-computers-key-on-remote-hosts.md`), and that
+  connections from this computer sign in with it without asking for a password or passphrase.
 - **Not added, asked for at the next connection**: the switch is on, and its line says the key is not added yet and
   that the next connection asks before adding it to the server.
 - **Off**: the switch is off, and its line says that once it is on, the next connection asks before adding this
@@ -162,11 +163,7 @@ The form holds the fields of a saved remote device, whose meaning and rules are 
   be opened raises an error alert titled that the file dialog could not be opened. For a device whose host has this
   computer's key added, a line in place of the choice says connections sign in with this computer's key, and that to
   use a password (private key text, for a device that signed in with it before the key) or a private key file instead
-  the key is turned off (see "This computer's key" above). While the
-  host, port or user of such a device differ from what is saved, a warning stands under that line, titled **The key
-  does not move to the new address**, saying that saving removes this computer's key from the saved `user@host` (the
-  host alone where the user is blank), and that the next connection asks before adding it at the new address. It goes
-  once the three fields are back at the saved destination, and while it stands the three fields are described by it.
+  the key is turned off (see "This computer's key" above).
 - **Advanced** shows Path of octoboardd. The pinned host key follows for a saved device or when a new device's
   connection details supplied a fingerprint. Confirming **Clear fingerprint** removes it from the form and moves focus
   to **Save**. The change takes effect only when saved (see "Saved remote devices" in
@@ -178,9 +175,11 @@ Under the cards are **Save** and **Revert** for a saved device, and **Save** and
   nothing is changed or while a save is under way. Two inputs that save the same count as no change: text is saved
   without the spaces around it, a host in brackets without them, a blank name as the host, the port as a number or, left
   blank, none, and a private key file's path only where Private key file is the way to sign in. A save that fails is
-  an error alert titled that the remote device could not be saved, and leaves the form as it was. A save that changes
-  the host, port or user of a device whose key is added takes the key back first, which may take seconds (see "Taking
-  the key back" in `docs/product/this-computers-key-on-remote-hosts.md`).
+  an error alert titled that the remote device could not be saved, and leaves the form as it was. For a device whose
+  key is added, a save the key cannot serve asks first, in the **Remove this computer's key** confirmation, whose
+  Cancel keeps the changes in the form; agreed to, the save also takes the key back, which may take seconds, and focus
+  then moves to the form's first field. Which saves ask is in "Changing a remote device whose key is added" in
+  `docs/product/this-computers-key-on-remote-hosts.md`.
 - **Revert** drops what was changed, and is disabled while nothing is or while a save is under way.
 - **A field that was not changed follows the saved device** when that changes elsewhere — the host key pinned at a
   connection, the path of `octoboardd` saved from a question — and a changed field the saved device comes to match

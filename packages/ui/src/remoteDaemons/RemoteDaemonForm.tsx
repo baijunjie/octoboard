@@ -3,7 +3,6 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { useDocsUrl } from "../components/hooks/useDocsUrl";
 import { DOCS_LINKS } from "../format/docsLinks";
 import { ExternalLink } from "../components/text/ExternalLink";
-import { ChoiceWarning } from "../components/alerts/ChoiceWarning";
 import { raiseError } from "../components/alerts/raiseError";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
 import { useDialogAction } from "../components/dialog/dialogHooks";
@@ -11,9 +10,10 @@ import { useUnsavedChanges } from "../components/dialog/UnsavedChanges";
 import { TextInput } from "../components/form/TextInput";
 import { useFocusFirstInvalid, useValidationMarks } from "../components/form/useValidationMarks";
 import { focusAfterModalCloses } from "../components/focus/modalFocus";
+import type { Translate } from "../i18n/catalog";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
-import type { RemoteDaemonAuth, RemoteDaemonEntry, RemoteDaemonEntryInput } from "../platform";
+import type { RemoteDaemonAuth, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonKeyGiveUp } from "../platform";
 import { useOptionalPlatform } from "../platform/react";
 import { BareButton, Button, Radio, RadioGroup } from "../primitives";
 import { FormCard } from "../components/card/FormCard";
@@ -75,6 +75,20 @@ function differs(key: keyof Fields, left: Fields, right: Fields): boolean {
   return SAVED_AS[key](left) !== SAVED_AS[key](right);
 }
 
+/** What goes with the key and how `entry` signs in without it, then why the key goes, and how to keep it where another
+ * remote device would. */
+function giveUpMessage(t: Translate, entry: RemoteDaemonEntry, reason: RemoteDaemonKeyGiveUp["reason"]): string {
+  const removed = t(signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.turnOff.message.keyText" : "remoteDaemons.deviceKey.turnOff.message");
+  const keep = t("remoteDaemons.deviceKey.giveUp.keep");
+  const sentences = {
+    account: [removed, t("remoteDaemons.deviceKey.giveUp.account"), keep],
+    host_key: [removed, t("remoteDaemons.deviceKey.giveUp.hostKey"), keep],
+    // The save itself says how the entry signs in from then on.
+    sign_in: [t("remoteDaemons.deviceKey.giveUp.message"), t("remoteDaemons.deviceKey.giveUp.signIn")],
+  };
+  return sentences[reason].join(t("common.sentenceSeparator"));
+}
+
 /**
  * The form that adds a remote daemon or edits one (`entry`), in the content area of the Remote devices page. It holds a
  * draft of the fields the user changed, over what `entry` holds, so a field the user has not touched follows the saved
@@ -94,17 +108,17 @@ function differs(key: keyof Fields, left: Fields, right: Fields): boolean {
  * key is shown and can be cleared, so that a server whose key has really changed can be confirmed again on the next
  * connection. An entry the shell has switched to this device's own key says so in place of the choice between an
  * automatic sign-in and the other choices, which comes back once the key is turned off (`RemoteDeviceKeyCard`): the shell installs the
- * key at a sign-in with a password or a pasted private key, once the owner agrees, and takes it back where it is turned off. It takes
- * it back too when such an entry is saved for another host, port or user, where the key was never added: while the
- * draft holds such a change, a warning under the sign-in line says the save removes the key from where it is, and the
- * three fields are described by it. Where the shell offers the system's open dialog, the key file's field has a Browse
+ * key at a sign-in with a password or a pasted private key, once the owner agrees, and takes it back where it is turned off. Such
+ * an entry keeps its key at another address of the same user and server. A save the key cannot serve (another user, the
+ * pinned host key cleared or replaced) is not made: the shell answers it with what to ask (`onSave` resolves with it),
+ * and the form asks the owner to agree to the key's removal, the draft kept where they do not. Where the shell offers the system's open dialog, the key file's field has a Browse
  * button beside it that puts the chosen file's path in the field, the dialog opening where the field points, or at
- * `~/.ssh` while it is blank. `onSave` sends the entry; a rejection is shown and the draft kept. A
+ * `~/.ssh` while it is blank. `onSave` sends the entry, with the `confirmation` of the question the owner agreed to; a rejection is shown and the draft kept. A
  * caller that shows another entry gives the form another `key`, which drops the draft.
  */
 export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }: {
   entry?: RemoteDaemonEntry;
-  onSave: (entry: RemoteDaemonEntryInput) => Promise<void>;
+  onSave: (entry: RemoteDaemonEntryInput, confirmed?: string) => Promise<RemoteDaemonKeyGiveUp | undefined>;
   /** Given for a new entry, whose form has no saved state to revert to. */
   onCancel?: () => void;
   /** Puts focus in the form's first field (the name), for a new entry's. */
@@ -113,7 +127,6 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   const t = useT();
   const fromAnotherNetworkUrl = useDocsUrl(DOCS_LINKS.fromAnotherNetwork);
   const fingerprintLabelId = useId();
-  const repointWarningId = useId();
   const saved = fieldsOf(entry);
   const [draft, setDraft] = useState<Partial<Fields>>({});
   const [fillingIn, setFillingIn] = useState(false);
@@ -128,6 +141,10 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   const [choosingKey, setChoosingKey] = useState(false);
   /** The fingerprint whose clearing is being confirmed: the question holds only while the form still shows that one. */
   const [clearing, setClearing] = useState<string | null>(null);
+  /** The save that would give up this computer's key, and what the shell asks about it. */
+  const [givingUp, setGivingUp] = useState<{ input: RemoteDaemonEntryInput; question: RemoteDaemonKeyGiveUp }>();
+  /** The save the owner agreed to in that question is under way, which its dialog runs. */
+  const [savingAgreed, setSavingAgreed] = useState(false);
   const fields: Fields = { ...saved, ...draft };
   // A question about a fingerprint the form no longer shows is dropped, not kept for when that one comes back.
   useEffect(() => {
@@ -152,9 +169,6 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
     });
   }, [entry]);
   const dirty = (Object.keys(fields) as (keyof Fields)[]).some((key) => differs(key, fields, saved));
-  // The key was added for the saved destination alone: saving another one takes it back from there first.
-  const repointed = entry?.auth === "device" && (["host", "port", "user"] as const).some((key) => differs(key, fields, saved)) ? entry : undefined;
-  const repointDescribedBy = repointed ? repointWarningId : undefined;
   const portNumber = fields.port.trim() ? parsePort(fields.port) : null;
   const portReference = <InlineReference>{t("remoteDaemons.form.port")}</InlineReference>;
   const hostError = !fields.host.trim()
@@ -217,24 +231,36 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
       marks.attempt();
       return;
     }
-    void run(async () => {
-      await onSave({
-        id: entry?.id ?? null,
-        name: fields.name.trim() || savedHost(fields.host),
-        host: savedHost(fields.host),
-        port: portNumber,
-        user: fields.user.trim(),
-        auth: fields.auth,
-        keyPath: fields.auth === "key" ? fields.keyPath.trim() || null : null,
-        fingerprint: fields.fingerprint,
-        octoboarddPath: fields.octoboarddPath.trim() || null,
-      });
-      marks.forget();
-    });
+    const input: RemoteDaemonEntryInput = {
+      id: entry?.id ?? null,
+      name: fields.name.trim() || savedHost(fields.host),
+      host: savedHost(fields.host),
+      port: portNumber,
+      user: fields.user.trim(),
+      auth: fields.auth,
+      keyPath: fields.auth === "key" ? fields.keyPath.trim() || null : null,
+      fingerprint: fields.fingerprint,
+      octoboarddPath: fields.octoboarddPath.trim() || null,
+    };
+    void run(() => save(input));
+  };
+
+  /** Saves `input`, or asks what the shell wants agreed to first: again where the device changed since it was asked. */
+  const save = async (input: RemoteDaemonEntryInput, confirmed?: string) => {
+    const question = await onSave(input, confirmed);
+    setGivingUp(question && { input, question });
+    if (question) return;
+    marks.forget();
+    // Save, which the question would give focus back to, is disabled once nothing is left to save.
+    if (confirmed !== undefined) focusAfterModalCloses(() => formRef.current?.querySelector<HTMLElement>("input"));
+  };
+  const saveAgreed = (input: RemoteDaemonEntryInput, confirmed: string) => {
+    setSavingAgreed(true);
+    return save(input, confirmed).finally(() => setSavingAgreed(false));
   };
 
   // Held by the window's guard while it has changes that are not saved, so that leaving the page asks first.
-  useUnsavedChanges({ unsaved: dirty, saving: busy, discard: revert });
+  useUnsavedChanges({ unsaved: dirty, saving: busy || savingAgreed, discard: revert });
 
   return (
     <>
@@ -263,26 +289,19 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
               not; the row mirrors in right-to-left like any row of controls, the fields' own text staying left to right. */}
           <div className="flex flex-col gap-5 @md:flex-row">
             <div className="min-w-0 @md:w-40 @md:shrink-0">
-              <TextInput label={t("remoteDaemons.form.user")} value={fields.user} onChange={(user) => change({ user })} placeholder={t("remoteDaemons.form.user.placeholder")} ltrValue describedBy={repointDescribedBy} />
+              <TextInput label={t("remoteDaemons.form.user")} value={fields.user} onChange={(user) => change({ user })} placeholder={t("remoteDaemons.form.user.placeholder")} ltrValue />
             </div>
             <div className="min-w-0 flex-1">
-              <TextInput label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} labelHelp={hostHelp} description={hostDescription} ltrValue describedBy={repointDescribedBy} errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
+              <TextInput label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} labelHelp={hostHelp} description={hostDescription} ltrValue errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
             </div>
             <div className="@md:w-28 @md:shrink-0">
-              <TextInput label={t("remoteDaemons.form.port")} value={fields.port} onChange={(port) => change({ port })} placeholder={EXAMPLES.port} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("port", portError)} onBlur={() => marks.leave("port")} />
+              <TextInput label={t("remoteDaemons.form.port")} value={fields.port} onChange={(port) => change({ port })} placeholder={EXAMPLES.port} dir="ltr" errorMessage={marks.shown("port", portError)} onBlur={() => marks.leave("port")} />
             </div>
           </div>
         </FormCard>
         <FormCard title={t("remoteDaemons.form.section.signIn")}>
           {entry?.auth === "device" ? (
-            <>
-              <p className="text-sm">{t(signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.signsIn.keyText" : "remoteDaemons.deviceKey.signsIn")}</p>
-              {repointed && (
-                <ChoiceWarning id={repointWarningId} title={t("remoteDaemons.deviceKey.repoint.title")} remedy={t("remoteDaemons.deviceKey.repoint.remedy")}>
-                  <Message id="remoteDaemons.deviceKey.repoint.body" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(repointed)}</InlineReference> }} />
-                </ChoiceWarning>
-              )}
-            </>
+            <p className="text-sm">{t(signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.signsIn.keyText" : "remoteDaemons.deviceKey.signsIn")}</p>
           ) : (
             <RadioGroup variant="secondary" hideLabel label={t("remoteDaemons.form.section.signIn")} value={fields.auth} onChange={(value) => change({ auth: value as RemoteDaemonAuth })}>
               <Radio value="auto" description={<Message id="remoteDaemons.form.auth.auto.description" params={{ ssh: <InlineReference monospace>ssh</InlineReference> }} />}>{t("remoteDaemons.form.auth.auto")}</Radio>
@@ -338,7 +357,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
             <ConfirmDialog
               title={t("remoteDaemons.form.fingerprint.clearConfirm.title")}
               errorTitle={t("remoteDaemons.form.saveFailedTitle")}
-              message={t("remoteDaemons.form.fingerprint.clearConfirm.message")}
+              message={t(entry?.auth === "device" ? "remoteDaemons.form.fingerprint.clearConfirm.message.deviceKey" : "remoteDaemons.form.fingerprint.clearConfirm.message")}
               confirmLabel={t("remoteDaemons.form.fingerprint.clear")}
               destructive
               onConfirm={async () => {
@@ -363,6 +382,20 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
           )}
         </div>
       </form>
+      {givingUp && entry && (
+        <ConfirmDialog
+          title={t("remoteDaemons.deviceKey.giveUp.title")}
+          errorTitle={t("remoteDaemons.form.saveFailedTitle")}
+          subject={<Message id="remoteDaemons.deviceKey.repoint.body" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(givingUp.question)}</InlineReference> }} />}
+          message={giveUpMessage(t, entry, givingUp.question.reason)}
+          confirmLabel={t("remoteDaemons.deviceKey.giveUp.confirm")}
+          destructive
+          unprompted
+          resetKey={givingUp.question.confirmation}
+          onConfirm={() => saveAgreed(givingUp.input, givingUp.question.confirmation)}
+          onCancel={() => setGivingUp(undefined)}
+        />
+      )}
       {fillingIn && <ConnectionDetailsDialog onFill={fillIn} onClose={() => setFillingIn(false)} />}
     </>
   );

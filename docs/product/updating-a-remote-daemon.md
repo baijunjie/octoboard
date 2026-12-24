@@ -50,9 +50,9 @@ does, then restarts the daemon into it where the restart interrupts nothing on t
 - **The dialog stays open and busy while it runs**, whichever of its questions started it: its buttons are unavailable
   and it cannot be left. The application waits up to **10 minutes** for the command.
 - **A password, a pasted private key or a key's passphrase asked for meanwhile** (the connection signs in with one not
-  in hand, or the host no longer accepts this computer's key) is asked for in the dialog a connection asks for it in
-  (see "Connecting" in `docs/product/remote-daemons.md`), and the update goes on with it, from the question that
-  started it, busy as before.
+  in hand, or this computer's key is no longer accepted by the host or was added for another user) is asked for in the
+  dialog a connection asks for it in (see "Connecting" in `docs/product/remote-daemons.md`), and the update goes on with
+  it, from the question that started it, busy as before.
 - **Once the daemon runs the version**, the connection goes on with its own steps as a connection the owner made (see
   "Connecting" in `docs/product/remote-daemons.md`), reading the daemon again, which may take up to 2 minutes while the
   restarted daemon comes up: the daemon's window opens, and the dialog closes as it does. A daemon still of another

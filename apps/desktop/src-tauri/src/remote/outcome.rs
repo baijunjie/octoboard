@@ -147,6 +147,16 @@ pub enum ConnectOutcome {
     DeviceKeyRefused {
         kind: SecretKindName,
     },
+    /// This device's key is installed for `user` at `host`, and the entry now signs in as another
+    /// user, `signs_in_as` (a changed SSH configuration, say), so the key was not offered and stays
+    /// as it is: the owner signs in as the entry did before the key, with `kind`.
+    #[serde(rename_all = "camelCase")]
+    DeviceKeyElsewhere {
+        kind: SecretKindName,
+        host: String,
+        user: String,
+        signs_in_as: String,
+    },
     /// The owner signed in with a password or a pasted private key, and is asked before this device's key
     /// is installed: a line marked `mark` would be added to `file` for the remote user. Nothing
     /// was written on the host, and the connection was ended; it is made again with the answer.
@@ -380,6 +390,18 @@ mod tests {
                 kind: SecretKindName::KeyText
             }),
             serde_json::json!({"outcome": "device_key_refused", "kind": "keyText"})
+        );
+        assert_eq!(
+            json(ConnectOutcome::DeviceKeyElsewhere {
+                kind: SecretKindName::Password,
+                host: "h".into(),
+                user: "u".into(),
+                signs_in_as: "v".into(),
+            }),
+            serde_json::json!({
+                "outcome": "device_key_elsewhere", "kind": "password", "host": "h", "user": "u",
+                "signsInAs": "v"
+            })
         );
         assert_eq!(
             json(ConnectOutcome::DeviceKeyOffered {

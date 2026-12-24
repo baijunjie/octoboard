@@ -102,7 +102,7 @@ Antes de empezar:
 
 </Steps>
 
-Con las contraseñas desactivadas, no cambies después <strong>Host</strong>, <strong>Puerto SSH</strong> ni <strong>Usuario</strong> de ese dispositivo guardado: al guardar el cambio, la app retira su clave de la dirección antigua, y entonces solo un archivo de clave, o volver a activar las contraseñas en el host, deja entrar a la app.
+Con las contraseñas desactivadas, no cambies después el <strong>Usuario</strong> de ese dispositivo guardado ni elijas <strong>Borrar huella</strong>: para guardar cualquiera de estos cambios hay que eliminar la clave de este equipo, y entonces solo un archivo de clave, o volver a activar las contraseñas en el host, deja entrar a la app. Puedes cambiar <strong>Host</strong> o <strong>Puerto SSH</strong> del mismo servidor: la clave se conserva.
 
 ### Deshacerlo
 
@@ -157,7 +157,7 @@ SSH usa el primer valor que lee de cada ajuste. El nombre del archivo empieza po
 4. Desactiva el inicio de sesión con contraseña en el host y compruébalo, como en [Desactivar el inicio de sesión con contraseña](#desactivar-el-inicio-de-sesión-con-contraseña).
 5. Asegúrate de poder seguir trabajando en el propio host, por si algo sale mal.
 6. Solo ahora configura el router para reenviar un puerto al puerto <code dir="ltr">{sshAccess.port}</code> del host.
-7. En ese dispositivo remoto guardado, cambia <strong>Host</strong> a la dirección pública o al nombre de DNS dinámico y <strong>Puerto SSH</strong> al puerto reenviado, guarda y conecta. La app no tiene clave propia en este dispositivo, así que no se retira nada.
+7. En ese dispositivo remoto guardado, cambia <strong>Host</strong> a la dirección pública o al nombre de DNS dinámico y <strong>Puerto SSH</strong> al puerto reenviado, guarda y conecta.
 
 </Steps>
 

@@ -10,7 +10,7 @@ import { closeOpenTooltip, enter, openTooltip } from "../components/hint/tooltip
 import { ActionableError } from "../errors/actionableError";
 import { setLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/react";
-import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonHandedOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonEntryInput, RemoteDaemonSaved, RemoteDaemonStatus, RemoteDeviceKeyRemoval } from "../platform";
+import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonHandedOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonEntryInput, RemoteDaemonSaveOutcome, RemoteDaemonStatus, RemoteDeviceKeyRemoval } from "../platform";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { fakeTimers, runOutTimers } from "../test/clock";
 import { MAC_HOST } from "../test/hosts";
@@ -44,7 +44,7 @@ const REMOVED: RemoteDeviceKeyRemoval = { line: { result: "removed" }, privateKe
 const LEFT_LINE = { result: "left_on_host", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys", host: "staging.example.com", user: "deploy", detail: "Unreachable(\"timed out\")" } as const;
 const LEFT: RemoteDeviceKeyRemoval = { line: LEFT_LINE, privateKeyLeft: null };
 const KEY_KEPT = { service: "app.octoboard.desktop.remote-daemon-key", account: "device", host: "staging.example.com", user: "deploy", detail: "the keychain is locked" };
-const save = vi.fn(async (entry: RemoteDaemonEntryInput): Promise<RemoteDaemonSaved> => ({ entry: { ...entry, id: entry.id ?? "new", deviceKey: { declined: false, file: null, mark: null } }, keyRemoval: NOT_INSTALLED }));
+const save = vi.fn(async (entry: RemoteDaemonEntryInput, _confirmed?: string): Promise<RemoteDaemonSaveOutcome> => ({ entry: { ...entry, id: entry.id ?? "new", deviceKey: { declined: false, file: null, mark: null } }, keyRemoval: NOT_INSTALLED }));
 const remove = vi.fn(async (_id: string): Promise<RemoteDeviceKeyRemoval> => NOT_INSTALLED);
 const setDeviceKey = vi.fn(async (_id: string, _enabled: boolean): Promise<RemoteDeviceKeyRemoval> => NOT_INSTALLED);
 const connect = vi.fn(async (_request: unknown): Promise<RemoteDaemonConnectOutcome> => ({ outcome: "opened" }));
@@ -91,7 +91,7 @@ const DESKTOP: PlatformAdapter = {
       void listener;
       return () => {};
     },
-    save: (entry) => save(entry),
+    save: (entry, confirmed) => (confirmed === undefined ? save(entry) : save(entry, confirmed)),
     remove: (id) => remove(id),
     setDeviceKey: (id, enabled) => setDeviceKey(id, enabled),
     connect: (request) => connect(request),
@@ -210,6 +210,20 @@ it("connects with this computer's key without asking, and asks for the password 
   await type(firstInput(modal()!), "hunter2");
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
+  expect(sentRequest()).toEqual({ id: "device", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
+});
+
+it("says whose this computer's key is where it was added for another account than the device now signs in to", async () => {
+  list.mockResolvedValue([DEVICE]);
+  connect.mockResolvedValueOnce({ outcome: "device_key_elsewhere", kind: "password", host: "old.example.com", user: "deploy", signsInAs: "guest" });
+  const container = await mount();
+  await pressTile(container, "Device");
+  expect(modal()!.textContent).toContain("Enter password");
+  expect(modal()!.textContent).toContain("This computer’s key was added for deploy@old.example.com, but connections to this remote device now sign in as another user. Sign in with the password instead.");
+  // The user the connection resolved, not the one the list was read with.
+  expect(modal()!.textContent).toContain("guest");
+  await type(firstInput(modal()!), "hunter2");
+  await press(modal()!, "Connect");
   expect(sentRequest()).toEqual({ id: "device", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
 });
 
@@ -606,14 +620,26 @@ it("says nothing about a key when removing a remote device that has none", async
   expect(errorAlerts.getSnapshot()).toEqual([]);
 });
 
-it("tells of the line left on the server a saved daemon was pointed away from, the change saved all the same", async () => {
+it("asks before a save gives this computer's key up, and tells of the line left on the server, the change saved all the same", async () => {
   list.mockResolvedValue([INSTALLED]);
-  save.mockResolvedValueOnce({ entry: { ...STAGING, id: "device", name: "Device", user: "ops" }, keyRemoval: LEFT });
+  save
+    .mockResolvedValueOnce({ keyGiveUp: { reason: "account", host: "build.example.com", user: "deploy", confirmation: "shown" } })
+    .mockResolvedValueOnce({ entry: { ...STAGING, id: "device", name: "Device", user: "ops" }, keyRemoval: LEFT });
   const container = await mount();
   await type(field("User"), "ops");
   await press(container, "Save");
   expect(save).toHaveBeenCalledOnce();
+  expect(errorAlerts.getSnapshot()).toEqual([]);
+  await press(modal()!, "Remove and save");
+  expect(save).toHaveBeenLastCalledWith(save.mock.calls[0][0], "shown");
+  expect(modal()).toBeUndefined();
   expect(alert().title).toBe("Could not remove this computer’s key from the server");
+});
+
+it("names where this computer's key last signed in while a new address has not been connected to", async () => {
+  list.mockResolvedValue([{ ...INSTALLED, host: "new.example.com", deviceKey: { ...INSTALLED.deviceKey, place: { host: "old.example.com", port: null, user: "deploy", fingerprint: "SHA256:x" } } }]);
+  const container = await mount();
+  expect(container.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Added for deploy@old.example.com.");
 });
 
 it("shows the fingerprint of a host not pinned yet and retries with it once confirmed, keeping the password", async () => {

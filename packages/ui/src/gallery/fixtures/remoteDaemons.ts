@@ -428,6 +428,19 @@ export const remoteDaemonsScenarios: Scenario[] = [
   },
 
   {
+    id: "remote-devices-device-key-give-up",
+    group: GROUP,
+    category: "normal",
+    title: "Save a device with this computer's key as another user",
+    description:
+      "Staging's User was changed and Save pressed: the destructive confirmation titled Remove this computer’s key stands over the form. Its subject says saving removes the key from the user and host it is added for (one chip, with the old user), and the text under it what is removed, that later connections ask for the password, why the key does not serve another user, and that keeping it means cancelling and adding a new remote device. Cancel keeps the edited form and changes nothing; the confirming button is Remove and save. Saving only another host or SSH port asks nothing.",
+    state,
+    desktopApp: true,
+    remoteDaemons: { entries: [staging, homeLab] },
+    steps: [showPage, (ui) => ui.focus(ui.t("remoteDaemons.form.user")), (ui) => ui.type("release"), (ui) => ui.press(ui.t("common.save"))],
+  },
+
+  {
     id: "remote-devices-start-daemon",
     group: GROUP,
     category: "normal",

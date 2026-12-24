@@ -7,7 +7,7 @@ import { useHeldGuard, useLeaveGuard } from "../components/dialog/UnsavedChanges
 import { useStableHandler } from "../components/hooks/useLatest";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
-import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonHandedOutcome, RemoteDaemonStatus, RemoteDaemonsCapability } from "../platform";
+import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonKeyGiveUp, RemoteDaemonHandedOutcome, RemoteDaemonStatus, RemoteDaemonsCapability } from "../platform";
 import { reportKeyRemoval } from "./deviceKeyRemoval";
 import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
 import { useLaunchNotice } from "./useLaunchNotice";
@@ -19,6 +19,7 @@ const QUESTIONS: ReadonlySet<RemoteDaemonConnectOutcome["outcome"]> = new Set([
   "secret_needed",
   "host_key_unknown",
   "device_key_refused",
+  "device_key_elsewhere",
   "device_key_offered",
   "octoboardd_not_found",
   "no_daemon",
@@ -42,7 +43,7 @@ export interface RemoteDevicesState {
   startAdd: () => void;
   cancelAdd: () => void;
   /** Saves a new device or changes one; a new one is then the one shown. */
-  save: (entry: RemoteDaemonEntryInput) => Promise<void>;
+  save: (entry: RemoteDaemonEntryInput, confirmed?: string) => Promise<RemoteDaemonKeyGiveUp | undefined>;
   /** The id of the entry being connected, one at a time. */
   connecting: string | undefined;
   /** Whether the shell holds a connection to `entry` (a window, or the browser). */
@@ -82,9 +83,9 @@ export function useRemoteDevices(): RemoteDevicesState {
  * (`useLeaveGuard`); the window keeps which device is selected and whether the new device's form is open
  * (`selectedId`, `adding`), so that every way of showing a device ends the form with it. The list itself
  * is read by the window (`list`), which the page's history entries name devices by. The entries' secrets never come to
- * the page: the password typed here goes with the connect request and is dropped. Removing a device, saving it to
- * another host, port or user, and turning its key off each take this computer's key back from the server first, in the
- * shell; where the key's line could not be removed there, the owner is told which line stays (`reportKeyRemoval`),
+ * the page: the password typed here goes with the connect request and is dropped. Removing a device, saving it, once
+ * the owner has agreed in the form, as one its key cannot serve, and turning its key off each take this computer's key
+ * back from the server, in the shell; where the key's line could not be removed there, the owner is told which line stays (`reportKeyRemoval`),
  * and the removal, the save or the switch has been done all the same. The sidebar (`RemoteDevicesSidebar`)
  * and the content area (`RemoteDevicePage`) read this through `useRemoteDevices`.
  */
@@ -166,15 +167,18 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
     select,
     startAdd,
     cancelAdd: onCancelAdd,
-    save: async (entry) => {
+    save: async (entry, confirmed) => {
       const epoch = addEpoch.current;
-      const saved = await capability.save(entry);
-      reportKeyRemoval(t, saved.keyRemoval);
+      const saved = await capability.save(entry, confirmed);
+      if ("keyGiveUp" in saved) return saved.keyGiveUp;
       // The new device is selected once the list holds it, so that nothing else is shown, and recorded, in between.
       await reload();
-      if (entry.id !== null || epoch !== addEpoch.current) return;
+      // Told last, so that its alert does not stand over the form's question about the key, which closes once this ends.
+      reportKeyRemoval(t, saved.keyRemoval);
+      if (entry.id !== null || epoch !== addEpoch.current) return undefined;
       // Not through the guard: the form that is saved is the one that goes, and it holds nothing once saved.
       onSelect(saved.entry.id);
+      return undefined;
     },
     connecting,
     held,

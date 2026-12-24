@@ -171,10 +171,10 @@ Outside the agents' configuration, the desktop application and the server form p
   script, the `octoboardd` executable in its install directory and, with `--service`, the systemd user unit in the
   user's systemd configuration directory and lingering for the user, turned on with `loginctl enable-linger` (see
   "Installing it as a service" in `docs/product/installing-the-server-form.md`); and a key of this computer's own on a
-  remote daemon's host, one line in the remote user's authorized keys, added after a password or key-file sign-in only
+  remote daemon's host, one line in the remote user's authorized keys, added after a password or pasted-key sign-in only
   once the owner answers **Add key** to the window's question, and taken back from the host, with its private half from
-  the credential store, when it is turned off on the device's page, the saved daemon is removed, or its host, port or
-  user changes (see `docs/product/this-computers-key-on-remote-hosts.md`);
+  the credential store, when it is turned off on the device's page, the saved daemon is removed, or the owner
+  agrees to a change of it the key cannot serve (see `docs/product/this-computers-key-on-remote-hosts.md`);
 - with the server form's updates: `octoboardd.previous` beside its executable (see
   `docs/product/files-octoboard-owns.md`);
 - by itself: the Windows taskbar's jump list of the remote devices (see "Where remote devices are reached from" in

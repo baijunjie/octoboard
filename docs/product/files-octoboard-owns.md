@@ -67,10 +67,11 @@ own, each written whole:
 - `daemon-window-state.json`: the same for each remote daemon's window, one state per daemon, under its SSH
   destination (see `docs/product/remote-daemons.md`).
 - `remote-daemons.json`: the saved remote devices — for each its name, SSH host, port and user (the last two where
-  given), how it signs in (and a private key file's path), its pinned host key fingerprint, the path of `octoboardd` where one was given, and what it
-  knows of this computer's key there (whether the owner said no to it or turned it off, and the file and mark of the
-  line it installed) — and never a password, a passphrase or a key (see "Saved remote devices" in `docs/product/remote-daemons.md`). A file that cannot
-  be read counts as none saved.
+  given), how it signs in (and a private key file's path), its pinned host key fingerprint, the path of `octoboardd`
+  where one was given, and what it knows of this computer's key there (whether the owner said no to it or turned it off,
+  the file and mark of the line it installed, how the device signed in before the key, and the host, port, user and host
+  key where the key last signed in) — and never a password, a passphrase or a key (see "Saved remote devices" in
+  `docs/product/remote-daemons.md`). A file that cannot be read counts as none saved.
 - `remote-windows.json`: which remote windows were open at the last quit, and whether the main window was hidden then,
   for the next launch to bring them back (see "Bringing remote windows back at launch" in
   `docs/product/remote-daemons.md`). A file that cannot be read brings none back.
@@ -92,13 +93,14 @@ in `%APPDATA%`, which a roaming profile or a redirected folder carries to a serv
 Windows, as a generic credential — the application keeps the private half of each device key it installed on a remote
 machine, one item per saved remote device, named by the application's identifier and the saved daemon's id (service
 `dev.octoboard.desktop.remote-daemon-key` and the saved daemon's id as the account on macOS; the credential
-`dev.octoboard.desktop.remote-daemon-key:<saved daemon id>` on Windows), and nothing else (see `docs/product/this-computers-key-on-remote-hosts.md`). An item is removed whenever its key is taken
-back — with its saved daemon, when the key is turned off, or when the daemon's host, port or user changes — even where
-the key's line could not be removed from the remote host (see "Taking the key back" in
-`docs/product/this-computers-key-on-remote-hosts.md`), when the owner says no to a key it still holds, when an install that made the key
-fails, and when an installed key cannot be recorded for its saved daemon. Where the credential store does not remove
-the item of a key being taken back (a locked keychain, say), the owner is told its service and account, to remove it
-there.
+`dev.octoboard.desktop.remote-daemon-key:<saved daemon id>` on Windows), and nothing else (see
+`docs/product/this-computers-key-on-remote-hosts.md`). An item is removed whenever its key is taken back — with its
+saved daemon, when the key is turned off, or when the owner agrees to a change of the daemon the key cannot serve — even
+where the key's line could not be removed from the remote host (see "Taking the key back" in
+`docs/product/this-computers-key-on-remote-hosts.md`), when the owner says no to a key it still holds, when an install
+that made the key fails, and when an installed key cannot be recorded for its saved daemon. Where the credential store
+does not remove the item of a key being taken back (a locked keychain, say), the owner is told its service and account,
+to remove it there.
 
 **In the system's credential store, the daemon's own items** — the login keychain on macOS, as a generic password; the
 Credential Manager on Windows, as a generic credential; Secret Service on Linux, as an item of the default collection —

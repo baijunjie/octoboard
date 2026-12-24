@@ -191,6 +191,12 @@ mod tests {
             ConnectOutcome::DeviceKeyRefused {
                 kind: SecretKindName::KeyText,
             },
+            ConnectOutcome::DeviceKeyElsewhere {
+                kind: SecretKindName::Password,
+                host: "h".into(),
+                user: "u".into(),
+                signs_in_as: "v".into(),
+            },
             ConnectOutcome::KeyUnreadable { detail: "x".into() },
             ConnectOutcome::OctoboarddNotFound { tried: vec![] },
             ConnectOutcome::NoDaemon,

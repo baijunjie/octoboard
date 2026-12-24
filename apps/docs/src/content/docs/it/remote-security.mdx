@@ -102,7 +102,7 @@ Prima di iniziare:
 
 </Steps>
 
-Con le password disattivate, non cambiare poi <strong>Host</strong>, <strong>Porta SSH</strong> o <strong>Utente</strong> di quel dispositivo salvato: salvando la modifica l’app ritira la sua chiave dal vecchio indirizzo, e poi solo un file di chiave, o la riattivazione delle password sull’host, la fa entrare.
+Con le password disattivate, non cambiare poi l’<strong>Utente</strong> di quel dispositivo salvato e non scegliere <strong>Cancella impronta</strong>: per salvare una di queste modifiche bisogna rimuovere la chiave di questo computer, e poi solo un file di chiave, o la riattivazione delle password sull’host, fa entrare l’app. Puoi cambiare <strong>Host</strong> o <strong>Porta SSH</strong> per lo stesso server: la chiave resta.
 
 ### Annullare
 
@@ -157,7 +157,7 @@ Usalo solo se non puoi usare né Tailscale né UU Remote. Apre SSH a tutta inter
 4. Disattiva l’accesso con password sull’host e verificalo, come in [Disattivare l’accesso con password](#disattivare-laccesso-con-password).
 5. Assicurati di poter ancora lavorare sull’host stesso, in caso qualcosa vada storto.
 6. Solo ora imposta il router per inoltrare una porta alla porta <code dir="ltr">{sshAccess.port}</code> dell’host.
-7. In quel dispositivo remoto salvato, cambia <strong>Host</strong> nell’indirizzo pubblico o nel nome DNS dinamico e <strong>Porta SSH</strong> nella porta inoltrata, poi salva e connettiti. L’app non ha una chiave propria su questo dispositivo, quindi non viene ritirato nulla.
+7. In quel dispositivo remoto salvato, cambia <strong>Host</strong> nell’indirizzo pubblico o nel nome DNS dinamico e <strong>Porta SSH</strong> nella porta inoltrata, poi salva e connettiti.
 
 </Steps>
 

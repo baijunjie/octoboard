@@ -102,7 +102,7 @@ Antes de começar:
 
 </Steps>
 
-Com as senhas desativadas, não altere depois <strong>Host</strong>, <strong>Porta SSH</strong> nem <strong>Usuário</strong> desse dispositivo salvo: ao salvar a alteração, o app retira a chave dele do endereço antigo, e então só um arquivo de chave, ou reativar as senhas no host, deixa o app entrar.
+Com as senhas desativadas, não altere depois o <strong>Usuário</strong> desse dispositivo salvo nem escolha <strong>Limpar impressão digital</strong>: para salvar qualquer uma dessas alterações é preciso remover a chave deste computador, e então só um arquivo de chave, ou reativar as senhas no host, deixa o app entrar. Você pode alterar <strong>Host</strong> ou <strong>Porta SSH</strong> do mesmo servidor: a chave é mantida.
 
 ### Desfazer
 
@@ -157,7 +157,7 @@ Use só se não puder usar nem o Tailscale nem o UU Remote. Isso abre o SSH para
 4. Desative o login com senha no host e confira, como em [Desativar o login com senha](#desativar-o-login-com-senha).
 5. Garanta que você ainda consegue trabalhar no próprio host, caso algo dê errado.
 6. Só agora configure o roteador para encaminhar uma porta para a porta <code dir="ltr">{sshAccess.port}</code> do host.
-7. Nesse dispositivo remoto salvo, mude <strong>Host</strong> para o endereço público ou o nome de DNS dinâmico e <strong>Porta SSH</strong> para a porta encaminhada, depois salve e conecte. O app não tem chave própria neste dispositivo, então nada é retirado.
+7. Nesse dispositivo remoto salvo, mude <strong>Host</strong> para o endereço público ou o nome de DNS dinâmico e <strong>Porta SSH</strong> para a porta encaminhada, depois salve e conecte.
 
 </Steps>
 

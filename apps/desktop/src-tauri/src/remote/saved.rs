@@ -3,7 +3,9 @@
 //! credential store. Every change of the saved daemons goes through here: what a connection
 //! records (a pinned host key, an installed device key, the owner's no to one), and what the owner
 //! asks for (saving, removing, turning the key on or off, taking every key back), each of which
-//! takes the device key back from its host first where it gives the key up (`key_removal`).
+//! takes the device key back from its host where it gives the key up (`key_removal`). A save that
+//! names another address of the same account and server gives none up, and one the key cannot serve
+//! asks before it does (`entries::key_fate`).
 //!
 //! A change that looks at whether an entry's key is installed is made only while no connection to
 //! that entry's daemon is being made (`hold`): a connection that is installing the key finishes,
@@ -11,7 +13,7 @@
 //! host that no entry says is installed.
 
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Mutex;
 use std::task::Poll;
@@ -20,12 +22,20 @@ use serde::Serialize;
 
 use super::connect::{Connecting, Making};
 use super::credentials::Store;
-use super::entries::{self, Entry, EntryInput};
-use super::key_removal::{take_back, KeyRemoval, KeyReport};
+use super::device_key;
+use super::entries::{self, Entry, EntryInput, GiveUpReason, KeyFate, KeyPlace};
+use super::key_removal::{
+    forget_private_key, place_of, take_back, take_line_back, KeyRemoval, KeyReport, LineRemoval,
+};
+use super::ssh_config;
 use crate::diagnostics::diagnostic;
 
 /// What a change is refused with when its entry is no longer saved.
 const REMOVED: &str = "This remote device has been removed.";
+
+/// What a save is refused with when its entry was changed while it was being decided what becomes of
+/// its device key.
+const CHANGED: &str = "This remote device was changed meanwhile. Save it again.";
 
 /// A saved daemon as it was saved, and what became of the device key the save gave up.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -35,11 +45,37 @@ pub struct SavedEntry {
     pub key_removal: KeyRemoval,
 }
 
+/// What a save asks the owner before it gives up the device key installed for the entry: nothing
+/// has been changed yet, on the host, in the credential store or in the entries' file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyGiveUp {
+    pub reason: GiveUpReason,
+    /// The host and user the key is installed for.
+    pub host: String,
+    pub user: String,
+    /// Given back with the same save where the owner agrees. It stands for what they were shown, so
+    /// a saved daemon changed since is asked about again.
+    pub confirmation: String,
+}
+
+/// How a save ended.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum SaveOutcome {
+    Saved(Box<SavedEntry>),
+    #[serde(rename_all = "camelCase")]
+    KeyInTheWay {
+        key_give_up: KeyGiveUp,
+    },
+}
+
 /// The saved remote daemons and where their device keys are kept.
 pub struct Saved<'a> {
     /// The entries' file.
     pub path: PathBuf,
     /// Serializes the reads and writes of the entries' file; never held while a host is spoken to.
+    /// A save that gives a device key up removes it from `store` under this lock too.
     pub lock: &'a Mutex<()>,
     /// The daemons a connection is being made to, which a change of their entry waits for.
     pub connecting: &'a Connecting,
@@ -71,11 +107,21 @@ impl<'a> Saved<'a> {
         &self,
         change: impl FnOnce(&mut Vec<Entry>) -> Result<T, String>,
     ) -> Result<T, String> {
+        self.change_and(change, || ()).map(|(changed, ())| changed)
+    }
+
+    /// [`Saved::change`], and then, once the entries are written and before anyone else reads them,
+    /// `and`.
+    fn change_and<T, U>(
+        &self,
+        change: impl FnOnce(&mut Vec<Entry>) -> Result<T, String>,
+        and: impl FnOnce() -> U,
+    ) -> Result<(T, U), String> {
         let _lock = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut all = entries::read(&self.path)?;
         let changed = change(&mut all)?;
         entries::save(&self.path, &all).map_err(|err| err.to_string())?;
-        Ok(changed)
+        Ok((changed, and()))
     }
 
     /// Makes the change `record` makes where it says there is one to make, and writes it;
@@ -107,12 +153,28 @@ impl<'a> Saved<'a> {
     }
 
     /// Switches the entry `id` to the device key installed for `identity` as a line marked `mark`
-    /// in the host's `file`; whether the entry says so now. Where it does not, the caller takes
-    /// the line back: an installed key no entry records would stay on the host unseen.
-    pub fn use_device_key(&self, id: &str, identity: &str, file: &str, mark: &str) -> bool {
+    /// in the host's `file` at `place`; whether the entry says so now. Where it does not, the
+    /// caller takes the line back: an installed key no entry records would stay on the host unseen.
+    pub fn use_device_key(
+        &self,
+        id: &str,
+        identity: &str,
+        file: &str,
+        mark: &str,
+        place: KeyPlace,
+    ) -> bool {
         self.record(&format!("switch {id} to its device key"), |all| {
-            entries::use_device_key(all, id, identity, file, mark)
+            entries::use_device_key(all, id, identity, file, mark, place)
         })
+    }
+
+    /// Notes that the device key of the entry `id`, which names `identity`, signed in at `place`;
+    /// whether it is noted now.
+    pub fn note_key_place(&self, id: &str, identity: &str, place: &KeyPlace) -> bool {
+        self.record(
+            &format!("note where the device key of {id} signed in"),
+            |all| entries::note_key_place(all, id, identity, place),
+        )
     }
 
     /// Remembers that the owner said no to this device's key for the entry `id`; whether it is
@@ -146,28 +208,77 @@ impl<'a> Saved<'a> {
         }
     }
 
-    /// Saves a remote daemon, new or changed. Where the save gives up the device key installed for
-    /// the entry (another host, port or user, or another way of signing in), the key is taken back
-    /// from the host it was installed on first.
-    pub async fn save(&self, input: EntryInput) -> Result<SavedEntry, String> {
+    /// Saves a remote daemon, new or changed. A device key installed for the entry goes on being used
+    /// where the save names another address of the same account and server (`entries::key_fate`): no
+    /// host is spoken to, and the next connection signs in with it. Where the key cannot serve the
+    /// entry as it would be saved, nothing is changed until the owner has agreed to give it up,
+    /// `confirmed` being the `KeyGiveUp::confirmation` they were asked with. The entry is then
+    /// written first, so that a save that fails leaves the key where it was, and the key taken back
+    /// after it: an application that ends in between leaves a line on the host that nothing here
+    /// names, of a key whose private half is gone.
+    pub async fn save(
+        &self,
+        input: EntryInput,
+        confirmed: Option<&str>,
+    ) -> Result<SaveOutcome, String> {
         let held = match &input.id {
             Some(id) => self.hold(id).await,
             None => None,
         };
-        // What the save would come to, so that an entry that is refused takes no key back.
+        // What the save would come to, so that an entry that is refused asks nothing.
         let planned = entries::upsert(&mut self.read()?, input.clone(), String::new)?;
-        let key_removal = match &held {
-            Some((previous, _)) if planned.gives_up_device_key_of(previous) => {
-                take_back(self.store, &self.service, self.home.as_deref(), previous).await
-            }
-            // Another destination has no use for a key kept for this one, installed or not.
-            Some((previous, _)) if planned.outlives_device_key_of(previous) => {
-                take_back(self.store, &self.service, self.home.as_deref(), previous).await
-            }
-            _ => KeyRemoval::nothing(),
+        let Some((previous, _making)) = held else {
+            let entry = self.change(|all| entries::upsert(all, input, entries::new_id))?;
+            return Ok(saved_with(entry, KeyRemoval::nothing()));
         };
-        let entry = self.change(|all| entries::upsert(all, input, entries::new_id))?;
-        Ok(SavedEntry { entry, key_removal })
+        let home = self.home.as_deref();
+        let user_of = |entry: &Entry| ssh_config::user_of(home, entry);
+        let fate = entries::key_fate(&previous, &planned, input.auth, user_of);
+        if let KeyFate::GivenUp(reason) = fate {
+            let key_give_up = give_up_question(home, &previous, &planned, reason)?;
+            if confirmed != Some(key_give_up.confirmation.as_str()) {
+                return Ok(SaveOutcome::KeyInTheWay { key_give_up });
+            }
+        }
+        // A key kept for an entry that does not sign in with it is of no use at another destination.
+        let unused = !previous.has_device_key() && planned.outlives_device_key_of(&previous);
+        let gives_up = unused || matches!(fate, KeyFate::GivenUp(_));
+        let key = if gives_up && previous.has_device_key() {
+            device_key::load(self.store, &self.service, &previous.id)
+        } else {
+            None
+        };
+        let write = |all: &mut Vec<Entry>| {
+            if previous.has_device_key() && !all.contains(&previous) {
+                return Err(CHANGED.to_owned());
+            }
+            let entry = entries::upsert(all, input, entries::new_id)?;
+            let decided = match &fate {
+                KeyFate::Unchanged => Some(entry),
+                KeyFate::Kept(place) => {
+                    entries::keep_device_key(all, &previous.id, &previous.device_key, place)
+                }
+                KeyFate::GivenUp(_) => entries::give_up_device_key(all, &previous.id),
+            };
+            decided.ok_or_else(|| REMOVED.to_owned())
+        };
+        // The private key goes before the lock does: a connection made to the entry as it is now
+        // saved reads it under the lock first, and must neither find that key nor lose one of its own.
+        let (entry, private_key_left) = self.change_and(write, || {
+            gives_up
+                .then(|| forget_private_key(self.store, &self.service, home, &previous))
+                .flatten()
+        })?;
+        let line = if gives_up {
+            take_line_back(home, &previous, key).await
+        } else {
+            LineRemoval::NotInstalled
+        };
+        let removal = KeyRemoval {
+            line,
+            private_key_left,
+        };
+        Ok(saved_with(entry, removal))
     }
 
     /// Removes the remote daemon `id`, its device key taken back first.
@@ -249,6 +360,7 @@ impl<'a> Saved<'a> {
                             return None;
                         }
                         let on_server = entry.has_device_key();
+                        let place = place_of(self.home.as_deref(), &entry);
                         let removal =
                             take_back(self.store, &self.service, self.home.as_deref(), &entry)
                                 .await;
@@ -258,8 +370,8 @@ impl<'a> Saved<'a> {
                         Some(KeyReport {
                             id: entry.id,
                             name: entry.name,
-                            host: entry.host,
-                            user: entry.user,
+                            host: place.host,
+                            user: place.user,
                             on_server,
                             removal,
                         })
@@ -269,6 +381,29 @@ impl<'a> Saved<'a> {
             .collect();
         Ok(all_of(taking).await.into_iter().flatten().collect())
     }
+}
+
+/// What the owner is asked before the device key installed for `previous` is given up, for `reason`,
+/// by a save that makes `planned` of it.
+fn give_up_question(
+    home: Option<&Path>,
+    previous: &Entry,
+    planned: &Entry,
+    reason: GiveUpReason,
+) -> Result<KeyGiveUp, String> {
+    let place = place_of(home, previous);
+    let shown = (previous, reason, &place, ssh_config::user_of(home, planned));
+    let confirmation = serde_json::to_string(&shown).map_err(|err| err.to_string())?;
+    Ok(KeyGiveUp {
+        reason,
+        host: place.host,
+        user: place.user,
+        confirmation,
+    })
+}
+
+fn saved_with(entry: Entry, key_removal: KeyRemoval) -> SaveOutcome {
+    SaveOutcome::Saved(Box::new(SavedEntry { entry, key_removal }))
 }
 
 /// Runs `pending` side by side until every one of them has finished; what each came to, in their
@@ -354,6 +489,35 @@ mod tests {
         }
     }
 
+    /// Saves `input`, which asks nothing.
+    async fn save(saved: &Saved<'_>, input: EntryInput) -> SavedEntry {
+        match saved.save(input, None).await.unwrap() {
+            SaveOutcome::Saved(saved) => *saved,
+            asked => panic!("{asked:?}"),
+        }
+    }
+
+    /// Saves `input`, which is to ask before it gives the key up; what it asks.
+    async fn asked(saved: &Saved<'_>, input: EntryInput, confirmed: Option<&str>) -> KeyGiveUp {
+        match saved.save(input, confirmed).await.unwrap() {
+            SaveOutcome::KeyInTheWay { key_give_up } => key_give_up,
+            saved => panic!("{saved:?}"),
+        }
+    }
+
+    /// Saves `input` as the owner does who agrees to give the key up.
+    async fn agreed(saved: &Saved<'_>, input: EntryInput) -> SavedEntry {
+        let question = asked(saved, input.clone(), None).await;
+        match saved
+            .save(input, Some(&question.confirmation))
+            .await
+            .unwrap()
+        {
+            SaveOutcome::Saved(saved) => *saved,
+            asked => panic!("{asked:?}"),
+        }
+    }
+
     fn held_keys(home: &Scratch) -> String {
         std::fs::read_to_string(keys_file(home)).unwrap()
     }
@@ -409,7 +573,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn pointing_a_saved_daemon_elsewhere_takes_the_key_back_from_where_it_was_installed() {
+    async fn pointing_a_saved_daemon_at_another_account_takes_its_key_back_once_agreed() {
         let (server, home) = host("repoint").await;
         let (store, kept) = (Memory::default(), Kept::default());
         let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
@@ -417,25 +581,31 @@ mod tests {
         // A change that keeps the destination keeps the key.
         let mut renamed = input(&entry);
         renamed.name = "Renamed".into();
-        let same = saved.save(renamed).await.unwrap();
+        let same = save(&saved, renamed).await;
         assert_eq!(same.key_removal, KeyRemoval::nothing());
         assert_eq!(same.entry.auth, Auth::Device);
-        assert_ne!(held_keys(&home), OTHERS);
-        assert_eq!(store.accounts(), ["a"]);
-        // An entry that is refused takes nothing back, and says what is wrong with it.
+        let before = (held_keys(&home), saved.list());
+        // An entry that is refused asks nothing, and says what is wrong with it.
         let mut refused = input(&entry);
         refused.user = "other".into();
         refused.host = " ".into();
         assert_eq!(
-            saved.save(refused).await,
+            saved.save(refused, None).await,
             Err("The host is missing or contains spaces.".to_owned())
         );
-        assert_ne!(held_keys(&home), OTHERS);
-        assert_eq!(store.accounts(), ["a"]);
-        // Another user is another destination: the key is taken back from the one it left.
+        // Another user is another account: the owner is asked, and nothing has changed until then.
         let mut moved = input(&entry);
         moved.user = "other".into();
-        let moved = saved.save(moved).await.unwrap();
+        let question = asked(&saved, moved.clone(), None).await;
+        assert_eq!(question.reason, GiveUpReason::Account);
+        assert_eq!(
+            (question.host.as_str(), question.user.as_str()),
+            ("127.0.0.1", "owner")
+        );
+        assert_eq!((held_keys(&home), saved.list()), before);
+        assert_eq!(store.accounts(), ["a"]);
+        assert_eq!(server.connections(), 0);
+        let moved = agreed(&saved, moved).await;
         assert_eq!(moved.key_removal, REMOVED_KEY);
         assert_eq!(moved.entry.auth, Auth::Password);
         assert_eq!(moved.entry.device_key, DeviceKey::default());
@@ -445,14 +615,230 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn saving_an_entry_to_sign_in_another_way_takes_its_key_back() {
+    async fn another_address_of_the_same_account_keeps_the_key_and_speaks_to_no_host() {
+        let (server, home) = host("move").await;
+        let (store, kept) = (Memory::default(), Kept::default());
+        let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
+        let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
+        let lines = held_keys(&home);
+        let closed = ClosedPort::new();
+        let mut current = entry.clone();
+        // The host, then the port, then both, none of which has been connected to.
+        for (name, port) in [
+            ("box.example", entry.port),
+            ("box.example", Some(closed.port())),
+            ("127.0.0.1", Some(closed.port())),
+        ] {
+            let mut moved = input(&current);
+            moved.host = name.into();
+            moved.port = port;
+            let moved = save(&saved, moved).await;
+            assert_eq!(moved.key_removal, KeyRemoval::nothing());
+            current = moved.entry;
+            assert_eq!(current.auth, Auth::Device);
+            assert_eq!(current.fingerprint, entry.fingerprint);
+            assert_eq!(current.device_key.file, entry.device_key.file);
+            // It is still noted where it last signed in, however often the address changes.
+            assert_eq!(
+                current.device_key.place,
+                Some(entry.key_place("owner".into()))
+            );
+            assert_eq!(saved.list(), std::slice::from_ref(&current));
+        }
+        assert_eq!(held_keys(&home), lines);
+        assert_eq!(store.accounts(), ["a"]);
+        assert_eq!(server.connections(), 0);
+        // The address was wrong: the key is still taken back from where it is installed.
+        assert_eq!(saved.set_device_key("a", false).await, Ok(REMOVED_KEY));
+        assert_eq!(held_keys(&home), OTHERS);
+        assert!(store.accounts().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_key_whose_old_address_is_gone_is_taken_back_at_the_new_one() {
+        let (server, home) = host("move-gone").await;
+        let (store, kept) = (Memory::default(), Kept::default());
+        let closed = ClosedPort::new();
+        let entry = installed(&store, "a", closed.port(), &server.fingerprint, Some(&home));
+        let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
+        let mut moved = input(&entry);
+        moved.port = Some(server.port);
+        save(&saved, moved).await;
+        assert_eq!(saved.remove("a").await, Ok(REMOVED_KEY));
+        assert_eq!(held_keys(&home), OTHERS);
+    }
+
+    #[tokio::test]
+    async fn a_key_whose_old_address_another_server_answers_at_is_taken_back_at_the_new_one() {
+        let (server, home) = host("move-taken").await;
+        let (stranger, strange_home) = host("move-stranger").await;
+        std::fs::write(keys_file(&strange_home), OTHERS).unwrap();
+        let (store, kept) = (Memory::default(), Kept::default());
+        let entry = installed(&store, "a", stranger.port, &server.fingerprint, Some(&home));
+        let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
+        let mut moved = input(&entry);
+        moved.port = Some(server.port);
+        save(&saved, moved).await;
+        assert_eq!(saved.set_device_key("a", false).await, Ok(REMOVED_KEY));
+        assert_eq!(held_keys(&home), OTHERS);
+        assert_eq!(held_keys(&strange_home), OTHERS);
+    }
+
+    #[tokio::test]
+    async fn an_entry_no_longer_held_to_the_host_key_of_its_device_key_asks_first() {
+        let (server, home) = host("repin").await;
+        let (store, kept) = (Memory::default(), Kept::default());
+        let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
+        let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
+        for fingerprint in [None, Some("SHA256:other".to_owned())] {
+            for host in ["127.0.0.1", "box.example"] {
+                let mut changed = input(&entry);
+                changed.fingerprint.clone_from(&fingerprint);
+                changed.host = host.into();
+                let question = asked(&saved, changed, None).await;
+                assert_eq!(question.reason, GiveUpReason::HostKey);
+            }
+        }
+        assert_eq!(saved.list(), std::slice::from_ref(&entry));
+        assert_eq!(server.connections(), 0);
+        // The key is taken back under the host key it was installed under, not the one given.
+        let mut changed = input(&entry);
+        changed.fingerprint = None;
+        let changed = agreed(&saved, changed).await;
+        assert_eq!(changed.key_removal, REMOVED_KEY);
+        assert_eq!(changed.entry.auth, Auth::Password);
+        assert_eq!(changed.entry.fingerprint, None);
+        assert_eq!(held_keys(&home), OTHERS);
+    }
+
+    #[tokio::test]
+    async fn the_account_is_the_one_the_ssh_configuration_resolves() {
+        let home = Scratch::new("remote-saved", "accounts");
+        std::fs::create_dir_all(home.0.join(".ssh")).unwrap();
+        std::fs::write(
+            home.0.join(".ssh/config"),
+            "Host lan tail\n  User owner\nHost guest\n  User guest\n",
+        )
+        .unwrap();
+        let (store, kept) = (Memory::default(), Kept::default());
+        let entry = Entry {
+            host: "lan".into(),
+            port: None,
+            user: String::new(),
+            ..installed(&store, "a", 22, "SHA256:x", None)
+        };
+        let saved = Saved {
+            home: Some(home.0.clone()),
+            ..saved(&kept, &home, &store, std::slice::from_ref(&entry))
+        };
+        let pointed = |host: &str, user: &str| EntryInput {
+            host: host.into(),
+            user: user.into(),
+            ..input(&entry)
+        };
+        // The same account, whether it is written on the form or left to the configuration.
+        for (host, user) in [("tail", ""), ("lan", "owner"), ("guest", "owner")] {
+            let moved = save(&saved, pointed(host, user)).await;
+            assert_eq!(moved.entry.auth, Auth::Device, "{user}@{host}");
+        }
+        for (host, user) in [("guest", ""), ("tail", "guest")] {
+            let question = asked(&saved, pointed(host, user), None).await;
+            assert_eq!(question.reason, GiveUpReason::Account, "{user}@{host}");
+            assert_eq!(
+                (question.host.as_str(), question.user.as_str()),
+                ("lan", "owner")
+            );
+        }
+        assert_eq!(store.accounts(), ["a"]);
+    }
+
+    #[tokio::test]
+    async fn a_save_that_cannot_be_written_leaves_the_key_where_it_was() {
+        use std::os::unix::fs::PermissionsExt;
+        let (server, home) = host("unwritten").await;
+        let (store, kept) = (Memory::default(), Kept::default());
+        let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
+        let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
+        let lines = held_keys(&home);
+        let mut moved = input(&entry);
+        moved.user = "other".into();
+        let question = asked(&saved, moved.clone(), None).await;
+        std::fs::set_permissions(&home.0, std::fs::Permissions::from_mode(0o500)).unwrap();
+        let failed = saved.save(moved, Some(&question.confirmation)).await;
+        std::fs::set_permissions(&home.0, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(failed.is_err());
+        assert_eq!(saved.list(), [entry]);
+        assert_eq!(held_keys(&home), lines);
+        assert_eq!(store.accounts(), ["a"]);
+        assert_eq!(server.connections(), 0);
+    }
+
+    #[tokio::test]
+    async fn an_agreement_given_for_what_was_saved_before_a_change_is_asked_for_again() {
+        let (server, home) = host("stale").await;
+        let (store, kept) = (Memory::default(), Kept::default());
+        let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
+        let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
+        let lines = held_keys(&home);
+        let mut moved = input(&entry);
+        moved.user = "other".into();
+        let first = asked(&saved, moved.clone(), None).await;
+        // The saved daemon is changed while the question is open.
+        let mut renamed = input(&entry);
+        renamed.name = "Renamed".into();
+        save(&saved, renamed).await;
+        let again = asked(&saved, moved, Some(&first.confirmation)).await;
+        assert_ne!(again.confirmation, first.confirmation);
+        assert_eq!(held_keys(&home), lines);
+        assert_eq!(store.accounts(), ["a"]);
+        assert_eq!(saved.list()[0].name, "Renamed");
+    }
+
+    #[test]
+    fn how_a_save_ended_is_named_for_the_ui() {
+        let store = Memory::default();
+        let entry = installed(&store, "a", 22, "SHA256:x", None);
+        let done = serde_json::to_value(saved_with(entry, KeyRemoval::nothing())).unwrap();
+        assert_eq!(done["entry"]["id"], "a");
+        assert_eq!(done["keyRemoval"]["line"]["result"], "not_installed");
+        let asked = |reason| {
+            serde_json::to_value(SaveOutcome::KeyInTheWay {
+                key_give_up: KeyGiveUp {
+                    reason,
+                    host: "h".into(),
+                    user: "u".into(),
+                    confirmation: "c".into(),
+                },
+            })
+            .unwrap()
+        };
+        for (reason, name) in [
+            (GiveUpReason::Account, "account"),
+            (GiveUpReason::HostKey, "host_key"),
+            (GiveUpReason::SignIn, "sign_in"),
+        ] {
+            assert_eq!(
+                asked(reason),
+                serde_json::json!({"keyGiveUp": {
+                    "reason": name, "host": "h", "user": "u", "confirmation": "c"
+                }})
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn saving_an_entry_to_sign_in_another_way_takes_its_key_back_once_agreed() {
         let (server, home) = host("another-way").await;
         let (store, kept) = (Memory::default(), Kept::default());
         let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
         let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
+        // As a form does whose sign-in was chosen before a connection installed the key.
         let mut password = input(&entry);
         password.auth = Auth::Password;
-        let changed = saved.save(password).await.unwrap();
+        let question = asked(&saved, password.clone(), None).await;
+        assert_eq!(question.reason, GiveUpReason::SignIn);
+        assert_eq!(store.accounts(), ["a"]);
+        let changed = agreed(&saved, password).await;
         assert_eq!(changed.key_removal, REMOVED_KEY);
         assert_eq!(held_keys(&home), OTHERS);
         assert!(store.accounts().is_empty());
@@ -473,10 +859,7 @@ mod tests {
         let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
         let mut moved = input(&entry);
         moved.user = "other".into();
-        assert_eq!(
-            saved.save(moved).await.unwrap().key_removal,
-            KeyRemoval::nothing()
-        );
+        assert_eq!(save(&saved, moved).await.key_removal, KeyRemoval::nothing());
         assert!(store.accounts().is_empty());
     }
 
@@ -655,8 +1038,11 @@ mod tests {
         // Every change the owner asks for is refused with the reason, the file left as it is.
         let mut new = input(&entry);
         new.id = None;
-        unread(saved.save(new).await.map(drop), "a new entry");
-        unread(saved.save(input(&entry)).await.map(drop), "a changed entry");
+        unread(saved.save(new, None).await.map(drop), "a new entry");
+        unread(
+            saved.save(input(&entry), None).await.map(drop),
+            "a changed entry",
+        );
         unread(saved.remove("a").await.map(drop), "a removal");
         for enabled in [true, false] {
             unread(
@@ -672,7 +1058,7 @@ mod tests {
         std::fs::remove_file(&saved.path).unwrap();
         let mut new = input(&entry);
         new.id = None;
-        assert!(saved.save(new).await.is_ok());
+        assert!(saved.save(new, None).await.is_ok());
         assert_eq!(saved.list().len(), 1);
     }
 
@@ -697,7 +1083,7 @@ mod tests {
             moved.user = "other".into();
             let changing: Pin<Box<dyn Future<Output = KeyRemoval> + '_>> = match change {
                 "remove" => Box::pin(async { saved.remove("a").await.unwrap() }),
-                _ => Box::pin(async { saved.save(moved).await.unwrap().key_removal }),
+                _ => Box::pin(async { agreed(&saved, moved).await.key_removal }),
             };
             tokio::pin!(changing);
             // Asked while the connection is being made, it has not gone ahead.
@@ -705,12 +1091,14 @@ mod tests {
             assert!(changing.as_mut().poll(&mut asked).is_pending());
             assert_eq!(saved.list(), std::slice::from_ref(&before));
             // The connection installs the key and records it, then is over.
-            let after = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
+            let mut after = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
+            after.device_key.place = Some(before.key_place("owner".into()));
             assert!(saved.use_device_key(
                 "a",
                 &before.identity(),
                 "~/.ssh/authorized_keys",
-                "Octoboard on Desk"
+                "Octoboard on Desk",
+                before.key_place("owner".into())
             ));
             assert_eq!(saved.list(), [after]);
             drop(making);
@@ -739,7 +1127,13 @@ mod tests {
         };
         let saved = saved(&kept, &home, &store, std::slice::from_ref(&entry));
         let record = |id: &str, identity: &str| {
-            saved.use_device_key(id, identity, "~/.ssh/authorized_keys", "Octoboard on Desk")
+            saved.use_device_key(
+                id,
+                identity,
+                "~/.ssh/authorized_keys",
+                "Octoboard on Desk",
+                entry.key_place("owner".into()),
+            )
         };
         // The caller takes the line back where this says the key was not recorded.
         assert!(!record("gone", &entry.identity()));

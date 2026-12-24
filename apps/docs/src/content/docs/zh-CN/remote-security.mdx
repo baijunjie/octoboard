@@ -102,7 +102,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 </Steps>
 
-关闭密码之后，不要再修改那个已保存远程设备的<strong>主机</strong>、<strong>SSH 端口</strong>或<strong>用户</strong>：保存修改时应用会从旧地址收回它的密钥，之后应用只能用密钥文件进入，或在主机上重新开启密码。
+关闭密码之后，不要再修改那个已保存远程设备的<strong>用户</strong>，也不要选择<strong>清除指纹</strong>：保存其中任何一项修改都需要移除本机密钥，之后应用只能用密钥文件进入，或在主机上重新开启密码。同一台服务器的<strong>主机</strong>或<strong>SSH 端口</strong>可以修改，密钥会保留。
 
 ### 如何撤销
 
@@ -157,7 +157,7 @@ SSH 对每项设置采用它最先读到的值。文件名以 <code dir="ltr">{s
 4. 按[关闭密码登录](#关闭密码登录)在主机上关闭密码登录，并检查结果。
 5. 确保你仍能直接在主机上操作，以防出问题。
 6. 到这一步才在路由器上设置，把某个端口转发到主机的 <code dir="ltr">{sshAccess.port}</code> 端口。
-7. 在那个已保存的远程设备里，把<strong>主机</strong>改为公网地址或动态域名，把<strong>SSH 端口</strong>改为转发的端口，然后保存并连接。这台设备上应用没有自己的密钥，所以不会收回任何东西。
+7. 在那个已保存的远程设备里，把<strong>主机</strong>改为公网地址或动态域名，把<strong>SSH 端口</strong>改为转发的端口，然后保存并连接。
 
 </Steps>
 

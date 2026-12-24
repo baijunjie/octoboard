@@ -102,7 +102,7 @@ Before you start:
 
 </Steps>
 
-With passwords off, don't change the <strong>Host</strong>, <strong>SSH port</strong> or <strong>User</strong> of that saved device later: saving the change makes the app take its key back from the old address, and then only a key file, or turning passwords back on at the host, gets the app in.
+With passwords off, don't change that saved device's <strong>User</strong> or choose <strong>Clear fingerprint</strong> later: saving either change requires removing this computer's key, and then only a key file, or turning passwords back on at the host, gets the app in. You can change the <strong>Host</strong> or <strong>SSH port</strong> for the same server: the key is kept.
 
 ### To undo
 
@@ -157,7 +157,7 @@ Use this only when you can't use Tailscale or UU Remote. It opens SSH to the who
 4. Turn off password sign-in on the host and check it, as in [Turn off password sign-in](#turn-off-password-sign-in).
 5. Make sure you can still work at the host itself, in case something goes wrong.
 6. Only now set your router to forward a port to the host's port <code dir="ltr">{sshAccess.port}</code>.
-7. In that saved remote device, change <strong>Host</strong> to the public address or dynamic DNS name and <strong>SSH port</strong> to the forwarded port, then save and connect. The app has no key of its own on this device, so nothing is taken back.
+7. In that saved remote device, change <strong>Host</strong> to the public address or dynamic DNS name and <strong>SSH port</strong> to the forwarded port, then save and connect.
 
 </Steps>
 

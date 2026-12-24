@@ -75,11 +75,12 @@ way to connect, add, edit or remove one, nor shows the Remote devices page.
 The application keeps the remote devices the owner has added, for each: a name, the SSH host, the SSH port and the user
 where given, how it signs in (and a private key file's path where one is given), the host key fingerprint pinned for it,
 the path of `octoboardd` on that machine where it is not found by itself, and what it knows of this computer's key
-there: whether the owner said no to it or turned it off, and, for a key it installed, the file its line was added to and
-what the line is marked with (see `docs/product/this-computers-key-on-remote-hosts.md`). They are this computer's, in
-`remote-daemons.json` beside the window state (see `docs/product/files-octoboard-owns.md`); no daemon holds them, and no
-configuration export carries them. **No password, passphrase or pasted private key is ever stored**, there or anywhere:
-one is asked for when a connection needs it, and kept in memory only for that connection's reconnections.
+there: whether the owner said no to it or turned it off, and, for a key it installed, the file its line was added to,
+what the line is marked with, how the daemon signed in before it and where the key last signed in (see
+`docs/product/this-computers-key-on-remote-hosts.md`). They are this computer's, in `remote-daemons.json` beside the
+window state (see `docs/product/files-octoboard-owns.md`); no daemon holds them, and no configuration export carries
+them. **No password, passphrase or pasted private key is ever stored**, there or anywhere: one is asked for when a
+connection needs it, and kept in memory only for that connection's reconnections.
 
 A new remote device and a saved one are filled in on the same form, on the Remote devices page (see "The form" in
 `docs/product/remote-devices-page.md`), whose fields are, in this order:
@@ -99,14 +100,16 @@ A new remote device and a saved one are filled in on the same form, on the Remot
   that key instead: the form says so in place of the choice, which comes back once the key is turned off (see
   `docs/product/this-computers-key-on-remote-hosts.md`). The key is never chosen on the form.
 - **Path of octoboardd**, empty to begin with, which leaves it to be found by itself (see "Connecting" below).
-- **Pinned host key**, shown for a saved daemon and for a new one once a fingerprint is pinned (connection details
-  that carry one pin it): the fingerprint, with a danger **Clear fingerprint** button and a line saying to clear it
-  only after verifying that the server's host key was replaced; or, with none pinned, a line saying it is pinned when
-  the host key is confirmed at the first connection. A fingerprint is never typed in. **Clear fingerprint** first
-  asks, in a destructive confirmation, **Clear the host fingerprint?**: once saved, the next connection asks to check
-  the server's identity again, and sign-in keys are not affected. Cancel, Escape or the close button leave everything
-  as it was; confirming only unpins it in the form, which is then saved like any other change, so nothing is saved,
-  disconnected or signed in again by it. The question goes away without clearing anything once the form no longer
+- **Pinned host key**, shown for a saved daemon and for a new one once a fingerprint is pinned (connection details that
+  carry one pin it): the fingerprint, with a danger **Clear fingerprint** button and a line saying to clear it only
+  after verifying that the server's host key was replaced; or, with none pinned, a line saying it is pinned when the
+  host key is confirmed at the first connection. A fingerprint is never typed in. **Clear fingerprint** first asks, in a
+  destructive confirmation, **Clear the host fingerprint?**: once saved, the next connection asks to check the server's
+  identity again, and sign-in keys are not affected; or, for a daemon whose host has this computer's key added, that the
+  key is used only with the pinned host key, so saving asks to remove it first (see "Changing a remote device whose key
+  is added" in `docs/product/this-computers-key-on-remote-hosts.md`). Cancel, Escape or the close button leave
+  everything as it was; confirming only unpins it in the form, which is then saved like any other change, so nothing is
+  saved, disconnected or signed in again by it. The question goes away without clearing anything once the form no longer
   shows the fingerprint it asked about (another one pinned meanwhile, or another daemon shown).
 
 **Connection details** fill the form in: the line `octoboardd connection` prints on the server (see "Printing the
@@ -118,11 +121,10 @@ the line carries one, and pins the host key fingerprint where it carries one; a 
 a fingerprint already pinned as it is. Fields of the line the application does not know are skipped. Text that is not
 such a line fills nothing. The line itself is not saved.
 
-A saved daemon whose host, port or user is changed is a new SSH destination. Where this computer's key is added for
-it, the form warns of this before the save (see "The form" in `docs/product/remote-devices-page.md`), and saving the
-change first takes the key back from the host it was added on (see "Taking the key back" in
-`docs/product/this-computers-key-on-remote-hosts.md`); the daemon then signs in as it did before the key, with the
-password or a pasted private key, and its next connection asks about the key for the new destination.
+A saved daemon whose host, port or user is changed is a new SSH destination. Its pinned fingerprint stays, so the next
+connection holds the new destination to the same host key. Which changes keep this computer's key where it is added, and
+which ask to remove it first, is in "Changing a remote device whose key is added" in
+`docs/product/this-computers-key-on-remote-hosts.md`.
 
 ## Connecting
 
@@ -231,6 +233,11 @@ connection dropped (see "A dropped connection" below).
   signed in with before the key, the password or the private key to paste, saying the server no longer accepts this
   computer's key and to sign in with the password, or paste the private key, instead. Once signed in, the owner is
   asked about the key again, as at a first connection; it is not added again without asking.
+- **This computer's key was added for another user** than the saved daemon now signs in as (the SSH configuration has
+  changed): the same dialog, naming the user the connection resolved to, and saying for which `user@host` the key was
+  added and that connections to the remote device now sign in as another user. The key is not offered and nothing is
+  asked about it (see "Changing a remote device whose key is added" in
+  `docs/product/this-computers-key-on-remote-hosts.md`).
 - **This computer's key could be added**, after a sign-in with the password or a pasted private key: the question
   described in "Asking before the key is added" in `docs/product/this-computers-key-on-remote-hosts.md`.
 - **`octoboardd` is not found**: a dialog listing where it was looked for and asking for its path on the server;

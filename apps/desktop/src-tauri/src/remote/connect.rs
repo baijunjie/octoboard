@@ -16,7 +16,7 @@ use tokio::sync::watch;
 
 use super::authorized_keys::{self, ChangeError, KeyChange};
 use super::credentials::Store;
-use super::entries::{self, Entry};
+use super::entries::{self, Entry, KeyPlace};
 use super::key_removal;
 use super::octoboardd::{self, Address, Remote, Shell};
 use super::outcome::{Action, ConnectOutcome, ConnectRequest, SecretKindName};
@@ -132,8 +132,10 @@ fn run_failed(err: RunError) -> ConnectOutcome {
 /// the owner gave, or for an entry using this device's key, `device_key` as it is kept. A device
 /// key entry is signed in to with the secret the owner gives instead, a password or a pasted key as
 /// the entry signed in before the key (`Entry::auth_without_device_key`), which is how a key removed
-/// on the host, or lost here, is installed again. An entry that signs in automatically asks for no
-/// secret. A pasted key is decoded here, and the text is not kept past it.
+/// on the host, or lost here, is installed again. A key installed for another account or server than
+/// the one resolved is not offered either (`KeyPlace::serves`); where the account is another, asking
+/// for that secret says whose key it is. An entry that signs in automatically asks for no secret. A
+/// pasted key is decoded here, and the text is not kept past it.
 fn target_for(
     entry: &Entry,
     request: &ConnectRequest,
@@ -141,6 +143,12 @@ fn target_for(
     home: Option<&Path>,
 ) -> Result<Target, ConnectOutcome> {
     let resolved = ssh_config::resolve_entry(home, entry).map_err(ConnectOutcome::from)?;
+    // A pinned fingerprint always wins over one confirmed for an entry that had none.
+    let pinned = entry
+        .fingerprint
+        .clone()
+        .or_else(|| request.confirm_fingerprint.clone());
+    let place = entry.key_place(resolved.user.clone());
     let secret = match entry.auth {
         entries::Auth::Auto => Secret::Auto(Auto {
             agent: ssh::AgentSource::from_config(home, resolved.identity_agent.as_deref()),
@@ -148,7 +156,17 @@ fn target_for(
             identities_only: resolved.identities_only,
         }),
         entries::Auth::Device => match (&request.secret, device_key) {
-            (None, Some(key)) => Secret::DeviceKey(key),
+            (None, _) if place.user != resolved.user => {
+                return Err(ConnectOutcome::DeviceKeyElsewhere {
+                    kind: secret_kind(entry.auth_without_device_key()),
+                    host: place.host,
+                    user: place.user,
+                    signs_in_as: resolved.user,
+                });
+            }
+            (None, Some(key)) if place.serves(&resolved.user, pinned.as_deref()) => {
+                Secret::DeviceKey(key)
+            }
             _ => signed_in_secret(entry.auth_without_device_key(), request)?,
         },
         auth @ (entries::Auth::Password | entries::Auth::KeyText) => {
@@ -167,11 +185,7 @@ fn target_for(
         port: resolved.port,
         user: resolved.user,
         secret,
-        // A pinned fingerprint always wins over one confirmed for an entry that had none.
-        pinned: entry
-            .fingerprint
-            .clone()
-            .or_else(|| request.confirm_fingerprint.clone()),
+        pinned,
     })
 }
 
@@ -480,7 +494,10 @@ fn forget_key(store: &dyn Store, service: &str, entry: &Entry, whose: &str) {
 
 /// Installs this device's key for the remote user over the connection `reached` made with the
 /// owner's own password or key, and checks that the host accepts it. Called only once the owner
-/// has agreed to it. The key pair is made once per entry and kept in `store` under `service`.
+/// has agreed to it. The key pair is kept in `store` under `service`, and used again where the key
+/// is installed again for an entry that has it. One still kept for an entry that signs in without it
+/// is what a store that would not remove it left behind, of another account maybe: a new one takes
+/// its place.
 /// An install that fails leaves nothing behind: a key the host does not accept is taken out of
 /// its file again, and a key pair made for this attempt is removed from the credential store.
 async fn install_device_key(
@@ -491,7 +508,11 @@ async fn install_device_key(
 ) -> Result<Installed, String> {
     let shell = reached.remote.shell;
     let file = authorized_keys::authorized_keys_file(&reached.session, shell).await?;
-    let kept = device_key::load_or_make(store, service, &entry.id)?;
+    let kept = if entry.has_device_key() {
+        device_key::load_or_make(store, service, &entry.id)?
+    } else {
+        device_key::make(store, service, &entry.id)?
+    };
     let installed = add_key(reached, &kept.key, file).await;
     if installed.is_err() && kept.made {
         forget_key(
@@ -598,6 +619,26 @@ fn record_answer(saved: &Saved<'_>, mut entry: Entry, request: &ConnectRequest) 
     entry
 }
 
+/// Where the device key signs in over the connection `reached` made for `entry`.
+fn key_place(entry: &Entry, reached: &Reached) -> KeyPlace {
+    KeyPlace {
+        host: entry.host.clone(),
+        port: entry.port,
+        user: reached.target.user.clone(),
+        fingerprint: Some(reached.session.fingerprint.clone()),
+    }
+}
+
+/// Notes that the device key signed in where `entry` now points, where that is not what the entry
+/// says already: what taking the key back goes by. The connection goes on where it cannot be
+/// written: the key is then looked for where it signed in before, and here after that.
+fn note_key_place(saved: &Saved<'_>, entry: &Entry, reached: &Reached) {
+    let place = key_place(entry, reached);
+    if entry.device_key.place.as_ref() != Some(&place) {
+        saved.note_key_place(&entry.id, &entry.identity(), &place);
+    }
+}
+
 /// Does what `key_step` says about this device's key over the connection `reached` made for
 /// `entry`, one of the daemons `saved` keeps. A connection that has to ask the owner is ended, and
 /// the question is what it ends with; every other step lets it go on, a failed install included.
@@ -608,8 +649,20 @@ async fn settle_key(
     reached: &mut Reached,
 ) -> Result<(), ConnectOutcome> {
     let identity = entry.identity();
+    if entry.has_device_key()
+        && !entry.device_key_serves(&reached.target.user, reached.target.pinned.as_deref())
+    {
+        // The key is another account's or server's: installing it here, or taking it out here, would
+        // lose the only record of where its line is. The owner turns it off where it is installed.
+        diagnostic!("the device key kept for {identity} is not this host's: it is left as it is");
+        return Ok(());
+    }
     match key_step(entry, request, &reached.target.secret) {
-        KeyStep::Nothing => {}
+        KeyStep::Nothing => {
+            if matches!(reached.target.secret, Secret::DeviceKey(_)) {
+                note_key_place(saved, entry, reached);
+            }
+        }
         KeyStep::Ask => match key_offer(reached).await {
             Ok(offer) => {
                 reached.session.disconnect().await;
@@ -620,8 +673,15 @@ async fn settle_key(
             Err(err) => diagnostic!("cannot offer a device key for {identity}: {err}"),
         },
         KeyStep::Install => {
+            let place = key_place(entry, reached);
             let record = |installed: &Installed| {
-                saved.use_device_key(&entry.id, &identity, &installed.file, &installed.mark)
+                saved.use_device_key(
+                    &entry.id,
+                    &identity,
+                    &installed.file,
+                    &installed.mark,
+                    place.clone(),
+                )
             };
             let installed =
                 install_and_record(saved.store, &saved.service, entry, reached, record).await;
@@ -1545,6 +1605,13 @@ mod tests {
         let mark = recorded.device_key.mark.clone().unwrap();
         assert!(mark.starts_with("Octoboard on "), "{mark}");
         assert!(installed.trim_end().ends_with(&mark), "{installed}");
+        let place = KeyPlace {
+            host: entry.host.clone(),
+            port: entry.port,
+            user: entry.user.clone(),
+            fingerprint: Some(server.fingerprint.clone()),
+        };
+        assert_eq!(recorded.device_key.place, Some(place));
         reached.session.disconnect().await;
 
         // With no password given, the saved daemon connects with its key, and nothing more is
@@ -1564,6 +1631,92 @@ mod tests {
                 kind: SecretKindName::Password
             })
         );
+    }
+
+    /// An entry whose key last signed in at another address of the host it now names.
+    #[cfg(unix)]
+    fn moved_entry(server: &TestServer) -> Entry {
+        let mut moved = device_entry(server);
+        moved.device_key.place = Some(KeyPlace {
+            host: "old.example".into(),
+            port: None,
+            user: moved.user.clone(),
+            fingerprint: moved.fingerprint.clone(),
+        });
+        moved
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_key_that_signs_in_at_a_new_address_is_noted_there_and_nothing_is_asked_or_installed()
+    {
+        let (server, home) = host_with_home("moved").await;
+        let kept = Kept::default();
+        let first = reach(&entry(&server), &request(None), None).await.unwrap();
+        install_device_key(&kept.store, "svc", &entry(&server), &first)
+            .await
+            .map(|_| ())
+            .unwrap();
+        first.session.disconnect().await;
+        let installed = std::fs::read_to_string(keys_of(&home)).unwrap();
+        let key = device_key::load(&kept.store, "svc", "e").unwrap();
+
+        let moved = moved_entry(&server);
+        let saved = saved_in(&kept, &home, &moved);
+        // A host that shows another key is refused, and the key stays noted where it signed in.
+        let mut other = moved.clone();
+        other.fingerprint = Some("SHA256:other".into());
+        other.device_key.place.as_mut().unwrap().fingerprint = other.fingerprint.clone();
+        assert!(matches!(
+            reach(&other, &without_secret(), Some(key.clone())).await,
+            Err(ConnectOutcome::HostKeyMismatch { .. })
+        ));
+        assert_eq!(saved.list(), std::slice::from_ref(&moved));
+
+        let mut reached = reach(&moved, &without_secret(), Some(key)).await.unwrap();
+        assert_eq!(
+            settle_key(&saved, &moved, &without_secret(), &mut reached).await,
+            Ok(())
+        );
+        let place = saved.list().remove(0).device_key.place.unwrap();
+        assert_eq!((&place.host, place.port), (&moved.host, moved.port));
+        assert_eq!(std::fs::read_to_string(keys_of(&home)).unwrap(), installed);
+        reached.session.disconnect().await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_password_sign_in_to_another_account_leaves_the_key_of_the_first_as_it_is() {
+        let (server, home) = host_with_home("other-account").await;
+        let kept = Kept::default();
+        let mut entry = moved_entry(&server);
+        entry.device_key.place.as_mut().unwrap().user = "someone-else".into();
+        let saved = saved_in(&kept, &home, &entry);
+        let key = device_key::load_or_make(&kept.store, "svc", "e")
+            .unwrap()
+            .key;
+        // The key is not offered: the owner is told whose it is, and asked for what the entry signed
+        // in with before it.
+        assert_eq!(
+            reach(&entry, &without_secret(), Some(key.clone()))
+                .await
+                .map(|_| ()),
+            Err(ConnectOutcome::DeviceKeyElsewhere {
+                kind: SecretKindName::Password,
+                host: "old.example".into(),
+                user: "someone-else".into(),
+                signs_in_as: entry.user.clone(),
+            })
+        );
+        let mut reached = reach(&entry, &request(None), Some(key)).await.unwrap();
+        assert_eq!(
+            settle_key(&saved, &entry, &request(None), &mut reached).await,
+            Ok(())
+        );
+        assert_eq!(saved.list(), std::slice::from_ref(&entry));
+        assert_eq!(kept.store.accounts(), ["e"]);
+        assert!(!keys_of(&home).exists());
+        reached.session.disconnect().await;
     }
 
     #[cfg(unix)]
@@ -1659,7 +1812,11 @@ mod tests {
         assert!(matches!(reached.target.secret, Secret::Password(_)));
         assert_eq!(saved.list(), std::slice::from_ref(&entry));
         assert!(kept.store.accounts().is_empty());
-        // A key that was kept before this attempt is not this attempt's to remove.
+        // A key the entry had before this attempt is not this attempt's to remove.
+        let entry = Entry {
+            auth: entries::Auth::Device,
+            ..entry
+        };
         let before = device_key::load_or_make(&kept.store, "svc", "e")
             .unwrap()
             .key;
@@ -1672,6 +1829,30 @@ mod tests {
                 .public_key(),
             before.public_key()
         );
+        reached.session.disconnect().await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_key_left_behind_by_an_entry_that_gave_it_up_is_not_installed_again() {
+        let (server, home) = host_with_home("leftover").await;
+        let store = credentials::Memory::default();
+        // What a credential store that would not remove the key keeps.
+        let leftover = device_key::load_or_make(&store, "svc", "e").unwrap().key;
+        let entry = entry(&server);
+        let reached = reach(&entry, &request(None), None).await.unwrap();
+        let installed = install_device_key(&store, "svc", &entry, &reached)
+            .await
+            .map(|installed| installed.key)
+            .unwrap();
+        assert_ne!(installed.public_key(), leftover.public_key());
+        assert_eq!(
+            device_key::load(&store, "svc", "e").unwrap().public_key(),
+            installed.public_key()
+        );
+        let lines = std::fs::read_to_string(keys_of(&home)).unwrap();
+        assert!(lines.contains(&device_key::public_body(&installed).unwrap()));
+        assert!(!lines.contains(&device_key::public_body(&leftover).unwrap()));
         reached.session.disconnect().await;
     }
 
@@ -2287,6 +2468,29 @@ mod tests {
                 kind: SecretKindName::Password
             })
         );
+    }
+
+    #[test]
+    fn a_device_key_is_offered_only_to_the_account_and_host_key_it_was_installed_for() {
+        let mut entry = plain_entry(entries::Auth::Device);
+        entry.fingerprint = Some("SHA256:own".into());
+        entry.user = "owner".into();
+        let key = Arc::new(device_key::generate().unwrap());
+        let mut offered = |place: Option<(&str, &str)>| {
+            entry.device_key.place = place.map(|(user, fingerprint)| KeyPlace {
+                host: "old.example".into(),
+                port: None,
+                user: user.into(),
+                fingerprint: Some(fingerprint.into()),
+            });
+            target_for(&entry, &asking(None, None), Some(key.clone()))
+                .is_ok_and(|target| matches!(target.secret, Secret::DeviceKey(_)))
+        };
+        assert!(offered(Some(("owner", "SHA256:own"))));
+        assert!(!offered(Some(("other", "SHA256:own"))));
+        assert!(!offered(Some(("owner", "SHA256:other"))));
+        // A key an earlier build installed has no place noted yet.
+        assert!(offered(None));
     }
 
     #[test]
