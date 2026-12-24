@@ -56,7 +56,7 @@ launch gives.
 
 ## Deleting a skill or plugin
 
-Deleting a package removes it whole: its record, its rules and every stored version, at once, the versions running
+Deleting a package, which Settings calls uninstalling for one from a marketplace, removes it whole: its record, its rules and every stored version, at once, the versions running
 sessions were given included; for a connector, its record, its rules, and its secrets and OAuth sign-in, wherever they
 are kept (see "Connectors" below); for a plugin, also what its MCP servers were given, their values, secrets and sign-ins (see
 "Configuring a plugin's MCP server" below). Sessions launched afterwards are no longer given it. A built-in package

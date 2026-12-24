@@ -372,7 +372,7 @@ their cascade order does not depend on which screen opened first.
   connection test is `connectionTests.tsx` (the test run, `useRetestUnconnected`, which tests again each server not connected when the section opens, and `ConnectionSection`, the details' Connection test section) over `connectionResult.ts`, the one
   wording of a test's outcome;
   the dialogs are `ImportExtensionDialog.tsx` (a folder, a zip archive or a git source, with a pick of the skills a source holds), `AddMarketplaceDialog.tsx`,
-  `MarketplaceCatalogueDialog.tsx`, `ExtensionFilesDialog.tsx`, `ExtensionVersionsDialog.tsx` (versions, automatic updates, Update),
+  `MarketplaceCatalogueDialog.tsx`, `DeletePackageDialog.tsx` (the one confirmation of deleting or uninstalling a package, opened from the section and from the marketplace's plugins), `ExtensionFilesDialog.tsx`, `ExtensionVersionsDialog.tsx` (versions, automatic updates, Update),
   `ExtensionRulesDialog.tsx` (a package's assignment rules, saved against the revision it read) and `AgentSupportDialog.tsx` with
   `AgentSupportTable.tsx` (how each added agent takes each kind of content, connectors included, from `capabilities.extensions`); the reads are hooks, one
   per listing (`useExtensionLibrary.ts`, `useMarketplaceCatalogue.ts`, `usePackageRules.ts`, `useRequested.ts`, `useExtensionUpdates.ts`,

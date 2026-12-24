@@ -17,6 +17,7 @@ import { useT } from "../../i18n/react";
 import type { ExtensionPackage, ExtensionRule, ExtensionSkill } from "../../protocol";
 import { Spinner } from "../../primitives";
 import { useDaemon } from "../../store";
+import { uninstallable } from "./extensionModel";
 import { originWords } from "./extensionWords";
 import { SettingSwitch } from "../SettingRow";
 import { ListGroup } from "./ListGroup";
@@ -63,8 +64,8 @@ function skillEntries(packages: readonly ExtensionPackage[]): SkillEntry[] {
  * skill: a badge naming the plugin, a Disabled badge while the skill or its plugin is off, where it came from and its
  * description, and a switch of its own that turns that skill on or off (unavailable, with the reason, while the plugin
  * is off); it has no menu, no version, and no rules or automatic updates, which are the plugin's. A skill package and a
- * plugin take the full menu (rules, Update for one a marketplace still added keeps up to date, versions, Delete but for a
- * built-in one) and a switch that turns them on or off, a package turned off showing a Disabled badge, and one being updated a small spinner after its badges;
+ * plugin take the full menu (rules, Update for one a marketplace still added keeps up to date, versions, Uninstall for one from a
+ * marketplace, Delete for an imported one) and a switch that turns them on or off, a package turned off showing a Disabled badge, and one being updated a small spinner after its badges;
  * pressing a row opens its files (a plugin's skill: that skill's alone). Each row says where it came from and
  * its description in one line (each clipped on its own), the version in a badge after the name, and under it what its
  * automatic updates and rules say; a package with no rules says it reaches no session. With nothing installed the list
@@ -129,14 +130,14 @@ export function InstalledExtensions({ kind, query, library, actions }: {
 }
 
 /** The menu of a package: its rules, its versions unless it was imported (an import has the one version it was imported
- * with; updating one package is done in its Versions dialog), and Delete unless it is built in (its files are the row's
- * own press). */
+ * with; updating one package is done in its Versions dialog), and Uninstall where it came from a marketplace, else Delete
+ * unless it is built in (its files are the row's own press). */
 function packageMenu(t: Translate, pkg: ExtensionPackage, actions: PackageActions): ActionMenuEntry[] {
   const { onOpen } = actions;
   return [
     { label: t("settings.extensions.rules.button"), icon: Pencil, onClick: () => onOpen("rules", pkg) },
     ...(pkg.origin !== "import" ? [{ label: t("settings.extensions.versions.open"), icon: History, onClick: () => onOpen("versions", pkg) }] : []),
-    ...(pkg.origin !== "built_in" ? ["separator" as const, { label: t("common.delete"), icon: Trash2, destructive: true, onClick: () => onOpen("delete", pkg) }] : []),
+    ...(pkg.origin !== "built_in" ? ["separator" as const, { label: t(uninstallable(pkg) ? "settings.extensions.uninstall" : "common.delete"), icon: Trash2, destructive: true, onClick: () => onOpen("delete", pkg) }] : []),
   ];
 }
 

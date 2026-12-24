@@ -286,6 +286,43 @@ it("deletes a package once confirmed", async () => {
   expect(packageRows(container).map((row) => strip(row.textContent)).some((text) => text.includes("code-review"))).toBe(false);
 });
 
+/** Opens the menu of `name` on the tab shown and chooses `item`. */
+const chooseFrom = async (name: string, item: string) => {
+  await click(byLabel(`More actions for \u2068${name}\u2069`) ?? byLabel(`More actions for ${name}`));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((element) => element.textContent === item));
+  await settle();
+};
+
+it("uninstalls a plugin from a marketplace once confirmed, by its id, saying what its MCP servers were given goes too only when they were given something", async () => {
+  const configured: ExtensionPackage = { ...docs, plugin_servers: [{ name: "docs-index", revision: 1, env: { TOKEN: { kind: "secret", set: true } } }] };
+  const { container, daemon } = await mount({ ...library, packages: [...library.packages!.filter((pkg) => pkg.id !== docs.id), configured] }, "Plugins");
+  // The confirmation reads `request` when it renders: the spy is in place before it opens.
+  const request = vi.spyOn(daemon, "request");
+  await chooseFrom("docs-writer", "Uninstall");
+  expect(dialog()?.getAttribute("role")).toBe("alertdialog");
+  expect(strip(dialog()?.textContent)).toContain("Uninstall plugin");
+  expect(strip(dialog()?.textContent)).toContain("docs-writer will be uninstalled, with every version it holds and the values, secrets and sign-ins of its MCP servers.");
+  await click(button(dialog()!, "Uninstall"));
+  await settle();
+  expect(request).toHaveBeenCalledWith({ type: "delete_extension", extension: docs.id });
+  expect(dialog()).toBeUndefined();
+  expect(packageRows(container).some((row) => strip(row.textContent).includes("docs-writer"))).toBe(false);
+});
+
+it("words a plugin whose marketplace was removed as uninstalled, and an imported plugin as deleted", async () => {
+  const orphan: ExtensionPackage = { ...docs, id: "ext-orphan", name: "orphan", marketplace: undefined, marketplace_name: undefined, plugin_servers: undefined };
+  const imported: ExtensionPackage = { ...orphan, id: "ext-imported", name: "by-hand", origin: "import" };
+  await mount({ ...library, packages: [orphan, imported] }, "Plugins");
+  await chooseFrom("orphan", "Uninstall");
+  expect(strip(dialog()?.textContent)).toContain("orphan will be uninstalled, with every version it holds.");
+  await click(button(dialog()!, "Cancel"));
+  await settle();
+  await chooseFrom("by-hand", "Delete");
+  expect(strip(dialog()?.textContent)).toContain("Delete plugin");
+  expect(strip(dialog()?.textContent)).toContain("by-hand will be deleted, with every version it holds.");
+  expect(button(dialog()!, "Uninstall")).toBeUndefined();
+});
+
 it("has no check on its own: no update badge, no per-row Update button, no count of updates found", async () => {
   const { container } = await mount();
   await click(tab("Plugins"));
@@ -338,7 +375,7 @@ it("updates one package from its Versions dialog, installing what its marketplac
   await click(tab("Plugins"));
   await settle();
   await click(byLabel("More actions for ⁨docs-writer⁩") ?? byLabel("More actions for docs-writer"));
-  expect(menuItems()).toEqual(["Rules", "Versions", "Delete"]);
+  expect(menuItems()).toEqual(["Rules", "Versions", "Uninstall"]);
   await click(byLabel("Close") ?? document.body);
   await updateInVersions("docs-writer");
   expect(strip(notice.mock.calls[0]?.[0])).toBe("Updated docs-writer to 2.2.0");

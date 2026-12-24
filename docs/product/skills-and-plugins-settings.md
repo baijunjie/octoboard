@@ -53,8 +53,9 @@ end are its switch and its menu. Pressing the row opens its files (see "The File
   skill row that skill alone. While a plugin is off, its skills' switches show off and cannot be changed, saying that
   the plugin is off. A failure is an error alert.
 - **The menu** of a standalone skill or a plugin: **Rules**; **Versions**, except for an imported package, which has only
-  the version it was imported with (updating one package is done there, see "Updating"); and **Delete**, except for a
-  built-in package. A plugin's skill has no menu, no version and no rules
+  the version it was imported with (updating one package is done there, see "Updating"); and, after a separator,
+  **Uninstall** for a package from a marketplace, one removed since included, or **Delete** for an imported one, each
+  asking first (see "Confirmations" below); a built-in package has neither. A plugin's skill has no menu, no version and no rules
   line: those are its plugin's, on the plugin's row.
 - **A plugin's MCP servers** are not listed on its row, which only counts them: each is shown, turned on or off and
   configured on the Connectors tab (see "A plugin's MCP servers" below).
@@ -386,13 +387,23 @@ refusal is an error alert over the dialog, which keeps what was typed. Once adde
 
 ## The Plugins of a marketplace dialog
 
-Every plugin the marketplace offers, installed or not: its name, its version as a badge, and its description, wrapping
-onto as many lines as it needs. An installed plugin is marked **Installed**; any other has **Install**, which is
+Every plugin the marketplace offers, installed or not: its name, an **Installed** badge right after it for an installed
+one, its version as a badge, and under them its description, wrapping onto as many lines as it needs. At the row's end
+an installed plugin has a red **Uninstall** and any other has **Install**, which is
 unavailable, saying why, for a plugin whose source Octoboard does not install from. Installing holds that plugin's
 button pending, one install at a time, and the dialog cannot be closed meanwhile; a refusal is an error alert. Once
 installed, the dialog stays open with the plugin's row marked Installed, focus moving to the next Install still there
-(else the one before it, else the dialog's close button), the section stays on its tab, and a notice names the
-plugin. A catalogue still being read says so; one that could not be read
+(else the one before it, else the dialog's close button; never to the Uninstall that took its place), the section stays
+on its tab, and a notice names the plugin.
+
+Uninstall asks first (see "Confirmations" below), over the dialog. It is about the package the row showed as it was
+pressed: a plugin of the same name from another marketplace, or an import of that name, is left alone, and the question
+closes by itself if that package goes meanwhile. The marketplace and its files are not touched. Once uninstalled, the
+dialog stays open with **Install** back on the row, holding focus; cancelling returns focus to Uninstall. Where
+the catalogue is being read again as the question closes, so that no row is there, focus goes to the dialog's close
+button.
+
+A catalogue still being read says so; one that could not be read
 shows the failure with **Try again**, which also updates the marketplace's row; one offering no plugin says so.
 
 ## The Files dialog
@@ -460,10 +471,12 @@ not started).
 ## Confirmations
 
 - **Delete** asks first, titled as a skill's, a plugin's or a connector's deletion: it names the package, says it is
-  deleted with every version it holds (a connector: with the secrets it keeps; a plugin whose MCP servers were given
-  values or a sign-in: with those) and that sessions launched from then on are no longer given it, and its button is
-  destructive.
+  deleted with every version it holds (a connector: with the secrets it keeps) and that sessions launched from then on
+  are no longer given it, and its button is destructive.
+- **Uninstall**, of a package from a marketplace, asks the same, from the Skills or Plugins tab or from the
+  marketplace's plugins, with its title, button and failure saying uninstall. For a plugin whose MCP servers were given
+  values, secrets or a sign-in, it says those go too.
 - **Remove** of a marketplace asks first: it names the marketplace and says the plugins installed from it stay but can
   no longer be updated, and its button is destructive.
 
-A failure of either is an error alert over the confirmation.
+A failure of any of them is an error alert over the confirmation.

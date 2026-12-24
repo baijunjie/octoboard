@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { MIN_SPIN_MS } from "../../components/controls/useMinimumSpin";
 import { snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
@@ -46,6 +47,8 @@ const strip = (text: string | null | undefined) => (text ?? "").replace(/[⁨⁩
 const rowOf = (container: HTMLElement, name: string) => [...container.querySelectorAll<HTMLElement>('[role="listitem"]')].find((row) => strip(row.textContent).includes(name))!;
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
 const installButton = (name: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>("button")].find((button) => strip(button.getAttribute("aria-label")).includes(`Install ${name}`))!;
+const uninstallButton = (name: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>("button")].find((button) => strip(button.getAttribute("aria-label")) === `Uninstall ${name}`)!;
+const confirmation = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]');
 const opener = (row: HTMLElement) => row.querySelector<HTMLButtonElement>("button")!;
 const failed = { code: "store_write_failed", params: { cause: "other", detail: "disk I/O error" }, message: "disk I/O error" } as const;
 
@@ -76,7 +79,7 @@ it("says a marketplace offers no plugins, and a failed catalogue compactly on it
   expect(strip(rowOf(container, "team-tools").textContent)).toContain("Could not list the plugins");
 });
 
-it("opens a dialog of all the plugins of a marketplace when its row is pressed, an installed one marked Installed", async () => {
+it("opens a dialog of all the plugins of a marketplace when its row is pressed, an installed one marked Installed after its name with Uninstall at its end", async () => {
   const { container, daemon } = await mount();
   await daemon.request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin: "test-writer" });
   await settle();
@@ -91,6 +94,10 @@ it("opens a dialog of all the plugins of a marketplace when its row is pressed, 
   expect(text).toContain("Installed");
   expect(text).toContain("from-npm");
   expect(installButton("test-writer")).toBeUndefined();
+  const row = rowOf(dialog()!, "test-writer");
+  expect(strip(row.textContent)).toMatch(/^test-writer, Installed, 1\.3\.0Writes tests\.Uninstall$/);
+  expect([...row.querySelectorAll("button")]).toEqual([uninstallButton("test-writer")]);
+  expect(uninstallButton("from-npm")).toBeUndefined();
 });
 
 it("keeps Install unavailable for a plugin whose source cannot be installed from, and says why", async () => {
@@ -148,7 +155,7 @@ async function installFocused(name: string) {
   await settle();
 }
 
-it("moves focus from an Install that turned into the mark to the next plugin's Install", async () => {
+it("moves focus from an Install that gave way to Uninstall to the next plugin's Install", async () => {
   const { container } = await mount(trio);
   await click(opener(rowOf(container, "acme-plugins")));
   await settle();
@@ -235,4 +242,186 @@ it("lets a plugin's long description wrap onto as many lines as it needs, not cl
   for (let element: HTMLElement | null = text; element && element !== dialog(); element = element.parentElement) {
     expect(element.className, element.outerHTML.slice(0, 120)).not.toMatch(clipping);
   }
+});
+
+/** The section with the plugins of `trio` named in `held` installed, and the marketplace's dialog open. */
+async function openWith(held: string[], extensions: ExtensionsFixture = trio) {
+  const mounted = await mount(extensions);
+  for (const plugin of held) await act(async () => void (await mounted.daemon.request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin })));
+  await settle();
+  await click(opener(rowOf(mounted.container, "acme-plugins")));
+  await settle();
+  return mounted;
+}
+const packagesOf = async (daemon: Awaited<ReturnType<typeof mount>>["daemon"]) => (await daemon.request({ type: "list_extensions" })).extensions;
+const confirmButton = (label: string) => [...confirmation()!.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === label)!;
+/** Lets a closed dialog's own focus return, a frame later, run too. */
+const settleFocus = async () => {
+  await settle();
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+};
+
+it("asks before uninstalling, then leaves the dialog open with Install back on the row and focus on it", async () => {
+  const { container, daemon } = await openWith(["second"]);
+  uninstallButton("second").focus();
+  await click(uninstallButton("second"));
+  await settle();
+  expect(strip(confirmation()?.textContent)).toContain("Uninstall plugin");
+  expect(strip(confirmation()?.textContent)).toContain("second will be uninstalled, with every version it holds.");
+  expect(await packagesOf(daemon)).toHaveLength(1);
+  await click(confirmButton("Uninstall"));
+  await settleFocus();
+  expect(await packagesOf(daemon)).toEqual([]);
+  expect((await daemon.request({ type: "list_extension_marketplaces" })).marketplaces).toEqual([acme]);
+  expect(confirmation()).toBeNull();
+  expect(strip(rowOf(dialog()!, "second").textContent)).toBe("secondInstall");
+  expect(document.activeElement).toBe(installButton("second"));
+  expect(strip(rowOf(container, "acme-plugins").textContent)).toContain("3 not installed");
+});
+
+it("keeps the plugin and gives focus back to its Uninstall when the confirmation is cancelled", async () => {
+  const { daemon } = await openWith(["second"]);
+  uninstallButton("second").focus();
+  await click(uninstallButton("second"));
+  await settle();
+  await click(confirmButton("Cancel"));
+  await settleFocus();
+  expect(await packagesOf(daemon)).toHaveLength(1);
+  expect(document.activeElement).toBe(uninstallButton("second"));
+});
+
+it("uninstalls only this marketplace's plugin when another marketplace's has the same name", async () => {
+  const { daemon } = await mount({ marketplaces: [acme, team], plugins: { [acme.id]: [{ name: "same", installable: true }], [team.id]: [{ name: "same", installable: true }] } });
+  for (const marketplace of [team.id, acme.id]) await act(async () => void (await daemon.request({ type: "install_marketplace_plugin", marketplace, plugin: "same" })));
+  await settle();
+  await click(opener(rowOf(document.body, "acme-plugins")));
+  await settle();
+  await click(uninstallButton("same"));
+  await settle();
+  await click(confirmButton("Uninstall"));
+  await settle();
+  expect((await packagesOf(daemon)).map((pkg) => pkg.marketplace)).toEqual([team.id]);
+});
+
+it("closes the question without a word once its package has gone, and never turns it to the one installed again meanwhile", async () => {
+  const { daemon } = await openWith(["second"]);
+  await click(uninstallButton("second"));
+  await settle();
+  const [asked] = await packagesOf(daemon);
+  await act(async () => void (await daemon.request({ type: "delete_extension", extension: asked!.id })));
+  await act(async () => void (await daemon.request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin: "second" })));
+  await settle();
+  expect(confirmation()).toBeNull();
+  expect(await packagesOf(daemon)).toHaveLength(1);
+  expect(uninstallButton("second")).toBeDefined();
+});
+
+it("keeps the question and the plugin when the uninstall is refused", async () => {
+  const { daemon } = await openWith(["second"]);
+  // The confirmation reads `request` when it renders: the spy is in place before it opens.
+  const request = daemon.request.bind(daemon);
+  vi.spyOn(daemon, "request").mockImplementation(((body: Parameters<typeof request>[0]) => (body.type === "delete_extension" ? Promise.reject(new Error("disk I/O error")) : request(body))) as typeof daemon.request);
+  await click(uninstallButton("second"));
+  await settle();
+  await click(confirmButton("Uninstall"));
+  await settle();
+  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not uninstall the plugin"]);
+  expect(confirmation()).not.toBeNull();
+  expect(uninstallButton("second")).toBeDefined();
+  expect(installButton("second")).toBeUndefined();
+});
+
+it("never lands focus on Uninstall where an Install gave way, the last one left included", async () => {
+  await openWith(["first", "second"]);
+  const install = installButton("third");
+  await installFocused("third");
+  await settleFocus();
+  expect(uninstallButton("third")).toBeDefined();
+  // Not the same element under another name, which would keep the focus the press gave it.
+  expect(uninstallButton("third")).not.toBe(install);
+  expect(document.activeElement).toBe(dialog()!.querySelector(partSelector.dialogCloseButton));
+});
+
+/** The question about `second` open over the dialog, pressed with focus on its Uninstall, as the marketplace is refreshed
+ * elsewhere: the catalogue is being read again, its list gone from the dialog, until `answer` is called. */
+async function refreshUnderQuestion() {
+  const daemon = createFixtureDaemon({ state: snapshotState({}), extensions: trio });
+  const request = daemon.request.bind(daemon);
+  let hold = false;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const sent = vi.spyOn(daemon, "request").mockImplementation((async (body: Parameters<typeof request>[0]) => {
+    if (hold && body.type === "list_marketplace_plugins") await held;
+    return request(body);
+  }) as typeof daemon.request);
+  await request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin: "first" });
+  await request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin: "second" });
+  const container = mountHost(<ExtensionsSection />, { daemon });
+  await settle();
+  await click([...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((element) => element.textContent === "Marketplace")!);
+  await settle();
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  const target = (await packagesOf(daemon)).find((pkg) => pkg.name === "second")!;
+  uninstallButton("second").focus();
+  await click(uninstallButton("second"));
+  await settleFocus();
+  expect(confirmation()!.contains(document.activeElement)).toBe(true);
+  hold = true;
+  await act(async () => void (await request({ type: "refresh_extension_marketplace", marketplace: acme.id })));
+  await settleFocus();
+  expect(dialog()!.querySelector('[role="list"]')).toBeNull();
+  expect(strip(confirmation()?.textContent)).toContain("second will be uninstalled");
+  expect(confirmation()!.contains(document.activeElement)).toBe(true);
+  return { daemon, sent, target, answer: () => act(async () => release()) };
+}
+
+it("keeps focus in the dialog when the question is cancelled while the catalogue is being read again", async () => {
+  const { daemon, answer } = await refreshUnderQuestion();
+  await click(confirmButton("Cancel"));
+  await settleFocus();
+  expect(confirmation()).toBeNull();
+  expect(document.activeElement).toBe(dialog()!.querySelector(partSelector.dialogCloseButton));
+  await answer();
+  await settleFocus();
+  expect(await packagesOf(daemon)).toHaveLength(2);
+  expect(dialog()!.contains(document.activeElement)).toBe(true);
+});
+
+it("uninstalls the package first asked about, focus staying in the dialog, when it is confirmed while the catalogue is being read again", async () => {
+  const { daemon, sent, target, answer } = await refreshUnderQuestion();
+  await click(confirmButton("Uninstall"));
+  await settleFocus();
+  expect(sent.mock.calls.map(([body]) => body).filter((body) => body.type === "delete_extension")).toEqual([{ type: "delete_extension", extension: target.id }]);
+  expect(confirmation()).toBeNull();
+  expect(document.activeElement).toBe(dialog()!.querySelector(partSelector.dialogCloseButton));
+  await answer();
+  await settleFocus();
+  expect((await packagesOf(daemon)).map((pkg) => pkg.name)).toEqual(["first"]);
+  expect(installButton("second")).toBeDefined();
+  expect(dialog()!.contains(document.activeElement)).toBe(true);
+});
+
+it("goes back to the plugin's own row when the catalogue has been read again before the question is cancelled", async () => {
+  const { answer } = await refreshUnderQuestion();
+  await answer();
+  await settleFocus();
+  expect(confirmation()!.contains(document.activeElement)).toBe(true);
+  await click(confirmButton("Cancel"));
+  await settleFocus();
+  expect(document.activeElement).toBe(uninstallButton("second"));
+});
+
+it("leaves the focus alone while the question is open, even when it is on nothing as the library changes", async () => {
+  const { daemon } = await openWith(["first", "second"]);
+  await click(uninstallButton("second"));
+  await settleFocus();
+  (document.activeElement as HTMLElement).blur();
+  expect(document.activeElement).toBe(document.body);
+  const focused = vi.fn();
+  dialog()!.addEventListener("focusin", focused);
+  const other = (await packagesOf(daemon)).find((pkg) => pkg.name === "first")!;
+  await act(async () => void (await daemon.request({ type: "delete_extension", extension: other.id })));
+  expect(confirmation()).not.toBeNull();
+  expect(focused).not.toHaveBeenCalled();
 });

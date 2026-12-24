@@ -22,6 +22,7 @@ import { AddMarketplaceDialog } from "./AddMarketplaceDialog";
 import { AgentSupportDialog } from "./AgentSupportDialog";
 import { useRetestUnconnected } from "./connectionTests";
 import { ConnectorEditorDialog } from "./ConnectorEditorDialog";
+import { DeletePackageDialog } from "./DeletePackageDialog";
 import { ExtensionFilesDialog } from "./ExtensionFilesDialog";
 import { ExtensionRulesDialog } from "./ExtensionRulesDialog";
 import { ExtensionVersionsDialog } from "./ExtensionVersionsDialog";
@@ -32,7 +33,6 @@ import { InstalledExtensions, type PackageDialog } from "./InstalledExtensions";
 import { MarketplaceExtensions } from "./MarketplaceExtensions";
 import { MarketplaceCatalogueDialog } from "./MarketplaceCatalogueDialog";
 import { PluginServerEditorDialog } from "./PluginServerEditorDialog";
-import { wordedKind } from "./extensionWords";
 import { useExtensionLibrary } from "./useExtensionLibrary";
 import { useExtensionUpdates } from "./useExtensionUpdates";
 import { useMarketplaceRefresh } from "./useMarketplaceRefresh";
@@ -72,7 +72,7 @@ const tabOf = (pkg: ExtensionPackage): Tab => (pkg.kind === "plugin" ? "plugins"
  *   the installed plugins, each configured in `PluginServerEditorDialog`.
  *   Opening the section tests again every enabled server whose latest test did not connect (`useRetestUnconnected`).
  * - Marketplace: the added marketplaces, to refresh or remove, each opening a dialog of all the plugins it offers, to
- *   install (`MarketplaceExtensions`, `MarketplaceCatalogueDialog`).
+ *   install or uninstall (`MarketplaceExtensions`, `MarketplaceCatalogueDialog`).
  *
  * A package imported, created or installed is given the default rule by the daemon, so it reaches every session at once,
  * and a notice says so. An import or a creation closes its dialog and the section shows the tab of what it added; an
@@ -262,22 +262,7 @@ export function ExtensionsSection(): React.ReactElement {
       {open?.kind === "versions" && openedPackage && (
         <ExtensionVersionsDialog pkg={openedPackage} updating={updating.has(openedPackage.id)} onUpdate={() => updateNow(openedPackage)} onClose={close} />
       )}
-      {open?.kind === "delete" && openedPackage && (
-        <ConfirmDialog
-          title={t(`settings.extensions.delete.title.${wordedKind(openedPackage)}`)}
-          errorTitle={t(`settings.extensions.delete.failedTitle.${wordedKind(openedPackage)}`)}
-          subject={<Message id={openedPackage.kind === "connector" ? "settings.extensions.delete.subject.connector" : "settings.extensions.delete.subject"} params={{ name: <InlineReference dir="auto" wrap>{openedPackage.name}</InlineReference> }} />}
-          message={t("settings.extensions.delete.message")}
-          confirmLabel={t("common.delete")}
-          destructive
-          resetKey={openedPackage.id}
-          onConfirm={async () => {
-            await request({ type: "delete_extension", extension: openedPackage.id });
-            close();
-          }}
-          onCancel={close}
-        />
-      )}
+      {open?.kind === "delete" && openedPackage && <DeletePackageDialog pkg={openedPackage} onClose={close} />}
     </>
   );
 }

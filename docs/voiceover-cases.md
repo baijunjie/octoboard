@@ -2872,6 +2872,10 @@ Hand-built `role="status"` elements, which are not `StatusAnnouncer`:
 - Checked-write speech: SA-Q, SA-R and ALERT-2 to ALERT-4 cover the separately listed attended form, refusal,
   re-read and result-conflict paths. Plural/overlapping field replacements, attention transitions and a covering modal
   remain outside their reuse scope; KNW-13 and KNW-14 retain the failed recovery and immediate-alert histories.
+- Uninstalling a plugin from the Marketplace plugins dialog (`MarketplaceCatalogueDialog`): once confirmed, focus lands on
+  the Install that takes the place of the row's Uninstall, inside the dialog that stays open. No case matches it (FOCUS-7
+  is the nearest: its opener is gone too, but it lands on a surviving Close in a region, not on a new control inside a
+  dialog); not yet listened to.
 - Import result dialog rename: not yet listened to (OPEN-1).
 - Startup failure page alert (daemon-failed and crash pages): not yet listened to (OPEN-2). No case matches an alert
   inserted after the first paint on a page the window opens on, with no focus move.

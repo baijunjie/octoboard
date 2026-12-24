@@ -6,7 +6,7 @@ import type { ClientRequestBody, Event, ExtensionMarketplace, ExtensionPackage, 
 import { daemonError } from "../../test/daemonError";
 import { mountHost } from "../../test/mountHost";
 import { testDaemon } from "../../test/testDaemon";
-import { pluginInstalled, useMarketplaceCatalogues, type MarketplaceCatalogues } from "./useMarketplaceCatalogue";
+import { installedPackage, useMarketplaceCatalogues, type MarketplaceCatalogues } from "./useMarketplaceCatalogue";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -106,11 +106,22 @@ it("keeps a read that is out when another marketplace is refreshed, so no catalo
 
 const held = (marketplace: string, name: string): ExtensionPackage => ({ id: `ext-${name}`, kind: "plugin", origin: "marketplace", name, skills: [], auto_update: false, enabled: true, created_at: 1, marketplace, current_version: "v1", versions: [] });
 
-it("takes a plugin as installed when the library holds the package the catalogue names, or one of its name from that marketplace, and not from the catalogue alone", () => {
-  expect(pluginInstalled([held(acme.id, "a")], acme, plugin("renamed", { extension: "ext-a" }))).toBe(true);
-  expect(pluginInstalled([], acme, plugin("a", { extension: "ext-a" }))).toBe(false);
-  expect(pluginInstalled([held(acme.id, "a")], acme, plugin("a"))).toBe(true);
-  expect(pluginInstalled([held(team.id, "a")], acme, plugin("a"))).toBe(false);
-  expect(pluginInstalled([held(acme.id, "b")], acme, plugin("a"))).toBe(false);
-  expect(pluginInstalled([], acme, plugin("a"))).toBe(false);
+it("finds the package a plugin is installed as: the one the catalogue names, else the one of its name from that marketplace, and never from the catalogue alone", () => {
+  const a = held(acme.id, "a");
+  expect(installedPackage([a], acme, plugin("renamed", { extension: "ext-a" }))).toBe(a);
+  expect(installedPackage([], acme, plugin("a", { extension: "ext-a" }))).toBeUndefined();
+  expect(installedPackage([a], acme, plugin("a"))).toBe(a);
+  expect(installedPackage([held(team.id, "a")], acme, plugin("a"))).toBeUndefined();
+  expect(installedPackage([held(acme.id, "b")], acme, plugin("a"))).toBeUndefined();
+  expect(installedPackage([], acme, plugin("a"))).toBeUndefined();
+});
+
+it("finds a plugin's own package beside those of the same name from elsewhere, whatever their order", () => {
+  const own = { ...held(acme.id, "a"), id: "ext-own" };
+  const others = [{ ...held(team.id, "a"), id: "ext-team" }, { ...held(team.id, "a"), id: "ext-gone", marketplace: undefined }, { ...held(team.id, "a"), id: "ext-import", origin: "import" as const, marketplace: undefined }];
+  expect(installedPackage([...others, own], acme, plugin("a"))).toBe(own);
+  expect(installedPackage([own, ...others], acme, plugin("a"))).toBe(own);
+  expect(installedPackage(others, acme, plugin("a"))).toBeUndefined();
+  // A name in the catalogue that another package has since taken does not outweigh the id.
+  expect(installedPackage([{ ...held(acme.id, "a"), id: "ext-new" }, own], acme, plugin("a", { extension: "ext-own" }))).toBe(own);
 });

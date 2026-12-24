@@ -78,9 +78,10 @@ export function useMarketplaceCatalogues(marketplaces: readonly ExtensionMarketp
   };
 }
 
-/** Whether `plugin`, offered by `marketplace`, is installed: the library holds the package the catalogue names for it, or
- * one of that name from that marketplace. Only the library says so, since the catalogue's own read does not follow a
- * delete. */
-export function pluginInstalled(packages: readonly ExtensionPackage[], marketplace: ExtensionMarketplace, plugin: MarketplacePlugin): boolean {
-  return packages.some((pkg) => (plugin.extension !== undefined && pkg.id === plugin.extension) || (pkg.marketplace === marketplace.id && pkg.name === plugin.name));
+/** The package of the library that `plugin`, offered by `marketplace`, is installed as, if it is: the one the catalogue
+ * names for it, else the one of that name from that marketplace (never one of the same name from elsewhere). Only the
+ * library says so, since the catalogue's own read does not follow a delete. */
+export function installedPackage(packages: readonly ExtensionPackage[], marketplace: ExtensionMarketplace, plugin: MarketplacePlugin): ExtensionPackage | undefined {
+  return (plugin.extension === undefined ? undefined : packages.find((pkg) => pkg.id === plugin.extension))
+    ?? packages.find((pkg) => pkg.marketplace === marketplace.id && pkg.name === plugin.name);
 }

@@ -21,7 +21,7 @@ import { textMatches } from "./packageRow";
 import { ListGroup } from "./ListGroup";
 import { PressableListRow } from "./PressableListRow";
 import type { ExtensionLibrary } from "./useExtensionLibrary";
-import { type MarketplaceCatalogue, pluginInstalled } from "./useMarketplaceCatalogue";
+import { installedPackage, type MarketplaceCatalogue } from "./useMarketplaceCatalogue";
 
 /** What the Marketplace tab opens, told to the section that holds them. */
 export interface MarketplaceActions {
@@ -111,7 +111,7 @@ function MarketplaceRow({ marketplace, packages, catalogue, refreshingAll, onOpe
   const t = useT();
   const providers = useProviders();
   const { spinning, spin } = useMinimumSpin();
-  const notInstalled = catalogue.value?.filter((plugin) => !pluginInstalled(packages, marketplace, plugin)).length;
+  const notInstalled = catalogue.value?.filter((plugin) => !installedPackage(packages, marketplace, plugin)).length;
   const status =
     catalogue.status === "failed" ? t("settings.extensions.marketplace.plugins.loadFailed")
       : notInstalled === undefined ? undefined
