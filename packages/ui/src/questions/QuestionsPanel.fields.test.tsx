@@ -209,6 +209,16 @@ it("keeps HeroUI's colour for the description of a choice among a question's fie
   expect(description!.closest(".text-app-muted")).toBeNull();
 });
 
+it("draws the description of a single and of a multiple choice's option at the body size, not a hint's", async () => {
+  await ask([
+    { type: "radio", name: "r", label: "R", options: [{ value: "a", description: "What a does" }] },
+    { type: "checkboxes", name: "c", label: "C", options: [{ value: "b", description: "What b does" }] },
+  ]);
+  const descriptions = [...document.querySelectorAll(`[data-question-page] ${partSelector.fieldDescription} > span`)];
+  expect(descriptions.map((description) => description.textContent)).toEqual(["What a does", "What b does"]);
+  for (const description of descriptions) expect(description.className).toContain("text-sm leading-normal");
+});
+
 it("marks a required field as required for assistive technology, with no mark drawn", async () => {
   await ask([
     { type: "text", name: "a", label: "A", required: true },

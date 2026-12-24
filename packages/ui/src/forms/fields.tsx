@@ -167,8 +167,10 @@ function OptionLabel({ option }: { option: FieldOption }): React.ReactElement {
   );
 }
 
+/** An option's description at the body size, not a hint's: it is what the user reads to choose, and can run to several
+ * lines. The label above it stands out by its weight and colour. */
 function optionDescription(option: FieldOption): React.ReactNode {
-  return option.description ? <span dir="auto" className="block select-text align-match-parent [overflow-wrap:anywhere]">{option.description}</span> : undefined;
+  return option.description ? <span dir="auto" className="block text-sm leading-normal select-text align-match-parent [overflow-wrap:anywhere]">{option.description}</span> : undefined;
 }
 
 /** A choice that is a question of its own, drawn under a heading of the page's: the heading (`labelledBy`) names the

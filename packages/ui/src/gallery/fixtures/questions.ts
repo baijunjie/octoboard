@@ -296,7 +296,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A long page scrolling inside the card in a short window",
     description:
-      "At a preview height of 900 the card opens with all ten options and no scrollbar, ending just above the composer; drag its bottom grip down over the composer. Choose the Short height to see it open over the composer at its maximum, 10 px above the bottom of the window (4 px at 768 px and narrower), with its content scrolling: check the edge fades, scrollbar and fixed header and footer through all ten options. Check that moving focus into the card keeps its height. Drag the grip up and back down: it stops at the same maximum. With the grip focused, try Up and Down to resize, Home for the minimum height and End for the maximum. Double-click the grip to restore automatic sizing.",
+      "At a preview height of 950 the card opens with all ten options and no scrollbar, ending just above the composer; drag its bottom grip down over the composer. Choose the Short height to see it open over the composer at its maximum, 10 px above the bottom of the window (4 px at 768 px and narrower), with its content scrolling: check the edge fades, scrollbar and fixed header and footer through all ten options. Check that moving focus into the card keeps its height. Drag the grip up and back down: it stops at the same maximum. With the grip focused, try Up and Down to resize, Home for the minimum height and End for the maximum. Double-click the grip to restore automatic sizing.",
     state: stateOf([longSession]),
     questionSets: [longSet],
     preferences: WITH_COMPOSER,
