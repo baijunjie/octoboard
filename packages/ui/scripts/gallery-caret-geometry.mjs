@@ -4,8 +4,9 @@
 // stands off its text (inline code's padded tint) gives a caret of its own height or in the wrong place unless it says
 // where its edges are; each new widget has brought that back. Every case puts the caret beside a widget, after and
 // before it, at a line's start, middle and end and on a line holding nothing else, with the caret's association to
-// either side, and compares the drawn caret with one beside plain text. A paste also checks that the caret follows an
-// image chip's right edge as the saved path replaces its temporary name.
+// either side, and compares the drawn caret with one beside plain text. A paste also checks that the caret, resting
+// after the space added behind a pasted image, follows as the image's chip widens when the saved path replaces its
+// temporary name.
 //
 //   pnpm gallery:caret [--url <origin>]
 //
@@ -181,8 +182,17 @@ async function measure({ cases, tolerance }) {
     if (!pending || !savedChip || savedChip.width <= pending.width + tolerance) return "the pasted image chip did not widen after being saved";
     if (!initiallyAtEnd || !atEnd()) return "the selection was not collapsed after the pasted image";
     if (!cursor) return "no caret was drawn";
+    if (!new RegExp(`(?:${TOKEN_MARKER.source}) $`, "u").test(view.state.doc.toString()))
+      return "the draft does not end in the pasted image's chip and an added space";
+    // The space's own text rect, measured apart from the editor's caret geometry.
+    const { node, offset } = view.domAtPos(end, -1);
+    if (node.nodeType !== Node.TEXT_NODE || node.data[offset - 1] !== " ") return "the space after the pasted image chip is not drawn as text";
+    const range = document.createRange();
+    range.setStart(node, offset - 1);
+    range.setEnd(node, offset);
+    const space = range.getBoundingClientRect();
     const x = (cursor.left + cursor.right) / 2;
-    return Math.abs(x - savedChip.right) > tolerance ? `caret at ${x.toFixed(1)}px, chip's right edge at ${savedChip.right.toFixed(1)}px` : null;
+    return Math.abs(x - space.right) > tolerance ? `caret at ${x.toFixed(1)}px, the added space's right edge at ${space.right.toFixed(1)}px` : null;
   };
 
   const references = { text: await caretAt("plain text", 5, 1), code: await caretAt("`code`", 3, 1) };
