@@ -433,6 +433,18 @@ export const scheduledTasksScenarios: Scenario[] = [
   },
 
   {
+    id: "scheduled-tasks-disabled-long-name",
+    group: GROUP,
+    category: "normal",
+    title: "Disabled scheduled task with a name that wraps",
+    description:
+      "The header's name takes several lines, so the Off badge stands on a line of its own under it, as far from the name as from the line of the target and schedule under it. Run now keeps its place at the end of the header. Choose a narrow width to see the name wrap further.",
+    state,
+    scheduledTasks: { tasks: TASKS.map((task) => task.id === "t-long" ? { ...task, enabled: false } : task) },
+    steps: [showPage, (ui) => ui.press(rowOf(ui, "t-long"))],
+  },
+
+  {
     id: "scheduled-tasks-monthly",
     group: GROUP,
     category: "normal",

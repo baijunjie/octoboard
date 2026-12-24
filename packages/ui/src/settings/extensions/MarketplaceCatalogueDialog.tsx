@@ -9,6 +9,7 @@ import { useRefocusIfLost } from "../../components/dialog/dialogHooks";
 import { useListMotion } from "../../components/motion/useListMotion";
 import { EmptyPanel } from "../../components/panel/EmptyPanel";
 import { LoadingState } from "../../components/panel/LoadingState";
+import { BadgeRow } from "../../components/status/BadgeRow";
 import { StatusBadge } from "../../components/status/StatusBadge";
 import { errorPresentation } from "../../errors/errorPresentation";
 import { InlineReference } from "../../i18n/InlineReference";
@@ -130,11 +131,11 @@ export function MarketplaceCatalogueDialog({ marketplace, catalogue, packages, o
                   <SettingRow
                     compact
                     label={
-                      <span className="flex flex-wrap items-center gap-2">
+                      <BadgeRow followed={!!plugin.description}>
                         <span dir="auto" className="min-w-0 break-words">{plugin.name}</span>
                         {plugin.version !== undefined && <StatusBadge dir="ltr">{plugin.version}</StatusBadge>}
                         {installed && <StatusBadge variant="soft" color="accent">{t("settings.extensions.marketplace.plugins.installed")}</StatusBadge>}
-                      </span>
+                      </BadgeRow>
                     }
                     description={plugin.description && <span dir="auto" className="block break-words">{plugin.description}</span>}
                   >

@@ -213,6 +213,19 @@ export const remoteDaemonsScenarios: Scenario[] = [
   },
 
   {
+    id: "remote-devices-long-name",
+    group: GROUP,
+    category: "normal",
+    title: "Connected remote device with a name that wraps",
+    description:
+      "The long-named relay, connected, first in the sidebar and so selected. Choose a narrow width: the header's name wraps and the Connected badge stands on a line of its own under it, as far from the name as from the host under it, with Open in its place at the end of the header.",
+    state,
+    desktopApp: true,
+    remoteDaemons: { entries: [relay, staging, production], status: [{ id: relay.id, state: "connected", via: "window" }] },
+    steps: [showPage, (ui) => ui.closeDrawer()],
+  },
+
+  {
     id: "remote-devices-unsaved",
     group: GROUP,
     category: "normal",

@@ -1000,6 +1000,9 @@ const IMPORT_UNDER_WAY: ImportProgressFixture[] = [
   { item: { kind: "project", console: 1, project: 2 }, state: "cloning" },
 ];
 
+/** A connector name of the full length one may have, which wraps in a narrow window. */
+const LONG_CONNECTOR = "filesystem-of-the-shared-documentation-and-release-notes-archive";
+
 /** A document of one console with two projects that are placed, and five connectors, for the connectors' review, progress
  * and result: new ones (one with its client secret still to set and a sign-in to make, one turned off with two secrets to
  * set, one with neither), one the library has already and one that cannot be created as the file has it. */
@@ -1016,7 +1019,7 @@ const CONNECTORS_REVIEW = inspected({
   ],
   connectors: [
     { name: "linear", description: "Issues and projects of the team.", status: "new", error: null, enabled: true, secrets_to_set: 1, signs_in: true },
-    { name: "filesystem", description: null, status: "new", error: null, enabled: false, secrets_to_set: 2, signs_in: false },
+    { name: LONG_CONNECTOR, description: null, status: "new", error: null, enabled: false, secrets_to_set: 2, signs_in: false },
     { name: "github", description: "Pull requests and issues of the company's repositories, read through its remote server.", status: "new", error: null, enabled: true, secrets_to_set: 0, signs_in: false },
     { name: "sentry", description: null, status: "existing", error: null, enabled: true, secrets_to_set: 1, signs_in: true },
     {
@@ -1049,7 +1052,7 @@ const CONNECTORS_RESULT = imported({
   ],
   connectors: [
     { name: "linear", status: "created", extension: "con-new-1", error: null },
-    { name: "filesystem", status: "created", extension: "con-new-2", error: null },
+    { name: LONG_CONNECTOR, status: "created", extension: "con-new-2", error: null },
     { name: "github", status: "created", extension: "con-new-3", error: null },
     { name: "sentry", status: "existing", extension: "con-linear", error: null },
     { name: "bad name", status: "failed", extension: null, error: failure("connector_invalid", { field: "name", serverKey: RESERVED_CONNECTOR_NAME }, "A connector's name is letters, digits - and _") },
@@ -1319,7 +1322,7 @@ export const configurationScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Import, review of the connectors",
-    description: "A file with a console and five connectors: the What to import group holds two checkboxes, Consoles and projects and Connectors, both checked, and the tab bar two tabs, the Connectors one open and carrying a warning glyph (one connector cannot be created) while Consoles and projects has none. One card holds a row per connector, in the file's order, with no choice of its own (the part is imported as a whole). linear has a green New badge, an amber \"1 secret to set\" badge, an amber \"Sign-in needed\" badge and its description under the name; filesystem is New, Turned off and \"2 secrets to set\"; github is New with nothing more, its long description wrapping under the name; sentry carries a neutral badge saying it is already in the library and kept as it is, and says nothing of secrets or sign-in; \"bad name\" has a small warning mark after its name and no badge, and hovering the mark opens a popover saying it cannot be created and is left out, with the reason.",
+    description: "A file with a console and five connectors: the What to import group holds two checkboxes, Consoles and projects and Connectors, both checked, and the tab bar two tabs, the Connectors one open and carrying a warning glyph (one connector cannot be created) while Consoles and projects has none. One card holds a row per connector, in the file's order, with no choice of its own (the part is imported as a whole). linear has a green New badge, an amber \"1 secret to set\" badge, an amber \"Sign-in needed\" badge and its description under the name; filesystem-of-the-shared-documentation-and-release-notes-archive (whose badges go under it in a narrow window, their lines as far from each other as from the name) is New, Turned off and \"2 secrets to set\"; github is New with nothing more, its long description wrapping under the name; sentry carries a neutral badge saying it is already in the library and kept as it is, and says nothing of secrets or sign-in; \"bad name\" has a small warning mark after its name and no badge, and hovering the mark opens a popover saying it cannot be created and is left out, with the reason.",
     state,
     configuration: reviewing({ inspection: CONNECTORS_REVIEW, imported: CONNECTORS_RESULT }),
     steps: [...importFromSettings, chooseFile, connectorsTab],
@@ -1569,7 +1572,7 @@ export const configurationScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Import, in progress with connectors",
-    description: "The import of a file with a console and five connectors is part-way: the bar labelled \"Importing configuration\" reads \"5 of 8 processed\". The Documentation console card shows it and its two projects Done; under it a Connectors card has a row per connector with its state: linear Done, filesystem Failed with the reason under it (the secrets file could not be read, its path set as a literal that wraps), github Creating… with a spinner, and sentry and \"bad name\" Waiting. Nothing else is listed, as no settings, accounts or clone directory are imported.",
+    description: "The import of a file with a console and five connectors is part-way: the bar labelled \"Importing configuration\" reads \"5 of 8 processed\". The Documentation console card shows it and its two projects Done; under it a Connectors card has a row per connector with its state: linear Done, the long-named filesystem connector Failed with the reason under it (the secrets file could not be read, its path set as a literal that wraps), github Creating… with a spinner, and sentry and \"bad name\" Waiting. Nothing else is listed, as no settings, accounts or clone directory are imported.",
     state,
     configuration: reviewing({ inspection: CONNECTORS_REVIEW, imported: "pending", progress: CONNECTORS_UNDER_WAY }),
     steps: [...importFromSettings, chooseFile, importNow],
@@ -1711,7 +1714,7 @@ export const configurationScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Import result of the connectors, with a failure",
-    description: "The Connectors tab, with a warning glyph beside the Consoles and projects tab, which has none, is open. One line of totals counts only the connectors, \"3 connectors created · 1 connector already existed · 1 failed\", above a card with a row per connector and its status: linear, filesystem and github Created, sentry Already existing (kept as it was) and \"bad name\" Failed with the reason under the row. Under the card two muted lines, each shown only because a connector that was created needs it (linear has a secret to set and a sign-in to make, as the review showed): that some new connectors have secrets that are not set, and that some need signing in, each to be done before a session uses them.",
+    description: "The Connectors tab, with a warning glyph beside the Consoles and projects tab, which has none, is open. One line of totals counts only the connectors, \"3 connectors created · 1 connector already existed · 1 failed\", above a card with a row per connector and its status: linear, the long-named filesystem connector and github Created, sentry Already existing (kept as it was) and \"bad name\" Failed with the reason under the row. Under the card two muted lines, each shown only because a connector that was created needs it (linear has a secret to set and a sign-in to make, as the review showed): that some new connectors have secrets that are not set, and that some need signing in, each to be done before a session uses them.",
     state,
     configuration: reviewing({ inspection: CONNECTORS_REVIEW, imported: CONNECTORS_RESULT }),
     steps: [...importFromSettings, chooseFile, importNow],

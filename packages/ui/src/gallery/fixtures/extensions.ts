@@ -402,12 +402,15 @@ export const signInToNotion: Step = (ui) => ui.press(ui.t("settings.extensions.c
 /** Waits for notion's Paste address button, which comes with the daemon's answer to the sign-in. */
 export const waitForPasteAddress: Step = (ui) => ui.waitForControl(ui.t("settings.signInCallback.openLabel", { name: "notion" }));
 
+/** A server name of the full length a connector may have, which wraps in the import dialog. */
+const LONG_SERVER = "weather-forecasts-and-storm-warnings-for-the-field-service-teams";
+
 /** The MCP JSON the import dialog's review is made from: two servers that can be created, one whose name the library has
  * (without regard to case) and one of a transport no connector has. */
 const MCP_JSON = JSON.stringify({
   mcpServers: {
     github: { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: { GITHUB_TOKEN: "${GITHUB_TOKEN}" } },
-    weather: { type: "http", url: "https://weather.example.com/mcp" },
+    [LONG_SERVER]: { type: "http", url: "https://weather.example.com/mcp" },
     Linear: { url: "https://mcp.linear.app/mcp" },
     socket: { type: "ws", url: "wss://socket.example.com/mcp" },
   },
@@ -695,7 +698,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Import MCP JSON dialog, review of what it holds",
-    description: "The second step of Import MCP JSON, after Read: the sentence says how many servers the JSON holds and a muted line how many are skipped, then a list with a checkbox each. github (a local command) and weather (a remote server) are checked, each with its target under the name and a Local or Remote badge; Linear, which differs from the connector linear in case only, has a Skipped badge after its badges and an unavailable checkbox, since a connector of that name exists already; socket, a WebSocket server, is Skipped as a form no connector has, so it has no target and no Local or Remote badge, and its checkbox is unavailable too (the reason of each is the checkbox's unavailable hint). Create 2 connectors, the button, counts the checked servers; Back returns to the JSON.",
+    description: "The second step of Import MCP JSON, after Read: the sentence says how many servers the JSON holds and a muted line how many are skipped, then a list with a checkbox each. github (a local command) and weather-forecasts-and-storm-warnings-for-the-field-service-teams (a remote server, whose name wraps in a narrow window, its badge on a line of its own midway between the name and the target) are checked, each with its target under the name and a Local or Remote badge; Linear, which differs from the connector linear in case only, has a Skipped badge after its badges and an unavailable checkbox, since a connector of that name exists already; socket, a WebSocket server, is Skipped as a form no connector has, so it has no target and no Local or Remote badge, and its checkbox is unavailable too (the reason of each is the checkbox's unavailable hint). Create 2 connectors, the button, counts the checked servers; Back returns to the JSON.",
     state,
     extensions: connectorLibrary,
     steps: [

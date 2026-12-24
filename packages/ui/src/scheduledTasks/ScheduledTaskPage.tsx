@@ -10,6 +10,7 @@ import { useHasPainted } from "../components/motion/useHasPainted";
 import { ContentMain } from "../components/panel/ContentMain";
 import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
+import { BadgeRow } from "../components/status/BadgeRow";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { TextTabStrip } from "../components/tabs/TextTabStrip";
 import { formatRelativeTime } from "../format/relativeTime";
@@ -247,7 +248,7 @@ function TaskHeader({ titleId, task, runs }: { titleId: string; task: ScheduledT
     <header className="@container flex min-w-0 flex-col gap-5">
       <div className="flex min-w-0 items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <BadgeRow as="div" className="items-center gap-x-3" below={6}>
             <h1 id={titleId} dir="auto" className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{name}</h1>
             {!task.enabled && <StatusBadge variant="soft">{t("scheduledTasks.row.off")}</StatusBadge>}
             {executing && (
@@ -258,7 +259,7 @@ function TaskHeader({ titleId, task, runs }: { titleId: string; task: ScheduledT
                 </span>
               </StatusBadge>
             )}
-          </div>
+          </BadgeRow>
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-app-muted">
             <span className="flex min-w-0 items-center gap-1.5">
               <TargetIcon className="size-4 shrink-0" aria-hidden />

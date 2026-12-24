@@ -7,6 +7,7 @@ import { ContentMain } from "../components/panel/ContentMain";
 import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
 import { ExternalLink } from "../components/text/ExternalLink";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
+import { BadgeRow } from "../components/status/BadgeRow";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { useDocsUrl } from "../components/hooks/useDocsUrl";
 import { DOCS_LINKS } from "../format/docsLinks";
@@ -87,7 +88,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
         <>
           <header className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <BadgeRow as="div" className="items-center gap-x-3" below={4}>
                 <h1 id={titleId} dir="auto" className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{entry.name}</h1>
                 {state && (
                   <StatusBadge color={state === "reconnecting" ? "warning" : "success"} variant="soft">
@@ -103,7 +104,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
                 {!state && leftBehind(entry) && (
                   <StatusBadge color="warning" variant="soft">{t("remoteDaemons.state.versionMismatch")}</StatusBadge>
                 )}
-              </div>
+              </BadgeRow>
               <p dir="ltr" className="align-match-parent font-mono text-sm text-app-muted [overflow-wrap:anywhere]">
                 {userAtHost(entry)}
                 {/* A break opportunity before the port, which itself stays whole. */}

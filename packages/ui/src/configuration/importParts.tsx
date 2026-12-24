@@ -8,6 +8,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import { TILDE_PARAMS } from "../components/text/literalParams";
 import { MarkLineBox } from "../components/status/MarkLineBox";
 import { StatusMark } from "../components/status/StatusMark";
+import { BadgeRow } from "../components/status/BadgeRow";
 import { StatusBadge, type StatusBadgeColor } from "../components/status/StatusBadge";
 import { useSubmitValidation } from "../components/dialog/dialogHooks";
 import { useDirectoryBrowse } from "../components/dialog/DirectoryPicker";
@@ -203,10 +204,10 @@ export function DirectoryChoiceField({
 export function SettingLine({ label, badge, tone = "default", values, children }: { label: React.ReactNode; badge: React.ReactNode; tone?: StatusBadgeColor; values?: SettingValue[]; children?: React.ReactNode }): React.ReactElement {
   return (
     <li className="flex flex-col gap-0.5 py-2">
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <BadgeRow below={2}>
         <span className="font-medium text-foreground" dir={typeof label === "string" ? "auto" : undefined}>{label}</span>
         <StatusBadge color={tone} variant="soft">{badge}</StatusBadge>
-      </span>
+      </BadgeRow>
       {children && <div className="text-sm text-app-muted">{children}</div>}
       {values && values.length > 0 && (
         // Lines 24px tall, so a row with tags or key caps keeps the rhythm of a plain row and wrapped lines of

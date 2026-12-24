@@ -4,6 +4,7 @@ import React from "react";
 import { providerConfigDir, providerLabel } from "../agents/providers";
 import { InlineReference } from "../i18n/InlineReference";
 import { MarkLineBox } from "../components/status/MarkLineBox";
+import { BadgeRow } from "../components/status/BadgeRow";
 import { StatusBadge, type StatusBadgeColor } from "../components/status/StatusBadge";
 import { StatusMark } from "../components/status/StatusMark";
 import { accountNameText } from "../errors/daemonMessage";
@@ -62,7 +63,7 @@ function AccountRow({
     <ReviewRow
       lead={
         <>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <BadgeRow below={2}>
             <span className="flex items-start gap-1">
               <ItemName>{account.name}</ItemName>
               {unusable && (
@@ -78,7 +79,7 @@ function AccountRow({
               </StatusBadge>
             )}
             {account.disabled && <StatusBadge variant="soft">{t("configuration.import.accounts.badge.disabled")}</StatusBadge>}
-          </span>
+          </BadgeRow>
           {/* In the lead, beside which the choice stands, so it sits right under the name rather than under the row the
               choice makes as tall as itself. */}
           {showsFileDirectory && <DirectoryLine label={t("configuration.import.accounts.field.directory")} value={account.directory} />}

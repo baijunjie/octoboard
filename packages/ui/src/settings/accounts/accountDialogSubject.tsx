@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 
+import { BadgeRow } from "../../components/status/BadgeRow";
 import { defaultAccountName } from "../../agents/agents";
 import { useT } from "../../i18n/react";
 import type { Account, Agent } from "../../protocol";
@@ -29,10 +30,10 @@ export function useAccountDialogSubject(agent: Agent, account: string | null, on
 export function AccountHeading({ name, quota, children }: { name: string; quota: QuotaReading; children?: React.ReactNode }): React.ReactElement {
   return (
     <div className="flex flex-col gap-0.5 text-sm">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <BadgeRow as="div" below={2}>
         <span dir="auto" className="min-w-0 font-semibold text-foreground wrap-anywhere">{name}</span>
         {children}
-      </div>
+      </BadgeRow>
       <AccountEmail quota={quota} />
     </div>
   );

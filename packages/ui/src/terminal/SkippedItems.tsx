@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 
 import { DiagnosticBlock } from "../components/alerts/DiagnosticBlock";
+import { BadgeRow } from "../components/status/BadgeRow";
 import { StatusBadge } from "../components/status/StatusBadge";
 import type { Translate } from "../i18n/catalog";
 import { InlineReference } from "../i18n/InlineReference";
@@ -119,10 +120,10 @@ export function SkippedItems({ notice }: { notice: StandingNotice }): React.Reac
     <ul className="mt-1 flex flex-col gap-2">
       {notice.skipped.map((item, index) => (
         <li key={index} className="flex flex-col gap-0.5">
-          <span id={`${id}-${index}`} className="flex flex-wrap items-center gap-x-2 text-foreground">
+          <BadgeRow id={`${id}-${index}`} className="items-center gap-x-2 text-foreground" below={2}>
             <span dir="auto" className="min-w-0 wrap-anywhere">{item.name}</span>
             {isKnownKind(item.kind) && <StatusBadge>{t(`settings.extensions.kind.${item.kind}`)}</StatusBadge>}
-          </span>
+          </BadgeRow>
           <span className="text-app-muted">
             {item.reason === "holds_name_taken"
               ? <Message id="terminal.standingNotice.skipped.holdsNameTaken" params={{ other: <InlineReference dir="auto" wrap>{item.other}</InlineReference> }} />

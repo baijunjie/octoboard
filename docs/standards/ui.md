@@ -82,6 +82,11 @@ recipe for a role that has a token, or overrides a HeroUI component's semantic c
   `InlineReference`: borderless (`soft`) for a state, bordered for a qualifier annotating the name before it. A bare
   count after a row's name is a `CountBadge`; a count in a section heading is plain secondary text in the heading's
   type. A badge sits at the end of a name, row or label line, never in wrapping running copy.
+- **The one badge of an option's label (Recommended) runs on from the label's last word**, and starts the next line whole
+  where the line has no room for it. **The state and qualifier badges after a name that may wrap are laid out by
+  `BadgeRow`**: they stand beside a name that leaves them room, and go under one that takes the whole width. Under it
+  they are 8px from the name and from what follows, and 4px from each other's lines; beside the name they change neither
+  the row's height nor the space under it.
 - **A reference mixed into running copy is an `InlineReference`**, where prose would use quotation marks: a name,
   title, control label or technical literal in prose, headings, descriptions, Alerts, field errors, tooltips or toasts.
   A name uses the non-monospace chip with `dir="auto"`; a technical literal (a path, URL, branch, commit, ID, command,

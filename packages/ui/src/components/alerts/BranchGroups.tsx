@@ -4,6 +4,7 @@ import React, { useId } from "react";
 import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import { DiagnosticBlock } from "./DiagnosticBlock";
+import { BadgeRow } from "../status/BadgeRow";
 import { StatusBadge } from "../status/StatusBadge";
 import { useListMotion } from "../motion/useListMotion";
 
@@ -59,9 +60,9 @@ function RowName({ row }: { row: BranchRow }): React.ReactElement {
 }
 
 /** One row: the name, then a badge for uncommitted changes at the end of the line (it wraps whole to
- * the next one, never into the name); or, for one whose removal failed, the name with git's own
+ * the next one, never into the name; `followed` says whether another row or a note comes after this one); or, for one whose removal failed, the name with git's own
  * message under it in a code block, as raw diagnostic text always is. */
-function Row({ row }: { row: BranchRow }): React.ReactElement {
+function Row({ row, followed }: { row: BranchRow; followed: boolean }): React.ReactElement {
   const t = useT();
   const name = <RowName row={row} />;
   if (row.detail) {
@@ -74,10 +75,10 @@ function Row({ row }: { row: BranchRow }): React.ReactElement {
   }
   if (!row.uncommitted) return name;
   return (
-    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+    <BadgeRow className="items-baseline gap-x-2" below={4} followed={followed}>
       <span className="min-w-0">{name}</span>
       <StatusBadge variant="soft" color="warning">{t("branchCleanup.uncommittedTag")}</StatusBadge>
-    </span>
+    </BadgeRow>
   );
 }
 
@@ -101,9 +102,9 @@ function Group({ group, animate }: { group: BranchGroup; animate: boolean }): Re
     <div className="flex min-w-0 flex-col gap-1">
       {group.lead && <p id={leadId}>{group.lead}</p>}
       <ul ref={animate ? listRef : undefined} aria-labelledby={group.lead ? leadId : undefined} className="relative flex min-w-0 list-disc flex-col gap-1 ps-5">
-        {group.rows.map((row) => (
+        {group.rows.map((row, index) => (
           <li key={row.id} data-list-motion={animate ? row.id : undefined} className="min-w-0">
-            <Row row={row} />
+            <Row row={row} followed={index < group.rows.length - 1 || !!group.note} />
           </li>
         ))}
       </ul>

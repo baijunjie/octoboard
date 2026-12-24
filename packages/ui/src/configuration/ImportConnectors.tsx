@@ -4,6 +4,7 @@ import React from "react";
 import { useFailureNode } from "../components/alerts/failureNode";
 import { FlatCard } from "../components/card/FlatCard";
 import { MarkLineBox } from "../components/status/MarkLineBox";
+import { BadgeRow } from "../components/status/BadgeRow";
 import { StatusBadge, type StatusBadgeColor } from "../components/status/StatusBadge";
 import { StatusMark } from "../components/status/StatusMark";
 import { isolate } from "../i18n/isolate";
@@ -54,7 +55,7 @@ function ConnectorRow({ connector }: { connector: InspectedConnector }): React.R
     <ReviewRow
       lead={
         <>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <BadgeRow below={2}>
             <span className="flex items-start gap-1">
               <ItemName>{connector.name}</ItemName>
               {connector.status === "invalid" && (
@@ -80,7 +81,7 @@ function ConnectorRow({ connector }: { connector: InspectedConnector }): React.R
                 {t("configuration.import.connectors.signIn")}
               </StatusBadge>
             )}
-          </span>
+          </BadgeRow>
           {connector.description && <p className="text-sm text-app-muted [overflow-wrap:anywhere]" dir="auto">{connector.description}</p>}
         </>
       }

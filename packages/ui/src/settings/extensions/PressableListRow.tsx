@@ -1,5 +1,6 @@
 import React from "react";
 
+import { BadgeRow } from "../../components/status/BadgeRow";
 import { BareButton } from "../../primitives";
 import { ListItem } from "./ListGroup";
 
@@ -40,7 +41,7 @@ export function PressableListRow({ motionKey, label, name, badges, below, onPres
         }}
       >
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+          <BadgeRow as="div" className="items-center gap-x-2 text-sm font-medium text-foreground">
             <BareButton
               label={label}
               className="min-w-0 rounded-md text-start break-words outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] ui-keyboard-focus:after:ring-2 ui-keyboard-focus:after:ring-inset ui-keyboard-focus:after:ring-focus"
@@ -49,7 +50,7 @@ export function PressableListRow({ motionKey, label, name, badges, below, onPres
               <span dir="auto">{name}</span>
             </BareButton>
             {badges}
-          </div>
+          </BadgeRow>
           <div className="text-sm text-app-muted">{below}</div>
         </div>
         <div className="relative z-10 flex shrink-0 items-center justify-end gap-1">{children}</div>

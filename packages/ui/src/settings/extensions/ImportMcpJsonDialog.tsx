@@ -5,6 +5,7 @@ import { raiseError } from "../../components/alerts/raiseError";
 import { Dialog } from "../../components/dialog/Dialog";
 import { useDialogAction } from "../../components/dialog/dialogHooks";
 import { TextAreaInput } from "../../components/form/TextAreaInput";
+import { BadgeRow } from "../../components/status/BadgeRow";
 import { StatusBadge } from "../../components/status/StatusBadge";
 import { CodedError } from "../../errors/codedError";
 import type { Translate } from "../../i18n/catalog";
@@ -206,11 +207,11 @@ function ParsedServers({ servers, chosen, onChosen }: { servers: ParsedMcpServer
                   onChosen(next);
                 }}
               >
-                <span className="flex flex-wrap items-center gap-2">
+                <BadgeRow below={4} followed={!!server.server && isKnownServer(server.server)}>
                   <span dir="auto" className="wrap-anywhere">{server.name}</span>
                   {server.server && isKnownServer(server.server) && <StatusBadge>{t(server.server.type === "local" ? "settings.extensions.connector.badge.local" : "settings.extensions.connector.badge.remote")}</StatusBadge>}
                   {!usable && <StatusBadge variant="soft" color="warning">{t("settings.extensions.mcpJson.skipped")}</StatusBadge>}
-                </span>
+                </BadgeRow>
               </Checkbox>
             </div>
           );
