@@ -387,10 +387,10 @@ refusal is an error alert over the dialog, which keeps what was typed. Once adde
 
 ## The Plugins of a marketplace dialog
 
-Every plugin the marketplace offers, installed or not: its name, an **Installed** badge right after it for an installed
-one, its version as a badge, and under them its description, wrapping onto as many lines as it needs. At the row's end
-an installed plugin has a red **Uninstall** and any other has **Install**, which is
-unavailable, saying why, for a plugin whose source Octoboard does not install from. Installing holds that plugin's
+Every plugin the marketplace offers, installed or not: its name, its version as a badge where it has one, an
+**Installed** badge after them for an installed one, and under them its description, wrapping onto as many lines as it
+needs. At the row's end an installed plugin has a red **Uninstall** and any other has **Install**, which is unavailable,
+saying why, for a plugin whose source Octoboard does not install from. Installing holds that plugin's
 button pending, one install at a time, and the dialog cannot be closed meanwhile; a refusal is an error alert. Once
 installed, the dialog stays open with the plugin's row marked Installed, focus moving to the next Install still there
 (else the one before it, else the dialog's close button; never to the Uninstall that took its place), the section stays

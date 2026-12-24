@@ -24,7 +24,7 @@ import { ListItem } from "./ListGroup";
 import { installedPackage, type MarketplaceCatalogue } from "./useMarketplaceCatalogue";
 
 /**
- * Every plugin one marketplace offers, installed or not: its name, for an installed one the Installed mark, its version
+ * Every plugin one marketplace offers, installed or not: its name, its version, for an installed one the Installed mark,
  * and its description (wrapping onto as many lines as it needs), and at the row's end Uninstall for an installed one and
  * Install for any other. A plugin whose source Octoboard cannot install from keeps Install
  * unavailable, saying why. Installing holds that plugin's button pending (one install at a time) and the dialog
@@ -132,8 +132,8 @@ export function MarketplaceCatalogueDialog({ marketplace, catalogue, packages, o
                     label={
                       <span className="flex flex-wrap items-center gap-2">
                         <span dir="auto" className="min-w-0 break-words">{plugin.name}</span>
-                        {installed && <StatusBadge variant="soft" color="accent">{t("settings.extensions.marketplace.plugins.installed")}</StatusBadge>}
                         {plugin.version !== undefined && <StatusBadge dir="ltr">{plugin.version}</StatusBadge>}
+                        {installed && <StatusBadge variant="soft" color="accent">{t("settings.extensions.marketplace.plugins.installed")}</StatusBadge>}
                       </span>
                     }
                     description={plugin.description && <span dir="auto" className="block break-words">{plugin.description}</span>}

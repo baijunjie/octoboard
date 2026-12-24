@@ -79,7 +79,7 @@ it("says a marketplace offers no plugins, and a failed catalogue compactly on it
   expect(strip(rowOf(container, "team-tools").textContent)).toContain("Could not list the plugins");
 });
 
-it("opens a dialog of all the plugins of a marketplace when its row is pressed, an installed one marked Installed after its name with Uninstall at its end", async () => {
+it("opens a dialog of all the plugins of a marketplace when its row is pressed, an installed one marked Installed after its version with Uninstall at its end", async () => {
   const { container, daemon } = await mount();
   await daemon.request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin: "test-writer" });
   await settle();
@@ -95,9 +95,18 @@ it("opens a dialog of all the plugins of a marketplace when its row is pressed, 
   expect(text).toContain("from-npm");
   expect(installButton("test-writer")).toBeUndefined();
   const row = rowOf(dialog()!, "test-writer");
-  expect(strip(row.textContent)).toMatch(/^test-writer, Installed, 1\.3\.0Writes tests\.Uninstall$/);
+  expect(strip(row.textContent)).toMatch(/^test-writer, 1\.3\.0, InstalledWrites tests\.Uninstall$/);
   expect([...row.querySelectorAll("button")]).toEqual([uninstallButton("test-writer")]);
   expect(uninstallButton("from-npm")).toBeUndefined();
+});
+
+it("marks an installed plugin without a version Installed right after its name", async () => {
+  const { container, daemon } = await mount();
+  await daemon.request({ type: "install_marketplace_plugin", marketplace: team.id, plugin: "deploy-helper" });
+  await settle();
+  await click(opener(rowOf(container, "team-tools")));
+  await settle();
+  expect(strip(rowOf(dialog()!, "deploy-helper").textContent)).toMatch(/^deploy-helper, InstalledShips builds\.Uninstall$/);
 });
 
 it("keeps Install unavailable for a plugin whose source cannot be installed from, and says why", async () => {
