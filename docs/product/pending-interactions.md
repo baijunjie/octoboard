@@ -148,7 +148,10 @@ Measured on 2.1.328.
   shorter than the prompt (a phone's, say), the agent leaves out the prompt's top rows (2.1.332); the prompt is still
   published while what is left shows the command whole, and, once the command's first rows are left out, only while
   that is the turn's newest call's whole command and the end of no other call's. A prompt cut further than that is
-  no longer published.
+  no longer published. A subagent's permission prompt raises the session's hand and is never published: it is
+  answered in the conversation view. Nor is a prompt whose title is left out, since it may be a
+  subagent's, while its footer offers to stop background agents or is cut short itself, or in a turn that started a
+  subagent.
 - **`AskUserQuestion`**: one question or several, single-select or multi-select. A single-select question takes a
   written answer `instead` of an option, a multi-select one `with` its options. Several questions are answered in
   turn and submitted from the review page the agent shows last. Its `Chat about this` option is not published.

@@ -7,7 +7,7 @@ use std::ops::Range;
 use alacritty_terminal::term::cell::Cell;
 
 use crate::adapter::{LaunchPlan, LaunchSpec};
-use crate::session::dialogs::{DialogKind, DialogPattern, WrittenMessage};
+use crate::session::dialogs::{Dialog, DialogKind, DialogPattern, WrittenMessage};
 use crate::session::input_box::box_rows;
 use crate::session::screen::{Interrupt, InterruptKey, ScreenReader, TitleCancel};
 use crate::session::title_activity::Shown;
@@ -18,6 +18,16 @@ pub(super) struct ClaudeScreen;
 impl ScreenReader for ClaudeScreen {
     fn dialogs(&self) -> &'static [DialogPattern] {
         DIALOGS
+    }
+
+    /// A subagent's permission prompt. The hook that announces it is the subagent's, which says
+    /// nothing of the session's status, and the session may be at its prompt meanwhile (measured on
+    /// 2.1.358). A paste is taken to be dropped, and the Enter to answer the focused `Yes`.
+    fn dialog_by_layout(&self, screen: &str) -> Option<Dialog> {
+        super::interaction::may_be_subagent_permission(screen).then_some(Dialog::question(
+            "claude_subagent_permission",
+            WrittenMessage::Discarded,
+        ))
     }
 
     /// Claude Code's input box is read wherever it sits at its prompt (`input_box_rows`): empty or
@@ -628,17 +638,12 @@ const DIALOGS: &[DialogPattern] = &[
     // The same request when Accessibility or Screen Recording is not granted (read from the
     // executables, not reproduced): its rows open System Settings or try again, and it is drawn in
     // the same frame, so its footer is taken to be the access request's. Titled "Computer Use
-    // needs macOS permissions" on 2.1.325, "Computer use needs macOS permissions" on 2.1.329.
+    // needs macOS permissions" on 2.1.325, "Computer use needs macOS permissions" on 2.1.329, which
+    // one entry matches since case does not count.
     DialogPattern::all_of(
         CLAUDE_COMPUTER_USE_PERMISSIONS,
         WrittenMessage::Discarded,
         &["ComputerUseneedsmacOSpermissions"],
-    )
-    .with_row("Entertoconfirm\u{B7}Esctocancel"),
-    DialogPattern::all_of(
-        CLAUDE_COMPUTER_USE_PERMISSIONS,
-        WrittenMessage::Discarded,
-        &["ComputeruseneedsmacOSpermissions"],
     )
     .with_row("Entertoconfirm\u{B7}Esctocancel"),
     // Focus moved from the prompt to the task list under the prompt box: a paste is dropped, and

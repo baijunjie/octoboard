@@ -156,6 +156,22 @@ for has to be kept by `tool_use_id`, and a `PermissionRequest`'s call taken from
 reported. A question asked as plain prose is not: the turn simply ends, and no payload field tells it from a finished
 one.
 
+**A subagent's permission prompt is drawn in the main terminal and reported as the subagent's** (2.1.357 and 2.1.358,
+measured on 2026-12-24 in a PTY against a local stand-in for the Messages API). Its `PermissionRequest` carries the
+subagent's `agent_id` and `agent_type`, and it can come after the session's own `Stop`, which lists the subagent in
+`background_tasks`; about six seconds later a `Notification` of type `permission_prompt` follows with no `agent_id`. The
+prompt replaces the input box like the session's own, its title naming the subagent (`Bash command · from the
+test-writer agent`, in two columns side by side on a terminal 40 columns wide). Approving it fires the subagent's
+`PostToolUse`; declining it with Esc fires no event for the call, only the subagent's `PostToolBatch` and
+`SubagentStop`.
+
+**The footers' key hints are in lowercase from 2.1.357 at the latest**, and a permission prompt's puts Esc last: `tab to
+amend · esc to cancel`, with `ctrl+x ctrl+k twice to stop background agents` between the two while a background agent
+runs (a subagent run in the foreground, as with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, adds nothing); WebFetch's
+reads `enter to confirm · esc to cancel`, the agent list's `enter to view · x to stop`. On 2.1.358 `AskUserQuestion` has
+a new layout too: a title row `Ask · Colour` in place of the chip row, `Type something else` as the last option, and no
+`Chat about this`.
+
 **A declined prompt emits no hook event whatsoever** — not for a permission prompt answered **No**, and not for the
 agent's own `AskUserQuestion` cancelled with Esc. Measured on both 2.1.274 and 2.1.286, each run carrying a positive
 control: no `Stop`, `StopFailure`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Notification` of any type, or

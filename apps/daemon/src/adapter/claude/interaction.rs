@@ -8,9 +8,10 @@
 //!   screen, so the screen is what says which answers a prompt offers.
 //! - **Permission prompts** (Bash, Write, Edit, WebFetch; any other tool whose dialog has the same
 //!   layout): a solid rule, a title, what the call does between dashed rules, `Do you want …?`, the
-//!   numbered options, and a footer `Esc to cancel`, with `· Tab to amend` while the highlight is
-//!   on the first or last option and no text field is open (WebFetch has no footer and no amend).
-//!   Each prompt is matched to a call by the command, the file name or the address it shows. The
+//!   numbered options, and a footer `Esc to cancel` (its forms are in [`is_footer`]), with
+//!   `· Tab to amend` while the highlight is on the first or last option and no text field is open
+//!   (WebFetch has no amend, and no footer up to 2.1.332). Each prompt is matched to a call by the
+//!   command, the file name or the address it shows, unless it is, or may be, a subagent's. The
 //!   options that change the permission mode (`Yes, and switch to …`) are not published. On a
 //!   terminal shorter than the dialog (2.1.332), its top rows are left out, the solid rule first,
 //!   and `↑ <n> more lines` above the footer says how many: the dialog then fills the screen. With
@@ -52,6 +53,9 @@ pub(super) struct ClaudeInteractions;
 /// The tool whose questions the user answers.
 const ASK: &str = "AskUserQuestion";
 
+/// The tool that starts a subagent, by its name and its earlier one.
+const START_SUBAGENT: [&str; 2] = ["Agent", "Task"];
+
 /// The mark of the highlighted option.
 const MARK: char = '\u{276F}';
 
@@ -70,8 +74,9 @@ impl InteractionReader for ClaudeInteractions {
     }
 
     /// Only the main agent's own calls, by the hook interpreter's own test for a subagent's
-    /// events. Whether a subagent's permission prompt is drawn in the main terminal was not
-    /// measured; if it is, it matches no call here and reads as `Up`.
+    /// events. A subagent's permission prompt is drawn in the main terminal (2.1.358) and reads as
+    /// `Up` whatever call of the main agent's it resembles ([`Permission::of_subagent`]): it is not
+    /// published, and [`may_be_subagent_permission`] is what raises the hand for it.
     fn call_started(&self, event: &str, payload: &Value) -> Option<CallSeen> {
         use crate::hooks::HookInterpreter;
         if event != "PreToolUse" || super::hooks::ClaudeHooks.is_subagent(payload) {
@@ -199,7 +204,7 @@ impl Dialog {
         let below = &rows[ask + 1..];
         let above_footer = below
             .iter()
-            .position(|row| row.trim_start().starts_with("Esc to cancel"))
+            .position(|row| is_footer(row))
             .map_or(below, |footer| &below[..footer]);
         above_footer
             .iter()
@@ -241,6 +246,37 @@ fn cut_mark(row: &str) -> bool {
                 && count.bytes().all(|b| b.is_ascii_digit())
                 && rest.starts_with("more line")
         })
+}
+
+/// Whether `row` is a permission prompt's footer: `Esc to cancel · Tab to amend` up to 2.1.332, and
+/// from 2.1.357 in lowercase with Esc last (`tab to amend · esc to cancel`), other keys between the
+/// two while background agents run.
+fn is_footer(row: &str) -> bool {
+    let row = row.trim().to_ascii_lowercase();
+    row.starts_with("esc to cancel") || row.ends_with("esc to cancel")
+}
+
+/// Whether `screen` shows a permission prompt that is a subagent's, or may be one: its title names
+/// the subagent (`Bash command · from the test-writer agent`, wrapped in two columns on a narrow
+/// terminal), or a terminal shorter than the prompt leaves the title out. The session's own prompt
+/// cut that way is told by its hook as well, so taking it for one leaves its status and what is
+/// published of it as they are; only the hold reported on the session's messages names it.
+pub(super) fn may_be_subagent_permission(screen: &str) -> bool {
+    let Some(dialog) = Dialog::on(screen).filter(|dialog| dialog.kind == Kind::Permission) else {
+        return false;
+    };
+    Permission::on(&dialog).is_some() && (dialog.cut || names_subagent(&dialog))
+}
+
+/// Whether the title of a permission prompt names a subagent.
+fn names_subagent(dialog: &Dialog) -> bool {
+    let title: Vec<&str> = dialog
+        .rows
+        .iter()
+        .map(|row| row.trim())
+        .take_while(|row| !row.starts_with('\u{254C}') && !row.starts_with("Do you want"))
+        .collect();
+    compact(&title.concat()).contains("\u{B7}fromthe")
 }
 
 /// Whether `row` is a question's chip row: `☐ Colour`, `←  ☒ A  ☐ B  ✔ Submit  →`.
@@ -306,8 +342,15 @@ struct Permission {
     /// with it.
     block_cut: bool,
     rows: Vec<Row>,
-    /// The footer, `Esc to cancel …`, where there is one.
+    /// The footer in lowercase, where there is one that tells whether a text field is open.
     footer: Option<String>,
+    /// Whether it is a subagent's prompt, or one cut at the top that cannot be told from one: with
+    /// the title left out, what tells is the footer, which offers to stop the background agents
+    /// (`ctrl+x ctrl+k twice …`) while one runs (2.1.358), or is itself cut short where that may
+    /// have stood. Such a prompt is never taken for a call of the main agent's. The footer says
+    /// nothing of a subagent run in the foreground, which [`read_permission`] tells by the calls. Not
+    /// measured: a skill that runs in a forked subagent in the foreground, with no such call.
+    of_subagent: bool,
 }
 
 impl Permission {
@@ -318,10 +361,14 @@ impl Permission {
             .rposition(|row| row.trim_start().starts_with("Do you want"))?;
         let mut rows: Vec<Row> = Vec::new();
         let mut footer = None;
+        let mut of_subagent = names_subagent(dialog);
         let mut previous = "";
         for row in &dialog.rows[ask + 1..] {
-            if row.trim_start().starts_with("Esc to cancel") {
-                footer = Some(row.trim().to_string());
+            if is_footer(row) {
+                let text = row.trim().to_ascii_lowercase();
+                of_subagent |= dialog.cut && (text.contains("ctrl+x") || text.contains('\u{2026}'));
+                // WebFetch's (2.1.358) tells nothing of a text field, which its prompt has none of.
+                footer = (!text.starts_with("enter to")).then_some(text);
                 break;
             }
             if let Some(next) = numbered(row) {
@@ -366,14 +413,16 @@ impl Permission {
             block_cut,
             rows,
             footer,
+            of_subagent,
         })
     }
 
-    /// Whether the footer offers Tab to write to Claude.
+    /// Whether the footer offers Tab to write to Claude: `Tab to amend`, cut to `tab to am…` on a
+    /// terminal 28 columns wide.
     fn amend(&self) -> bool {
         self.footer
             .as_deref()
-            .is_some_and(|footer| footer.contains("Tab to amend"))
+            .is_some_and(|footer| footer.contains("tab to am"))
     }
 
     /// Whether a text field is open: the footer stops offering Tab while the highlight, which is
@@ -434,8 +483,12 @@ fn effect(label: &str) -> Option<ChoiceEffect> {
 /// whole row or the value of a `name: value` row. Compared by whole rows or whole blocks, never by
 /// a piece of the screen, so `ls` is not found in `tools`. A block whose start may be cut off
 /// shows the call only as its whole command; whether that leaves no doubt is the reading's to
-/// judge ([`read_permission`]).
+/// judge ([`read_permission`]). A subagent's prompt shows none of the calls, which are the main
+/// agent's.
 fn shows(permission: &Permission, call: &CallSeen) -> bool {
+    if permission.of_subagent {
+        return false;
+    }
     let input = &call.input;
     let field = |key: &str| input.get(key).and_then(Value::as_str);
     let row = |text: &str| {
@@ -502,6 +555,15 @@ fn read_permission(dialog: &Dialog, calls: &[CallSeen]) -> Reading {
     let Some(permission) = Permission::on(dialog) else {
         return Reading::Up;
     };
+    // Cut above its title, the prompt may be that of a subagent this turn started in the foreground,
+    // whose footer is the session's own (2.1.358, background tasks disabled).
+    if dialog.cut
+        && calls
+            .iter()
+            .any(|call| START_SUBAGENT.contains(&call.tool.as_str()))
+    {
+        return Reading::Up;
+    }
     let Some(call) = calls
         .iter()
         .rposition(|call| call.tool != ASK && shows(&permission, call))
@@ -510,9 +572,7 @@ fn read_permission(dialog: &Dialog, calls: &[CallSeen]) -> Reading {
     };
     // What is left of a block cut at the top may be the end of a longer command, another call's:
     // it is the prompt's only while it is the newest call's whole command and the end of no other
-    // call's. A subagent's calls are not kept, so a subagent's prompt cut down to the newest
-    // call's whole command would still be taken for it; whether a subagent's prompt is drawn in
-    // the main terminal at all was not measured.
+    // call's.
     if permission.block_cut {
         let ends_so = |seen: &CallSeen| {
             seen.input
@@ -1245,6 +1305,184 @@ mod tests {
         assert_eq!(read(&screen, &[ls(), bash()]), Reading::Up);
         // With its first dashed rule drawn, the command is whole and none of this applies.
         assert_ls_prompt(&captured(RULE_36X14, 36, 14), &[other("cd x && ls"), ls()]);
+    }
+
+    // Claude Code 2.1.358, its footers in lowercase with Esc last (offsets in
+    // `testdata/claude-interaction-captures.md`).
+    const TOUCH_358: &[u8] =
+        include_bytes!("../../../testdata/claude_permission_2.1.358_120x40.bin");
+    const AMEND_358: &[u8] =
+        include_bytes!("../../../testdata/claude_permission_amend_2.1.358_120x40.bin");
+    const FETCH_358: &[u8] =
+        include_bytes!("../../../testdata/claude_permission_fetch_2.1.358_120x40.bin");
+
+    fn touch_358() -> CallSeen {
+        call(
+            "Bash",
+            json!({"command": "touch /private/tmp/sub-probe-x", "description": "Touch a file"}),
+        )
+    }
+
+    #[test]
+    fn a_prompt_with_the_footer_of_2_1_358_is_published() {
+        let touch = captured(&TOUCH_358[..5386], 120, 40);
+        let (_, prompt) = permission(read(&touch, &[touch_358()]));
+        assert_eq!(
+            prompt.title.as_deref(),
+            Some("touch /private/tmp/sub-probe-x")
+        );
+        assert_eq!(prompt.detail.as_deref(), Some("Touch a file"));
+        assert_eq!(
+            summary(&prompt),
+            [
+                ("1".to_string(), ChoiceEffect::Allow, true),
+                ("2".to_string(), ChoiceEffect::AllowRemember, false),
+                ("4".to_string(), ChoiceEffect::Deny, true),
+            ]
+        );
+        // Moved to another row, it is up but not as published.
+        assert_eq!(
+            read(&captured(TOUCH_358, 120, 40), &[touch_358()]),
+            Reading::Up
+        );
+
+        // WebFetch has a footer from this version, and still takes no text.
+        let fetch = call(
+            "WebFetch",
+            json!({"url": "https://example.com/", "prompt": "x"}),
+        );
+        let (_, prompt) = permission(read(&captured(FETCH_358, 120, 40), &[fetch]));
+        assert_eq!(
+            summary(&prompt),
+            [
+                ("1".to_string(), ChoiceEffect::Allow, false),
+                ("2".to_string(), ChoiceEffect::AllowRemember, false),
+                ("3".to_string(), ChoiceEffect::Deny, false),
+            ]
+        );
+    }
+
+    /// With the text field open the footer no longer offers Tab: the prompt is up, and no digit is
+    /// pressed into the field.
+    #[test]
+    fn an_open_text_field_is_told_from_the_footer_of_2_1_358() {
+        let call = call(
+            "Bash",
+            json!({"command": "files=(\"${(@f)$(cat list.txt)}\"); touch \"${files[@]}\" 2>&1 | grep -E \"^(tests|pass|fail)\""}),
+        );
+        let closed = captured(&AMEND_358[..4783], 120, 40);
+        let calls = std::slice::from_ref(&call);
+        permission(read(&closed, calls));
+        let open = captured(&AMEND_358[..4985], 120, 40);
+        assert_eq!(read(&open, calls), Reading::Up);
+        assert!(matches!(
+            key(&open, &call, &choice("2", None)),
+            NextKey::Stuck(_)
+        ));
+    }
+
+    /// A subagent's prompt is drawn in the main terminal and its call is never one of the calls
+    /// kept, so it is no call of the main agent's, not even one that reads exactly like it: it is
+    /// not published, and no key answers it.
+    #[test]
+    fn a_subagents_prompt_is_up_and_not_published() {
+        // The session's own calls, each showing just what the subagent's captured prompt shows.
+        let command = r#"files=("${(@f)$(cat list.txt)}"); touch "${files[@]}" 2>&1 | grep -E "^(tests|pass|fail)""#;
+        let bash = [call("Bash", json!({ "command": command }))];
+        let path = "/private/tmp/sub-probe/edit/w/existing.txt";
+        let files = [
+            call("Read", json!({ "file_path": path })),
+            call(
+                "Edit",
+                json!({"file_path": path, "old_string": "alpha", "new_string": "beta"}),
+            ),
+        ];
+        macro_rules! capture {
+            ($name:literal) => {
+                &include_bytes!(concat!(
+                    "../../../testdata/claude_subagent_permission_",
+                    $name,
+                    ".bin"
+                ))[..]
+            };
+        }
+        let mut taken = Vec::new();
+        for (name, capture, cols, rows, calls) in [
+            (
+                "whole",
+                &capture!("2.1.358_120x40")[..7309],
+                120,
+                40,
+                &bash[..],
+            ),
+            (
+                "wrapped title",
+                &capture!("2.1.358_40x40")[..6905],
+                40,
+                40,
+                &bash[..],
+            ),
+            (
+                "cut at the top",
+                capture!("2.1.358_60x12"),
+                60,
+                12,
+                &bash[..],
+            ),
+            (
+                "cut to the question",
+                capture!("2.1.358_60x5"),
+                60,
+                5,
+                &bash[..],
+            ),
+            (
+                "an edit",
+                capture!("edit_2.1.358_120x40"),
+                120,
+                40,
+                &files[..],
+            ),
+            (
+                "an edit cut at the top",
+                capture!("edit_2.1.358_60x10"),
+                60,
+                10,
+                &files[..],
+            ),
+        ] {
+            let screen = captured(capture, cols, rows);
+            if read(&screen, calls) != Reading::Up {
+                taken.push(format!("{name}: published"));
+            }
+            for call in calls {
+                let next = key(&screen, call, &choice("1", None));
+                if !matches!(next, NextKey::Stuck(_)) {
+                    taken.push(format!("{name}: answered as {}", call.tool));
+                }
+            }
+        }
+        assert_eq!(taken, Vec::<String>::new());
+    }
+
+    /// Cut above its title, a foreground subagent's prompt has the footer of the session's own: it
+    /// is published for a call that fits only in a turn that started no subagent.
+    #[test]
+    fn a_cut_prompt_is_not_published_in_a_turn_that_started_a_subagent() {
+        let screen = captured(
+            include_bytes!(
+                "../../../testdata/claude_subagent_permission_foreground_2.1.358_60x12.bin"
+            ),
+            60,
+            12,
+        );
+        let edit = call(
+            "Edit",
+            json!({"file_path": "/x/existing.txt", "old_string": "alpha", "new_string": "beta"}),
+        );
+        let agent = call("Agent", json!({"description": "Write the tests"}));
+        assert_eq!(read(&screen, &[edit.clone(), agent]), Reading::Up);
+        assert_eq!(permission(read(&screen, &[edit])).1.tool, "Edit");
     }
 
     #[test]

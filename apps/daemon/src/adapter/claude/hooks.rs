@@ -8,7 +8,10 @@
 //! task, and only an agent task suppresses it, so a session read as working would flip to idle at
 //! an arbitrary moment. `Notification` carries the state in `notification_type`, of which
 //! `idle_prompt` is the only one worth mapping: its `permission_prompt` does fire, but a fixed six
-//! seconds after the `PermissionRequest` that already raised the hand, so it says nothing new.
+//! seconds after the `PermissionRequest` that already raised the hand, so it says nothing new. The
+//! one exception is a subagent's prompt, whose `PermissionRequest` is the subagent's while the
+//! notification names none (2.1.358): that hand is raised from the screen, at once and only while
+//! the prompt is up (`crate::adapter::claude::screen`), so the notification stays unmapped.
 //! `idle_prompt` is no use as a general backstop either, being armed by `Stop`: a turn that fires
 //! no `Stop` never produces one. The session's hooks also receive every subagent's events, at any
 //! depth, each carrying an `agent_id`; none of them changes the session's status (see

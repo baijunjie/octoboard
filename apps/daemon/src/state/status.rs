@@ -593,11 +593,25 @@ mod tests {
         crate::test_support::ScratchDir,
         Session,
     ) {
+        showing_at(label, stored, (80, 24), screen.as_bytes())
+    }
+
+    /// [`showing`] for the output of a terminal of `cols` by `rows`, such as a capture.
+    fn showing_at(
+        label: &str,
+        stored: SessionStatus,
+        (cols, rows): (u16, u16),
+        output: &[u8],
+    ) -> (
+        std::sync::Arc<AppState>,
+        crate::test_support::ScratchDir,
+        Session,
+    ) {
         let (state, dir) = app_state(label);
         insert_record(&state, &dir, "s", stored);
-        let live = fake_live_session("s", AgentId::CLAUDE, 80, 24, "sleep 30");
+        let live = fake_live_session("s", AgentId::CLAUDE, cols, rows, "sleep 30");
         state.register_live(live.clone());
-        live.on_output(screen.as_bytes());
+        live.on_output(output);
         assert!(live.look_for_dialog().current.is_some());
         let record = state.session_record("s").unwrap();
         (state, dir, record)
@@ -646,6 +660,43 @@ mod tests {
         assert_eq!(state.shown_status(&record), SessionStatus::Interrupted);
         record.status = SessionStatus::Starting;
         assert_eq!(state.shown_status(&record), SessionStatus::Starting);
+    }
+
+    /// A subagent's permission prompt raises the hand over the status the session's own hooks left,
+    /// and holds what would be written into it, until the input box is back.
+    #[test]
+    fn a_subagents_permission_prompt_raises_the_hand_until_it_is_answered() {
+        // Claude Code 2.1.358: the prompt ends at `UP`, and the rest answers it.
+        const CAPTURE: &[u8] =
+            include_bytes!("../../testdata/claude_subagent_permission_2.1.358_40x40.bin");
+        const UP: usize = 6905;
+        for stored in [SessionStatus::Working, SessionStatus::Idle] {
+            let (state, _dir, record) = showing_at(
+                "status-subagent-permission",
+                stored,
+                (40, 40),
+                &CAPTURE[..UP],
+            );
+            assert_eq!(state.shown_status(&record), SessionStatus::WaitingUser);
+            assert_eq!(
+                state.wire_session(record).status,
+                SessionStatus::WaitingUser
+            );
+            assert!(matches!(
+                state.write_hold("s"),
+                Some(crate::state::WriteHold::AgentDialog(dialog))
+                    if dialog.code == "claude_subagent_permission"
+            ));
+            assert_eq!(state.session_record("s").unwrap().status, stored);
+
+            let live = state.live_session("s").unwrap();
+            live.on_output(&CAPTURE[UP..]);
+            assert_eq!(live.look_for_dialog().current, None);
+            let record = state.session_record("s").unwrap();
+            assert_eq!(record.status, stored);
+            assert_eq!(state.shown_status(&record), stored);
+            assert_eq!(state.wire_session(record).status, stored);
+        }
     }
 
     /// The flag is shown only while the status shown is idle, and `set_paused` publishes it when

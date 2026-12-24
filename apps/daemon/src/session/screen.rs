@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use super::dialogs::DialogPattern;
+use super::dialogs::{Dialog, DialogPattern};
 use super::title_activity::Shown;
 use super::trust::Screen as TrustScreen;
 use crate::adapter::{LaunchPlan, LaunchSpec};
@@ -19,6 +19,12 @@ pub trait ScreenReader: Send + Sync {
     /// (`crate::session::dialogs`).
     fn dialogs(&self) -> &'static [DialogPattern] {
         &[]
+    }
+
+    /// The dialog on `screen` (the visible rows as drawn) that only its layout tells, looked for
+    /// when none of [`Self::dialogs`] is there; `None` where the provider has no such dialog.
+    fn dialog_by_layout(&self, _screen: &str) -> Option<Dialog> {
+        None
     }
 
     /// The rows of the provider's input box as `screen` (the visible rows, as
@@ -470,6 +476,7 @@ mod tests {
         let text = "Do you want to proceed?\n1. Yes\n2. No\n❯ a draft\n";
         assert!(screen.dialogs().is_empty());
         assert!(crate::session::dialogs::recognise(AgentId::TEST, text).is_none());
+        assert!(screen.dialog_by_layout(text).is_none());
         assert!(screen.input_box_rows(text).is_none());
         assert!(!screen.reads_input_box());
         assert_eq!(screen.input_box_screen(), super::ScreenText::FaintBlanked);

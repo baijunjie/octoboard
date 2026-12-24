@@ -14,7 +14,10 @@
 //!
 //! **Recognition** is from the rendered screen (the parsed terminal, visible rows only), never from
 //! the byte stream, with all whitespace removed on both sides: Claude Code places words with cursor
-//! moves and Codex redraws only the cells that changed, so no phrase is ever in the bytes. A
+//! moves and Codex redraws only the cells that changed, so no phrase is ever in the bytes. The case
+//! of ASCII letters does not count either: Claude Code 2.1.357 writes the key hints of its footers in
+//! lowercase (`esc to cancel`) where earlier versions capitalised them. A title row judged as
+//! drawn (below) is the exception, its case counting as its blanks do. A
 //! dialog is a set of strings that must all be on the screen at once, a title and its footer where
 //! the screen has one, so a transcript that quotes a title does not match; an entry whose screen
 //! has no measured footer relies on its title and options together instead, and one whose text a
@@ -26,7 +29,9 @@
 //! uses them.
 //!
 //! Each provider's dialogs are its own, listed by its screen reader
-//! ([`crate::session::screen::ScreenReader::dialogs`]); adding one is one more entry there.
+//! ([`crate::session::screen::ScreenReader::dialogs`]); adding one is one more entry there. One that
+//! no set of strings tells from what must not match is read by the provider from the layout of the
+//! screen instead ([`crate::session::screen::ScreenReader::dialog_by_layout`]).
 
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
@@ -83,6 +88,15 @@ pub struct Dialog {
 }
 
 impl Dialog {
+    /// A [`DialogKind::Question`].
+    pub const fn question(code: &'static str, written: WrittenMessage) -> Self {
+        Self {
+            code,
+            written,
+            kind: DialogKind::Question,
+        }
+    }
+
     /// Whether this is the dialog an agent raises on reaching its usage limit
     /// ([`DialogKind::UsageLimit`]).
     pub fn is_usage_limit(&self) -> bool {
@@ -157,11 +171,7 @@ impl DialogPattern {
         all_of: &'static [&'static str],
     ) -> Self {
         Self {
-            dialog: Dialog {
-                code,
-                written,
-                kind: DialogKind::Question,
-            },
+            dialog: Dialog::question(code, written),
             all_of,
             row: None,
             row_run: None,
@@ -171,11 +181,7 @@ impl DialogPattern {
     /// A [`DialogKind::Question`] recognised by a whitespace-free row of its own.
     pub const fn on_row(code: &'static str, written: WrittenMessage, row: &'static str) -> Self {
         Self {
-            dialog: Dialog {
-                code,
-                written,
-                kind: DialogKind::Question,
-            },
+            dialog: Dialog::question(code, written),
             all_of: &[],
             row: Some(row),
             row_run: None,
@@ -193,9 +199,9 @@ impl DialogPattern {
     /// least, whatever is given): the title row of a dialog drawn over the middle of the screen,
     /// which the conversation's text shares to the left and right, so that no whole row is the
     /// dialog's. Each part is given as it is drawn, with its own blanks, since the row is judged
-    /// before whitespace is removed: the run of blanks is what tells a title and the key at the
-    /// far end of its bar from a sentence that spells the two together. `min_gap` is the
-    /// narrowest run measured on the provider's screens.
+    /// before whitespace is removed, and in its own case: the run of blanks is what tells a title
+    /// and the key at the far end of its bar from a sentence that spells the two together.
+    /// `min_gap` is the narrowest run measured on the provider's screens.
     pub const fn with_row_run(mut self, parts: &'static [&'static str], min_gap: usize) -> Self {
         self.row_run = Some(RowRun { parts, min_gap });
         self
@@ -208,25 +214,33 @@ impl DialogPattern {
     }
 }
 
-/// The dialog `agent` is showing on a screen with this text, if any.
+/// The dialog `agent` is showing on a screen with this text, if any: one of its patterns, else one
+/// its screen reader tells by the screen's layout
+/// ([`crate::session::screen::ScreenReader::dialog_by_layout`]).
 pub fn recognise(agent: AgentId, screen: &str) -> Option<Dialog> {
+    let reader = crate::adapter::provider(agent).screen();
     let drawn: Vec<&str> = screen.lines().collect();
-    let rows: Vec<String> = drawn.iter().map(|row| bare(row)).collect();
-    let screen = bare(screen);
-    crate::adapter::provider(agent)
-        .screen()
+    let folded = |text: &str| bare(text).to_ascii_lowercase();
+    let rows: Vec<String> = drawn.iter().map(|row| folded(row)).collect();
+    let whole = folded(screen);
+    reader
         .dialogs()
         .iter()
         .find(|pattern| {
-            pattern.all_of.iter().all(|part| screen.contains(part))
-                && pattern
-                    .row
-                    .is_none_or(|row| rows.iter().any(|candidate| candidate == row))
+            pattern
+                .all_of
+                .iter()
+                .all(|part| whole.contains(&part.to_ascii_lowercase()))
+                && pattern.row.is_none_or(|row| {
+                    rows.iter()
+                        .any(|candidate| candidate.eq_ignore_ascii_case(row))
+                })
                 && pattern
                     .row_run
                     .is_none_or(|run| drawn.iter().any(|row| run.on(row)))
         })
         .map(|pattern| pattern.dialog)
+        .or_else(|| reader.dialog_by_layout(screen))
 }
 
 /// What a session's screen showed at the latest look.
@@ -344,6 +358,8 @@ mod tests {
     use super::*;
 
     const RESUME_AT_LAUNCH: &str = "\n  Resume this conversation?\n  This conversation has been inactive for 3d 0h 1m and is 42k tokens long. Resuming it will use about 42% of your\n  5-hour usage limit.\n  ❯ 1. Resume\n    2. Start a new conversation  Claude can look this one up if you refer to it later\n\n  Enter to confirm · Esc to resume\n";
+    // The footer as 2.1.357 writes its key hints, in lowercase.
+    const RESUME_IDLE_LOWERCASE: &str = "  Resume this conversation?\n  \u{276F} Resume\n    Start a new conversation\n\n  enter to confirm \u{B7} esc to dismiss\n";
     const RESUME_IDLE: &str = "  Resume this conversation?\n  This conversation has been inactive for 1h and is 42k tokens long.\n  ❯ Resume\n    Start a new conversation  Claude can look this one up if you refer to it later\n\n  Enter to confirm · Esc to dismiss\n";
     const RESUME_IDLE_AFTER_PASTE: &str = "  Resume this conversation?\n  ❯ Resume\n    Start a new conversation\n  Your unsent message will still be there after you answer.\n  ↑/↓ to pick a row first · Enter to confirm · Esc to dismiss\n";
     const RESUME_FROM_SUMMARY: &str = "This session is 3d old and 150k tokens.\nResuming the full session will consume a substantial portion of your usage limits. We recommend resuming from a summary.\n❯ 1. Resume from summary (recommended)\n  2. Resume full session as-is\n  3. Don't ask me again\nEnter to confirm · Esc to cancel\n";
@@ -397,6 +413,7 @@ mod tests {
         for (agent, screen, code) in [
             (AgentId::CLAUDE, RESUME_AT_LAUNCH, "claude_resume_at_launch"),
             (AgentId::CLAUDE, RESUME_IDLE, "claude_resume_idle"),
+            (AgentId::CLAUDE, RESUME_IDLE_LOWERCASE, "claude_resume_idle"),
             (
                 AgentId::CLAUDE,
                 RESUME_IDLE_AFTER_PASTE,
@@ -637,6 +654,152 @@ mod tests {
         ] {
             assert_eq!(recognise(AgentId::CLAUDE, screen), None, "{screen}");
         }
+    }
+
+    /// The first `end` bytes of a capture taken at `cols` by `rows`, as a look for a dialog reads
+    /// the screen.
+    fn replayed(capture: &[u8], cols: u16, rows: u16, end: usize) -> String {
+        let mut screen = crate::terminal::snapshot::TerminalSnapshot::new(rows, cols);
+        screen.process(&capture[..end]);
+        screen.visible_text()
+    }
+
+    // Claude Code 2.1.358, offsets in `testdata/claude-interaction-captures.md`.
+    const SUBAGENT_PERMISSION: &[u8] =
+        include_bytes!("../../testdata/claude_subagent_permission_2.1.358_120x40.bin");
+    const SUBAGENT_PERMISSION_NARROW: &[u8] =
+        include_bytes!("../../testdata/claude_subagent_permission_2.1.358_40x40.bin");
+    const SUBAGENT_PERMISSION_SHORT: &[u8] =
+        include_bytes!("../../testdata/claude_subagent_permission_2.1.358_60x12.bin");
+    const SUBAGENT_PERMISSION_QUESTION_ONLY: &[u8] =
+        include_bytes!("../../testdata/claude_subagent_permission_2.1.358_60x5.bin");
+    const SUBAGENT_PERMISSION_IN_VIEW: &[u8] =
+        include_bytes!("../../testdata/claude_subagent_permission_in_view_2.1.358_120x40.bin");
+    const SUBAGENT_PERMISSION_EDIT: &[u8] =
+        include_bytes!("../../testdata/claude_subagent_permission_edit_2.1.358_120x40.bin");
+    const OWN_PERMISSION: &[u8] =
+        include_bytes!("../../testdata/claude_permission_2.1.358_120x40.bin");
+    const OWN_PERMISSION_AMEND: &[u8] =
+        include_bytes!("../../testdata/claude_permission_amend_2.1.358_120x40.bin");
+    const OWN_PERMISSION_FETCH: &[u8] =
+        include_bytes!("../../testdata/claude_permission_fetch_2.1.358_120x40.bin");
+    const AGENT_LIST: &[u8] = include_bytes!("../../testdata/claude_agent_list_2.1.358_120x40.bin");
+
+    /// A subagent's permission prompt drops a written message and waits for the user, wherever the
+    /// highlight is, with its title wrapped in two columns, cut off above the screen, over the
+    /// subagent's open view, and whatever the tool.
+    #[test]
+    fn a_subagents_permission_prompt_is_a_dialog_of_claudes() {
+        for (name, screen) in [
+            ("on Yes", replayed(SUBAGENT_PERMISSION, 120, 40, 7309)),
+            ("on No", replayed(SUBAGENT_PERMISSION, 120, 40, 7386)),
+            (
+                "wrapped title",
+                replayed(SUBAGENT_PERMISSION_NARROW, 40, 40, 6905),
+            ),
+            (
+                "cut at the top",
+                replayed(
+                    SUBAGENT_PERMISSION_SHORT,
+                    60,
+                    12,
+                    SUBAGENT_PERMISSION_SHORT.len(),
+                ),
+            ),
+            (
+                "cut to the question",
+                replayed(
+                    SUBAGENT_PERMISSION_QUESTION_ONLY,
+                    60,
+                    5,
+                    SUBAGENT_PERMISSION_QUESTION_ONLY.len(),
+                ),
+            ),
+            (
+                "over the subagent's view",
+                replayed(
+                    SUBAGENT_PERMISSION_IN_VIEW,
+                    120,
+                    40,
+                    SUBAGENT_PERMISSION_IN_VIEW.len(),
+                ),
+            ),
+            (
+                "an edit",
+                replayed(
+                    SUBAGENT_PERMISSION_EDIT,
+                    120,
+                    40,
+                    SUBAGENT_PERMISSION_EDIT.len(),
+                ),
+            ),
+        ] {
+            let dialog =
+                recognise(AgentId::CLAUDE, &screen).unwrap_or_else(|| panic!("{name}\n{screen}"));
+            assert_eq!(dialog.code, "claude_subagent_permission", "{name}");
+            assert_eq!(dialog.kind, DialogKind::Question, "{name}");
+            assert_eq!(dialog.written, WrittenMessage::Discarded, "{name}");
+            assert!(is_a_wait_for_the_user(&dialog), "{name}");
+            for other in AgentId::ALL {
+                if other != AgentId::CLAUDE {
+                    assert_eq!(recognise(other, &screen), None, "{name} for {other:?}");
+                }
+            }
+        }
+    }
+
+    /// The session's own prompts are announced by its hooks, and a prompt that is answered, or one
+    /// quoted above the input box, is not on the screen at all.
+    #[test]
+    fn the_sessions_own_prompts_and_a_quoted_subagents_prompt_are_no_dialog() {
+        let quoted = format!(
+            "{}\n{}",
+            replayed(SUBAGENT_PERMISSION, 120, 40, 7309).trim_end(),
+            // A screen with the input box focused under the conversation.
+            replayed(AGENT_LIST, 120, 40, 7211),
+        );
+        for (name, screen) in [
+            (
+                "answered",
+                replayed(
+                    SUBAGENT_PERMISSION_NARROW,
+                    40,
+                    40,
+                    SUBAGENT_PERMISSION_NARROW.len(),
+                ),
+            ),
+            ("own Bash", replayed(OWN_PERMISSION, 120, 40, 5386)),
+            ("own Bash on No", replayed(OWN_PERMISSION, 120, 40, 5672)),
+            (
+                "own WebFetch",
+                replayed(OWN_PERMISSION_FETCH, 120, 40, OWN_PERMISSION_FETCH.len()),
+            ),
+            (
+                "own Bash with its text field open",
+                replayed(OWN_PERMISSION_AMEND, 120, 40, 4985),
+            ),
+            ("quoted", quoted),
+        ] {
+            assert_eq!(
+                recognise(AgentId::CLAUDE, &screen),
+                None,
+                "{name}\n{screen}"
+            );
+        }
+    }
+
+    /// 2.1.358 writes the agent list's hints in lowercase: the list's focus and an agent's view are
+    /// told apart from the input box as before.
+    #[test]
+    fn the_agent_list_of_a_version_with_lowercase_hints_is_recognised() {
+        let at = |end| recognise(AgentId::CLAUDE, &replayed(AGENT_LIST, 120, 40, end));
+        assert_eq!(at(7211), None);
+        for end in [7495, 7729] {
+            let dialog = at(end).unwrap_or_else(|| panic!("at {end}"));
+            assert_eq!(dialog.code, "claude_agent_list_focus", "at {end}");
+        }
+        let view = at(10161).expect("the agent's view");
+        assert_eq!(view.kind, DialogKind::AgentsView, "{}", view.code);
     }
 
     #[test]

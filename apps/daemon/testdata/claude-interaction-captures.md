@@ -103,3 +103,30 @@ the session is:
   empty, under a rule naming the fork `say ping (Branch)`.
 
 No input box is on the screen while either dialog is up.
+
+## `claude_*_2.1.358_<cols>x<rows>.bin`
+
+Captured on 2026-12-24 from Claude Code 2.1.358 in manual permission mode, from a throwaway home against a local stand-in
+for the Messages API. The project defines a `test-writer` agent, which the scripted session starts in the background.
+Offsets are the end of the state.
+
+| file | offset | state |
+|---|---|---|
+| `claude_subagent_permission_2.1.358_120x40.bin` | 7309 | the subagent's Bash prompt, `Bash command · from the test-writer agent`, the session's turn over |
+| | 7386 | the same after Down: highlight on `No` |
+| `claude_subagent_permission_2.1.358_40x40.bin` | 6905 | the same prompt, its title in two columns side by side |
+| | end | approved: the input box back |
+| `claude_subagent_permission_2.1.358_60x12.bin` | end | the same prompt cut at the top, its title left out (`↑ 5 more lines`) |
+| `claude_subagent_permission_2.1.358_60x5.bin` | end | the same cut down to its question, `❯ 1. Yes`, `↑ 11 more lines` and the footer |
+| `claude_subagent_permission_in_view_2.1.358_120x40.bin` | end | the same prompt come up while the subagent's view was open: the view's `◯ main` row is gone |
+| `claude_subagent_permission_edit_2.1.358_120x40.bin` | end | the subagent's Edit prompt for `/private/tmp/sub-probe/edit/w/existing.txt` |
+| `claude_subagent_permission_edit_2.1.358_60x10.bin` | end | the subagent's Edit prompt cut at the top: the title is left out, the question still names `existing.txt` |
+| `claude_subagent_permission_foreground_2.1.358_60x12.bin` | end | its Edit prompt cut above the title with every option drawn, under `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, the subagent in the foreground: the footer offers no stop of background agents |
+| `claude_permission_2.1.358_120x40.bin` | 5386 | the session's own Bash `touch` prompt, footer `tab to amend · esc to cancel` |
+| | 5672 | the same after Down: footer `esc to cancel` |
+| `claude_permission_fetch_2.1.358_120x40.bin` | end | the session's own WebFetch prompt, footer `enter to confirm · esc to cancel` |
+| `claude_permission_amend_2.1.358_120x40.bin` | 4783 | the session's own Bash prompt |
+| | 4985 | Tab on its Yes row: the text field open, footer `esc to cancel` |
+| `claude_agent_list_2.1.358_120x40.bin` | 7211 | a background agent running, the input box focused |
+| | 7495 / 7729 | the agent list focused on its main row (`↑/↓ to select`), then on the agent's (`enter to view · x to stop`) |
+| | 10161 | the agent's view |

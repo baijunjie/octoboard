@@ -154,10 +154,11 @@ and only these eight.
 - A recognised folder-trust confirmation that needs the user holds its session at *waiting for the user*, even before
   the agent's first hook report. Its raised hand follows the confirmation rather than the dialog; see "What happens when
   a confirmation comes up" in `docs/product/folder-trust.md`.
-- A screen of the agent's own that only the user can answer and that no hook reports — such as Claude Code's "Resume
-  this conversation?", Codex's sign-in screen, or Grok Build's usage-limit screen — holds its session at *waiting for
-  the user* for as long as the session's rendered screen shows it, whatever the agent's hook reports say meanwhile; once
-  it is gone the session shows the agent's last reported status again. Claude Code's views of its background agents are
+- A screen of the agent's own that only the user can answer and that no hook reports as the session's — such as Claude
+  Code's "Resume this conversation?", a permission prompt one of its subagents raised, Codex's sign-in screen, or Grok
+  Build's usage-limit screen — holds its session at *waiting for the user* for as long as the session's rendered screen
+  shows it, whatever the agent's hook reports say meanwhile; once it is gone the session shows the agent's last
+  reported status again. Claude Code's views of its background agents are
   recognised the same way but show the session *dormant* instead (see "Dormant" above), and a view of the agent's own
   that the person opened themselves over the conversation (a list of commands, a picker, a help screen, where a
   provider marks its screens so) changes nothing of the status: the session keeps the one it had, with its messages
