@@ -159,7 +159,12 @@ Measured on 2.1.328.
   question's dialog, the agent leaves out its top rows as it does a permission prompt's (2.1.332): the question is
   still published, and answered as usual, while only the dialog's top rule is left out and every row of the question
   is drawn, its header row then the screen's top row. Once its options are cut down too, or its header row is left
-  out, it is no longer published.
+  out, it is no longer published. The layout of 2.1.358, which offers no `Chat about this`, is read and answered the
+  same way.
+
+A permission prompt or a question that comes up while the agent's input box holds a draft takes no answer until the draft
+is sent or cleared (2.1.358), though Esc in the conversation view still declines it. It raises the hand meanwhile and is
+published once it takes one; a subagent's raises no hand until then on a terminal too short to draw its title.
 
 ## Codex
 

@@ -699,6 +699,33 @@ mod tests {
         }
     }
 
+    /// The same prompt over a half-written message, drawn above the input box (2.1.358): the hand is
+    /// up before the draft is cleared and stays up after.
+    #[test]
+    fn a_subagents_permission_prompt_over_a_draft_raises_the_hand() {
+        const TALL: &[u8] =
+            include_bytes!("../../testdata/claude_subagent_permission_draft_2.1.358_120x40.bin");
+        const SHORT: &[u8] =
+            include_bytes!("../../testdata/claude_subagent_permission_draft_2.1.358_60x14.bin");
+        const NAMED: &[u8] =
+            include_bytes!("../../testdata/claude_named_subagent_permission_2.1.358_120x40.bin");
+        for (size, output) in [
+            ((120, 40), &TALL[..10512]),
+            ((120, 40), &TALL[..10794]),
+            ((120, 40), TALL),
+            ((60, 14), SHORT),
+            ((120, 40), NAMED),
+        ] {
+            let (state, _dir, record) = showing_at(
+                "status-subagent-permission-draft",
+                SessionStatus::Idle,
+                size,
+                output,
+            );
+            assert_eq!(state.shown_status(&record), SessionStatus::WaitingUser);
+        }
+    }
+
     /// The flag is shown only while the status shown is idle, and `set_paused` publishes it when
     /// the session is idle already, where the status write that follows would publish nothing.
     #[test]

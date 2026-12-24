@@ -335,6 +335,13 @@ fn in_subagent_view(below: &[&str]) -> bool {
     })
 }
 
+/// How many rows of `screen` stand above the top rule of the session's input box; none when no box
+/// is drawn.
+pub(super) fn rows_above_input_box(screen: &str) -> Option<usize> {
+    let rows: Vec<&str> = screen.lines().map(str::trim_end).collect();
+    Some(box_bounds(&rows)?.0 - 1)
+}
+
 /// Where the session's input box's rows start (the prompt row) and end (the rule below them)
 /// among `rows`; none for the box of a background agent's view.
 fn box_bounds(rows: &[&str]) -> Option<(usize, usize)> {

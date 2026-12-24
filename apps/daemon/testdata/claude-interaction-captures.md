@@ -130,3 +130,55 @@ Offsets are the end of the state.
 | `claude_agent_list_2.1.358_120x40.bin` | 7211 | a background agent running, the input box focused |
 | | 7495 / 7729 | the agent list focused on its main row (`↑/↓ to select`), then on the agent's (`enter to view · x to stop`) |
 | | 10161 | the agent's view |
+
+## `claude_interaction_question_*2.1.358_<cols>x<rows>.bin`
+
+`AskUserQuestion` on Claude Code 2.1.358 in manual mode, against a scripted local model endpoint: the single-select
+`Which colour do you prefer?` (`Colour`: `Red`, `Blue`), the multi-select `Which fruits do you like?` (`Fruits`: `Apple`,
+`Pear`, `Plum`), and both followed by the single-select `Which size fits?` (`Size`: `Small`, `Large`).
+
+| File | Offset | State |
+|---|---|---|
+| `claude_interaction_question_2.1.358_120x40.bin` | 3966 | the single-select question as first drawn |
+| | 4045 | highlight on `2. Blue` |
+| | 4243 | highlight on `3. Type something else` |
+| | 4295 | `pasted text` pasted in that row |
+| `claude_interaction_question_2.1.358_36x12.bin` | end | the same cut down: `↓ 2. Blue`, `+1 more option` |
+| `claude_interaction_question_multi_2.1.358_120x40.bin` | 4514 | the multi-select question as first drawn |
+| | 4569, 4624 | `1` then `3` pressed, their boxes checked |
+| | 5006 | highlight on `4. [ ] Type something else` |
+| | 5087 | `pasted text` pasted there, its box checked |
+| | 5220 | highlight on `Submit` |
+| `claude_interaction_question_several_2.1.358_120x40.bin` | 4335 | three questions, the first page |
+| | 5934 | `1` pressed: the second page, `Colour ✔` in the title row |
+| | 6040, 6095 | `1` then `3` pressed there |
+| | 6646 | highlight on `Next` |
+| | 7099 | Enter: the third page |
+| | 7418 | `2` pressed: the review, every question answered |
+| `claude_interaction_question_several_2.1.358_36x14.bin` | 3171 | the first page, its title row wrapped |
+| | 3893 | `1` pressed: the second page, its options cut down |
+| `claude_interaction_question_unanswered_2.1.358_120x40.bin` | end | the review with only `Size` answered |
+| `claude_interaction_question_draft_2.1.358_120x40.bin` | 7961 | the single-select question above an input box holding `half a message` |
+| | 8227 | the draft just cleared: `You can answer in a moment` |
+| | end | the question in place of the box |
+| `claude_interaction_question_draft_2.1.358_60x8.bin` | end | over the draft `2`, the title left out: `↑ 5 more lines · +2 more options` |
+| `claude_named_question_2.1.358_120x40.bin` | end | over a draft in a session started with `--name probe`, the name in the rule above the box |
+| `claude_interaction_question_wrapped_2.1.358_40x24.bin` | end | a long question over six rows, a faint `│` before each |
+| `claude_interaction_question_list_2.1.358_120x40.bin` | end | a question that holds a numbered list |
+| `claude_interaction_question_headers_2.1.358_120x40.bin` | 3385 | two questions with long headers, cut short in the title |
+| | end | `1` pressed: the second page |
+
+## `claude_*permission_draft_2.1.358_<cols>x<rows>.bin`
+
+Permission prompts that came up over the draft `half a message` on the same version and endpoint.
+
+| File | Offset | State |
+|---|---|---|
+| `claude_permission_draft_2.1.358_120x40.bin` | 9722 | the session's own Bash prompt above the input box |
+| | 10037 | the draft just cleared |
+| | end | the prompt in place of the box |
+| `claude_subagent_permission_draft_2.1.358_120x40.bin` | 10512 | a background subagent's, the session idle |
+| | 10794 | the draft just cleared |
+| | end | the prompt in place of the box |
+| `claude_named_subagent_permission_2.1.358_120x40.bin` | end | the same in a session started with `--name probe`, the name in the rule above the box |
+| `claude_subagent_permission_draft_2.1.358_60x14.bin` | end | the same cut down below its command: `↓ 11 more lines` |

@@ -169,8 +169,17 @@ test-writer agent`, in two columns side by side on a terminal 40 columns wide). 
 amend · esc to cancel`, with `ctrl+x ctrl+k twice to stop background agents` between the two while a background agent
 runs (a subagent run in the foreground, as with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, adds nothing); WebFetch's
 reads `enter to confirm · esc to cancel`, the agent list's `enter to view · x to stop`. On 2.1.358 `AskUserQuestion` has
-a new layout too: a title row `Ask · Colour` in place of the chip row, `Type something else` as the last option, and no
-`Chat about this`.
+a new layout too: a title row `Ask · Colour` in place of the chip row, or `Ask  Colour ✔   Fruits   Submit` with several
+questions, the check on the answered ones; `Type something else` as the last option; no `Chat about this`; and a review
+that lists the answers by header, `Not answered` where there is none, and warns of nothing. The keys that answer are the
+same. With several questions a long header is cut short (`Preferred colour of the…`). On a short terminal the title row
+stays and the options are cut down (`↓ 2. Blue`, `+1 more option`).
+
+**A prompt that comes up over a draft waits for it** (2.1.358, permission prompts and questions alike, a subagent's
+included): it is drawn above the input box, its options with no highlight, and `Send or clear your message to answer` in
+place of its footer. It takes no answer until the draft is sent or cleared, though Esc declines it and leaves the draft.
+Once the draft is gone, `You can answer in a moment` stands there briefly, and the prompt replaces the box as usual. On
+a short terminal its last rows are left out (`↓ 11 more lines`), the title staying down to about eight rows.
 
 **A declined prompt emits no hook event whatsoever** — not for a permission prompt answered **No**, and not for the
 agent's own `AskUserQuestion` cancelled with Esc. Measured on both 2.1.274 and 2.1.286, each run carrying a positive

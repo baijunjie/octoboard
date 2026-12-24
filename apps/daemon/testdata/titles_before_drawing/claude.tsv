@@ -31,3 +31,17 @@ claude_permission_2.1.358_120x40.bin	Claude Code
 claude_permission_amend_2.1.358_120x40.bin	Claude Code
 claude_permission_fetch_2.1.358_120x40.bin	Claude Code
 claude_subagent_permission_*	Claude Code
+claude_interaction_question_2.1.358_120x40.bin	Claude Code
+claude_interaction_question_2.1.358_36x12.bin	Claude Code
+claude_interaction_question_draft_2.1.358_120x40.bin	Claude Code
+claude_interaction_question_draft_2.1.358_60x8.bin	Claude Code
+claude_interaction_question_headers_2.1.358_120x40.bin	Claude Code
+claude_interaction_question_list_2.1.358_120x40.bin	Claude Code
+claude_interaction_question_multi_2.1.358_120x40.bin	Claude Code
+claude_interaction_question_several_2.1.358_120x40.bin	Claude Code
+claude_interaction_question_several_2.1.358_36x14.bin	Claude Code
+claude_interaction_question_unanswered_2.1.358_120x40.bin	Claude Code
+claude_interaction_question_wrapped_2.1.358_40x24.bin	Claude Code
+claude_permission_draft_2.1.358_120x40.bin	Claude Code
+claude_named_question_2.1.358_120x40.bin	probe
+claude_named_subagent_permission_2.1.358_120x40.bin	probe

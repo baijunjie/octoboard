@@ -29,8 +29,14 @@
 //!   with only the solid rule gone and every row of the question drawn, the chip row is the
 //!   screen's top row and the question is published; with its options cut down too
 //!   (`↓ 2. Blue`), or the chip row gone, the dialog is `Up`.
+//!   On 2.1.358 the title row is `Ask · Colour`, or `Ask  Colour ✔   Fruits   Submit` with several
+//!   questions, the check on those answered; the last option is `Type something else`, nothing
+//!   offers to chat, and the review lists the answers by header. The keys are the same.
+//!   A single multi-select is submitted from its `Submit` row, with no review.
 //! - **Gone** is the `❯` input box back with no dialog: the dialog replaces the box and the mode
-//!   line while it is up.
+//!   line while it is up. The one exception is a dialog of either kind that came up over a draft
+//!   (2.1.358): it is drawn above the box and takes no answer until the draft is sent or cleared, as a
+//!   row under it says, and is `Up` until then ([`over_draft`]).
 //!
 //! The faint cells of a screen are blanked here (`visible_text_undimmed`), which is how Claude Code
 //! writes the placeholder of a text field: an empty `No, and tell Claude what to do differently`
@@ -39,7 +45,7 @@
 use serde_json::Value;
 
 use super::feed::describe;
-use super::screen::{input_box_rows, is_rule};
+use super::screen::{input_box_rows, is_rule, rows_above_input_box};
 use crate::platform::term::Input;
 use crate::protocol::{
     ChoiceEffect, ChoiceText, FreeText, InteractionPrompt, PermissionChoice, PermissionPrompt,
@@ -98,6 +104,7 @@ impl InteractionReader for ClaudeInteractions {
                 Kind::Permission => read_permission(&dialog, calls),
                 Kind::Question => read_question(&dialog, calls),
             },
+            None if over_draft(screen).is_some() => Reading::Up,
             None if input_box_rows(screen).is_some() => Reading::Gone,
             None => Reading::Unknown,
         }
@@ -156,7 +163,7 @@ impl Dialog {
         for at in (0..rows.len()).rev().filter(|&at| is_rule(rows[at])) {
             let below = &rows[at + 1..];
             let first = below.iter().find(|row| !row.trim().is_empty());
-            let kind = if first.is_some_and(|row| chips(row)) {
+            let kind = if first.is_some_and(|row| chips(row) || ask_title(row)) {
                 Kind::Question
             } else if below
                 .iter()
@@ -261,19 +268,25 @@ fn is_footer(row: &str) -> bool {
 /// terminal), or a terminal shorter than the prompt leaves the title out. The session's own prompt
 /// cut that way is told by its hook as well, so taking it for one leaves its status and what is
 /// published of it as they are; only the hold reported on the session's messages names it.
+///
+/// A prompt that waits for the draft in the input box counts by its title too: nothing else tells of
+/// it. One whose title is left out there, on a terminal of about eight rows, is not recognised until
+/// the draft is gone.
 pub(super) fn may_be_subagent_permission(screen: &str) -> bool {
+    if let Some(rows) = over_draft(screen) {
+        return names_subagent(&rows);
+    }
     let Some(dialog) = Dialog::on(screen).filter(|dialog| dialog.kind == Kind::Permission) else {
         return false;
     };
-    Permission::on(&dialog).is_some() && (dialog.cut || names_subagent(&dialog))
+    Permission::on(&dialog).is_some() && (dialog.cut || names_subagent(&dialog.rows))
 }
 
 /// Whether the title of a permission prompt names a subagent.
-fn names_subagent(dialog: &Dialog) -> bool {
-    let title: Vec<&str> = dialog
-        .rows
+fn names_subagent(rows: &[impl AsRef<str>]) -> bool {
+    let title: Vec<&str> = rows
         .iter()
-        .map(|row| row.trim())
+        .map(|row| row.as_ref().trim())
         .take_while(|row| !row.starts_with('\u{254C}') && !row.starts_with("Do you want"))
         .collect();
     compact(&title.concat()).contains("\u{B7}fromthe")
@@ -283,6 +296,58 @@ fn names_subagent(dialog: &Dialog) -> bool {
 fn chips(row: &str) -> bool {
     row.trim_start()
         .starts_with(['\u{2190}', '\u{2610}', '\u{2612}', '\u{2714}'])
+}
+
+/// Whether `row` is a question's title row on 2.1.358: `Ask · Colour`, or `Ask  Colour   Fruits` with
+/// several questions.
+fn ask_title(row: &str) -> bool {
+    let row = row.trim();
+    row.starts_with("Ask \u{B7} ") || row.starts_with("Ask  ")
+}
+
+/// The rows under a dialog that came up over a draft (2.1.358): the first while the input box holds
+/// the draft, the second for a moment after it is gone.
+const WAITS_FOR_DRAFT: [&str; 2] = [
+    "Send or clear your message to answer",
+    "You can answer in a moment",
+];
+
+/// The rows of a dialog drawn above the input box, which has the keys: from the dialog's top rule to
+/// the row that says it waits. On a terminal shorter than it, its last rows are left out, and on a
+/// very short one its first instead, where the rows start at the screen's top.
+fn over_draft(screen: &str) -> Option<Vec<&str>> {
+    let rows: Vec<&str> = screen
+        .lines()
+        .take(rows_above_input_box(screen)?)
+        .map(str::trim_end)
+        .collect();
+    let note = rows.iter().rposition(|row| {
+        WAITS_FOR_DRAFT
+            .iter()
+            .any(|note| row.trim_start().starts_with(note))
+    })?;
+    // Only rows of hints stand between the note and the box.
+    if rows.len() - note > 3 {
+        return None;
+    }
+    let above = &rows[..note];
+    let Some(rule) = above.iter().rposition(|row| is_rule(row)) else {
+        return above
+            .iter()
+            .any(|row| cut_mark(row))
+            .then(|| above.to_vec());
+    };
+    let dialog = &above[rule + 1..];
+    let opens = dialog
+        .iter()
+        .find(|row| !row.trim().is_empty())
+        .is_some_and(|row| ask_title(row));
+    (opens
+        || dialog.iter().any(|row| {
+            let row = row.trim_start();
+            row.starts_with('\u{254C}') || row.starts_with("Do you want")
+        }))
+    .then(|| dialog.to_vec())
 }
 
 /// One numbered option of a dialog.
@@ -361,7 +426,7 @@ impl Permission {
             .rposition(|row| row.trim_start().starts_with("Do you want"))?;
         let mut rows: Vec<Row> = Vec::new();
         let mut footer = None;
-        let mut of_subagent = names_subagent(dialog);
+        let mut of_subagent = names_subagent(&dialog.rows);
         let mut previous = "";
         for row in &dialog.rows[ask + 1..] {
             if is_footer(row) {
@@ -761,6 +826,8 @@ struct Page {
     index: usize,
     /// The numbered rows but `Chat about this`: the options, then `Type something`.
     rows: Vec<Row>,
+    /// Whether the page's last row is to be `Chat about this`, as up to 2.1.332.
+    offers_chat: bool,
     /// The unnumbered `Next` or `Submit` row, with whether the highlight is on it.
     action: Option<bool>,
     chat: Option<Row>,
@@ -782,6 +849,9 @@ struct Screen {
 impl Screen {
     fn on(dialog: &Dialog, questions: &[Asked]) -> Option<Screen> {
         let chip_row = dialog.rows.iter().position(|row| !row.trim().is_empty())?;
+        if ask_title(&dialog.rows[chip_row]) {
+            return Screen::titled(&dialog.rows[chip_row..], questions);
+        }
         // Without its chip row, a dialog cut at the top cannot say whether a question was
         // answered, and its rows may be cut down: it is not read.
         if !chips(&dialog.rows[chip_row]) {
@@ -810,31 +880,97 @@ impl Screen {
         let first_option = below.iter().position(|row| numbered(row).is_some())?;
         let head = compact(&below[..first_option].join("\n"));
         let index = questions.iter().position(|q| compact(&q.text) == head)?;
+        Some(Screen {
+            answered,
+            shown: Shown::Page(Page::read(index, true, &below[first_option..], questions)),
+        })
+    }
+
+    /// The dialog of 2.1.358, from its title row on. What is above the options is read as one run of
+    /// text against the call, since the title wraps on a narrow terminal: `Ask`, the questions'
+    /// headers, each with a check once it is answered, `Submit`, and the question or the review.
+    /// The question's own text may hold a numbered list, so its options start at the first numbered
+    /// row that the whole question stands above.
+    fn titled(rows: &[String], questions: &[Asked]) -> Option<Screen> {
+        let numbered_rows = || (0..rows.len()).filter(|&at| numbered(&rows[at]).is_some());
+        for at in numbered_rows() {
+            let head = compact(&rows[..at].join("\n"));
+            let (answered, text) = under_title(&head, questions)?;
+            if let Some(index) = questions.iter().position(|q| compact(&q.text) == text) {
+                return Some(Screen {
+                    answered: answered > 0,
+                    shown: Shown::Page(Page::read(index, false, &rows[at..], questions)),
+                });
+            }
+        }
+        // The review: submitted only when every question is answered.
+        let (at, submit) = numbered_rows()
+            .filter_map(|at| Some((at, numbered(&rows[at])?)))
+            .find(|(_, row)| row.label == "Submit answers")?;
+        let head = compact(&rows[..at].join("\n"));
+        let (answered, _) = under_title(&head, questions)?;
+        Some(Screen {
+            answered: answered > 0,
+            shown: Shown::Review((answered == questions.len()).then_some(submit)),
+        })
+    }
+}
+
+/// What follows the title of 2.1.358 in `head`, the rows above a dialog's options without their
+/// whitespace, and how many questions the title checks as answered; none when the title is not that
+/// of `questions`.
+fn under_title<'a>(head: &'a str, questions: &[Asked]) -> Option<(usize, &'a str)> {
+    let mut rest = head.strip_prefix("Ask")?;
+    if let [question] = questions {
+        let rest = rest.strip_prefix('\u{B7}')?;
+        return Some((0, strip_header(rest, question)?));
+    }
+    let mut answered = 0;
+    for question in questions {
+        rest = strip_header(rest, question)?;
+        if let Some(after) = rest.strip_prefix('\u{2714}') {
+            answered += 1;
+            rest = after;
+        }
+    }
+    Some((answered, rest.strip_prefix("Submit")?))
+}
+
+/// `rest` after the question's header, drawn whole or, a long one beside others, cut short with `…`.
+fn strip_header<'a>(rest: &'a str, question: &Asked) -> Option<&'a str> {
+    let header = compact(question.header.as_deref()?);
+    rest.strip_prefix(header.as_str()).or_else(|| {
+        let (start, after) = rest.split_once('\u{2026}')?;
+        (!start.is_empty() && header.starts_with(start)).then_some(after)
+    })
+}
+
+impl Page {
+    /// The page of the question `index`, from its first option on.
+    fn read(index: usize, offers_chat: bool, rows: &[String], questions: &[Asked]) -> Page {
         let mut page = Page {
             index,
             rows: Vec::new(),
+            offers_chat,
             action: None,
             chat: None,
         };
-        for row in &below[first_option..] {
+        for row in rows {
             if let Some(row) = numbered(row) {
                 if row.label == "Chat about this" {
                     page.chat = Some(row);
                 } else {
                     page.rows.push(row);
                 }
-            } else if let Some((highlighted, rest)) = after_mark(row, 6) {
+            } else if let Some((highlighted, rest)) = after_mark(row, 7) {
                 // Drawn under the options' text, five columns in (`❯` and four spaces when
-                // highlighted); a single-select has none.
+                // highlighted), seven on 2.1.358; a single-select has none.
                 if questions[index].multi && (rest == "Next" || rest == "Submit") {
                     page.action = Some(highlighted);
                 }
             }
         }
-        Some(Screen {
-            answered,
-            shown: Shown::Page(page),
-        })
+        page
     }
 }
 
@@ -851,7 +987,7 @@ fn boxed(label: &str) -> Option<(bool, &str)> {
 fn blank_row(text: &str) -> bool {
     matches!(
         compact(text).as_str(),
-        "" | "Typesomething" | "Typesomething."
+        "" | "Typesomething" | "Typesomething." | "Typesomethingelse"
     )
 }
 
@@ -873,7 +1009,7 @@ impl Page {
     fn fits(&self, question: &Asked) -> bool {
         let count = question.options.len();
         if self.rows.len() != count + 1
-            || self.chat.is_none()
+            || self.chat.is_some() != self.offers_chat
             || self.action.is_some() != question.multi
         {
             return false;
@@ -2062,5 +2198,248 @@ mod tests {
     #[test]
     fn a_prompt_is_not_read_with_its_faint_text() {
         assert_eq!(ClaudeInteractions.prompt_screen(), ScreenText::FaintBlanked);
+    }
+
+    // `AskUserQuestion` on 2.1.358 (offsets in `testdata/claude-interaction-captures.md`).
+    const ASK_358: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_2.1.358_120x40.bin");
+    const ASK_358_36X12: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_2.1.358_36x12.bin");
+    const ASK_MULTI_358: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_multi_2.1.358_120x40.bin");
+    const ASK_3_358: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_several_2.1.358_120x40.bin");
+    const ASK_3_358_36X14: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_several_2.1.358_36x14.bin");
+    const ASK_UNANSWERED_358: &[u8] = include_bytes!(
+        "../../../testdata/claude_interaction_question_unanswered_2.1.358_120x40.bin"
+    );
+    const ASK_DRAFT_358: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_draft_2.1.358_120x40.bin");
+    const PERMISSION_DRAFT_358: &[u8] =
+        include_bytes!("../../../testdata/claude_permission_draft_2.1.358_120x40.bin");
+
+    /// The calls of the 2.1.358 captures: the colour, the fruits, or both and the size.
+    fn ask_358(which: std::ops::Range<usize>) -> CallSeen {
+        let questions = json!([
+            {"question": "Which colour do you prefer?", "header": "Colour", "multiSelect": false,
+             "options": [{"label": "Red", "description": "The red one"},
+                         {"label": "Blue", "description": "The blue one"}]},
+            {"question": "Which fruits do you like?", "header": "Fruits", "multiSelect": true,
+             "options": [{"label": "Apple", "description": "A crisp one"},
+                         {"label": "Pear", "description": "A soft one"},
+                         {"label": "Plum", "description": "A small one"}]},
+            {"question": "Which size fits?", "header": "Size", "multiSelect": false,
+             "options": [{"label": "Small", "description": "The small one"},
+                         {"label": "Large", "description": "The large one"}]}]);
+        call(
+            ASK,
+            json!({ "questions": questions.as_array().unwrap()[which] }),
+        )
+    }
+
+    fn answers_358(given: &[(&[u32], Option<&str>)]) -> Answer {
+        Answer::Questions(
+            given
+                .iter()
+                .map(|(selected, text)| QuestionAnswer {
+                    selected: selected.to_vec(),
+                    text: text.map(str::to_string),
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn the_questions_of_2_1_358_are_published() {
+        for (screen, asked, count) in [
+            (captured(&ASK_358[..3966], 120, 40), ask_358(0..1), 1),
+            (captured(&ASK_MULTI_358[..4514], 120, 40), ask_358(1..2), 1),
+            (captured(&ASK_3_358[..4335], 120, 40), ask_358(0..3), 3),
+            // Its title row wrapped.
+            (captured(&ASK_3_358_36X14[..3171], 36, 14), ask_358(0..3), 3),
+        ] {
+            let prompt = questions(read(&screen, &[bash(), asked]));
+            assert_eq!(prompt.questions.len(), count, "{screen}");
+            // Another call's questions are not these.
+            assert_eq!(read(&screen, &[ask_multi()]), Reading::Up, "{screen}");
+        }
+    }
+
+    /// A highlight moved, a text written, a box checked, a later page, the review, options cut
+    /// down by a short terminal, or a draft that has the keys: up, and not published.
+    #[test]
+    fn a_question_of_2_1_358_not_as_first_drawn_is_up() {
+        for (screen, asked) in [
+            (captured(&ASK_358[..4045], 120, 40), ask_358(0..1)),
+            (captured(ASK_358, 120, 40), ask_358(0..1)),
+            (captured(&ASK_MULTI_358[..4569], 120, 40), ask_358(1..2)),
+            (captured(&ASK_3_358[..5934], 120, 40), ask_358(0..3)),
+            (captured(ASK_3_358, 120, 40), ask_358(0..3)),
+            (captured(ASK_358_36X12, 36, 12), ask_358(0..1)),
+        ] {
+            assert_eq!(read(&screen, &[asked]), Reading::Up, "{screen}");
+        }
+    }
+
+    #[test]
+    fn a_question_of_2_1_358_is_answered_by_digit_or_text() {
+        let asked = ask_358(0..1);
+        let first = captured(&ASK_358[..3966], 120, 40);
+        assert_eq!(
+            key(&first, &asked, &answers_358(&[(&[1], None)])),
+            press(Input::Text("2".into()))
+        );
+        let text = answers_358(&[(&[], Some("pasted text"))]);
+        for (end, input) in [
+            (3966, Input::Down),
+            (4045, Input::Down),
+            (4243, Input::Paste("pasted text".into())),
+            (4295, Input::Enter),
+        ] {
+            let screen = captured(&ASK_358[..end], 120, 40);
+            assert_eq!(key(&screen, &asked, &text), press(input), "{screen}");
+        }
+    }
+
+    #[test]
+    fn a_multi_select_of_2_1_358_is_answered_to_its_submit_row() {
+        let asked = ask_358(1..2);
+        let answer = answers_358(&[(&[0, 2], Some("pasted text"))]);
+        for (end, input) in [
+            (4514, Input::Text("1".into())),
+            (4569, Input::Text("3".into())),
+            (4624, Input::Down),
+            (5006, Input::Paste("pasted text".into())),
+            (5087, Input::Down),
+            (5220, Input::Enter),
+        ] {
+            let screen = captured(&ASK_MULTI_358[..end], 120, 40);
+            assert_eq!(key(&screen, &asked, &answer), press(input), "{screen}");
+        }
+    }
+
+    #[test]
+    fn several_questions_of_2_1_358_are_answered_and_submitted_once_complete() {
+        let asked = ask_358(0..3);
+        let answer = answers_358(&[(&[0], None), (&[0, 2], None), (&[1], None)]);
+        for (end, input) in [
+            (4335, Input::Text("1".into())),
+            (5934, Input::Text("1".into())),
+            (6040, Input::Text("3".into())),
+            (6095, Input::Down),
+            (6646, Input::Enter),
+            (7099, Input::Text("2".into())),
+            (7418, Input::Text("1".into())),
+        ] {
+            let screen = captured(&ASK_3_358[..end], 120, 40);
+            assert_eq!(key(&screen, &asked, &answer), press(input), "{screen}");
+        }
+        // The review with two questions not answered is not submitted.
+        let review = captured(ASK_UNANSWERED_358, 120, 40);
+        assert!(matches!(key(&review, &asked, &answer), NextKey::Stuck(_)));
+    }
+
+    /// A dialog over a draft is up without the keys, from when it is drawn until a moment after the
+    /// draft is cleared, and is published once it has them.
+    #[test]
+    fn a_dialog_over_a_draft_is_up_and_takes_no_answer() {
+        let touch = call(
+            "Bash",
+            json!({"command": "touch note.txt", "description": "Touch a file"}),
+        );
+        for (capture, drafted, cleared, asked, answer) in [
+            (
+                ASK_DRAFT_358,
+                7961,
+                8227,
+                ask_358(0..1),
+                answers_358(&[(&[0], None)]),
+            ),
+            (PERMISSION_DRAFT_358, 9722, 10037, touch, choice("1", None)),
+        ] {
+            let calls = std::slice::from_ref(&asked);
+            for end in [drafted, cleared] {
+                let screen = captured(&capture[..end], 120, 40);
+                assert_eq!(read(&screen, calls), Reading::Up, "{screen}");
+                assert!(!may_be_subagent_permission(&screen), "{screen}");
+                assert!(matches!(key(&screen, &asked, &answer), NextKey::Stuck(_)));
+            }
+            let screen = captured(capture, 120, 40);
+            assert!(
+                matches!(read(&screen, calls), Reading::Shown { .. }),
+                "{screen}"
+            );
+        }
+        // In a session with a name, which the rule above the box carries.
+        let named = include_bytes!("../../../testdata/claude_named_question_2.1.358_120x40.bin");
+        let screen = captured(named, 120, 40);
+        assert_eq!(read(&screen, &[ask_358(0..1)]), Reading::Up, "{screen}");
+        // So short that the question's title is left out.
+        let short =
+            include_bytes!("../../../testdata/claude_interaction_question_draft_2.1.358_60x8.bin");
+        let screen = captured(short, 60, 8);
+        assert_eq!(read(&screen, &[ask_358(0..1)]), Reading::Up, "{screen}");
+    }
+
+    /// The note under a dialog that waits counts only there: the same words in the conversation
+    /// leave the box's return what it is.
+    #[test]
+    fn the_words_of_a_waiting_dialog_in_the_conversation_are_no_dialog() {
+        let rule = "\u{2500}".repeat(60);
+        for above in [
+            "  Send or clear your message to answer it.\n\n  Done.\n\n\n".to_string(),
+            "  Send or clear your message to answer it.\n".to_string(),
+            format!("{rule}\n  A quoted rule\n  Send or clear your message to answer it.\n"),
+        ] {
+            let screen = format!("{above}{rule}\n\u{276F} \n{rule}\n  ? for shortcuts\n");
+            assert_eq!(read(&screen, &[ask_358(0..1)]), Reading::Gone, "{screen}");
+        }
+    }
+
+    #[test]
+    fn a_wrapped_question_a_listed_one_and_cut_headers_are_read() {
+        let one = |text: &str| {
+            call(
+                ASK,
+                json!({"questions": [{"question": text, "header": "Colour", "multiSelect": false,
+                    "options": [{"label": "Red", "description": "The red one"},
+                                {"label": "Blue", "description": "The blue one"}]}]}),
+            )
+        };
+        let wrapped = include_bytes!(
+            "../../../testdata/claude_interaction_question_wrapped_2.1.358_40x24.bin"
+        );
+        let asked = one(
+            "Which colour do you prefer for the wall of the long corridor on the second \
+             floor, given that the lamps there are warm and the floor is a dark oak that was laid \
+             only last year?",
+        );
+        questions(read(&captured(wrapped, 40, 24), &[asked]));
+
+        let list =
+            include_bytes!("../../../testdata/claude_interaction_question_list_2.1.358_120x40.bin");
+        let asked = one("Two ways:\n1. do this\n2. do that\nWhich colour do you prefer?");
+        let screen = captured(list, 120, 40);
+        questions(read(&screen, std::slice::from_ref(&asked)));
+        assert_eq!(
+            key(&screen, &asked, &answers_358(&[(&[1], None)])),
+            press(Input::Text("2".into()))
+        );
+
+        let headers = include_bytes!(
+            "../../../testdata/claude_interaction_question_headers_2.1.358_120x40.bin"
+        );
+        let mut asked = ask_358(0..2);
+        asked.input["questions"][0]["header"] = json!("Preferred colour of the wall");
+        asked.input["questions"][1]["header"] = json!("Preferred fruits of the season");
+        let first = captured(&headers[..3385], 120, 40);
+        questions(read(&first, std::slice::from_ref(&asked)));
+        // The second page, the first header checked after its `…`.
+        let second = captured(headers, 120, 40);
+        assert_eq!(
+            key(&second, &asked, &answers_358(&[(&[0], None), (&[2], None)])),
+            press(Input::Text("3".into()))
+        );
     }
 }
