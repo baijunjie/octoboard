@@ -219,6 +219,14 @@ it("draws the description of a single and of a multiple choice's option at the b
   for (const description of descriptions) expect(description.className).toContain("text-sm leading-normal");
 });
 
+it("spaces a multiple choice's options as HeroUI spaces a single choice's, leaving the group's label and error out of it", async () => {
+  await ask([{ type: "checkboxes", name: "c", label: "C", required: true, options: [{ value: "a" }, { value: "b" }] }]);
+  await submitted();
+  const options = checkbox("a").closest(partSelector.optionControl)!.parentElement!;
+  expect(options.className).toBe("flex flex-col gap-4 pt-2.5");
+  expect([...options.children].map((option) => option.textContent)).toEqual(["a", "b"]);
+});
+
 it("marks a required field as required for assistive technology, with no mark drawn", async () => {
   await ask([
     { type: "text", name: "a", label: "A", required: true },

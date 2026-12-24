@@ -244,19 +244,23 @@ export function CheckboxesFieldView({ component, heading }: { component: Of<"che
   return (
     <Field component={component}>
       <LabelledGroup {...(heading ? { labelledBy: heading.labelledBy, describedBy: heading.describedBy } : { label: component.label, description: component.description })} descriptionPlacement="before" dir="auto" errorMessage={error} errorId={errorId}>
-        {component.options.map((option) => (
-          <Checkbox
-            key={option.value}
-            selected={chosen.includes(option.value)}
-            description={optionDescription(option)}
-            readOnly={form.locked}
-            disabled={form.disabled}
-            describedBy={error ? errorId : undefined}
-            onSelectedChange={(selected) => form.setValue(component.name, changeSelection(component.options, chosen, option, selected))}
-          >
-            <OptionLabel option={option} />
-          </Checkbox>
-        ))}
+        {/* Spaced as HeroUI spaces the radios of a vertical `RadioGroup` (`mt-4`), so both kinds of choice read alike: 16px
+            between the options, and above the first one under the field's own label, 6px of it the group's gap. */}
+        <div className={heading ? "flex flex-col gap-4" : "flex flex-col gap-4 pt-2.5"}>
+          {component.options.map((option) => (
+            <Checkbox
+              key={option.value}
+              selected={chosen.includes(option.value)}
+              description={optionDescription(option)}
+              readOnly={form.locked}
+              disabled={form.disabled}
+              describedBy={error ? errorId : undefined}
+              onSelectedChange={(selected) => form.setValue(component.name, changeSelection(component.options, chosen, option, selected))}
+            >
+              <OptionLabel option={option} />
+            </Checkbox>
+          ))}
+        </div>
       </LabelledGroup>
     </Field>
   );

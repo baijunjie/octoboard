@@ -80,6 +80,11 @@ it("keeps the stylesheets in the order of the package's components/index.css", (
   expect(imported, "sheets in style.css").toEqual(packageOrder.filter((name) => imported.includes(name)));
 });
 
+it("spaces a vertical radio group's options by the 1rem the checkboxes of a question or a page repeat (`CheckboxesFieldView`)", () => {
+  const radioGroup = readFileSync(new URL("radio-group.css", STYLES_DIST), "utf8");
+  expect(radioGroup).toMatch(/&\[data-orientation="vertical"\] \{\s*\[data-slot="radio"\] \{\s*@apply mt-4;/);
+});
+
 it("pins tw-animate-css to the version @heroui/styles depends on", () => {
   const read = (url: URL) => JSON.parse(readFileSync(url, "utf8")) as { devDependencies?: Record<string, string>; dependencies?: Record<string, string> };
   const own = read(new URL("../package.json", import.meta.url)).dependencies?.["tw-animate-css"];
