@@ -1,11 +1,11 @@
 //! What the remote daemons' menu items and a launch's arguments ask for, and doing it: the ids of
-//! the items in the macOS Remote menu and Dock menu and of the menu bar icon's Open in browser line
-//! (`OPEN_ITEM_PREFIX`), and the arguments of the jump list's tasks. The windows' system menus on
-//! Windows number their items as `WM_SYSCOMMAND` commands instead (`menu/system_menu.rs`).
+//! the items in the macOS Remote menu and Dock menu (`OPEN_ITEM_PREFIX`), and the arguments of the
+//! jump list's tasks. The windows' system menus on Windows number their items as `WM_SYSCOMMAND`
+//! commands instead (`menu/system_menu.rs`).
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
-use super::{connect, page};
+use super::{connect, page, RemoteState};
 use crate::diagnostics::diagnostic;
 
 /// The id of the menu item that shows the Remote devices page, in the macOS Remote menu and Dock
@@ -135,6 +135,22 @@ pub(super) fn open_entry(app: &AppHandle, id: String) {
                 diagnostic!("cannot open the remote daemon {id}: {err}");
                 page::request_page(&app);
             }
+        }
+    });
+}
+
+/// Opens the browser again at the connection kept under `key`, where that is one held for it; the
+/// connection itself, whatever its saved daemon names by now. A browser that cannot be opened is
+/// told of on the Remote devices page.
+pub fn open_browser_again(app: &AppHandle, key: &str) {
+    let Some((entry, url)) = app.state::<RemoteState>().browser_of(key) else {
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let outcome = connect::opened_in_browser(&url);
+        if page::needs_showing(&outcome) {
+            page::hand_over(&app, entry, outcome);
         }
     });
 }

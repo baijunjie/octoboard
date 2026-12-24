@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use super::model::{AppLabels, TrayMenu};
 use super::names;
 use super::{Item, ItemId};
-use crate::remote::{ConnectedDaemon, OPEN_ITEM_PREFIX};
+use crate::remote::ConnectedDaemon;
 use crate::MAIN_WINDOW_LABEL;
 
 /// One daemon of the menu.
@@ -28,7 +28,7 @@ pub(super) enum TabKind {
     /// A remote daemon in a window of its own.
     Window { name: String },
     /// A remote daemon held for the system's browser, which no window of the application shows.
-    Browser { entry_id: String, name: String },
+    Browser { name: String },
 }
 
 impl Tab {
@@ -36,7 +36,7 @@ impl Tab {
     pub(super) fn remote_name(&self) -> Option<&str> {
         match &self.kind {
             TabKind::Local => None,
-            TabKind::Window { name } | TabKind::Browser { name, .. } => Some(name),
+            TabKind::Window { name } | TabKind::Browser { name } => Some(name),
         }
     }
 
@@ -62,7 +62,6 @@ pub(super) fn tabs(connected: &[ConnectedDaemon]) -> Vec<Tab> {
             key: daemon.key.clone(),
             kind: if daemon.in_browser {
                 TabKind::Browser {
-                    entry_id: daemon.entry_id.clone(),
                     name: daemon.name.clone(),
                 }
             } else {
@@ -297,15 +296,11 @@ fn tab_lines(
 fn action_lines(nodes: &mut Vec<Node>, local: &TrayMenu, index: usize, tab: &Tab) {
     let owner = Some(index);
     let id = |item| Some(ItemId::format(&tab.key, item));
-    if let TabKind::Browser { entry_id, .. } = &tab.kind {
-        nodes.push(line(
-            owner,
-            Some(format!("{OPEN_ITEM_PREFIX}{entry_id}")),
-            &local.app.open_in_browser,
-        ));
-    } else {
-        nodes.push(line(owner, id(Item::Open), &local.open));
-    }
+    let open = match tab.kind {
+        TabKind::Browser { .. } => &local.app.open_in_browser,
+        _ => &local.open,
+    };
+    nodes.push(line(owner, id(Item::Open), open));
     if tab.remote_name().is_some() {
         nodes.push(line(owner, id(Item::Disconnect), &local.disconnect));
     }
@@ -384,7 +379,7 @@ mod tests {
                 name: "build.lan".into()
             }
         );
-        assert!(matches!(&tabs[2].kind, TabKind::Browser { entry_id, .. } if entry_id == "e-old"));
+        assert!(matches!(&tabs[2].kind, TabKind::Browser { name } if name == "old"));
         let labels = AppLabels::default();
         assert_eq!(tabs[1].label(&labels), "build");
         assert_eq!(tabs[0].label(&labels), labels.this_computer);
@@ -457,7 +452,7 @@ mod tests {
                 "Open=tray:main:open",
                 "Open=tray:daemon-3:open",
                 "Disconnect=tray:daemon-3:disconnect",
-                "Open in browser=remote-window-open:e-old",
+                "Open in browser=tray:browser-e-old:open",
                 "Disconnect=tray:browser-e-old:disconnect",
                 "-",
                 "Restart app=tray:main:restart",
@@ -609,7 +604,7 @@ mod tests {
         assert_eq!(
             outline(&nodes)[..3],
             [
-                "old[Open in browser=remote-window-open:e-old, Disconnect=tray:browser-e-old:disconnect]",
+                "old[Open in browser=tray:browser-e-old:open, Disconnect=tray:browser-e-old:disconnect]",
                 "-",
                 "Check for updates=tray:main:updates",
             ]

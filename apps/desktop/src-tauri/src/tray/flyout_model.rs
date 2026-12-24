@@ -413,7 +413,7 @@ mod tests {
         assert!(model.tabs[1].remote && !model.tabs[1].raised);
         assert_eq!(
             format!("{:?}", model.actions[1]),
-            "[Open in browser=remote-window-open:e, Disconnect=tray:browser-e:disconnect]"
+            "[Open in browser=tray:browser-e:open, Disconnect=tray:browser-e:disconnect]"
         );
     }
 

@@ -219,8 +219,10 @@ key could not be pasted, and puts the clipboard's text in as it is.
 **Connect** connects to the device (see "Connecting" in `docs/product/remote-daemons.md`). One connection is made at a
 time from the page: the pressed button shows that it is under way, and every other device's Connect and Open, in the
 content area and in the rows' menus, is unavailable meanwhile. **Open** brings forward the window that shows that
-daemon, or opens the browser at it again, and asks for nothing. Once connected, the daemon opens in a window of its
-own, in front, and the page stays as it was.
+daemon, or opens the browser at it again, and asks for nothing. A device changed while it is connected keeps Open where
+it still names the same account and server, and is offered Connect otherwise (see "One window per daemon" in
+`docs/product/remote-daemons.md`). Once connected, the daemon opens in a window of its own, in front, and the page stays
+as it was.
 
 What the connection asks or reports — a password, a host key to confirm, a failure — is a dialog over the main window
 (see "What a connection asks or reports" in `docs/product/remote-daemons.md`). A connection started from the page goes

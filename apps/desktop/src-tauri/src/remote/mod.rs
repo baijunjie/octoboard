@@ -59,6 +59,7 @@ mod ssh_config;
 mod tunnel;
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -68,14 +69,14 @@ use tokio::sync::watch;
 use crate::config_dir::config_path;
 use crate::system_changes::{Answer, Change, Cleared, Exception, Outcome};
 pub use actions::{
-    handle_menu_item, launch_action, menu_entries, run_menu_action, MenuAction, DEVICES_ARGUMENT,
-    MAIN_WINDOW_ARGUMENT, OPEN_ARGUMENT, OPEN_ITEM_PREFIX,
+    handle_menu_item, launch_action, menu_entries, open_browser_again, run_menu_action, MenuAction,
+    DEVICES_ARGUMENT, MAIN_WINDOW_ARGUMENT, OPEN_ARGUMENT,
 };
 // The macOS Remote menu's and the Dock menu's item ids.
 #[cfg(all(test, target_os = "macos"))]
 pub use actions::menu_action;
 #[cfg(target_os = "macos")]
-pub use actions::{DEVICES_ITEM_ID, MAIN_WINDOW_ITEM_ID};
+pub use actions::{DEVICES_ITEM_ID, MAIN_WINDOW_ITEM_ID, OPEN_ITEM_PREFIX};
 pub use entries::{Entry, EntryInput};
 use key_removal::KeyReport;
 #[cfg(test)]
@@ -105,9 +106,13 @@ pub struct RemoteState {
 }
 
 struct Live {
-    /// The identity of the daemon (`Entry::identity`), which one window at most shows.
+    /// The identity of the daemon (`Entry::identity`) as its entry named it when the connection was
+    /// first made; `Live::destination` is the one it is connected at now. Its window keeps what it
+    /// remembers under this one. Two connections share one only where the entry has pinned another
+    /// host key in between.
     identity: String,
     entry_id: String,
+    signed_in: SignedIn,
     /// The entry's name, which the menu bar icon's menu shows the daemon by.
     name: String,
     /// When the connection was made, as a rank among the others (`NEXT_ORDER`): the menu bar icon's
@@ -123,6 +128,49 @@ struct Live {
     forwards: Option<Arc<forward::Forwards>>,
     /// The connection itself, for its window's Try again (`remote_connection_retry`).
     link: Option<Arc<tunnel::Link>>,
+}
+
+impl Live {
+    /// The SSH destination the connection was last made to, as its entry named it (`Entry::identity`).
+    fn destination(&self) -> String {
+        self.link
+            .as_ref()
+            .and_then(|link| link.identity())
+            .unwrap_or_else(|| self.identity.clone())
+    }
+}
+
+/// The account a held connection is signed in to and the server that has it, whatever address led
+/// there. Neither changes while the connection is held: its reconnections are held to both.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SignedIn {
+    /// The user signed in as, never the blank an entry leaves to the SSH configuration.
+    user: String,
+    /// The host key the server was verified by.
+    fingerprint: String,
+}
+
+impl SignedIn {
+    /// Whether `entry` is held to the host key of this server, or to none.
+    fn agrees_with_pin_of(&self, entry: &Entry) -> bool {
+        entry
+            .fingerprint
+            .as_deref()
+            .is_none_or(|pinned| entries::same_fingerprint(pinned, &self.fingerprint))
+    }
+
+    /// Where `entry`, which the connection was made for, now leads (`home` as for
+    /// `ssh_config::resolve_entry`), if that is still this account of this server. `None` for
+    /// another user or host key, and where either cannot be told: nothing pinned, or a destination
+    /// that does not resolve.
+    fn followed_by(&self, entry: &Entry, home: Option<&Path>) -> Option<ssh_config::Resolved> {
+        if entry.fingerprint.is_none() || !self.agrees_with_pin_of(entry) {
+            return None;
+        }
+        ssh_config::resolve_entry(home, entry)
+            .ok()
+            .filter(|now| now.user == self.user)
+    }
 }
 
 /// The rank the next connection is given (`Live::order`).
@@ -156,6 +204,19 @@ impl RemoteState {
         let (held, stopped) = live(label, label, next_order(), Via::Window);
         self.windows().insert(label.to_owned(), held);
         stopped
+    }
+
+    /// The saved daemon the connection kept under `key` was made for, and the address the browser
+    /// is opened at for it; `None` where that is no connection held for the browser.
+    fn browser_of(&self, key: &str) -> Option<(String, String)> {
+        match self.windows().get(key) {
+            Some(Live {
+                entry_id,
+                via: Via::Browser { url },
+                ..
+            }) => Some((entry_id.clone(), url.clone())),
+            _ => None,
+        }
     }
 
     /// The entries with a window of the application open, in the order their connections were made.
@@ -220,12 +281,19 @@ enum Via {
     Window,
     /// The system's browser, at this address on the connection's port with the owner key: the
     /// remote daemon's own UI, for a daemon of another protocol generation, which no window of the
-    /// application can show. Kept under `BROWSER_LABEL_PREFIX` and the entry's id.
+    /// application can show. Kept under a label of its own (`browser_label`).
     Browser { url: String },
 }
 
 /// What the key of a connection held for the browser starts with; no window has such a label.
 const BROWSER_LABEL_PREFIX: &str = "browser-";
+
+/// What the connection of rank `order`, held for the browser for the entry `id`, is kept under. The
+/// rank keeps it apart from one the entry still holds to a daemon it named before, which it must not
+/// replace.
+fn browser_label(id: &str, order: u64) -> String {
+    format!("{BROWSER_LABEL_PREFIX}{id}-{order}")
+}
 
 /// The event every window is sent when the remote daemons, or the state of their connections, may
 /// have changed: the local window's Remote devices button and page read them again.
@@ -360,10 +428,7 @@ pub fn remote_connection_target(
         .get(webview_window.label())
         .and_then(|live| live.link.clone())?;
     let (host, port) = link.address();
-    Some(ConnectionTarget {
-        host: host.to_owned(),
-        port,
-    })
+    Some(ConnectionTarget { host, port })
 }
 
 /// Where a remote window's SSH connection goes (`remote_connection_target`).
@@ -568,20 +633,19 @@ pub async fn remote_daemon_connect(
     Ok(outcome)
 }
 
-/// Ends the connection to the remote daemon `id`: the one held for the browser, or its window's,
-/// closing the window. Its port is let go and the SSH connection ended, nothing asked of the remote
-/// daemon.
+/// Ends every connection made for the remote daemon `id`: those held for the browser, and its
+/// windows', closing the windows. Their ports are let go and the SSH connections ended, nothing asked
+/// of the remote daemon.
 #[tauri::command]
 pub fn remote_daemon_disconnect(app: AppHandle, id: String) {
-    window_closed(&app, &format!("{BROWSER_LABEL_PREFIX}{id}"));
-    let windows: Vec<String> = app
-        .state::<RemoteState>()
-        .windows()
-        .iter()
-        .filter(|(_, live)| live.entry_id == id && matches!(live.via, Via::Window))
-        .map(|(label, _)| label.clone())
-        .collect();
-    for label in windows {
+    let (windows, browsers): (Vec<_>, Vec<_>) = connected_daemons(&app)
+        .into_iter()
+        .filter(|daemon| daemon.entry_id == id)
+        .partition(|daemon| !daemon.in_browser);
+    for daemon in browsers {
+        window_closed(&app, &daemon.key);
+    }
+    for ConnectedDaemon { key: label, .. } in windows {
         let closing = app.clone();
         // Destroyed rather than closed, as a menu bar icon's Disconnect does; its connection ends
         // with it (`window_closed`).
@@ -603,23 +667,52 @@ pub fn window_closed(app: &AppHandle, label: &str) {
     }
 }
 
-/// How each remote daemon with a window open is connected; the others have none.
+/// Every connection held, with the saved daemon it is a connection to; the saved daemons it names
+/// none for are not connected.
 #[tauri::command]
 pub fn remote_daemons_status(app: AppHandle) -> Vec<Status> {
-    app.state::<RemoteState>()
+    let (entries, home) = saved(&app)
+        .map(|saved| (saved.list(), saved.home))
+        .unwrap_or_default();
+    statuses(&app.state::<RemoteState>(), &entries, home.as_deref())
+}
+
+/// How each connection `state` holds stands, `entries` being the saved daemons now. One whose entry
+/// has been removed, or names another account or server since, is no saved daemon's: opening that
+/// entry makes a connection of its own (`connect::showing`).
+fn statuses(state: &RemoteState, entries: &[Entry], home: Option<&Path>) -> Vec<Status> {
+    let held: Vec<(String, String, SignedIn, ViaName, ConnectionState)> = state
         .windows()
         .values()
-        .map(|live| Status {
-            id: live.entry_id.clone(),
-            via: match live.via {
-                Via::Window => ViaName::Window,
-                Via::Browser { .. } => ViaName::Browser,
-            },
-            state: if *live.connected.borrow() {
-                ConnectionState::Connected
-            } else {
-                ConnectionState::Reconnecting
-            },
+        .map(|live| {
+            (
+                live.entry_id.clone(),
+                live.destination(),
+                live.signed_in.clone(),
+                match live.via {
+                    Via::Window => ViaName::Window,
+                    Via::Browser { .. } => ViaName::Browser,
+                },
+                if *live.connected.borrow() {
+                    ConnectionState::Connected
+                } else {
+                    ConnectionState::Reconnecting
+                },
+            )
+        })
+        .collect();
+    // The SSH configuration is read with the connections let go of.
+    held.into_iter()
+        .map(|(id, identity, signed_in, via, state)| {
+            let still_named = entries.iter().find(|one| one.id == id).is_some_and(|one| {
+                (one.identity() == identity && signed_in.agrees_with_pin_of(one))
+                    || signed_in.followed_by(one, home).is_some()
+            });
+            Status {
+                id: still_named.then_some(id),
+                via,
+                state,
+            }
         })
         .collect()
 }
@@ -651,6 +744,10 @@ fn live(identity: &str, entry_id: &str, order: u64, via: Via) -> (Live, watch::R
         Live {
             identity: identity.into(),
             entry_id: entry_id.into(),
+            signed_in: SignedIn {
+                user: "owner".into(),
+                fingerprint: "SHA256:held".into(),
+            },
             name: entry_id.into(),
             order,
             stop,
@@ -705,6 +802,71 @@ mod tests {
             .windows()
             .insert("browser-b".into(), live("j", "b", 1, browser).0);
         assert_eq!(state.window_entries(), ["early", "late"]);
+    }
+
+    #[test]
+    fn a_browser_connection_does_not_replace_one_its_entry_still_holds_elsewhere() {
+        let state = RemoteState::default();
+        let mut stops = Vec::new();
+        for (identity, order) in [("ssh:owner@old:22", 3), ("ssh:other@old:22", 4)] {
+            let browser = Via::Browser {
+                url: format!("u{order}"),
+            };
+            let (held, stopped) = live(identity, "e", order, browser);
+            state.windows().insert(browser_label("e", order), held);
+            stops.push(stopped);
+        }
+        assert_eq!(state.windows().len(), 2);
+        // Each is opened again at its own address, by the key its tab has.
+        for order in [3, 4] {
+            assert_eq!(
+                state.browser_of(&browser_label("e", order)),
+                Some(("e".into(), format!("u{order}")))
+            );
+        }
+        let (window, _) = live("ssh:owner@new:22", "e", 5, Via::Window);
+        state.windows().insert("daemon-1".into(), window);
+        assert_eq!(state.browser_of("daemon-1"), None);
+        for stopped in stops {
+            // Neither stopped, nor let go of, which would end its tunnel just the same.
+            assert!(!stopped.has_changed().expect("the connection is held"));
+        }
+    }
+
+    #[test]
+    fn a_connection_is_its_saved_daemon_s_only_while_that_names_the_same_account_and_server() {
+        let state = RemoteState::default();
+        let (held, _) = live("ssh:owner@old:22", "e", 0, Via::Window);
+        state.windows().insert("daemon-1".into(), held);
+        let ids = |entries: &[Entry]| -> Vec<Option<String>> {
+            statuses(&state, entries, None)
+                .into_iter()
+                .map(|status| status.id)
+                .collect()
+        };
+        let entry = |host: &str, user: &str, fingerprint: Option<&str>| Entry {
+            id: "e".into(),
+            name: "n".into(),
+            host: host.into(),
+            port: Some(22),
+            user: user.into(),
+            auth: entries::Auth::Password,
+            key_path: None,
+            fingerprint: fingerprint.map(str::to_owned),
+            octoboardd_path: None,
+            device_key: Default::default(),
+        };
+        let held_for = |entry: Entry| ids(&[entry]) == [Some("e".to_owned())];
+        // The address it was connected at, the pin cleared since, or another address of it.
+        assert!(held_for(entry("old", "owner", None)));
+        assert!(held_for(entry("new", "owner", Some("SHA256:held"))));
+        // Another account, another server, one that cannot be told, and a removed entry: the
+        // connection is still listed, as nobody's.
+        assert_eq!(ids(&[entry("old", "other", Some("SHA256:held"))]), [None]);
+        assert_eq!(ids(&[entry("new", "owner", Some("SHA256:new"))]), [None]);
+        assert_eq!(ids(&[entry("old", "owner", Some("SHA256:new"))]), [None]);
+        assert_eq!(ids(&[entry("new", "owner", None)]), [None]);
+        assert_eq!(ids(&[]), [None]);
     }
 
     #[test]
@@ -862,6 +1024,6 @@ mod tests {
     fn the_labels_of_a_connection_held_for_the_browser_name_no_window() {
         use crate::daemon_window::REMOTE_LABEL_PREFIX;
         assert!(!BROWSER_LABEL_PREFIX.starts_with(REMOTE_LABEL_PREFIX));
-        assert!(!format!("{BROWSER_LABEL_PREFIX}e").starts_with(REMOTE_LABEL_PREFIX));
+        assert!(!browser_label("e", 0).starts_with(REMOTE_LABEL_PREFIX));
     }
 }

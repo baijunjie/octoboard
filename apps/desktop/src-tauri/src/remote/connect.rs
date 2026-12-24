@@ -25,8 +25,8 @@ use super::saved::Saved;
 use super::ssh::{self, Auto, ConnectError, RunError, Secret, Session, Target};
 use super::ssh_config;
 use super::{
-    browser, connections_changed, device_key, forward, next_order, tunnel, window_closed, Live,
-    RemoteState, Via, BROWSER_LABEL_PREFIX, CONNECTION_UP_EVENT, FORWARDS_CHANGED_EVENT,
+    browser, browser_label, connections_changed, device_key, forward, next_order, tunnel,
+    window_closed, Live, RemoteState, SignedIn, Via, CONNECTION_UP_EVENT, FORWARDS_CHANGED_EVENT,
 };
 use crate::daemon_window::{self, RemoteDaemon};
 use crate::diagnostics::diagnostic;
@@ -860,7 +860,7 @@ fn point_window_at_key(app: &AppHandle, label: &str, key: &str) {
 }
 
 /// What already holds a connection to a daemon shows it in.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Showing {
     /// Its window, labelled so; one whose connection is held but which is not built yet counts too:
     /// it is on its way, and reveals itself once built.
@@ -869,23 +869,112 @@ enum Showing {
     Browser(String),
 }
 
-/// What shows the daemon `identity` already, from where its connection is held; `None` when nothing
-/// holds one.
-fn showing(state: &RemoteState, identity: &str) -> Option<Showing> {
-    state
-        .windows()
-        .iter()
-        .find(|(_, live)| live.identity == identity)
-        .map(|(label, live)| match &live.via {
-            Via::Window => Showing::Window(label.clone()),
-            Via::Browser { url } => Showing::Browser(url.clone()),
-        })
+/// A held connection `showing` looks at.
+struct Candidate {
+    /// Made to the SSH destination the entry names, whose pin does not contradict it.
+    same_destination: bool,
+    /// Made for the entry itself.
+    own: bool,
+    order: u64,
+    signed_in: SignedIn,
+    shown: Showing,
+    link: Option<Arc<tunnel::Link>>,
 }
 
-/// Shows what already holds a connection to the daemon `identity`: brings its window forward, or
-/// has the browser opened at its address again; `None` when nothing holds one.
-fn show_existing(app: &AppHandle, identity: &str) -> Option<ConnectOutcome> {
-    match showing(&app.state::<RemoteState>(), identity)? {
+/// Where the entry of a held connection leads now, which may be another address than the connection
+/// was made to.
+struct Moved {
+    link: Option<Arc<tunnel::Link>>,
+    address: tunnel::Address,
+}
+
+/// What shows the daemon `entry` names already, from where its connection is held, and, for a
+/// connection made for `entry` itself, where `entry` leads now; `None` when nothing holds one.
+/// A connection is to that daemon where it was made to the same SSH destination, by whichever entry,
+/// unless `entry` pins another host key; or, made for `entry` at another address, where it is signed
+/// in to the same account of the same server (`SignedIn::followed_by`). Any other the entry still
+/// holds is another daemon's, and left alone.
+///
+/// `verified` is what a connection just made for `entry` signed in to, where one was: only a
+/// connection to that very account and host key then counts, whatever `entry`, read before it, pins
+/// or leaves blank.
+fn showing(
+    state: &RemoteState,
+    entry: &Entry,
+    verified: Option<&SignedIn>,
+    home: Option<&Path>,
+) -> Option<(Showing, Option<Moved>)> {
+    let identity = entry.identity();
+    let mut entry = entry.clone();
+    if let Some(verified) = verified {
+        entry.fingerprint = Some(verified.fingerprint.clone());
+    }
+    let entry = &entry;
+    let mut candidates: Vec<Candidate> = state
+        .windows()
+        .iter()
+        .filter(|(_, live)| verified.is_none_or(|now| now.user == live.signed_in.user))
+        .map(|(label, live)| Candidate {
+            same_destination: live.destination() == identity
+                && live.signed_in.agrees_with_pin_of(entry),
+            own: live.entry_id == entry.id,
+            order: live.order,
+            signed_in: live.signed_in.clone(),
+            shown: match &live.via {
+                Via::Window => Showing::Window(label.clone()),
+                Via::Browser { url } => Showing::Browser(url.clone()),
+            },
+            link: live.link.clone(),
+        })
+        .filter(|one| one.same_destination || one.own)
+        .collect();
+    // The same destination first, then the latest of those made while the entry changed. The SSH
+    // configuration is read with the connections let go of.
+    candidates.sort_by_key(|one| std::cmp::Reverse((one.same_destination, one.order)));
+    candidates.into_iter().find_map(|one| {
+        let now = one
+            .own
+            .then(|| one.signed_in.followed_by(entry, home))
+            .flatten();
+        if !one.same_destination && now.is_none() {
+            return None;
+        }
+        let link = one.link;
+        let moved = now.map(|now| Moved {
+            link,
+            address: tunnel::Address {
+                host: now.hostname,
+                port: now.port,
+                identity: identity.clone(),
+            },
+        });
+        Some((one.shown, moved))
+    })
+}
+
+/// Shows what already holds a connection to the daemon `entry`, one of those `saved` keeps, names:
+/// brings its window forward, or has the browser opened at its address again; `None` when nothing
+/// holds one. A connection made for `entry` is left as it is while it is up, and made again at the
+/// address `entry` now gives once it has dropped. `verified` is as for `showing`.
+fn show_existing(
+    app: &AppHandle,
+    saved: &Saved<'_>,
+    entry: &Entry,
+    verified: Option<&SignedIn>,
+) -> Option<ConnectOutcome> {
+    let state = app.state::<RemoteState>();
+    let (showing, moved) = showing(&state, entry, verified, saved.home.as_deref())?;
+    if let Some(Moved {
+        link: Some(link),
+        address,
+    }) = moved
+    {
+        if link.lead_to(address) {
+            // Not waited for: an attempt under way at the old address may take its whole time limit.
+            tauri::async_runtime::spawn(async move { link.forget_failures().await });
+        }
+    }
+    match showing {
         Showing::Browser(url) => Some(opened_in_browser(&url)),
         Showing::Window(label) => {
             let showing = app.clone();
@@ -900,7 +989,7 @@ fn show_existing(app: &AppHandle, identity: &str) -> Option<ConnectOutcome> {
 }
 
 /// Opens `url` in the system's browser: `OpenedInBrowser`, or why it could not.
-fn opened_in_browser(url: &str) -> ConnectOutcome {
+pub(super) fn opened_in_browser(url: &str) -> ConnectOutcome {
     match browser::open(url) {
         Ok(()) => ConnectOutcome::OpenedInBrowser,
         Err(detail) => ConnectOutcome::Failed { detail },
@@ -937,7 +1026,7 @@ pub(super) async fn connect(
     // both name the same address): it is what the entry is given its own key with.
     let shown = match loan {
         Some(_) => None,
-        None => show_existing(app, &entry.identity()),
+        None => show_existing(app, &saved, &entry, None),
     };
     let outcome = match shown {
         Some(shown) => shown,
@@ -973,8 +1062,12 @@ async fn hold(
 ) -> Result<Held, ConnectOutcome> {
     let identity = entry.identity();
     let reached = sign_in(saved, entry, request, loan).await?;
+    let signed_in = SignedIn {
+        user: reached.target.user.clone(),
+        fingerprint: reached.session.fingerprint.clone(),
+    };
     if loan.is_some() {
-        if let Some(shown) = show_existing(app, &identity) {
+        if let Some(shown) = show_existing(app, saved, entry, Some(&signed_in)) {
             reached.session.disconnect().await;
             return Err(shown);
         }
@@ -998,12 +1091,10 @@ async fn hold(
         port,
         key: reached.key.clone(),
     };
+    let order = order.unwrap_or_else(next_order);
     let (label, via) = if request.browser {
         let url = octoboardd::browser_address(port, &reached.key);
-        (
-            format!("{BROWSER_LABEL_PREFIX}{}", entry.id),
-            Via::Browser { url },
-        )
+        (browser_label(&entry.id, order), Via::Browser { url })
     } else {
         // The label is taken before the window exists, so the link can point it at a new key.
         (daemon_window::register(app), Via::Window)
@@ -1046,8 +1137,9 @@ async fn hold(
         Live {
             identity,
             entry_id: entry.id.clone(),
+            signed_in,
             name: entry.name.clone(),
-            order: order.unwrap_or_else(next_order),
+            order,
             stop,
             connected: connected.clone(),
             via: via.clone(),
@@ -3492,10 +3584,14 @@ mod tests {
         };
         assert_eq!(second.identity(), "ssh:owner@host:22");
         assert_eq!(
-            showing(&state, &second.identity()),
-            Some(Showing::Window("daemon-1".into()))
+            shown(&state, &second, None),
+            Some((Showing::Window("daemon-1".into()), None))
         );
-        assert_eq!(showing(&state, "ssh:owner@other:22"), None);
+        let elsewhere = Entry {
+            host: "other".into(),
+            ..second.clone()
+        };
+        assert_eq!(shown(&state, &elsewhere, None), None);
         // A connection held for the browser is shown in the browser again.
         let browser = RemoteState::default();
         let (held, _) = live(
@@ -3508,9 +3604,238 @@ mod tests {
         );
         browser.windows().insert("browser-e".into(), held);
         assert_eq!(
-            showing(&browser, "ssh:owner@host:22"),
-            Some(Showing::Browser("http://127.0.0.1:1/".into()))
+            shown(&browser, &second, None),
+            Some((Showing::Browser("http://127.0.0.1:1/".into()), None))
         );
+    }
+
+    /// What `showing` finds, with the address the connection is to be made again at.
+    fn shown(
+        state: &RemoteState,
+        entry: &Entry,
+        home: Option<&Path>,
+    ) -> Option<(Showing, Option<(String, u16)>)> {
+        showing(state, entry, None, home).map(|(showing, moved)| {
+            let address = moved.map(|moved| (moved.address.host, moved.address.port));
+            (showing, address)
+        })
+    }
+
+    #[test]
+    fn a_connection_just_made_is_shown_only_by_one_to_the_account_and_host_key_it_verified() {
+        // Another entry's window at the same address, which the new connection's entry names with the
+        // user left blank and nothing pinned, as it was read before it signed in.
+        let state = RemoteState::default();
+        let (held, stopped) = live("ssh:@host:22", "a", 0, Via::Window);
+        state.windows().insert("daemon-1".into(), held);
+        let entry = Entry {
+            id: "b".into(),
+            ..saved_as("host", "", None)
+        };
+        let verified = |user: &str, fingerprint: &str| {
+            let signed_in = SignedIn {
+                user: user.into(),
+                fingerprint: fingerprint.into(),
+            };
+            showing(&state, &entry, Some(&signed_in), None).map(|(showing, _)| showing)
+        };
+        let window = Some(Showing::Window("daemon-1".into()));
+        assert_eq!(verified("owner", "SHA256:held"), window);
+        // The server has another host key since, or the SSH configuration another user.
+        assert_eq!(verified("owner", "SHA256:new"), None);
+        assert_eq!(verified("other", "SHA256:held"), None);
+        // Before any connection is made, a blank counts as a blank.
+        assert_eq!(shown(&state, &entry, None), window.map(|one| (one, None)));
+        assert!(!*stopped.borrow());
+    }
+
+    #[tokio::test]
+    async fn a_daemon_is_found_at_the_address_its_connection_was_made_again_at_and_no_longer_at_the_old(
+    ) {
+        let server = TestServer::start(Behaviour::default()).await;
+        let named = |id: &str, host: &str| Entry {
+            id: id.into(),
+            host: host.into(),
+            ..entry(&server)
+        };
+        let reached = reach(&named("a", "127.0.0.1"), &request(None), None)
+            .await
+            .unwrap();
+        let link = Arc::new(tunnel::Link::new(
+            reached.target,
+            reached.remote,
+            reached.session,
+            reached.key,
+            |_| {},
+        ));
+        let state = RemoteState::default();
+        let old = named("a", "127.0.0.1").identity();
+        let (mut held, _) = live(&old, "a", 0, Via::Window);
+        held.signed_in.fingerprint = server.fingerprint.clone();
+        held.link = Some(link.clone());
+        state.windows().insert("daemon-1".into(), held);
+        let found = |id: &str, host: &str| shown(&state, &named(id, host), None).is_some();
+        let (_, moved) = showing(&state, &named("a", "localhost"), None, None).unwrap();
+        assert!(link.lead_to(moved.unwrap().address));
+        // Up at the old address still, which is where another entry finds it.
+        assert!(found("b", "127.0.0.1"));
+        assert!(!found("b", "localhost"));
+        server.drop_connections();
+        tokio::time::timeout(crate::test_support::PATIENCE, async {
+            while link.current().is_some() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the connection dropped");
+        assert!(link.session().await.is_some());
+        assert!(!found("b", "127.0.0.1"));
+        assert!(found("b", "localhost"));
+        assert!(found("a", "localhost"));
+        link.close().await;
+    }
+
+    /// The entry `e`, whose connection `live` stands for, as it is saved now.
+    fn saved_as(host: &str, user: &str, fingerprint: Option<&str>) -> Entry {
+        Entry {
+            id: "e".into(),
+            name: "server".into(),
+            host: host.into(),
+            port: Some(22),
+            user: user.into(),
+            auth: entries::Auth::Device,
+            key_path: None,
+            fingerprint: fingerprint.map(str::to_owned),
+            octoboardd_path: None,
+            device_key: Default::default(),
+        }
+    }
+
+    #[test]
+    fn a_daemon_open_while_its_address_is_changed_is_shown_where_it_is() {
+        let url = "http://127.0.0.1:1/";
+        let browser = Via::Browser { url: url.into() };
+        for (via, what) in [
+            (Via::Window, Showing::Window("held".into())),
+            (browser, Showing::Browser(url.into())),
+        ] {
+            let state = RemoteState::default();
+            let (held, stopped) = live("ssh:owner@old:22", "e", 0, via);
+            state.windows().insert("held".into(), held);
+            // The pin as the owner may have pasted it.
+            for pin in ["SHA256:held", "held="] {
+                assert_eq!(
+                    shown(&state, &saved_as("new", "owner", Some(pin)), None),
+                    Some((what.clone(), Some(("new".into(), 22))))
+                );
+            }
+            assert!(!*stopped.borrow());
+        }
+    }
+
+    #[test]
+    fn a_daemon_pointed_back_at_the_address_it_was_connected_at_has_its_connection_made_there_again(
+    ) {
+        // It may have been moved to the address in between, where it had dropped.
+        let state = RemoteState::default();
+        let (held, _) = live("ssh:owner@old:22", "e", 0, Via::Window);
+        state.windows().insert("daemon-1".into(), held);
+        assert_eq!(
+            shown(&state, &saved_as("old", "owner", Some("SHA256:held")), None),
+            Some((Showing::Window("daemon-1".into()), Some(("old".into(), 22))))
+        );
+    }
+
+    #[test]
+    fn a_saved_daemon_is_not_shown_by_another_s_connection_to_the_same_account_at_another_address()
+    {
+        // A's window is open. B names the same account of the same server by another address, as one
+        // that was lent A's key does.
+        for via in [
+            Via::Window,
+            Via::Browser {
+                url: "http://127.0.0.1:1/".into(),
+            },
+        ] {
+            let state = RemoteState::default();
+            let (held, stopped) = live("ssh:owner@lan:22", "a", 0, via);
+            state.windows().insert("held".into(), held);
+            let named = |id: &str| Entry {
+                id: id.into(),
+                ..saved_as("tailnet", "owner", Some("SHA256:held"))
+            };
+            assert_eq!(shown(&state, &named("b"), None), None);
+            // A itself, pointed at that address, is.
+            assert!(shown(&state, &named("a"), None).is_some());
+            assert!(!*stopped.borrow());
+        }
+    }
+
+    #[test]
+    fn a_daemon_is_not_shown_by_its_entry_s_connection_to_another_account_or_server() {
+        let state = RemoteState::default();
+        let (held, stopped) = live("ssh:owner@old:22", "e", 0, Via::Window);
+        state.windows().insert("daemon-1".into(), held);
+        for now in [
+            saved_as("old", "other", Some("SHA256:held")),
+            saved_as("new", "other", Some("SHA256:held")),
+            saved_as("new", "owner", Some("SHA256:new")),
+            saved_as("old", "owner", Some("SHA256:new")),
+            // With nothing pinned there is nothing to tell the server by.
+            saved_as("new", "owner", None),
+        ] {
+            assert_eq!(shown(&state, &now, None), None, "{now:?}");
+        }
+        // The connection is still held: a window of its own is opened beside it.
+        assert!(!*stopped.borrow());
+        assert_eq!(state.windows().len(), 1);
+    }
+
+    #[test]
+    fn a_changed_address_is_compared_by_the_account_the_ssh_configuration_gives() {
+        let home = home_with_config(
+            "reuse",
+            "Host same\n  HostName 10.0.0.2\n  Port 2200\n  User owner\n\
+             Host other\n  HostName 10.0.0.2\n  User somebody\n\
+             Host proxied\n  User owner\n  ProxyJump gate\n",
+        );
+        let state = RemoteState::default();
+        let (held, _) = live("ssh:owner@old:22", "e", 0, Via::Window);
+        state.windows().insert("daemon-1".into(), held);
+        let alias = |host: &str| Entry {
+            port: None,
+            ..saved_as(host, "", Some("SHA256:held"))
+        };
+        assert_eq!(
+            shown(&state, &alias("same"), Some(&home.0)),
+            Some((
+                Showing::Window("daemon-1".into()),
+                Some(("10.0.0.2".into(), 2200))
+            ))
+        );
+        assert_eq!(shown(&state, &alias("other"), Some(&home.0)), None);
+        // One that cannot be connected to is told as such, by the connection made for it.
+        assert_eq!(shown(&state, &alias("proxied"), Some(&home.0)), None);
+    }
+
+    #[test]
+    fn the_destination_an_entry_names_comes_before_a_window_it_was_moved_away_from() {
+        let state = RemoteState::default();
+        for (label, identity, entry, order) in [
+            ("daemon-1", "ssh:owner@old:22", "e", 5),
+            ("daemon-2", "ssh:owner@older:22", "e", 1),
+            ("daemon-3", "ssh:owner@new:22", "another", 0),
+        ] {
+            let (held, _) = live(identity, entry, order, Via::Window);
+            state.windows().insert(label.into(), held);
+        }
+        let window = |host: &str| {
+            shown(&state, &saved_as(host, "owner", Some("SHA256:held")), None)
+                .map(|(showing, _)| showing)
+        };
+        assert_eq!(window("new"), Some(Showing::Window("daemon-3".into())));
+        // Of its own at other addresses, the latest.
+        assert_eq!(window("newest"), Some(Showing::Window("daemon-1".into())));
     }
 
     #[tokio::test]

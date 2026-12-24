@@ -17,8 +17,26 @@ is in `docs/product/signing-in-to-remote-daemons.md`, and the key of its own it 
 Every daemon the application shows has one window, and no daemon has two: the main window for the local daemon, and one
 remote window for each connected remote daemon. Two saved remote devices that name the same SSH destination (the same
 user, host and SSH port, as each names them: a User or SSH port left blank counts as blank, whatever the SSH
-configuration fills it in with) are the same daemon. Each window shows only its own daemon's consoles, projects, sessions and
-notifications, and is independent of the others.
+configuration fills it in with) are the same daemon, unless the one pins another host key than the server the other is
+connected to was verified by. Each window shows only its own daemon's consoles, projects, sessions and notifications,
+and is independent of the others.
+
+**A remote device whose address is changed while it is connected is still that daemon** where the connection held for it
+is signed in to the same account of the same server: the user the changed device signs in as (as the SSH configuration
+resolves it) is the one the connection signed in as, and the host key pinned for it is the one the server was verified
+by. Opening it brings its window forward, or opens the browser at it again, and makes no second connection. The
+connection itself is not touched while it is up, though it was made to the earlier address; from that opening on, it is
+made again at the address now saved once it has dropped. Until then it counts as a connection to the earlier address,
+which is the one its window's Access section names.
+
+**One changed to another user or another host key, or to another address with no host key pinned, is another daemon.**
+So is one whose new address cannot be worked out. Opening it makes a connection of its own, beside the one held
+before, which stays with its window or browser until the owner ends it. Until then the Remote devices page counts the
+earlier connection among those held and shows the device as not connected.
+
+This goes by the saved remote device: another one that names the same account and server at a different address opens a
+window of its own. And it goes by the address as saved: a device nobody edited is the same daemon even where its User is
+blank and the SSH configuration has come to give another one, until its connection ends.
 
 What a window remembers of its daemon — the selected console, the sidebar's view, the file browsers' state, the right
 pane's panels, the shell terminals' tabs — is kept per daemon, under the SSH destination for a remote one, so one window
@@ -122,9 +140,9 @@ a fingerprint already pinned as it is. Fields of the line the application does n
 such a line fills nothing. The line itself is not saved.
 
 A saved daemon whose host, port or user is changed is a new SSH destination. Its pinned fingerprint stays, so the next
-connection holds the new destination to the same host key. Which changes keep this computer's key where it is added, and
-which ask to remove it first, is in "Changing a remote device whose key is added" in
-`docs/product/this-computers-key-on-remote-hosts.md`.
+connection holds the new destination to the same host key. What a connection already held for it then counts for is in
+"One window per daemon" above. Which changes keep this computer's key where it is added, and which ask to remove it
+first, is in "Changing a remote device whose key is added" in `docs/product/this-computers-key-on-remote-hosts.md`.
 
 ## Connecting
 
@@ -297,12 +315,14 @@ window makes up any missed run up to 24 hours old.
 **Open in browser** holds the connection without a window: the application listens on its loopback port as for a window,
 and opens the system's default browser at that port with the owner key, where the daemon serves its own UI, of its own
 version. The address, which carries the owner key, is opened by the application itself and never given to a page. Such a
-connection is listed with the connected remote daemons, its state **Opened in browser**; choosing it in a menu, or Open
-on the Remote devices page, opens the browser at it again. It is ended by **Disconnect** (below) and
-by quitting the application, and is not brought back at the next launch. While it is held, the owner key is read again
-whenever the daemon's key changes, so the address it opens follows a rotation. Nothing is forwarded for it: a loopback
-address its page shows opens as written, on this computer (see "Loopback addresses of the remote machine" in
-`docs/product/links-and-files-in-a-remote-window.md`).
+connection is listed with the connected remote daemons, its state **Opened in browser**; Open in Browser on its tab in
+the menu bar icon's menu opens the browser at that very connection again, and so does choosing the device in a menu, or
+Open on the Remote devices page, where the device still names the same daemon (see "One window per daemon" above). It is
+ended by **Disconnect** (below) and by quitting the application, and is not brought back at the next launch. No other
+connection made for the same remote device replaces it, so a page open on it goes on working. While it is held, the
+owner key is read again whenever the daemon's key changes, so the address it opens follows a rotation. Nothing is
+forwarded for it: a loopback address its page shows opens as written, on this computer (see "Loopback addresses of the
+remote machine" in `docs/product/links-and-files-in-a-remote-window.md`).
 
 ## The remote window
 
@@ -392,10 +412,11 @@ The owner key is read again over each new SSH connection, and whenever the windo
 rotated meanwhile is followed: the window is pointed at the new key only where it changed.
 
 **A reconnection asks nothing and reports nothing outside its window**: it signs in with what the connection was made
-with, kept in memory, and a failed attempt is tried again by itself after its pause — one that would meet the same
-answer only after the long pause above, or at once on Try again. No dialog opens for it, in the remote window or on
-the Remote devices page. To start over, with another password say, the owner
-closes the window or chooses Disconnect, and connects again.
+with, kept in memory, at the address it was made to unless the remote device has been opened again since its address was
+changed (see "One window per daemon" above), and a failed attempt is tried again by itself after its pause — one that
+would meet the same answer only after the long pause above, or at once on Try again. No dialog opens for it, in the
+remote window or on the Remote devices page. To start over, with another password say, the owner closes the window or
+chooses Disconnect, and connects again.
 
 The ports forwarded for the window's loopback addresses (see "Loopback addresses of the remote machine" in
 `docs/product/links-and-files-in-a-remote-window.md`) stay the application's meanwhile: a connection through one fails

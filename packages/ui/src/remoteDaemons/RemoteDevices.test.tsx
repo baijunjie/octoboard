@@ -1427,6 +1427,15 @@ it("shows a question the shell handed over, and sends what the owner gives with 
   expect(sentRequest()).toEqual({ id: "staging", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
 });
 
+it("offers Connect, and shows a question the shell handed over, for an entry whose held connection is another account's", async () => {
+  status.mockResolvedValue([{ id: null, state: "connected", via: "window" }]);
+  const container = await mount();
+  expect(rowButton(container, "Connect to")).toBeDefined();
+  expect(rowButton(container, "Open")).toBeUndefined();
+  await act(async () => handOver!([{ id: "staging", outcome: { outcome: "secret_needed", kind: "password" } }]));
+  expect(modal()!.textContent).toContain("never saved");
+});
+
 it("raises the alert of a failure the shell handed over", async () => {
   await mount();
   await act(async () => handOver!([{ id: "staging", outcome: { outcome: "auth_failed", detail: "denied" } }]));

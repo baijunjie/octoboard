@@ -17,10 +17,12 @@ pub enum ConnectionState {
     Reconnecting,
 }
 
-/// The state of one remote daemon's connection, for the UI.
+/// The state of one connection held to a remote daemon, for the UI.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Status {
-    pub id: String,
+    /// The saved daemon it is a connection to; `None` where the one it was made for has been
+    /// removed, or names another account or server since.
+    pub id: Option<String>,
     pub state: ConnectionState,
     /// Whether a window of the application shows it, or the system's browser.
     pub via: ViaName,
@@ -539,7 +541,7 @@ mod tests {
     fn the_status_is_named_for_the_ui() {
         assert_eq!(
             serde_json::to_value(Status {
-                id: "e".into(),
+                id: Some("e".into()),
                 state: ConnectionState::Reconnecting,
                 via: ViaName::Browser,
             })
@@ -722,7 +724,7 @@ mod tests {
     fn the_connection_states_and_the_places_a_daemon_is_shown_are_named_for_the_ui() {
         let status = |state, via| {
             serde_json::to_value(Status {
-                id: "e".into(),
+                id: Some("e".into()),
                 state,
                 via,
             })

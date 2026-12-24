@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
-use super::octoboardd::{Address, Remote};
+use super::octoboardd::{self, Remote};
 use super::ssh::{self, ConnectError, Session, Target};
 use crate::diagnostics::diagnostic;
 
@@ -68,6 +68,10 @@ fn worth_logging(
     last.is_none_or(|(logged, at)| logged != kind || now.duration_since(at) >= LOG_EVERY)
 }
 
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// What holds back an attempt to make the SSH connection again.
 #[derive(Clone, Copy)]
 enum Pace {
@@ -80,9 +84,24 @@ enum Pace {
     Asked(Instant),
 }
 
+/// Another address of a link's server, as the SSH configuration resolved it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Address {
+    pub host: String,
+    pub port: u16,
+    /// The SSH destination the saved daemon names it by (`Entry::identity`).
+    pub identity: String,
+}
+
 /// One remote window's connection to its daemon, kept for as long as the window lives.
 pub struct Link {
+    /// What the SSH connection was first made to. Its account, secret and host key hold for every
+    /// reconnection; its address, until another is given (`lead_to`).
     target: Target,
+    /// The address the next reconnection is made to, where it is another than `target`'s.
+    next: Mutex<Option<Address>>,
+    /// The address the last connection was made to, where it is another than `target`'s.
+    at: Mutex<Option<Address>>,
     /// The `octoboardd` the connection found, and the shell of the host it runs on, which the
     /// reconnections keep (they are made to the same host).
     remote: Remote,
@@ -125,6 +144,8 @@ impl Link {
         let session = Arc::new(session);
         Self {
             target,
+            next: Mutex::default(),
+            at: Mutex::default(),
             remote,
             up: Mutex::new(Some(session.clone())),
             slot: tokio::sync::Mutex::new(Slot {
@@ -151,9 +172,54 @@ impl Link {
         self.remote.shell.is_windows()
     }
 
-    /// The host and port the SSH connection is made to, as the SSH configuration resolved them.
-    pub(super) fn address(&self) -> (&str, u16) {
-        (&self.target.host, self.target.port)
+    /// The host and port the SSH connection was last made to, as the SSH configuration resolved them:
+    /// not yet the ones a reconnection is to be made to (`lead_to`).
+    pub(super) fn address(&self) -> (String, u16) {
+        match &*lock(&self.at) {
+            Some(address) => (address.host.clone(), address.port),
+            None => (self.target.host.clone(), self.target.port),
+        }
+    }
+
+    /// The SSH destination the last connection was made to (`Address::identity`), where it is
+    /// another than the first one's.
+    pub(super) fn identity(&self) -> Option<String> {
+        lock(&self.at)
+            .as_ref()
+            .map(|address| address.identity.clone())
+    }
+
+    /// Has the next reconnection made to `address`, another one of the same server: the account
+    /// signed in to and the host key verified stay the same. A connection that is up stays as it
+    /// is. Whether that is another address than the next reconnection was to be made to, for which
+    /// the pause a failed attempt left is to be lifted (`forget_failures`).
+    pub(super) fn lead_to(&self, address: Address) -> bool {
+        let mut next = lock(&self.next);
+        let (host, port) = match &*next {
+            Some(next) => (&next.host, next.port),
+            None => (&self.target.host, self.target.port),
+        };
+        let another = *host != address.host || port != address.port;
+        *next = Some(address);
+        another
+    }
+
+    /// Lets the next attempt be made as after none failed, where the SSH connection is down: those
+    /// that did failed at an address given up. Waits for an attempt under way to end first.
+    pub(super) async fn forget_failures(&self) {
+        let mut slot = self.slot.lock().await;
+        if slot
+            .session
+            .as_ref()
+            .is_some_and(|session| !session.is_closed())
+        {
+            return;
+        }
+        slot.failures = 0;
+        slot.retry_at = None;
+        slot.failed_at = None;
+        slot.refused = false;
+        slot.logged = None;
     }
 
     /// Follows whether the SSH connection is up: it is while the window's connections can be
@@ -208,9 +274,19 @@ impl Link {
         if held_back {
             return None;
         }
-        match ssh::connect(&self.target).await {
+        let next = lock(&self.next).clone();
+        let target = match &next {
+            Some(address) => Target {
+                host: address.host.clone(),
+                port: address.port,
+                ..self.target.clone()
+            },
+            None => self.target.clone(),
+        };
+        match ssh::connect(&target).await {
             Ok(session) => {
                 let session = Arc::new(session);
+                *lock(&self.at) = next;
                 slot.session = Some(session.clone());
                 self.set_up(Some(session.clone()));
                 slot.failures = 0;
@@ -239,9 +315,9 @@ impl Link {
                     slot.logged = Some((kind, now));
                     diagnostic!(
                         "cannot reconnect to {}@{}:{} (attempt {}): {err:?}",
-                        self.target.user,
-                        self.target.host,
-                        self.target.port,
+                        target.user,
+                        target.host,
+                        target.port,
                         slot.failures
                     );
                 }
@@ -301,7 +377,7 @@ impl Link {
             .remote
             .read_address(output.status, &output.stdout, &output.stderr)
         {
-            Address::Answer(answer) => {
+            octoboardd::Address::Answer(answer) => {
                 let changed = {
                     let mut key = self.key.lock().unwrap_or_else(|e| e.into_inner());
                     let changed = *key != answer.owner_key;
@@ -842,7 +918,78 @@ mod tests {
     async fn the_link_gives_the_address_it_connects_to() {
         let server = TestServer::start(Behaviour::default()).await;
         let (link, _) = linked(&server, target(&server)).await;
-        assert_eq!(link.address(), ("127.0.0.1", server.port));
+        assert_eq!(link.address(), ("127.0.0.1".into(), server.port));
+    }
+
+    fn at(port: u16) -> Address {
+        Address {
+            host: "127.0.0.1".into(),
+            port,
+            identity: format!("ssh:owner@moved:{port}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_address_given_while_the_connection_is_up_is_used_once_it_has_dropped() {
+        let server = TestServer::start(Behaviour::default()).await;
+        let closed = ClosedPort::new();
+        let old = Target {
+            port: closed.port(),
+            ..target(&server)
+        };
+        let (link, _) = linked(&server, old).await;
+        assert!(link.lead_to(at(server.port)));
+        link.forget_failures().await;
+        // The connection stays, and what it is told to be made to is where it was made.
+        assert!(link.current().is_some());
+        assert_eq!(server.connections(), 1);
+        assert_eq!(link.address().1, closed.port());
+        assert_eq!(link.identity(), None);
+        drop(dropped(&link, &server).await);
+        // Still where it was, until it is made again.
+        assert_eq!(link.address().1, closed.port());
+        assert!(link.session().await.is_some());
+        assert_eq!(server.connections(), 2);
+        assert_eq!(link.address().1, server.port);
+        assert_eq!(link.identity(), Some(at(server.port).identity));
+    }
+
+    #[tokio::test]
+    async fn an_address_given_while_the_connection_is_down_is_tried_without_the_old_one_s_pause() {
+        let server = TestServer::start(Behaviour::default()).await;
+        let closed = ClosedPort::new();
+        let old = Target {
+            port: closed.port(),
+            ..target(&server)
+        };
+        let (link, _) = linked(&server, old).await;
+        drop(dropped(&link, &server).await);
+        assert!(link.session().await.is_none());
+        // The address it is made again at already: its pause is not to be lifted.
+        assert!(!link.lead_to(at(closed.port())));
+        assert!(link.lead_to(at(server.port)));
+        link.forget_failures().await;
+        assert!(link.session().await.is_some());
+        assert_eq!(server.connections(), 2);
+    }
+
+    #[tokio::test]
+    async fn an_address_that_leads_to_another_server_is_refused_and_is_not_where_the_link_is() {
+        let server = TestServer::start(Behaviour::default()).await;
+        let other = TestServer::start(Behaviour::default()).await;
+        let pinned = Target {
+            pinned: Some("SHA256:another".into()),
+            ..target(&server)
+        };
+        let (link, _) = linked(&server, pinned).await;
+        drop(dropped(&link, &server).await);
+        assert!(link.lead_to(at(other.port)));
+        link.forget_failures().await;
+        assert!(link.session().await.is_none());
+        assert!(link.slot.lock().await.refused);
+        assert!(other.commands().is_empty());
+        assert_eq!(link.address().1, server.port);
+        assert_eq!(link.identity(), None);
     }
 
     #[tokio::test]

@@ -1035,7 +1035,9 @@ export type RemoteDaemonConnectOutcome =
 export type RemoteDaemonConnectionState = "connected" | "reconnecting";
 
 export interface RemoteDaemonStatus {
-  id: string;
+  /** The entry it is a connection to; null where the one it was made for has been removed, or names another account or
+   * server since. Such a connection is still held, and counted. */
+  id: string | null;
   state: RemoteDaemonConnectionState;
   /** What holds the connection: the entry's window, or the system browser (`opened_in_browser`). */
   via: "window" | "browser";

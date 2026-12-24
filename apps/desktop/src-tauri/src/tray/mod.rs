@@ -398,10 +398,9 @@ impl<'a> ItemId<'a> {
     }
 }
 
-/// Answers a choice in the menu; an id that is not one of its own items is ignored (the line that
-/// opens a daemon held for the browser has the Remote menu's id, which `remote::handle_menu_item`
-/// answers before this). Open and
-/// a session bring that daemon's window forward, a session telling it which one; Updates is the
+/// Answers a choice in the menu; an id that is not one of its own items is ignored. Open and a
+/// session bring that daemon's window forward, a session telling it which one, and Open has the
+/// browser opened again for a connection held for it; Updates is the
 /// application's and goes to the main window; Restart App restarts it, keeping the sessions; Quit
 /// quits the application; Disconnect closes a remote daemon's window, which ends its connection,
 /// or ends the connection held for the browser.
@@ -418,7 +417,9 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         Item::Quit => request_quit(app),
         Item::Disconnect => disconnect(app, window),
         Item::Open => {
-            show_tab_window(app, window);
+            if !show_tab_window(app, window) {
+                crate::remote::open_browser_again(app, window);
+            }
         }
         Item::Session(session) => {
             if show_tab_window(app, window) {
@@ -431,12 +432,13 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
 /// Ends the connection of the tab `key`: a window's by closing the window, one held for the
 /// browser by letting it go.
 fn disconnect(app: &AppHandle, key: &str) {
-    let held = crate::remote::connected_daemons(app)
-        .into_iter()
-        .find(|daemon| daemon.key == key && daemon.in_browser);
-    match held {
-        Some(daemon) => crate::remote::remote_daemon_disconnect(app.clone(), daemon.entry_id),
-        None => disconnect_window(app, key),
+    let in_browser = crate::remote::connected_daemons(app)
+        .iter()
+        .any(|daemon| daemon.key == key && daemon.in_browser);
+    if in_browser {
+        crate::remote::window_closed(app, key);
+    } else {
+        disconnect_window(app, key);
     }
 }
 
