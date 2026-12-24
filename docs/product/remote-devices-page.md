@@ -153,17 +153,20 @@ The form holds the fields of a saved remote device, whose meaning and rules are 
 - **Sign-in**: the choice of how to sign in (see "Sign-in methods" in `docs/product/signing-in-to-remote-daemons.md`),
   with no label of its own over it, the card's title naming it: **Automatic**, **Password**, **Private key file** and
   **Private key text**, each with a line under it saying, in turn, that it signs in like `ssh`, through an SSH agent
-  too; that the password is entered when connecting and never saved; that it signs in with the private key file
-  given; and that the key is pasted when connecting and never saved. With Private key file chosen, the **Private key
-  file path** field follows, whose placeholder is `~/.ssh/id_ed25519`, the key a blank path stands for, with a
-  **Browse** button at its end: it opens the system's open dialog, titled to choose a private key file and listing
-  every file, where the field points (the folder it names, or the one holding the file it names, else their nearest
-  existing folder), or at `~/.ssh` while the field is blank; the chosen file's path takes the field's place, and
-  dismissing the dialog changes nothing. The button shows as busy while the dialog is open, and a dialog that cannot
-  be opened raises an error alert titled that the file dialog could not be opened. For a device whose host has this
-  computer's key added, a line in place of the choice says connections sign in with this computer's key, and that to
-  use a password (private key text, for a device that signed in with it before the key) or a private key file instead
-  the key is turned off (see "This computer's key" above).
+  too; that the password is entered when connecting and never saved; that it signs in with the private key file given;
+  and that the key is pasted when connecting and never saved. A new device's form ends the choice with **Key of a saved
+  device** where a saved one has this computer's key added, and then a **Saved device** field with nothing chosen; Save
+  with none chosen says to choose one (see "Starting from another device's key" in
+  `docs/product/this-computers-key-on-remote-hosts.md`). With Private key file chosen, the **Private key file path**
+  field follows, whose placeholder is `~/.ssh/id_ed25519`, the key a blank path stands for, with a **Browse** button at
+  its end: it opens the system's open dialog, titled to choose a private key file and listing every file, where the
+  field points (the folder it names, or the one holding the file it names, else their nearest existing folder), or at
+  `~/.ssh` while the field is blank; the chosen file's path takes the field's place, and dismissing the dialog changes
+  nothing. The button shows as busy while the dialog is open, and a dialog that cannot be opened raises an error alert
+  titled that the file dialog could not be opened. For a device whose host has this computer's key added, a line in
+  place of the choice says connections sign in with this computer's key, and that to use a password (private key text,
+  for a device that signed in with it before the key) or a private key file instead the key is turned off (see "This
+  computer's key" above).
 - **Advanced** shows Path of octoboardd. The pinned host key follows for a saved device or when a new device's
   connection details supplied a fingerprint. Confirming **Clear fingerprint** removes it from the form and moves focus
   to **Save**. The change takes effect only when saved (see "Saved remote devices" in

@@ -1,7 +1,7 @@
 import { appConfig } from "../../appConfig";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry } from "../../platform";
 import { SAMPLE, consoleOf, snapshotState } from "../../fixtures/builders";
-import type { Ui } from "../../fixtures/interact";
+import type { Step, Ui } from "../../fixtures/interact";
 import { scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
 import type { Scenario } from "../scenario";
 
@@ -90,6 +90,34 @@ const showPage = (ui: Ui) => ui.press((name) => name.startsWith(ui.t("remoteDevi
 
 /** The Connect button in the header of the selected device's page, as it names itself. */
 const connectOf = (ui: Ui, entry: RemoteDaemonEntry) => ui.t("remoteDaemons.connectLabel", { name: entry.name });
+
+/** Staging with its key known to have signed in, so the key can be chosen for a new device's first sign-in. */
+const provenStaging: RemoteDaemonEntry = { ...staging, deviceKey: { ...staging.deviceKey, place: { host: staging.host, port: staging.port, user: staging.user, fingerprint: staging.fingerprint, signedIn: true } } };
+
+/** What `octoboardd connection` prints for another address of Staging's server. */
+const VPN_LINE = "octoboard+ssh://deploy@100.64.12.7:22?name=Staging%20over%20VPN";
+
+/** The id the scenario gives the first device saved from a new device's form. */
+const ADDED = "remote-new-1";
+
+/** A new device's form filled in from the connection details, with Key of a saved device selected. */
+const fillLentKeyForm: Step[] = [
+  showPage,
+  (ui) => ui.press(ui.t("remoteDaemons.add")),
+  (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")),
+  (ui) => ui.press(ui.t("common.paste")),
+  (ui) => ui.press(ui.t("remoteDaemons.form.details.submit")),
+  (ui) => ui.press((name) => name.startsWith(ui.t("remoteDaemons.lentKey.option"))),
+];
+
+/** That form with Staging chosen, saved, and the device connected to. */
+const connectWithLentKey: Step[] = [
+  ...fillLentKeyForm,
+  (ui) => ui.press((name) => name.includes(ui.t("remoteDaemons.lentKey.device.placeholder"))),
+  (ui) => ui.press((name) => name.startsWith(provenStaging.name) && name.includes(provenStaging.host)),
+  (ui) => ui.press(ui.t("common.save")),
+  (ui) => ui.press((name) => name.startsWith(ui.t("remoteDaemons.connect"))),
+];
 
 /** The daemon on the server is behind this application and updates itself, so the version mismatch dialog offers to update it. */
 const behind: Extract<RemoteDaemonConnectOutcome, { outcome: "generation_mismatch" }> = { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.4.0", localVersion: "2.0.0", updateOffered: true };
@@ -386,6 +414,72 @@ export const remoteDaemonsScenarios: Scenario[] = [
       outcomes: { build: { outcome: "device_key_offered", mark: KEY_MARK, file: KEY_FILE } },
     },
     steps: [showPage, (ui) => ui.press(connectOf(ui, buildServer)), (ui) => ui.type("hunter2"), (ui) => ui.press(ui.t("remoteDaemons.connect"))],
+  },
+
+  {
+    id: "remote-devices-add-lent-key",
+    group: GROUP,
+    category: "normal",
+    title: "Add remote device form choosing the device whose key signs in",
+    description:
+      "Key of a saved device, the last sign-in choice, which only a new device's form has and only where a saved one has this computer's key added, is selected on the form the connection details filled in, and its Saved device field is open: Staging, whose key has signed in, has its destination under its name, and Production, whose key is not known to have signed in, is dimmed and says to connect to it once with its key first. Nothing is chosen for the user.",
+    state,
+    desktopApp: true,
+    systemPickers: true,
+    clipboard: { text: VPN_LINE },
+    remoteDaemons: { entries: [provenStaging, production, buildServer] },
+    steps: [...fillLentKeyForm, (ui) => ui.press((name) => name.includes(ui.t("remoteDaemons.lentKey.device.placeholder")))],
+  },
+
+  {
+    id: "remote-devices-lent-key-offer",
+    group: GROUP,
+    category: "normal",
+    title: "Remote devices page asking to add a separate key after another device's key signed in",
+    description:
+      "A new device saved with the key of Staging chosen for its first sign-in was connected to: the question about this computer's key says that this connection signed in with the key of Staging and that a separate key is added to the new device, and, in sight, that without it the connection lasts until it drops and the next one asks for the password. Add key is the primary action, with Do not add beside it; the close button ends the connection.",
+    state,
+    desktopApp: true,
+    systemPickers: true,
+    clipboard: { text: VPN_LINE },
+    remoteDaemons: { entries: [provenStaging, buildServer], outcomes: { [ADDED]: { outcome: "device_key_offered", mark: KEY_MARK, file: KEY_FILE } } },
+    steps: connectWithLentKey,
+  },
+
+  {
+    id: "remote-devices-lent-key-host-key",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote devices page after a server with another host key was met with a saved device's key",
+    description:
+      "The address of the new device led to a server whose host key is not the one Staging's key signed in under: the alert titled Could not use the saved device's key says that the key was not used and to check the host and the port, with both fingerprints behind Error details. The new device stays saved, and connecting again uses the same choice.",
+    state,
+    desktopApp: true,
+    systemPickers: true,
+    clipboard: { text: VPN_LINE },
+    remoteDaemons: {
+      entries: [provenStaging, buildServer],
+      outcomes: { [ADDED]: { outcome: "lent_key_unavailable", problem: { reason: "host_key", expected: provenStaging.fingerprint!, actual: production.fingerprint! } } },
+    },
+    steps: connectWithLentKey,
+  },
+
+  {
+    id: "remote-devices-own-key-locked",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote devices page after a separate key was not added because another change held the server's keys",
+    description:
+      "Another change to the server's authorized keys went on for as long as the application tries: the alert titled Could not add a separate key says that the connection was ended and the chosen device's key stays the same, then that nothing was changed, and that, where this keeps happening, an interrupted change may have left the lock folder (a monospace chip) on the server, to make sure first that nobody is changing a key there, and to wait a moment before trying again.",
+    state,
+    desktopApp: true,
+    systemPickers: true,
+    clipboard: { text: VPN_LINE },
+    remoteDaemons: {
+      entries: [provenStaging, buildServer],
+      outcomes: { [ADDED]: { outcome: "own_key_not_installed", detail: "another change to the authorized keys was under way for 15 seconds", lineLeft: null, locked: { folder: "~/.ssh/authorized_keys.octoboard-lock" } } },
+    },
+    steps: connectWithLentKey,
   },
 
   {

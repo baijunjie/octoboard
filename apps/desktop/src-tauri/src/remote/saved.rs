@@ -208,6 +208,44 @@ impl<'a> Saved<'a> {
         }
     }
 
+    /// The entry `id` held as [`Saved::hold`] does, and the entry `beside` held with it, where that
+    /// one is saved: neither is changed, removed or connected to until what is returned with them is
+    /// dropped. Two entries of one identity are held as one, and the identities are always taken in
+    /// one order, so that two such holds never wait for each other.
+    pub async fn hold_both(
+        &self,
+        id: &str,
+        beside: &str,
+    ) -> Option<(Entry, Option<Entry>, Vec<Making<'a>>)> {
+        let saved_now = || {
+            let all = self.list();
+            let find = |id: &str| all.iter().find(|entry| entry.id == id).cloned();
+            Some((find(id)?, find(beside)))
+        };
+        let identities = |entry: &Entry, beside: &Option<Entry>| {
+            let mut all: Vec<String> = std::iter::once(entry)
+                .chain(beside)
+                .map(Entry::identity)
+                .collect();
+            all.sort();
+            all.dedup();
+            all
+        };
+        loop {
+            let (entry, other) = saved_now()?;
+            let wanted = identities(&entry, &other);
+            let mut held = Vec::new();
+            for identity in &wanted {
+                held.push(self.connecting.wait_and_begin(identity).await);
+            }
+            // Either may have been pointed elsewhere, or removed, while this waited.
+            let (entry, other) = saved_now()?;
+            if identities(&entry, &other) == wanted {
+                return Some((entry, other, held));
+            }
+        }
+    }
+
     /// Saves a remote daemon, new or changed. A device key installed for the entry goes on being used
     /// where the save names another address of the same account and server (`entries::key_fate`): no
     /// host is spoken to, and the next connection signs in with it. Where the key cannot serve the
@@ -570,6 +608,41 @@ mod tests {
             })
         );
         assert!(saved.list().is_empty());
+    }
+
+    #[tokio::test]
+    async fn two_saved_daemons_held_together_keep_both_from_changing_and_never_wait_in_a_ring() {
+        let (server, home) = host("hold-both").await;
+        let (store, kept) = (Memory::default(), Kept::default());
+        let a = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
+        let b = Entry {
+            host: "localhost".into(),
+            ..installed(&store, "b", server.port, &server.fingerprint, Some(&home))
+        };
+        // Names the same destination as `a`.
+        let twin = Entry {
+            id: "twin".into(),
+            ..a.clone()
+        };
+        let saved = saved(&kept, &home, &store, &[a.clone(), b.clone(), twin.clone()]);
+        let held = saved.hold_both("b", "a").await.unwrap();
+        assert_eq!((&held.0, held.1.as_ref()), (&b, Some(&a)));
+        // Neither is removed, and the pair is not held the other way round, while it is held.
+        let mut asked = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut removing = Box::pin(saved.remove("a"));
+        assert!(removing.as_mut().poll(&mut asked).is_pending());
+        let mut crossed = Box::pin(saved.hold_both("a", "b"));
+        assert!(crossed.as_mut().poll(&mut asked).is_pending());
+        drop(held);
+        drop(crossed);
+        assert_eq!(removing.await, Ok(REMOVED_KEY));
+        // Two entries of one destination are one hold; one that is gone is held as nothing.
+        let one = saved.hold_both("twin", "twin").await.unwrap();
+        assert_eq!(one.2.len(), 1);
+        drop(one);
+        let gone = saved.hold_both("b", "a").await.unwrap();
+        assert_eq!((gone.1, gone.2.len()), (None, 1));
+        assert!(saved.hold_both("a", "b").await.is_none());
     }
 
     #[tokio::test]

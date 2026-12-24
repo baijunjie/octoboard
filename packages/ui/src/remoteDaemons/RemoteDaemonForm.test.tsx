@@ -7,7 +7,7 @@ import { LanguageProvider } from "../i18n/react";
 import type { FilePickerCapability, PlatformAdapter, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonKeyGiveUp } from "../platform";
 import { BROWSER_HOST } from "../test/hosts";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
-import { buttons, click, inputLabelled, type } from "../test/dom";
+import { buttons, click, inputLabelled, optionElements, pickerNamed, type } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { RemoteDaemonForm } from "./RemoteDaemonForm";
 
@@ -26,7 +26,7 @@ const SAVED: RemoteDaemonEntry = {
   deviceKey: { declined: false, file: null, mark: null },
 };
 
-const onSave = vi.fn(async (_entry: RemoteDaemonEntryInput, _confirmed?: string): Promise<RemoteDaemonKeyGiveUp | undefined> => undefined);
+const onSave = vi.fn(async (_entry: RemoteDaemonEntryInput, _confirmed: string | undefined, _lentBy: string | null): Promise<RemoteDaemonKeyGiveUp | undefined> => undefined);
 const onCancel = vi.fn();
 beforeEach(() => {
   acknowledgeAllAlerts();
@@ -292,7 +292,7 @@ it("asks before a save that gives this computer's key up, and keeps the draft wi
   mount(INSTALLED);
   type(field("User"), "ops");
   await press("Save");
-  expect(onSave.mock.calls).toEqual([[expect.objectContaining({ user: "ops" }), undefined]]);
+  expect(onSave.mock.calls).toEqual([[expect.objectContaining({ user: "ops" }), undefined, null]]);
   expect(plainText()).toContain("Saving removes this computer’s key from deploy@staging.example.com.");
   expect(plainText()).toContain("The key signs in only as the user it was added for.");
   expect(plainText()).toContain("Later connections ask for the password.");
@@ -311,10 +311,10 @@ it("sends the same save again with what the owner agreed to, and asks again wher
   type(field("User"), "ops");
   await press("Save");
   await press("Remove and save");
-  expect(onSave.mock.calls[1]).toEqual([onSave.mock.calls[0][0], "shown"]);
+  expect(onSave.mock.calls[1]).toEqual([onSave.mock.calls[0][0], "shown", null]);
   expect(plainText()).toContain("deploy@moved.example.com");
   await press("Remove and save");
-  expect(onSave.mock.calls[2]).toEqual([onSave.mock.calls[0][0], "changed"]);
+  expect(onSave.mock.calls[2]).toEqual([onSave.mock.calls[0][0], "changed", null]);
   expect(button("Remove and save")).toBeUndefined();
   // Save has nothing left to do, so focus goes to the form's first field rather than nowhere.
   await vi.waitFor(() => expect(document.activeElement).toBe(field("Name")));
@@ -974,5 +974,72 @@ describe("choosing the key file in the system's open dialog", () => {
     await act(async () => answer("/keys/chosen"));
     expect(isPending()).toBe(false);
     expect(field("Private key file path").value).toBe("/keys/chosen");
+  });
+});
+
+describe("signing in with the key of a saved device", () => {
+  const PLACE = { host: "10.0.0.4", port: null, user: "deploy", fingerprint: SAVED.fingerprint, signedIn: true };
+  const LENDER: RemoteDaemonEntry = { ...SAVED, id: "office", name: "Office", host: "10.0.0.4", auth: "device", deviceKey: { ...SAVED.deviceKey, place: PLACE } };
+  const UNPROVEN: RemoteDaemonEntry = { ...LENDER, id: "unproven", name: "Unproven", deviceKey: SAVED.deviceKey };
+  const OPTION = "Key of a saved device";
+  const mountWith = (lenders: RemoteDaemonEntry[], entry?: RemoteDaemonEntry, lentBy?: string) =>
+    mountHost(<LanguageProvider><RemoteDaemonForm entry={entry} lenders={lenders} lentBy={lentBy} onSave={onSave} onCancel={entry ? undefined : onCancel} /></LanguageProvider>, { platform: { kind: "browser", host: BROWSER_HOST, clipboard: { writeText: async () => {} } } });
+  const choose = async (name: string) => {
+    await click(pickerNamed("Saved device"));
+    await click(optionElements().find((option) => option.textContent?.startsWith(name)));
+  };
+
+  it("is offered to a new device alone, where a saved one has a key", () => {
+    mountWith([]);
+    expect(radio(OPTION)).toBeUndefined();
+    mountWith([LENDER], SAVED);
+    expect(radio(OPTION)).toBeUndefined();
+    mountWith([LENDER]);
+    expect(radio(OPTION)).toBeDefined();
+    expect(radio("Automatic")!.checked).toBe(true);
+  });
+
+  it("saves nothing until a device is chosen, and then a password entry with the chosen device beside it", async () => {
+    mountWith([LENDER, UNPROVEN]);
+    fillNew();
+    await click(radio(OPTION));
+    // None is chosen for the user, not even the only one there could be.
+    await press("Save");
+    expect(onSave).not.toHaveBeenCalled();
+    expect(text()).toContain("Choose a device.");
+    await choose("Office");
+    await press("Save");
+    expect(saved()).toMatchObject({ id: null, host: "box.example.com", auth: "password", fingerprint: null });
+    expect(onSave.mock.calls.at(-1)!.slice(1)).toEqual([undefined, "office"]);
+    // Nothing of the other device goes with the entry itself.
+    expect(JSON.stringify(saved())).not.toContain("office");
+  });
+
+  it.each([
+    ["its key has signed in nowhere on record, as one an earlier version added", { ...LENDER, deviceKey: SAVED.deviceKey }],
+    ["its address was changed and its key has not signed in since", { ...LENDER, deviceKey: { ...LENDER.deviceKey, place: { ...PLACE, signedIn: false } } }],
+    ["no host key was recorded with the sign-in", { ...LENDER, deviceKey: { ...LENDER.deviceKey, place: { ...PLACE, fingerprint: null } } }],
+    ["its pinned host key was cleared", { ...LENDER, fingerprint: null }],
+  ])("lists a device that cannot be chosen and says what to do first where %s", async (_why, lender) => {
+    mountWith([lender]);
+    fillNew();
+    await click(radio(OPTION));
+    await click(pickerNamed("Saved device"));
+    const option = optionElements()[0];
+    expect(option.getAttribute("aria-disabled")).toBe("true");
+    expect(option.textContent).toContain("Connect to it once with its key first");
+    await click(option);
+    await press("Save");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("stays chosen on the page of the device it was chosen for, which can take another way to sign in instead", async () => {
+    mountWith([LENDER], { ...SAVED, fingerprint: null }, "office");
+    expect(radio(OPTION)!.checked).toBe(true);
+    expect(isDisabled("Save")).toBe(true);
+    await click(radio("Password"));
+    await press("Save");
+    expect(saved()).toMatchObject({ id: "staging", auth: "password" });
+    expect(onSave.mock.calls.at(-1)![2]).toBeNull();
   });
 });

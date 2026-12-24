@@ -13,6 +13,7 @@ import { LanguageProvider } from "../i18n/react";
 import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonHandedOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonEntryInput, RemoteDaemonSaveOutcome, RemoteDaemonStatus, RemoteDeviceKeyRemoval } from "../platform";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { fakeTimers, runOutTimers } from "../test/clock";
+import { optionElements, pickerNamed } from "../test/dom";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { RemoteDevicePage } from "./RemoteDevicePage";
@@ -364,6 +365,136 @@ it("installs nothing on a no, connecting again with the password and the answer 
   expect(modal()).toBeUndefined();
 });
 
+const OFFICE: RemoteDaemonEntry = { ...DEVICE, id: "office", name: "Office", fingerprint: "SHA256:office", deviceKey: { ...DEVICE.deviceKey, place: { host: "staging.example.com", port: 22, user: "deploy", fingerprint: "SHA256:office", signedIn: true } } };
+const NEW_DEVICE: RemoteDaemonEntry = { ...STAGING, id: "new", name: "box.example.com", host: "box.example.com", port: null, user: "" };
+
+/** Adds a device at another address that signs in with the key of Office, whose page is then shown. */
+async function addWithOfficeKey() {
+  list.mockResolvedValue([OFFICE]);
+  const container = await mount();
+  await act(async () => Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((button) => nameOf(button) === "Add remote device" || button.textContent === "Add remote device")!.click());
+  const host = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find((input) => input.labels?.[0]?.textContent === "Host")!;
+  await type(host, "box.example.com");
+  await act(async () => Array.from(container.querySelectorAll<HTMLInputElement>("input[type=radio]")).find((input) => input.labels?.[0]?.textContent?.startsWith("Key of a saved device"))!.click());
+  await act(async () => pickerNamed("Saved device")!.click());
+  await act(async () => optionElements().find((option) => option.textContent?.startsWith("Office"))!.click());
+  list.mockResolvedValue([OFFICE, NEW_DEVICE]);
+  await press(container, "Save");
+  return container;
+}
+
+const LENT_REQUEST = { id: "new", secret: null, confirmFingerprint: null, action: null, browser: false, lentBy: "office" };
+const OFFERED = { outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" } as const;
+const shownText = () => modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
+
+it("signs a new device in once with the key of the saved one chosen for it, and asks for one of its own", async () => {
+  const container = await addWithOfficeKey();
+  // Saving connects to nothing.
+  expect(connect).not.toHaveBeenCalled();
+  expect(save.mock.calls.at(-1)![0]).toMatchObject({ id: null, host: "box.example.com", auth: "password" });
+  connect.mockResolvedValueOnce(OFFERED);
+  await pressTile(container, "box.example.com");
+  expect(sentRequest()).toEqual(LENT_REQUEST);
+  expect(shownText()).toContain("This connection signed in with the key of Office. Add a separate key to box.example.com, for later connections to sign in with.");
+  // What a no comes to is in sight, unlike for a device whose next connection signs in as this one.
+  expect(shownText()).toContain("this connection stays open until it drops, and the next one asks for the password.");
+  list.mockResolvedValue([OFFICE, { ...NEW_DEVICE, auth: "device" }]);
+  await press(modal()!, "Add key");
+  expect(sentRequest()).toEqual({ ...LENT_REQUEST, deviceKey: true });
+  // From then on it signs in by itself.
+  await pressTile(container, "box.example.com");
+  expect(sentRequest()).toEqual({ id: "new", secret: null, confirmFingerprint: null, action: null, browser: false });
+});
+
+it("asks for the password at the next connection once a separate key was turned down", async () => {
+  const container = await addWithOfficeKey();
+  connect.mockResolvedValueOnce(OFFERED);
+  await pressTile(container, "box.example.com");
+  await press(modal()!, "Do not add");
+  expect(sentRequest()).toEqual({ ...LENT_REQUEST, deviceKey: false });
+  await pressTile(container, "box.example.com");
+  expect(connect).toHaveBeenCalledTimes(2);
+  expect(modal()!.textContent).toContain("Enter password");
+});
+
+it("uses the chosen device's key again after a failure or a question closed, and not once that device has none", async () => {
+  const container = await addWithOfficeKey();
+  connect.mockResolvedValueOnce({ outcome: "unreachable", detail: "timed out" }).mockResolvedValueOnce(OFFERED);
+  await pressTile(container, "box.example.com");
+  acknowledgeAllAlerts();
+  await pressTile(container, "box.example.com");
+  expect(sentRequest()).toEqual(LENT_REQUEST);
+  await act(async () => modal()!.querySelector<HTMLButtonElement>("[aria-label=Close]")!.click());
+  expect(connect).toHaveBeenCalledTimes(2);
+  // The same connection asked for from a menu, which the shell answers by asking for the password.
+  list.mockResolvedValue([NEW_DEVICE]);
+  connect.mockResolvedValueOnce({ outcome: "unreachable", detail: "timed out" });
+  await act(async () => handOver!([{ id: "new", outcome: { outcome: "secret_needed", kind: "password" } }]));
+  expect(sentRequest()).toEqual(LENT_REQUEST);
+  await pressTile(container, "box.example.com");
+  expect(connect).toHaveBeenCalledTimes(3);
+  expect(modal()!.textContent).toContain("Enter password");
+});
+
+it.each([
+  [{ reason: "gone" }, "no longer has a key this computer can use"],
+  [{ reason: "not_proven" }, "Connect to that device once first"],
+  [{ reason: "account", lender: "deploy", entry: "root" }, "The key signs in as deploy, and this device is set to sign in as root."],
+  [{ reason: "host_key", expected: "SHA256:office", actual: "SHA256:other" }, "so the key was not used"],
+  [{ reason: "refused" }, "does not accept the key of the device you chose"],
+] as const)("says why the chosen device's key was not used: %o", async (problem, message) => {
+  const container = await addWithOfficeKey();
+  connect.mockResolvedValueOnce({ outcome: "lent_key_unavailable", problem });
+  await pressTile(container, "box.example.com");
+  expect((alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "")).toContain(message);
+  // The password is not asked for in its place: the host may be the wrong one.
+  expect(modal()?.textContent ?? "").not.toContain("Enter password");
+});
+
+it("names the line that may have stayed where the separate key was cut short", async () => {
+  const container = await addWithOfficeKey();
+  const lineLeft = { mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys", host: "box.example.com", user: "deploy" };
+  connect.mockResolvedValueOnce({ outcome: "own_key_not_installed", detail: "channel closed", lineLeft });
+  await pressTile(container, "box.example.com");
+  const message = (alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "");
+  expect(message).toContain("The key of the device you chose stays the same.");
+  expect(message).toContain("the line marked Octoboard on Desk may still be in ~/.ssh/authorized_keys for deploy there");
+});
+
+it("says that another change held the server's keys, and names the folder only where one can stay behind", async () => {
+  const container = await addWithOfficeKey();
+  const told = async (folder: string | null) => {
+    connect.mockResolvedValueOnce({ outcome: "own_key_not_installed", detail: "busy", lineLeft: null, locked: { folder } });
+    await pressTile(container, "box.example.com");
+    const message = (alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "");
+    acknowledgeAllAlerts();
+    return message;
+  };
+  const posix = await told("~/.ssh/authorized_keys.octoboard-lock");
+  expect(posix).toContain("Another change to the server’s authorized keys was under way, so nothing was changed.");
+  expect(posix).toContain("left the folder ~/.ssh/authorized_keys.octoboard-lock on the server. Make sure that nobody is adding or removing a key there");
+  expect(posix).toContain("Wait a moment before you try again.");
+  expect(await told(null)).not.toContain("folder");
+});
+
+it("says why a line stays where another change held the server's keys while this computer's was removed", async () => {
+  list.mockResolvedValue([DEVICE]);
+  const container = await mount();
+  await act(async () => rowButton(container, "Remove", "Device").click());
+  remove.mockResolvedValueOnce({ line: { ...LEFT_LINE, locked: { folder: "~/.ssh/authorized_keys.octoboard-lock" } }, privateKeyLeft: null });
+  await press(modal()!, "Remove");
+  const message = (alert().error as ActionableError).message;
+  expect(message).toContain("Another change to the server’s authorized keys was under way");
+  expect(message).toContain("Make sure that nobody is adding or removing a key there");
+});
+
+it("says that other devices keep their keys when one is removed, where another has one", async () => {
+  list.mockResolvedValue([DEVICE, OFFICE]);
+  const container = await mount();
+  await act(async () => rowButton(container, "Remove", "Device").click());
+  expect(modal()!.textContent).toContain("Other devices keep their own keys.");
+});
+
 it("words the question about this computer's key for an entry that signs in with pasted private key text", async () => {
   list.mockResolvedValue([PASTED]);
   connect.mockResolvedValueOnce({ outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" });
@@ -637,7 +768,7 @@ it("asks before a save gives this computer's key up, and tells of the line left 
 });
 
 it("names where this computer's key last signed in while a new address has not been connected to", async () => {
-  list.mockResolvedValue([{ ...INSTALLED, host: "new.example.com", deviceKey: { ...INSTALLED.deviceKey, place: { host: "old.example.com", port: null, user: "deploy", fingerprint: "SHA256:x" } } }]);
+  list.mockResolvedValue([{ ...INSTALLED, host: "new.example.com", deviceKey: { ...INSTALLED.deviceKey, place: { host: "old.example.com", port: null, user: "deploy", fingerprint: "SHA256:x", signedIn: true } } }]);
   const container = await mount();
   expect(container.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Added for deploy@old.example.com.");
 });

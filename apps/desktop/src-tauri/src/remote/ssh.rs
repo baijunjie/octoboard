@@ -71,6 +71,12 @@ pub enum Secret {
     },
     /// This device's own key, read from the credential store.
     DeviceKey(Arc<PrivateKey>),
+    /// The device key of another saved daemon of the same account of the same host, lent for this
+    /// sign-in alone (`lent_key`).
+    LentKey(Arc<PrivateKey>),
+    /// Nothing: the connection signed in with a lent key and was given none of its own, so it is
+    /// not made again once it drops.
+    Spent,
     /// A key the owner pasted as text, decoded at once so that the text itself is not kept: only
     /// this connection holds the key.
     Pasted(Arc<PrivateKey>),
@@ -305,7 +311,12 @@ where
     // The key is read first: a passphrase it needs is asked for before anything goes out.
     let key = match &target.secret {
         Secret::Key { path, passphrase } => Some(Arc::new(load_key(path, passphrase.as_deref())?)),
-        Secret::DeviceKey(key) | Secret::Pasted(key) => Some(key.clone()),
+        Secret::DeviceKey(key) | Secret::LentKey(key) | Secret::Pasted(key) => Some(key.clone()),
+        Secret::Spent => {
+            return Err(ConnectError::AuthFailed(
+                "the key this connection signed in with was lent to it once".to_owned(),
+            ))
+        }
         Secret::Password(_) | Secret::Auto(_) => None,
     };
     let mut config = client::Config::default();
@@ -438,6 +449,7 @@ async fn authenticate(
         (Secret::Auto(_), _) => {
             unreachable!("an automatic sign-in is made by `auto::authenticate_auto`")
         }
+        (Secret::Spent, _) => unreachable!("no connection is made without a secret"),
         (Secret::Password(password), _) => {
             let result = handle.authenticate_password(&target.user, password).await?;
             match result {
@@ -454,7 +466,10 @@ async fn authenticate(
                 AuthResult::Failure { .. } => Ok(refused("password")),
             }
         }
-        (Secret::Key { .. } | Secret::DeviceKey(_) | Secret::Pasted(_), Some(key)) => {
+        (
+            Secret::Key { .. } | Secret::DeviceKey(_) | Secret::LentKey(_) | Secret::Pasted(_),
+            Some(key),
+        ) => {
             let hash = handle.best_supported_rsa_hash().await?.flatten();
             let accepted = handle
                 .authenticate_publickey(&target.user, PrivateKeyWithHashAlg::new(key, hash))
@@ -466,7 +481,10 @@ async fn authenticate(
                 (false, _) => refused("key"),
             })
         }
-        (Secret::Key { .. } | Secret::DeviceKey(_) | Secret::Pasted(_), None) => {
+        (
+            Secret::Key { .. } | Secret::DeviceKey(_) | Secret::LentKey(_) | Secret::Pasted(_),
+            None,
+        ) => {
             unreachable!("a key secret always has its key loaded")
         }
     }

@@ -127,7 +127,9 @@ Nothing runs when it is deleted, so nothing else is removed. Quit Octoboard firs
 - **This computer's key on each remote host** whose key was not taken back: one line in that user's authorized keys,
   marked `Octoboard on <this computer's name>` (see `docs/product/this-computers-key-on-remote-hosts.md`). It lets anyone
   holding its private half sign in to that host as that user. To remove it, delete the line with that mark from the file
-  on the host (`~/.ssh/authorized_keys` on a Linux or macOS host; on a Windows host the file named there).
+  on the host (`~/.ssh/authorized_keys` on a Linux or macOS host; on a Windows host the file named there). A change to
+  that file cut short by the host stopping may also have left the empty folder `~/.ssh/authorized_keys.octoboard-lock`
+  on a Linux or macOS host (see "Changing a host's authorized keys, one change at a time" there).
 - **The private half of each such key**, in the login keychain: a generic password whose service is
   `dev.octoboard.desktop.remote-daemon-key` and whose account is the saved daemon's id, one per saved remote device
   whose key is installed. When taking a key back, Octoboard asks Keychain to delete the private half even if the

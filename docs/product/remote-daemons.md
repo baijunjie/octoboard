@@ -76,11 +76,11 @@ The application keeps the remote devices the owner has added, for each: a name, 
 where given, how it signs in (and a private key file's path where one is given), the host key fingerprint pinned for it,
 the path of `octoboardd` on that machine where it is not found by itself, and what it knows of this computer's key
 there: whether the owner said no to it or turned it off, and, for a key it installed, the file its line was added to,
-what the line is marked with, how the daemon signed in before it and where the key last signed in (see
-`docs/product/this-computers-key-on-remote-hosts.md`). They are this computer's, in `remote-daemons.json` beside the
-window state (see `docs/product/files-octoboard-owns.md`); no daemon holds them, and no configuration export carries
-them. **No password, passphrase or pasted private key is ever stored**, there or anywhere: one is asked for when a
-connection needs it, and kept in memory only for that connection's reconnections.
+what the line is marked with, how the daemon signed in before it, where the key is installed and whether it has signed
+in there itself (see `docs/product/this-computers-key-on-remote-hosts.md`). They are this computer's, in
+`remote-daemons.json` beside the window state (see `docs/product/files-octoboard-owns.md`); no daemon holds them, and no
+configuration export carries them. **No password, passphrase or pasted private key is ever stored**, there or anywhere:
+one is asked for when a connection needs it, and kept in memory only for that connection's reconnections.
 
 A new remote device and a saved one are filled in on the same form, on the Remote devices page (see "The form" in
 `docs/product/remote-devices-page.md`), whose fields are, in this order:

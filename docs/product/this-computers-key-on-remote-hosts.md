@@ -4,8 +4,9 @@
 what is saved of one are in `docs/product/remote-daemons.md`), so later connections sign in without asking for a
 password or a private key. It is offered only to a saved daemon that signs in with **Password** or **Private key text**
 (see `docs/product/signing-in-to-remote-daemons.md`): never to one that signs in **Automatic**ally, which asks for
-nothing, nor with a **Private key file**, a key the host already accepts. It is added to the remote host only where the
-owner agrees to it, the device's page shows whether it is there (see "This computer's key" in
+nothing, nor with a **Private key file**, a key the host already accepts. A new device can also be given one after a
+first sign-in with the key of another saved device (see "Starting from another device's key" below). It is added to the
+remote host only where the owner agrees to it, the device's page shows whether it is there (see "This computer's key" in
 `docs/product/remote-devices-page.md`), and it is taken back from the host and from this computer when the owner turns
 it off, removes the saved daemon, or agrees to that for a change the key cannot serve (see "Changing a remote device
 whose key is added" below). Adding and removing this key's line is the only change the application makes to a remote
@@ -83,7 +84,8 @@ handed to the page" in `docs/product/remote-devices-page.md`).
 - The key is used only once a connection made with it has been accepted; the saved daemon then signs in with it, and
   keeps the file and the mark of its line, the way it signed in before (see "The way it signed in before" below), and
   where the key signed in: the host, port, user and host key. Each later sign-in with the key somewhere else updates
-  that place.
+  that place. A place taken from the saved daemon itself, for a key an earlier version added, is kept as one the key is
+  not known to have signed in at, until it has.
 - **A key pair is never taken over from an earlier key**: adding the key to a saved daemon that does not sign in with it
   makes a new one, even where the credential store still holds the private key of an earlier one it did not remove (see
   "Taking the key back" below), which the new one replaces. Only a key added again for a saved daemon still shown as
@@ -99,6 +101,92 @@ handed to the page" in `docs/product/remote-devices-page.md`).
   the dialog saying so in those words; once signed in, the owner is asked about the key again, as at a first
   connection, and a key added again keeps the way the first one recorded. A saved daemon whose private key this
   computer no longer holds asks for the password or the private key in the same way, and then about the key.
+
+## Changing a host's authorized keys, one change at a time
+
+Every change this application makes to a host's authorized keys, adding a line or taking one out, holds a lock on the
+host while it runs, so that changes made at once, under two addresses of one host or from two computers, never undo each
+other: a line taken out is not put back, and one added is not lost.
+
+- On a Linux or macOS host the lock is the folder `~/.ssh/authorized_keys.octoboard-lock`, there only while a change
+  runs. It needs no program the change itself does not use, and holds whatever replaces the file meanwhile. On a Windows
+  host it is a named lock of the system, on the file that user's login reads.
+- **A change that finds the lock held writes nothing**, and is tried again every second, for 15 seconds. Only the host's
+  exact answer that the lock was held has it tried again. Any other failure, a lost connection included, may have
+  changed the file, and is never repeated on its own. The host itself never waits, so a change that was given up is not
+  made later.
+- **Where it is still held then**, the change has failed like any other, with the file as it was, and the alert says
+  that another change to the server's authorized keys was under way. On a Linux or macOS host it adds that, where this
+  keeps happening, an interrupted change may have left the folder behind, and to make sure that nobody is adding or
+  removing a key there before looking into it. A change that has begun lets go of its lock however it ends, but a host
+  that stops, or a process killed outright, leaves the folder. The application cannot tell that from a lock in use, so
+  it never removes one, nor says that it can be removed.
+- **A lock that cannot be made** (a `~/.ssh` that cannot be written) is a failure with its own reason, and nothing is
+  written.
+- A Windows host whose SSH server runs commands through PowerShell does not pass that answer on whole: there a change
+  that finds the lock held fails at once, with nothing written.
+- **The lock keeps apart only changes that take it**: not a text editor, `ssh-copy-id`, or an earlier version of the
+  application. Adding a line loses nothing such a program writes. Taking one out rewrites the whole file, so the host
+  compares the file with the copy it worked from just before it writes, and where anything has changed it writes
+  nothing: the removal fails, and the line is reported as one that may still be there. What such a program writes in the
+  moment between that comparison and the write is still lost.
+- **Taking a line out needs a way to compare files on the host**: `cmp`, or else `od`. A Linux or macOS host with
+  neither keeps its file as it is, and the removal fails.
+
+A key that fails to be added after a sign-in with a password or a pasted private key raises no alert: the window opens
+all the same, and the next connection asks again (see "Installing the key" above).
+
+## Starting from another device's key
+
+A saved device whose key is added can stand in for the password at the first sign-in of a **new** device, for another
+address of the same user on the same server: a host reached over the local network and over a VPN, say. The new device
+then gets a key of its own, and the two have nothing to do with each other afterwards.
+
+**It is chosen by the owner**, on a new device's form: **Key of a saved device** under Sign-in, and then which one. None
+is ever chosen or suggested from the addresses. It is offered only where a saved device has this computer's key added,
+and only to a new device, whose page goes on showing the choice until the device has its own key or has connected. It is
+not offered for one already saved, and **Automatic** is unchanged. The new device is saved as one that signs in with a
+**Password**. Which device was chosen is not saved: it is kept by the window until it closes, or until a connection to
+the new device has opened.
+
+**Whose key it is has to be known from the key itself.** A device can be chosen only where its key has signed in, for a
+user and under a host key that were recorded then, and the same host key is still pinned for it. Any other is listed and
+cannot be chosen, with a line saying to connect to it once with its key first: one whose key an earlier version added
+and that has not connected since. Another address saved for it, or a sign-in with its password, does not count. The
+application checks this again when it connects, whatever the form showed.
+
+**The connection goes to the new device's address**, never to the chosen one's, which may no longer be reachable. Before
+anything is offered to the host:
+
+- the user the new device signs in as, the SSH configuration applied, has to be the one the chosen device's key signed
+  in as;
+- the host has to show the host key recorded for that key. The owner is not asked to confirm one instead, and one
+  already pinned for the new device has to be the same.
+
+Where either differs, the connection ends with the alert **Could not use the saved device's key**, saying which, and
+nothing was offered to the host. The same alert says that the chosen device is gone or its key cannot be read, that its
+key has not signed in by itself yet, or that the host does not accept it. No password is asked for in its place.
+
+**Signed in, the connection always asks** whether to add this computer's key, in the same question as above, whose first
+sentences name the device whose key was used and say that a separate one is added. Nothing is written on the host before
+the answer.
+
+- **Add key** makes a new key pair for the new device, adds its line and checks that the host accepts it. The window
+  opens, and every later connection and reconnection signs in with that key.
+- **Do not add** opens the window for this connection alone, as the question says. It does not reconnect once it drops,
+  and the next connection asks for the password.
+- **Closing the question** ends the connection. Connecting again uses the same choice and asks again.
+- **A key that could not be added ends the connection**, unlike after a password: the alert **Could not add a separate
+  key** says that the chosen device's key stays the same, and to connect again to retry. Where the host stopped
+  answering while the line was being added, it also names the line that may have stayed there, whose private key is
+  gone.
+- **Any other failure** changes nothing, and connecting again uses the same choice. Once the window has closed, or the
+  chosen device has no key any more, the new device asks for its password.
+
+The chosen device's private key is read for that connection only. It is not copied, never sent, and never kept for the
+new device; its line, its saved device and its own connections are left as they are. While the connection is made,
+neither device can be changed or removed. Removing either device, or turning its key off, takes back only its own line
+and its own private key, and the other goes on signing in: the confirmation says so, where another device has a key.
 
 ## The way it signed in before
 
@@ -193,15 +281,16 @@ Removing a saved daemon, saving it and turning its key off wait for a connection
 and a connection asked for meanwhile waits for them, so a key being installed is recorded before the daemon is removed,
 changed or its key turned off, and is not missed by it.
 
-**A host that cannot be reached, that refuses the key, or whose file does not hold the line** — the host reads its
-keys from another file, or the line was moved — and a key this computer no longer holds, do not hold up the removal,
-the save or the switch: it goes on, and the private key is removed all the same. The line is never reported as
-removed. The application cannot tell these cases apart for certain, so an error alert, **Could not remove this
-computer's key from the server**, says only that this computer's key could not be removed from the host, so the line
-with its mark (shown as a monospace literal) may still be in the file for the user there — in the user's authorized
-keys, where the application does not know the file — and that, if it is, the owner deletes it on the server to remove
-the key. It adds that the private key was removed from this computer only where it was. What the host said is under
-its Error details.
+**A host that cannot be reached, that refuses the key, or whose file does not hold the line** — the host reads its keys
+from another file, or the line was moved — and a key this computer no longer holds, do not hold up the removal, the save
+or the switch: it goes on, and the private key is removed all the same. The line is never reported as removed. The
+application cannot tell these cases apart for certain, so an error alert, **Could not remove this computer's key from
+the server**, says only that this computer's key could not be removed from the host, so the line with its mark (shown as
+a monospace literal) may still be in the file for the user there — in the user's authorized keys, where the application
+does not know the file — and that, if it is, the owner deletes it on the server to remove the key. Where another change
+held the host's authorized keys (see "Changing a host's authorized keys, one change at a time" above), it says so. It
+adds that the private key was removed from this computer only where it was. What the host said is under its Error
+details.
 
 **A credential store that does not remove the private key** (a locked keychain, say) does not hold them up either. A
 second error alert, **Could not remove this computer's private key**, says the credential store did not remove the

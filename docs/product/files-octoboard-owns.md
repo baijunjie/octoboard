@@ -69,9 +69,9 @@ own, each written whole:
 - `remote-daemons.json`: the saved remote devices — for each its name, SSH host, port and user (the last two where
   given), how it signs in (and a private key file's path), its pinned host key fingerprint, the path of `octoboardd`
   where one was given, and what it knows of this computer's key there (whether the owner said no to it or turned it off,
-  the file and mark of the line it installed, how the device signed in before the key, and the host, port, user and host
-  key where the key last signed in) — and never a password, a passphrase or a key (see "Saved remote devices" in
-  `docs/product/remote-daemons.md`). A file that cannot be read counts as none saved.
+  the file and mark of the line it installed, how the device signed in before the key, the host, port, user and host key
+  where the key is installed, and whether it has signed in there) — and never a password, a passphrase or a key (see
+  "Saved remote devices" in `docs/product/remote-daemons.md`). A file that cannot be read counts as none saved.
 - `remote-windows.json`: which remote windows were open at the last quit, and whether the main window was hidden then,
   for the next launch to bring them back (see "Bringing remote windows back at launch" in
   `docs/product/remote-daemons.md`). A file that cannot be read brings none back.

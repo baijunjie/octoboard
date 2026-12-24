@@ -13,7 +13,7 @@ use std::sync::Arc;
 use russh::keys::PrivateKey;
 use serde::Serialize;
 
-use super::authorized_keys::{self, ChangeError, KeyChange};
+use super::authorized_keys::{self, ChangeError, HeldLock, KeyChange};
 use super::connect::shell_of;
 use super::credentials::Store;
 use super::device_key;
@@ -46,6 +46,9 @@ pub enum LineRemoval {
         user: String,
         /// Why the host's file was not changed.
         detail: String,
+        /// Where that is because another change held it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        locked: Option<HeldLock>,
     },
     /// The host's file may be incomplete: it was being rewritten when the write failed, and its
     /// content could not be put back. Other keys may be missing from it, so the owner restores it
@@ -180,6 +183,8 @@ pub async fn take_line_back(
 enum NotRemoved {
     /// The file is as it was: why.
     Left(String),
+    /// The file is as it was, since another change held it.
+    Locked(HeldLock, String),
     /// The file may be incomplete: where its earlier content is kept, and what the host said.
     Incomplete { copy: String, detail: String },
 }
@@ -187,19 +192,22 @@ enum NotRemoved {
 /// What became of the line of `entry`'s key, installed at `place`, from how its removal ended.
 fn line_of(entry: &Entry, place: KeyPlace, removed: Result<(), NotRemoved>) -> LineRemoval {
     let KeyPlace { host, user, .. } = place;
+    let left = |host, user, detail, locked| LineRemoval::LeftOnHost {
+        mark: entry
+            .device_key
+            .mark
+            .clone()
+            .unwrap_or_else(|| device_key::comment(&device_key::device_name())),
+        file: entry.device_key.file.clone(),
+        host,
+        user,
+        detail,
+        locked,
+    };
     match removed {
         Ok(()) => LineRemoval::Removed,
-        Err(NotRemoved::Left(detail)) => LineRemoval::LeftOnHost {
-            mark: entry
-                .device_key
-                .mark
-                .clone()
-                .unwrap_or_else(|| device_key::comment(&device_key::device_name())),
-            file: entry.device_key.file.clone(),
-            host,
-            user,
-            detail,
-        },
+        Err(NotRemoved::Left(detail)) => left(host, user, detail, None),
+        Err(NotRemoved::Locked(lock, detail)) => left(host, user, detail, Some(lock)),
         Err(NotRemoved::Incomplete { copy, detail }) => LineRemoval::FileIncomplete {
             host,
             user,
@@ -236,7 +244,10 @@ async fn remove_from_host(
             .await
             .map_err(|err| match err {
                 ChangeError::Incomplete { copy, detail } => NotRemoved::Incomplete { copy, detail },
-                other => left(other.to_string()),
+                other => match HeldLock::of(&other, shell) {
+                    Some(lock) => NotRemoved::Locked(lock, other.to_string()),
+                    None => left(other.to_string()),
+                },
             }),
         Err(err) => Err(left(err.to_string())),
     };
@@ -253,6 +264,7 @@ fn moved_to(home: Option<&Path>, entry: &Entry) -> Option<KeyPlace> {
         port: entry.port,
         user: ssh_config::user_of(home, entry),
         fingerprint: entry.fingerprint.clone(),
+        signed_in: false,
     };
     let elsewhere = (&now.host, now.port) != (&place.host, place.port);
     (elsewhere && place.serves(&now.user, now.fingerprint.as_deref())).then_some(now)
@@ -359,6 +371,7 @@ pub(super) mod test_support {
             host,
             user,
             detail,
+            ..
         } = line
         else {
             panic!("expected the line to be left on the host, got {line:?}");
@@ -405,8 +418,15 @@ mod tests {
                 host: "h".into(),
                 user: "u".into(),
                 detail: "refused".into(),
+                locked: None,
             }
         );
+        // Kept from the file by another change, the line stays, and the owner is told of the lock.
+        let lock = HeldLock::of(&ChangeError::Locked, Shell::Posix).unwrap();
+        assert!(matches!(
+            line_of(&entry, place(), Err(NotRemoved::Locked(lock, "busy".into()))),
+            LineRemoval::LeftOnHost { locked: Some(told), .. } if told == lock
+        ));
         let incomplete = line_of(
             &entry,
             place(),
@@ -467,6 +487,7 @@ mod tests {
                     host: "h".into(),
                     user: "u".into(),
                     detail: "d".into(),
+                    locked: None,
                 },
                 private_key_left: None,
             }),

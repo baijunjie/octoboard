@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::authorized_keys::HeldLock;
 use super::octoboardd::{GenerationMismatch, RemoteSession};
 use super::ssh::ConnectError;
 use super::ssh_config::Unresolved;
@@ -58,6 +59,11 @@ pub struct ConnectRequest {
     /// do not and remember it; `None` while it was not asked.
     #[serde(default)]
     pub device_key: Option<bool>,
+    /// The saved daemon whose device key this connection signs in with, where the entry has none of
+    /// its own yet: the owner chose it for a new entry of the same account of the same host
+    /// (`lent_key`). Named by every request that is to use it, and kept nowhere.
+    #[serde(default)]
+    pub lent_by: Option<String>,
     /// The connection goes on without this device's key where the owner would have to be asked
     /// about it: one made at launch, which asks nothing. Never the UI's to set.
     #[serde(skip)]
@@ -76,6 +82,7 @@ impl std::fmt::Debug for ConnectRequest {
             .field("action", &self.action)
             .field("browser", &self.browser)
             .field("device_key", &self.device_key)
+            .field("lent_by", &self.lent_by)
             .field("without_asking", &self.without_asking)
             .finish()
     }
@@ -164,6 +171,21 @@ pub enum ConnectOutcome {
         mark: String,
         file: String,
     },
+    /// The key of the saved daemon the request names was not lent, or not accepted: nothing was
+    /// changed on the host, and nothing is connected.
+    LentKeyUnavailable {
+        problem: LentKeyProblem,
+    },
+    /// The connection signed in with a lent key, and the entry's own could not be installed: the
+    /// connection was ended, since the entry has nothing to sign in with again. `line_left` is the
+    /// line that may have stayed on the host, which stopped answering before it was taken out;
+    /// `locked` where nothing was written because another change held the host's file.
+    OwnKeyNotInstalled {
+        detail: String,
+        line_left: Option<Box<LineLeft>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        locked: Option<HeldLock>,
+    },
     KeyUnreadable {
         detail: String,
     },
@@ -220,6 +242,45 @@ pub enum ConnectOutcome {
     },
 }
 
+/// Why the device key of another saved daemon was not lent to a connection.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "reason",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum LentKeyProblem {
+    /// It is not saved any more, does not sign in with a device key any more, or this computer
+    /// cannot read its key.
+    Gone,
+    /// Its key is not known to have signed in, for an account and under a host key the entry still
+    /// has pinned (`Entry::proven_key_place`), so nothing says whose key it is.
+    NotProven,
+    /// Its key signs in to its host as `lender`, and the entry would sign in as `entry`.
+    Account { lender: String, entry: String },
+    /// The host reached does not have the host key pinned for it, `expected`: it was not signed in
+    /// to.
+    HostKey { expected: String, actual: String },
+    /// The host is its host and did not accept its key.
+    Refused,
+}
+
+/// A device key's line that may have stayed in a host's authorized keys, for the owner to remove
+/// there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LineLeft {
+    pub mark: String,
+    pub file: String,
+    pub host: String,
+    pub user: String,
+}
+
+impl From<LentKeyProblem> for ConnectOutcome {
+    fn from(problem: LentKeyProblem) -> Self {
+        Self::LentKeyUnavailable { problem }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SecretKindName {
@@ -271,6 +332,8 @@ impl From<GenerationMismatch> for ConnectOutcome {
 
 #[cfg(test)]
 mod tests {
+    use super::super::authorized_keys::ChangeError;
+    use super::super::octoboardd::Shell;
     use super::*;
 
     #[test]
@@ -290,6 +353,62 @@ mod tests {
             .unwrap(),
             serde_json::json!({"outcome": "secret_needed", "kind": "keyText"})
         );
+    }
+
+    #[test]
+    fn what_became_of_a_lent_key_is_told_as_the_ui_reads_it() {
+        let json = |outcome: ConnectOutcome| serde_json::to_value(outcome).unwrap();
+        assert_eq!(
+            json(
+                LentKeyProblem::Account {
+                    lender: "a".into(),
+                    entry: "b".into()
+                }
+                .into()
+            ),
+            serde_json::json!({
+                "outcome": "lent_key_unavailable",
+                "problem": {"reason": "account", "lender": "a", "entry": "b"}
+            })
+        );
+        assert_eq!(
+            json(LentKeyProblem::NotProven.into()),
+            serde_json::json!({
+                "outcome": "lent_key_unavailable", "problem": {"reason": "not_proven"}
+            })
+        );
+        assert_eq!(
+            json(ConnectOutcome::OwnKeyNotInstalled {
+                detail: "d".into(),
+                line_left: Some(Box::new(LineLeft {
+                    mark: "m".into(),
+                    file: "f".into(),
+                    host: "h".into(),
+                    user: "u".into()
+                })),
+                locked: None,
+            }),
+            serde_json::json!({
+                "outcome": "own_key_not_installed", "detail": "d",
+                "lineLeft": {"mark": "m", "file": "f", "host": "h", "user": "u"}
+            })
+        );
+        assert_eq!(
+            json(ConnectOutcome::OwnKeyNotInstalled {
+                detail: "d".into(),
+                line_left: None,
+                locked: HeldLock::of(&ChangeError::Locked, Shell::Posix),
+            }),
+            serde_json::json!({
+                "outcome": "own_key_not_installed", "detail": "d", "lineLeft": null,
+                "locked": {"folder": "~/.ssh/authorized_keys.octoboard-lock"}
+            })
+        );
+        let request: ConnectRequest = serde_json::from_value(serde_json::json!({
+            "id": "b", "secret": null, "confirmFingerprint": null, "action": null, "lentBy": "a"
+        }))
+        .unwrap();
+        assert_eq!(request.lent_by.as_deref(), Some("a"));
     }
 
     #[test]
@@ -406,7 +525,7 @@ mod tests {
         assert_eq!(
             json(ConnectOutcome::DeviceKeyOffered {
                 mark: "Octoboard on Desk".into(),
-                file: "~/.ssh/authorized_keys".into()
+                file: "~/.ssh/authorized_keys".into(),
             }),
             serde_json::json!({
                 "outcome": "device_key_offered",

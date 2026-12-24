@@ -59,7 +59,7 @@ pub struct DeviceKey {
     /// which signed in with a password. Only the method: never the password or the key's text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub previous_auth: Option<Auth>,
-    /// Where the key last signed in; `None` with no key installed, and for a key an earlier build
+    /// Where the key is installed; `None` with no key installed, and for a key an earlier build
     /// installed that has not signed in since, whose place is taken to be the entry's own destination:
     /// which account that was, where the entry leaves the user blank, is only known as the SSH
     /// configuration says it now.
@@ -67,7 +67,7 @@ pub struct DeviceKey {
     pub place: Option<KeyPlace>,
 }
 
-/// The account and server a device key was last accepted at. It stays as it is while the entry is
+/// The account and server a device key is installed at. It stays as it is while the entry is
 /// pointed at another address, until the key has signed in there, so that the key's line can still
 /// be taken out of the host's file where that address turns out to be wrong.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +80,11 @@ pub struct KeyPlace {
     pub user: String,
     /// The host key it was accepted under.
     pub fingerprint: Option<String>,
+    /// Whether the key itself was accepted here, for this user and under this host key. Otherwise
+    /// the place is only what the entry said when it was given another address, which nobody has
+    /// checked: enough to take the key back by, and not to have it used for another entry.
+    #[serde(default)]
+    pub signed_in: bool,
 }
 
 impl KeyPlace {
@@ -217,7 +222,21 @@ impl Entry {
             port: self.port,
             user,
             fingerprint: self.fingerprint.clone(),
+            signed_in: false,
         })
+    }
+
+    /// The account and the host key this entry's device key was accepted for, where it was: the
+    /// entry has to have the key still, and a host key pinned that is the same one.
+    pub fn proven_key_place(&self) -> Option<(&str, &str)> {
+        let place = self.device_key.place.as_ref()?;
+        let (own, pinned) = (place.fingerprint.as_deref()?, self.fingerprint.as_deref()?);
+        let proven = self.has_device_key()
+            && place.signed_in
+            && !place.user.is_empty()
+            && !pinned.trim().is_empty()
+            && same_fingerprint(own, pinned);
+        proven.then_some((place.user.as_str(), own))
     }
 
     /// Whether this device's key may be offered to a host this entry resolves to, which signs in
@@ -960,6 +979,7 @@ mod tests {
         assert_eq!(kept.key_place("me".into()), place);
         let now = KeyPlace {
             host: "elsewhere.example".into(),
+            signed_in: true,
             ..place.clone()
         };
         assert!(!note_key_place(
@@ -974,12 +994,57 @@ mod tests {
         assert_eq!(
             written["deviceKey"]["place"],
             serde_json::json!({
-                "host": "elsewhere.example", "port": 22, "user": "me", "fingerprint": "SHA256:own"
+                "host": "elsewhere.example", "port": 22, "user": "me", "fingerprint": "SHA256:own",
+                "signedIn": true
             })
         );
         // It goes with the key.
         assert!(decline_device_key(&mut entries, "a"));
         assert_eq!(entries[0].device_key.place, None);
+    }
+
+    #[test]
+    fn whose_key_it_is_is_known_only_where_the_key_signed_in_under_the_host_key_still_pinned() {
+        let mut entries = Vec::new();
+        let saved = upsert(&mut entries, input(None), || "a".into()).unwrap();
+        assert!(install(&mut entries, "a", &saved.identity()));
+        let mut entry = entries.remove(0);
+        entry.fingerprint = Some("SHA256:own".into());
+        let place = KeyPlace {
+            fingerprint: entry.fingerprint.clone(),
+            signed_in: true,
+            ..entry.key_place("me".into())
+        };
+        type Change<'a> = &'a dyn Fn(&mut Entry, &mut KeyPlace);
+        let known = |change: Change<'_>| {
+            let (mut entry, mut place) = (entry.clone(), place.clone());
+            change(&mut entry, &mut place);
+            entry.device_key.place = Some(place);
+            entry
+                .proven_key_place()
+                .map(|(user, pinned)| (user.to_owned(), pinned.to_owned()))
+        };
+        let own = Some(("me".to_owned(), "SHA256:own".to_owned()));
+        assert_eq!(known(&|_, _| ()), own);
+        // Pointed at another address since, it is still the same account and server.
+        assert_eq!(known(&|entry, _| entry.host = "new.example".into()), own);
+        let unknown: [Change<'_>; 7] = [
+            &|_, place| place.signed_in = false,
+            &|_, place| place.fingerprint = None,
+            &|_, place| place.user = String::new(),
+            &|entry, _| entry.fingerprint = None,
+            &|entry, _| entry.fingerprint = Some(" ".into()),
+            &|entry, _| entry.fingerprint = Some("SHA256:other".into()),
+            &|entry, _| entry.auth = Auth::Password,
+        ];
+        for (index, change) in unknown.into_iter().enumerate() {
+            assert_eq!(known(change), None, "{index}");
+        }
+        entry.device_key.place = None;
+        assert_eq!(entry.proven_key_place(), None);
+        // What an earlier build wrote of a place says nothing of a sign-in.
+        let written = r#"{"host": "h", "port": null, "user": "me", "fingerprint": "SHA256:own"}"#;
+        assert!(!serde_json::from_str::<KeyPlace>(written).unwrap().signed_in);
     }
 
     #[test]
@@ -995,7 +1060,10 @@ mod tests {
             serde_json::json!({
                 "declined": false, "file": "~/.ssh/authorized_keys",
                 "mark": "Octoboard on Desk", "previousAuth": "keyText",
-                "place": {"host": "server.example", "port": 22, "user": "me", "fingerprint": null}
+                "place": {
+                    "host": "server.example", "port": 22, "user": "me", "fingerprint": null,
+                    "signedIn": false
+                }
             })
         );
         // Nothing is written for an entry without a key.

@@ -10,6 +10,7 @@ import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonKeyGiveUp, RemoteDaemonHandedOutcome, RemoteDaemonStatus, RemoteDaemonsCapability } from "../platform";
 import { reportKeyRemoval } from "./deviceKeyRemoval";
 import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
+import { devicesWithKey, useKeyLoans } from "./useKeyLoans";
 import { useLaunchNotice } from "./useLaunchNotice";
 import { useRemoteDaemonConnect } from "./useRemoteDaemonConnect";
 import type { useRemoteDaemons } from "./useRemoteDaemons";
@@ -42,8 +43,11 @@ export interface RemoteDevicesState {
   select: (id: string) => void;
   startAdd: () => void;
   cancelAdd: () => void;
-  /** Saves a new device or changes one; a new one is then the one shown. */
-  save: (entry: RemoteDaemonEntryInput, confirmed?: string) => Promise<RemoteDaemonKeyGiveUp | undefined>;
+  /** Saves a new device or changes one, which signs in with the key of the device `lentBy` until it has its own; a new one
+   * is then the one shown. Resolves with what the shell wants agreed to first (`confirmed`), if anything. */
+  save: (entry: RemoteDaemonEntryInput, confirmed: string | undefined, lentBy: string | null) => Promise<RemoteDaemonKeyGiveUp | undefined>;
+  /** The device whose key `entry` signs in with until it has its own, if the user chose one. */
+  lenderOf: (entry: RemoteDaemonEntry) => RemoteDaemonEntry | undefined;
   /** The id of the entry being connected, one at a time. */
   connecting: string | undefined;
   /** Whether the shell holds a connection to `entry` (a window, or the browser). */
@@ -86,7 +90,8 @@ export function useRemoteDevices(): RemoteDevicesState {
  * the page: the password typed here goes with the connect request and is dropped. Removing a device, saving it, once
  * the owner has agreed in the form, as one its key cannot serve, and turning its key off each take this computer's key
  * back from the server, in the shell; where the key's line could not be removed there, the owner is told which line stays (`reportKeyRemoval`),
- * and the removal, the save or the switch has been done all the same. The sidebar (`RemoteDevicesSidebar`)
+ * and the removal, the save or the switch has been done all the same. A new device can sign in with the key of a saved one
+ * until it has its own, which this window alone remembers (`useKeyLoans`). The sidebar (`RemoteDevicesSidebar`)
  * and the content area (`RemoteDevicePage`) read this through `useRemoteDevices`.
  */
 export function RemoteDevicesProvider({ capability, list, selectedId, adding, onShow, onAttention, onSelect, onAdd, onCancelAdd, children }: {
@@ -110,7 +115,8 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
 }): React.ReactElement {
   const t = useT();
   const { entries, entriesRead, statuses, leftBehind, reload } = list;
-  const { connecting, connect, resume, idle: connectIdle, dialogs } = useRemoteDaemonConnect(capability, reload, onAttention);
+  const loans = useKeyLoans(entries);
+  const { connecting, connect, resume, idle: connectIdle, dialogs } = useRemoteDaemonConnect(capability, reload, loans, onAttention);
   const guard = useHeldGuard();
   const leaveForm = useLeaveGuard();
   // Counts what ends or replaces the form of a new device, however it ends, so that a save that is answered after it
@@ -157,6 +163,9 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
     leaveForm(onAdd);
   });
 
+  // Said wherever a key is taken back while another device has one, which may be for the same server.
+  const othersKeepKeys = (entry: RemoteDaemonEntry) => (devicesWithKey(entries).some((one) => one.id !== entry.id) ? t("common.sentenceSeparator") + t("remoteDaemons.lentKey.othersKeep") : "");
+
   const state: RemoteDevicesState = {
     entries,
     entriesRead,
@@ -167,10 +176,12 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
     select,
     startAdd,
     cancelAdd: onCancelAdd,
-    save: async (entry, confirmed) => {
+    lenderOf: loans.lenderOf,
+    save: async (entry, confirmed, lentBy) => {
       const epoch = addEpoch.current;
       const saved = await capability.save(entry, confirmed);
       if ("keyGiveUp" in saved) return saved.keyGiveUp;
+      loans.lend(saved.entry.id, lentBy);
       // The new device is selected once the list holds it, so that nothing else is shown, and recorded, in between.
       await reload();
       // Told last, so that its alert does not stand over the form's question about the key, which closes once this ends.
@@ -206,7 +217,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
           title={t("remoteDaemons.removeTitle")}
           errorTitle={t("remoteDaemons.removeFailedTitle")}
           subject={<Message id="remoteDaemons.removeSubject" params={{ name: <InlineReference dir="auto" wrap>{removing.name}</InlineReference> }} />}
-          message={t("remoteDaemons.removeMessage") + (removing.auth === "device" ? t("common.sentenceSeparator") + t("remoteDaemons.removeMessage.deviceKey") : "")}
+          message={t("remoteDaemons.removeMessage") + (removing.auth === "device" ? t("common.sentenceSeparator") + t("remoteDaemons.removeMessage.deviceKey") + othersKeepKeys(removing) : "")}
           confirmLabel={t("common.remove")}
           destructive
           resetKey={removing.id}
@@ -224,7 +235,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
           title={t("remoteDaemons.deviceKey.turnOff.title")}
           errorTitle={t("remoteDaemons.deviceKey.failedTitle")}
           subject={<Message id="remoteDaemons.deviceKey.turnOff.subject" params={{ name: <InlineReference dir="auto" wrap>{turningKeyOff.name}</InlineReference> }} />}
-          message={t(signInWithoutDeviceKey(turningKeyOff) === "keyText" ? "remoteDaemons.deviceKey.turnOff.message.keyText" : "remoteDaemons.deviceKey.turnOff.message")}
+          message={t(signInWithoutDeviceKey(turningKeyOff) === "keyText" ? "remoteDaemons.deviceKey.turnOff.message.keyText" : "remoteDaemons.deviceKey.turnOff.message") + othersKeepKeys(turningKeyOff)}
           confirmLabel={t("remoteDaemons.deviceKey.turnOff.confirm")}
           destructive
           resetKey={turningKeyOff.id}

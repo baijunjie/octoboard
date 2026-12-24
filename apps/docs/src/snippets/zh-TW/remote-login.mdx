@@ -9,6 +9,7 @@ import { commands, productName, sshAccess } from "../../commands.ts";
    - 有金鑰檔案時，選擇<strong>私密金鑰檔案</strong>並指定本機上的位置。
    - 如果只有金鑰文字，選擇<strong>私密金鑰文字</strong>，在連線時貼上。
    - 已可以用 SSH 金鑰從終端機登入且不用輸入密碼時，選擇<strong>自動</strong>。
+   - 若要為同一台伺服器的同一位使用者新增另一個位址（例如 VPN 位址），請選<strong>已儲存裝置的金鑰</strong>，再選原裝置。若無法選取，請先用本機金鑰連線到原裝置一次。SSH 主機金鑰和使用者都必須相符。只有首次登入會借用原裝置的金鑰。選<strong>加入金鑰</strong>可為新裝置加入獨立金鑰，選<strong>不加入</strong>則只連線這一次，下次需要密碼。
 5. 點選<strong>儲存</strong>，再點選<strong>連線</strong>。如果要求輸入密碼，請輸入。 如果系統要求核對指紋，請先按照下方說明確認主機身分。
 
 看到一個獨立的 {productName} 視窗開啟，顯示伺服器上的專案和工作階段，就表示成功了。

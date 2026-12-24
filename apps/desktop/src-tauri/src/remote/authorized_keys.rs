@@ -8,9 +8,27 @@
 //! Every line but the device key's own is another program's or the owner's: both changes read and
 //! write the file as bytes, whatever encoding and line endings its lines have, and leave every
 //! byte of every other line as it was.
+//!
+//! A change reads the file and then writes it, so two at once could lose the line one of them adds
+//! or bring back the one the other takes out: two saved daemons may name the same user of the same
+//! host by different addresses, and another copy of the application may be changing the file too.
+//! Each change therefore holds a lock on the host while it runs (`POSIX_LOCK`, `WINDOWS_LOCK`),
+//! which stands whatever address, process or computer a change comes from, and whatever becomes of
+//! the file meanwhile (an editor may put a new one in its place). The host tries the lock once, and
+//! the waiting is done here (`until_unlocked`): a command does not end with the connection it came
+//! over, so one left waiting on the host could still write once nobody was there to be told.
+//!
+//! The lock keeps apart only the changes that take it: not the owner's editor, `ssh-copy-id` or an
+//! earlier version of the application. Adding a line appends it, which loses nothing of theirs. A
+//! removal writes the whole file, so just before it does it compares the file with the copy it
+//! worked from, and writes nothing where the two differ. What such a program writes between that
+//! comparison and the write is still lost: this makes that moment short, and nothing here can close
+//! it.
 
 use super::octoboardd::{shell_word, Shell};
 use super::ssh::Session;
+use std::future::Future;
+use std::time::Duration;
 
 /// A change to the remote user's authorized keys.
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +47,12 @@ pub enum ChangeError {
     NotFound,
     /// The host could not run the change, or the change failed there: what it said.
     Failed(String),
+    /// Another change held the lock on the file for as long as this one tried: nothing was written.
+    /// Whether that one is still being made or was cut off and left its lock cannot be told.
+    Locked,
+    /// The host did not say how the change ended (the connection was lost, say), so the file may
+    /// hold it or not.
+    Unanswered(String),
     /// The file was being rewritten when the write failed, and putting its content back failed
     /// too: it may hold only part of its lines, or none. `copy` is where the host keeps the
     /// content it had before, for the owner to restore it from; `detail` what the host said.
@@ -42,7 +66,12 @@ impl std::fmt::Display for ChangeError {
                 "the file holds no line carrying this key: it was removed or moved there, or the \
                  host reads its keys from another file",
             ),
-            Self::Failed(detail) => f.write_str(detail),
+            Self::Failed(detail) | Self::Unanswered(detail) => f.write_str(detail),
+            Self::Locked => write!(
+                f,
+                "nothing was changed: another change to the file was under way for {} seconds",
+                LOCK_PATIENCE.as_secs()
+            ),
             Self::Incomplete { copy, detail } => write!(
                 f,
                 "the file may be incomplete; its earlier content is kept on the host in {copy}: {detail}"
@@ -54,6 +83,24 @@ impl std::fmt::Display for ChangeError {
 /// What a change's command exits with where the key to take out is not in the file.
 const NOT_FOUND_STATUS: u32 = 3;
 
+/// What a change ends with where another one holds the lock, having written nothing.
+const LOCKED_STATUS: u32 = 5;
+
+/// What a change writes, and nothing else, before it ends with `LOCKED_STATUS`.
+const LOCKED_ANSWER: &str = "file-locked";
+
+/// How long a change is tried again while another one holds the lock, and how long after each try.
+/// A change takes well under a second.
+#[cfg(not(test))]
+const LOCK_PATIENCE: Duration = Duration::from_secs(15);
+#[cfg(not(test))]
+const LOCK_RETRY: Duration = Duration::from_secs(1);
+/// Short in the tests, which see a change give up on a lock.
+#[cfg(test)]
+const LOCK_PATIENCE: Duration = Duration::from_millis(1500);
+#[cfg(test)]
+const LOCK_RETRY: Duration = Duration::from_millis(100);
+
 /// What a removal ends with where it left the file possibly incomplete: the write failed, and so
 /// did putting the earlier content back.
 const INCOMPLETE_STATUS: u32 = 4;
@@ -61,6 +108,9 @@ const INCOMPLETE_STATUS: u32 = 4;
 /// What a removal writes before it ends with `INCOMPLETE_STATUS`, followed by where the host keeps
 /// the file's earlier content. Like `NOT_FOUND_ANSWER`, it arrives where the status does not.
 const INCOMPLETE_ANSWER: &str = "file-incomplete ";
+
+/// What the path of the copy a removal on a POSIX host keeps ends with.
+const POSIX_COPY: &str = "/before";
 
 /// What a Windows script writes, and nothing else, before it ends with `NOT_FOUND_STATUS`: the
 /// status is lost where a second PowerShell runs the script's (`change_outcome`).
@@ -75,11 +125,32 @@ pub async fn change_authorized_keys(
     shell: Shell,
     change: KeyChange<'_>,
 ) -> Result<(), ChangeError> {
-    let output = session
-        .run(&change_command(shell, change))
-        .await
-        .map_err(|err| ChangeError::Failed(err.to_string()))?;
-    change_outcome(change, output.status, &output.stdout, &output.stderr)
+    let command = change_command(shell, change);
+    until_unlocked(|| async {
+        let output = session
+            .run(&command)
+            .await
+            .map_err(|err| ChangeError::Unanswered(err.to_string()))?;
+        change_outcome(change, output.status, &output.stdout, &output.stderr)
+    })
+    .await
+}
+
+/// Makes a change with `attempt`, again for as long as the host says that another one holds the
+/// lock (`ChangeError::Locked`), which is the one answer that says nothing was written: any other
+/// failure, a lost connection above all, may have changed the file, and ends it. Dropped, it tries
+/// no more.
+async fn until_unlocked<F: Future<Output = Result<(), ChangeError>>>(
+    mut attempt: impl FnMut() -> F,
+) -> Result<(), ChangeError> {
+    let began = tokio::time::Instant::now();
+    loop {
+        let outcome = attempt().await;
+        if outcome != Err(ChangeError::Locked) || began.elapsed() + LOCK_RETRY > LOCK_PATIENCE {
+            return outcome;
+        }
+        tokio::time::sleep(LOCK_RETRY).await;
+    }
 }
 
 /// What a command that makes `change` came to, from the status it ended with and what it wrote.
@@ -105,7 +176,18 @@ fn change_outcome(
     if status == Some(0) {
         return Ok(());
     }
-    if !matches!(change, KeyChange::Remove { .. }) || status.is_none() {
+    if status.is_none() {
+        return Err(ChangeError::Unanswered(format!(
+            "the host did not say how changing its authorized keys ended: {}",
+            host_said(stderr)
+        )));
+    }
+    // Both, and exactly: a change is made again on this answer, so nothing else may pass for it.
+    // Where a second PowerShell loses the status, the change fails instead.
+    if status == Some(LOCKED_STATUS) && stdout == LOCKED_ANSWER.as_bytes() {
+        return Err(ChangeError::Locked);
+    }
+    if !matches!(change, KeyChange::Remove { .. }) {
         return failed();
     }
     if status == Some(NOT_FOUND_STATUS) {
@@ -116,15 +198,36 @@ fn change_outcome(
     if answered == NOT_FOUND_ANSWER {
         return Err(ChangeError::NotFound);
     }
-    // A file left possibly incomplete is told by its words alone, on every host: they carry where
-    // the earlier content is kept, without which there is nothing to tell the owner.
-    match answered.strip_prefix(INCOMPLETE_ANSWER) {
+    // A file left possibly incomplete is told by its words, on every host: they carry where the
+    // earlier content is kept, without which there is nothing to tell the owner. With the status,
+    // they are looked for behind what the login's own startup files may have printed; without it,
+    // they have to be all there is.
+    let told = if status == Some(INCOMPLETE_STATUS) {
+        answered
+            .rsplit_once(INCOMPLETE_ANSWER)
+            .map(|(_, copy)| copy)
+    } else {
+        answered.strip_prefix(INCOMPLETE_ANSWER)
+    };
+    match told.and_then(kept_copy) {
         Some(copy) => Err(ChangeError::Incomplete {
-            copy: host_said(copy.as_bytes()),
+            copy,
             detail: host_said(stderr),
         }),
         None => failed(),
     }
+}
+
+/// Where a removal says the host keeps the file's earlier content, from what follows
+/// `INCOMPLETE_ANSWER`: a path as a Windows script carries it, or as `posix_remove_command` names
+/// it; `None` for anything else, which is not to be shown to the owner as a file to restore from.
+fn kept_copy(told: &str) -> Option<String> {
+    let copy = match told.strip_prefix(CARRIED) {
+        Some(encoded) => carried_text(encoded)?,
+        None if told.ends_with(POSIX_COPY) => told.to_owned(),
+        None => return None,
+    };
+    (!copy.is_empty() && !copy.contains(char::is_control)).then_some(copy)
 }
 
 /// The file `change_authorized_keys` changes for the user `session` signed in as, as the owner is
@@ -152,17 +255,20 @@ pub async fn authorized_keys_file(session: &Session, shell: Shell) -> Result<Str
 /// What a script wrote where it marks text as carried (`CARRIED`): the text itself, decoded.
 /// Anything else, a POSIX host's own words included, is taken as it was written.
 fn host_said(written: &[u8]) -> String {
-    use base64::Engine as _;
     let text = String::from_utf8_lossy(written);
     let text = text.trim();
     text.strip_prefix(CARRIED)
-        .and_then(|encoded| {
-            base64::engine::general_purpose::STANDARD
-                .decode(encoded)
-                .ok()
-        })
-        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .and_then(carried_text)
         .unwrap_or_else(|| text.to_owned())
+}
+
+/// The text a script carries as `encoded`, after `CARRIED`.
+fn carried_text(encoded: &str) -> Option<String> {
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .ok()?;
+    String::from_utf8(bytes).ok()
 }
 
 /// What the PowerShell scripts put before text they write as base64 of its UTF-8 bytes. A Windows
@@ -173,24 +279,93 @@ const CARRIED: &str = "utf8:";
 /// The authorized keys of a user of a POSIX host, as the owner is told of the file.
 pub const POSIX_FILE: &str = "~/.ssh/authorized_keys";
 
+/// The lock of a change on a POSIX host (`POSIX_LOCK`), as the owner is told of it.
+pub const POSIX_LOCK_FOLDER: &str = "~/.ssh/authorized_keys.octoboard-lock";
+
+/// The lock another change held for as long as this one tried (`ChangeError::Locked`), as the owner
+/// is told of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct HeldLock {
+    /// What a change that was cut off would have left on the host; `None` on a Windows host, which
+    /// lets the lock go by itself. Never what the host said: the name is this module's own.
+    pub folder: Option<&'static str>,
+}
+
+impl HeldLock {
+    /// The lock `err` tells of, on a host whose commands `shell` runs.
+    pub fn of(err: &ChangeError, shell: Shell) -> Option<Self> {
+        (*err == ChangeError::Locked).then(|| Self {
+            folder: (shell == Shell::Posix).then_some(POSIX_LOCK_FOLDER),
+        })
+    }
+}
+
 /// The command that makes `change` as the host's `shell` runs it: through `sh` on a POSIX host,
 /// through PowerShell on a Windows one.
 fn change_command(shell: Shell, change: KeyChange<'_>) -> String {
     match (shell, change) {
         (Shell::Posix, KeyChange::Add { line, body }) => posix_install_command(line, body),
         (Shell::Posix, KeyChange::Remove { body }) => posix_remove_command(body),
-        (Shell::Cmd | Shell::PowerShell, KeyChange::Add { line, body }) => {
-            windows_command(&format!(
-                "$line = {}\n$body = {}\n{WINDOWS_INSTALL_SCRIPT}",
-                powershell_value(line),
-                powershell_value(body)
-            ))
-        }
-        (Shell::Cmd | Shell::PowerShell, KeyChange::Remove { body }) => windows_command(&format!(
-            "$body = {}\n{WINDOWS_REMOVE_SCRIPT}",
-            powershell_value(body)
-        )),
+        (Shell::Cmd | Shell::PowerShell, change) => windows_command(&windows_change(change)),
     }
+}
+
+/// The PowerShell that makes `change` to `$file`, under the lock.
+fn windows_change(change: KeyChange<'_>) -> String {
+    match change {
+        KeyChange::Add { line, body } => format!(
+            "$line = {}\n$body = {}\n{WINDOWS_LOCK}{WINDOWS_INSTALL_SCRIPT}",
+            powershell_value(line),
+            powershell_value(body)
+        ),
+        KeyChange::Remove { body } => format!(
+            "$body = {}\n{WINDOWS_LOCK}{WINDOWS_REMOVE_SCRIPT}",
+            powershell_value(body)
+        ),
+    }
+}
+
+/// Runs the change that follows it while no other one runs: `POSIX_UNLOCK` closes it. The lock is a
+/// folder beside the file, `POSIX_LOCK_FOLDER`, since making one either succeeds or finds it there,
+/// on every host and file system, with no program the change does not run anyway. Where it is there,
+/// the change ends with `LOCKED_STATUS`; where it cannot be made for another reason, it fails with
+/// that reason. The second `mkdir` tells the two apart, or gets the lock where it was let go in
+/// between.
+///
+/// From before the lock is made, the signals that end a program are ignored, so a change that has
+/// begun is made whole and lets go of its lock, however it ends. Only a host that stops, or a
+/// process killed outright, leaves the lock behind, and then every later change is refused: nothing
+/// here can tell that lock from one in use, so nothing removes it. The folder in the lock, named
+/// for the process, keeps a change from letting go of a lock that is not its own.
+const POSIX_LOCK: &str = r#"l=$f.octoboard-lock
+trap '' HUP INT TERM PIPE
+if ! mkdir "$l" 2>/dev/null; then
+if ! [ -e "$l" ] && ! [ -L "$l" ] && e=$(mkdir "$l" 2>&1); then :
+elif [ -e "$l" ] || [ -L "$l" ]; then printf file-locked; exit 5
+else echo "$l could not be made: $e" >&2; exit 1
+fi
+fi
+if ! mkdir "$l/$$"; then rmdir "$l"; exit 1; fi
+(
+"#;
+
+/// Ends what `POSIX_LOCK` began: lets go of the lock, and ends as the change did.
+const POSIX_UNLOCK: &str = r#")
+s=$?
+rmdir "$l/$$" && rmdir "$l"
+exit "$s"
+"#;
+
+/// The command that runs the change `script` through `sh`, under the lock. `first` is what the lock
+/// needs: the folder it is made in, for an install; that there is a file at all, for a removal,
+/// which makes nothing where there is none.
+fn posix_command(first: &str, script: &str) -> String {
+    format!(
+        "sh -c {}",
+        shell_word(&format!(
+            "umask 077\ncd || exit 1\nf=.ssh/authorized_keys\n{first}\n{POSIX_LOCK}{script}{POSIX_UNLOCK}"
+        ))
+    )
 }
 
 /// The command that appends `line`, whose key body is `body`, to the remote user's
@@ -211,7 +386,7 @@ fn posix_install_command(line: &str, body: &str) -> String {
         body = shell_word(body),
         line = shell_word(line),
     );
-    format!("sh -c {}", shell_word(&script))
+    posix_command("mkdir -p .ssh || exit 1", &script)
 }
 
 /// The command that takes the line carrying the key body `body` out of the remote user's
@@ -221,6 +396,12 @@ fn posix_install_command(line: &str, body: &str) -> String {
 /// The lines are filtered as bytes (`LC_ALL=C grep -a`): in a UTF-8 locale `grep` drops a line it
 /// cannot decode, or stops at a NUL, and another key would be lost with ours. A last line with no
 /// line ending keeps having none (`grep` ends every line it prints).
+///
+/// The lines to keep are worked out from a copy of the file, and the file is compared with that copy
+/// before it is written, so what a program that does not take the lock wrote meanwhile is kept: the
+/// removal then fails with nothing written. `cmp` compares them, and `od` where the host has no
+/// `cmp`, which some small systems leave out; without either, the removal fails too. A write
+/// between the comparison and the removal's own is not seen.
 ///
 /// The lines to keep are written back into the file itself, not into a new file renamed over it.
 /// A rename would be atomic, but it replaces the file: it breaks a symbolic or a hard link, and
@@ -247,12 +428,22 @@ fn posix_remove_command(body: &str) -> String {
          d=$(mktemp -d \"${{TMPDIR:-/tmp}}/octoboard-keys.XXXXXX\") || exit 1\n\
          trap 'rm -rf \"$d\"' EXIT\n\
          cp \"$f\" \"$d/before\" || exit 1\n\
-         LC_ALL=C grep -a -vF -- {body} \"$f\" > \"$d/kept\"\n\
+         LC_ALL=C grep -a -vF -- {body} \"$d/before\" > \"$d/kept\"\n\
          [ $? -le 1 ] || exit 1\n\
-         if [ -n \"$(tail -c 1 \"$f\")\" ] && ! tail -n 1 \"$f\" | LC_ALL=C grep -a -qF -- {body}; then\n\
+         if [ -n \"$(tail -c 1 \"$d/before\")\" ] && ! tail -n 1 \"$d/before\" | LC_ALL=C grep -a -qF -- {body}; then\n\
          head -c $(($(wc -c < \"$d/kept\") - 1)) \"$d/kept\" > \"$d/trimmed\" || exit 1\n\
          mv \"$d/trimmed\" \"$d/kept\" || exit 1\n\
          fi\n\
+         cmp -s \"$f\" \"$d/before\" 2>/dev/null\n\
+         c=$?\n\
+         if [ $c -gt 1 ] && now=$(od -An -v -tx1 \"$f\") && was=$(od -An -v -tx1 \"$d/before\"); then\n\
+         [ \"$now\" = \"$was\" ]\n\
+         c=$?\n\
+         fi\n\
+         case $c in 0) ;;\n\
+         1) echo \"$f was changed by another program meanwhile: nothing was written to it\" >&2; exit 1 ;;\n\
+         *) echo \"$f could not be compared with its copy: nothing was written to it\" >&2; exit 1 ;;\n\
+         esac\n\
          if ! cat \"$d/kept\" > \"$f\"; then\n\
          if cat \"$d/before\" > \"$f\"; then exit 1; fi\n\
          trap - EXIT\n\
@@ -265,7 +456,10 @@ fn posix_remove_command(body: &str) -> String {
         answer = INCOMPLETE_ANSWER,
         incomplete = INCOMPLETE_STATUS,
     );
-    format!("sh -c {}", shell_word(&script))
+    posix_command(
+        &format!("[ -f \"$f\" ] || exit {NOT_FOUND_STATUS}"),
+        &script,
+    )
 }
 
 /// What every PowerShell script here begins with: `$file` is the file the remote user's login
@@ -299,6 +493,17 @@ exit 1
 /// nothing.
 const WINDOWS_FILE_SCRIPT: &str = "[Console]::Out.Write('utf8:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($file)))\n";
 
+/// What a Windows change holds from before it reads the file until it ends: a mutex of the whole
+/// machine, named after the file, since an administrators' file is shared by every administrator.
+/// Where another change has it, this one ends as on a POSIX host (`LOCKED_ANSWER`). Windows lets it
+/// go when the process that held it is gone, and then says it was abandoned, which holds it all the
+/// same.
+const WINDOWS_LOCK: &str = r#"$name = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($file.ToLowerInvariant())))
+$mutex = New-Object Threading.Mutex $false, "Global\octoboard-keys-$name"
+try { $locked = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked = $true }
+if (-not $locked) { [Console]::Out.Write('file-locked'); exit 5 }
+"#;
+
 /// Appends `$line`, whose key body is `$body`. The server accepts an administrator's file only
 /// where just Administrators and SYSTEM may use it, so a file made here is given that; an existing
 /// file's access rights are left as they are, nothing is appended where the key is already there,
@@ -329,18 +534,20 @@ if ($text.Length -gt 0 -and -not $text.EndsWith("`n")) { $prefix = "`r`n" }
 [IO.File]::AppendAllText($file, $prefix + $line + "`r`n", (New-Object Text.UTF8Encoding $false))
 "#;
 
-/// Takes the line carrying the key body `$body` out of the file, every other line kept with its
-/// own bytes and its own line ending, a last line with none included; exits with
-/// `NOT_FOUND_STATUS`, having written `NOT_FOUND_ANSWER`, where there is no such file or no such
-/// line. The file is written in place, so it stays the same file with its owner and access rights;
-/// a copy of it is taken first, in the user's temporary folder, and is put back where the write
-/// fails. Where that fails too, the copy is kept and the script says where it is
-/// (`INCOMPLETE_ANSWER`) before it ends with `INCOMPLETE_STATUS`; otherwise the copy is deleted.
-/// (`[IO.File]::Replace` would swap a new file in at once, but the file would then be another one,
-/// with the owner of whoever ran the script.) Its bytes are read and written as such, and decoded and encoded in
-/// between: `ReadAllText` would decode a file that starts with a byte order mark with that mark's
-/// encoding and drop the mark, and writing the text back would lose both the mark and every byte
-/// that is not text in that encoding.
+/// Takes the line carrying the key body `$body` out of the file, every other line kept with its own
+/// bytes and its own line ending, a last line with none included; exits with `NOT_FOUND_STATUS`,
+/// having written `NOT_FOUND_ANSWER`, where there is no such file or no such line. The file is
+/// written in place, so it stays the same file with its owner and access rights; a copy of what was
+/// read is made first, in the user's temporary folder, and is put back where the write fails. The
+/// file is read again before it is written, and left alone where its bytes are not those of that
+/// copy any more, as on a POSIX host (`posix_remove_command`). Where that fails too, the copy is
+/// kept and the script says where it is (`INCOMPLETE_ANSWER`) before it ends with
+/// `INCOMPLETE_STATUS`; otherwise the copy is deleted. (`[IO.File]::Replace` would swap a new file
+/// in at once, but the file would then be another one, with the owner of whoever ran the script.)
+/// Its bytes are read and written as such, and decoded and encoded in between: `ReadAllText` would
+/// decode a file that starts with a byte order mark with that mark's encoding and drop the mark,
+/// and writing the text back would lose both the mark and every byte that is not text in that
+/// encoding.
 const WINDOWS_REMOVE_SCRIPT: &str = r#"if (-not (Test-Path -LiteralPath $file)) { [Console]::Out.Write('no-such-line'); exit 3 }
 $text = $bytes.GetString([IO.File]::ReadAllBytes($file))
 if (-not $text.Contains($body)) { [Console]::Out.Write('no-such-line'); exit 3 }
@@ -349,7 +556,14 @@ foreach ($part in [regex]::Split($text, '(?<=\n)')) {
   if (-not $part.Contains($body)) { [void]$kept.Append($part) }
 }
 $copy = [IO.Path]::GetTempFileName()
-[IO.File]::Copy($file, $copy, $true)
+$same = $false
+try {
+  [IO.File]::WriteAllBytes($copy, $bytes.GetBytes($text))
+  $same = [string]::Equals($bytes.GetString([IO.File]::ReadAllBytes($file)), $text, [StringComparison]::Ordinal)
+} finally {
+  if (-not $same) { [IO.File]::Delete($copy) }
+}
+if (-not $same) { throw 'the file was changed by another program meanwhile: nothing was written to it' }
 try {
   [IO.File]::WriteAllBytes($file, $bytes.GetBytes($kept.ToString()))
 } catch {
@@ -381,16 +595,20 @@ fn powershell_value(text: &str) -> String {
 }
 
 /// The command that runs the PowerShell `body` between `WINDOWS_SCRIPT_HEAD` and
-/// `WINDOWS_SCRIPT_TAIL` on a Windows host: one script, passed encoded so that neither the command
-/// prompt nor PowerShell as the SSH server's shell reads any of it.
+/// `WINDOWS_SCRIPT_TAIL` on a Windows host.
 fn windows_command(body: &str) -> String {
-    use base64::Engine as _;
-    let script = format!("{WINDOWS_SCRIPT_HEAD}{body}{WINDOWS_SCRIPT_TAIL}");
-    let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     format!(
         "powershell.exe -NoProfile -NonInteractive -EncodedCommand {}",
-        base64::engine::general_purpose::STANDARD.encode(utf16)
+        encoded_script(&format!("{WINDOWS_SCRIPT_HEAD}{body}{WINDOWS_SCRIPT_TAIL}"))
     )
+}
+
+/// `script` as PowerShell takes it encoded, so that neither the command prompt nor PowerShell as the
+/// SSH server's shell reads any of it.
+fn encoded_script(script: &str) -> String {
+    use base64::Engine as _;
+    let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    base64::engine::general_purpose::STANDARD.encode(utf16)
 }
 
 #[cfg(test)]
@@ -644,6 +862,165 @@ mod tests {
         assert!(!bare.0.join(".ssh").exists());
     }
 
+    /// Runs the removal of `AAAAmine` on a host that has only the programs `tools` names, and in
+    /// their place the scripts `own` gives by name. What the command ended with, and how many things
+    /// are left in its temporary directory.
+    #[cfg(unix)]
+    fn remove_with_tools(
+        scratch: &crate::config_dir::test_support::Scratch,
+        tools: &[&str],
+        own: &[(&str, &str)],
+    ) -> (std::process::Output, usize) {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let (bin, tmp) = (scratch.0.join("bin"), scratch.0.join("tmp"));
+        let _ = std::fs::remove_dir_all(&bin);
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        for tool in tools {
+            let found = ["/bin", "/usr/bin"]
+                .map(|folder| std::path::Path::new(folder).join(tool))
+                .into_iter()
+                .find(|path| path.exists())
+                .unwrap_or_else(|| panic!("this machine has no {tool}"));
+            symlink(found, bin.join(tool)).unwrap();
+        }
+        for (name, script) in own {
+            let path = bin.join(name);
+            let _ = std::fs::remove_file(&path);
+            std::fs::write(&path, script).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let _spawning = crate::spawning();
+        let output = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(change_command(
+                Shell::Posix,
+                KeyChange::Remove { body: "AAAAmine" },
+            ))
+            .env("HOME", &scratch.0)
+            .env("TMPDIR", &tmp)
+            .env("PATH", &bin)
+            .output()
+            .unwrap();
+        (output, std::fs::read_dir(&tmp).unwrap().count())
+    }
+
+    /// What a removal runs besides the program it compares the file with its copy by.
+    #[cfg(unix)]
+    const TOOLS: [&str; 12] = [
+        "sh", "cat", "cp", "grep", "head", "mkdir", "mktemp", "mv", "rm", "rmdir", "tail", "wc",
+    ];
+
+    #[cfg(unix)]
+    #[test]
+    fn a_removal_writes_nothing_over_what_a_program_without_the_lock_wrote_meanwhile() {
+        let (scratch, file) = home("remove-conflict");
+        let mine = "ssh-ed25519 AAAAmine Octoboard on Desk\n";
+        let others = "ssh-rsa AAAAother laptop\n";
+        let (cmp, od) = (
+            [&TOOLS[..], &["cmp"]].concat(),
+            [&TOOLS[..], &["od"]].concat(),
+        );
+        // Written right after the removal has copied the file: a line appended, as `ssh-copy-id`
+        // does, and a change that leaves the file as long as it was.
+        let appended = "#!/bin/sh\n/bin/cp \"$@\" && echo 'ssh-rsa AAAAnew phone' >> \"$1\"\n";
+        let edited = "#!/bin/sh\n/bin/cp \"$@\" && printf 'ssh-rsa AAAAOTHER laptop\\n%s\\n' 'ssh-ed25519 AAAAmine Octoboard on Desk' > \"$1\"\n";
+        for (written, held) in [
+            (appended, format!("{others}{mine}ssh-rsa AAAAnew phone\n")),
+            (edited, format!("ssh-rsa AAAAOTHER laptop\n{mine}")),
+        ] {
+            for tools in [&cmp, &od] {
+                std::fs::write(&file, format!("{others}{mine}")).unwrap();
+                let (output, left) = remove_with_tools(&scratch, tools, &[("cp", written)]);
+                assert_eq!(output.status.code(), Some(1), "{output:?}");
+                let outcome = outcome_of(KeyChange::Remove { body: "AAAAmine" }, &output);
+                assert!(
+                    matches!(&outcome, Err(ChangeError::Failed(detail)) if detail.contains("was changed by another program meanwhile")),
+                    "{outcome:?}"
+                );
+                assert_eq!(std::fs::read_to_string(&file).unwrap(), held);
+                assert_eq!((left, lock_of(&file).exists()), (0, false));
+                // Asked for again, with nobody else writing, it takes out its own line alone.
+                let (output, left) = remove_with_tools(&scratch, tools, &[]);
+                assert!(output.status.success(), "{output:?}");
+                assert_eq!(
+                    std::fs::read_to_string(&file).unwrap(),
+                    held.replace(mine, "")
+                );
+                assert_eq!(left, 0);
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_host_that_cannot_compare_the_file_with_its_copy_keeps_the_file_as_it_is() {
+        let (scratch, file) = home("remove-uncompared");
+        let text = "ssh-rsa AAAAother laptop\nssh-ed25519 AAAAmine Octoboard on Desk\n";
+        std::fs::write(&file, text).unwrap();
+        let (output, left) = remove_with_tools(&scratch, &TOOLS, &[]);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("could not be compared"),
+            "{output:?}"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        assert_eq!((left, lock_of(&file).exists()), (0, false));
+    }
+
+    #[test]
+    fn where_the_earlier_content_is_kept_is_read_behind_a_login_s_greeting_and_from_nothing_else() {
+        let remove = KeyChange::Remove { body: "AAAAmine" };
+        let outcome = |status, stdout: &str| {
+            change_outcome(
+                remove,
+                Some(status),
+                stdout.as_bytes(),
+                b"may be incomplete",
+            )
+        };
+        let incomplete = |copy: &str| {
+            Err(ChangeError::Incomplete {
+                copy: copy.into(),
+                detail: "may be incomplete".into(),
+            })
+        };
+        let copy = "/tmp/octoboard-keys.Ab12Cd/before";
+        let told = format!("file-incomplete {copy}");
+        for greeting in [
+            "",
+            "Welcome\n",
+            "Welcome",
+            "file-incomplete /tmp/x/before\n",
+        ] {
+            assert_eq!(outcome(4, &format!("{greeting}{told}")), incomplete(copy));
+        }
+        // `C:\Temp\é.tmp`, as a Windows script carries it.
+        let windows = "file-incomplete utf8:QzpcVGVtcFzDqS50bXA=";
+        assert_eq!(outcome(4, windows), incomplete("C:\\Temp\\\u{e9}.tmp"));
+        assert_eq!(outcome(1, windows), incomplete("C:\\Temp\\\u{e9}.tmp"));
+        for (status, stdout) in [
+            // The words without where the copy is, or with something that is no copy's path.
+            (4, "file-incomplete "),
+            (4, "Welcome"),
+            (4, "file-incomplete /tmp/x/before\nBye"),
+            (4, "file-incomplete /tmp/a\nb/before"),
+            (4, "file-incomplete utf8:not base64"),
+            // Behind a greeting, the status has to say it too.
+            (1, "Welcome\nfile-incomplete /tmp/x/before"),
+        ] {
+            assert!(
+                matches!(outcome(status, stdout), Err(ChangeError::Failed(_))),
+                "{status} {stdout:?}"
+            );
+        }
+        // A greeting never makes a change that found the lock held one to try again.
+        assert!(matches!(
+            outcome(LOCKED_STATUS, "Welcome\nfile-locked"),
+            Err(ChangeError::Failed(_))
+        ));
+    }
+
     /// Runs the removal with a `cat` of the test's own first on the path, which fails as a full
     /// disk would: every time, or, with `once`, the first time only. What the command ended with
     /// and what is left in its temporary directory.
@@ -781,6 +1158,290 @@ mod tests {
         assert_eq!(left, 0);
     }
 
+    /// The command of `change` started in `home` as a login of its own would.
+    #[cfg(unix)]
+    fn start(home: &std::path::Path, command: &str) -> std::process::Child {
+        use std::process::Stdio;
+        // The guard is for starting the process alone: several run side by side.
+        let _spawning = crate::spawning();
+        std::process::Command::new("sh")
+            .arg("-c")
+            .arg(command)
+            .env("HOME", home)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap()
+    }
+
+    /// `change` as it is made on a host, tried again at once for as long as another one is made.
+    #[cfg(unix)]
+    fn make(home: &std::path::Path, change: KeyChange<'_>) -> Result<(), ChangeError> {
+        loop {
+            let ended = start(home, &change_command(Shell::Posix, change))
+                .wait_with_output()
+                .unwrap();
+            match outcome_of(change, &ended) {
+                Err(ChangeError::Locked) => std::thread::yield_now(),
+                outcome => return outcome,
+            }
+        }
+    }
+
+    /// What `change` came to where its command ended so.
+    #[cfg(unix)]
+    fn outcome_of(change: KeyChange<'_>, ended: &std::process::Output) -> Result<(), ChangeError> {
+        let status = ended.status.code().map(|code| code as u32);
+        change_outcome(change, status, &ended.stdout, &ended.stderr)
+    }
+
+    /// The lock's folder in the scratch home of `file`.
+    #[cfg(unix)]
+    fn lock_of(file: &std::path::Path) -> std::path::PathBuf {
+        file.with_file_name("authorized_keys.octoboard-lock")
+    }
+
+    const SECOND: KeyChange<'static> = KeyChange::Add {
+        line: "ssh-ed25519 AAAAsecond Octoboard on Desk",
+        body: "AAAAsecond",
+    };
+
+    #[cfg(unix)]
+    #[test]
+    fn a_key_taken_out_while_others_are_installed_stays_out_and_they_all_stay_in() {
+        let (scratch, file) = home("concurrent");
+        // A file long enough for a removal to be under way while the others come.
+        let others: String = (0..2000)
+            .map(|n| format!("ssh-rsa AAAAother{n} laptop\n"))
+            .collect();
+        let first = "ssh-ed25519 AAAAfirst Octoboard on Desk\n";
+        for _ in 0..5 {
+            std::fs::write(&file, format!("{first}{others}")).unwrap();
+            let third = KeyChange::Add {
+                line: "ssh-ed25519 AAAAthird Octoboard on Laptop",
+                body: "AAAAthird",
+            };
+            // The second key's install is asked for twice.
+            let removal = KeyChange::Remove { body: "AAAAfirst" };
+            std::thread::scope(|scope| {
+                let home = &scratch.0;
+                let made = [removal, SECOND, SECOND, third]
+                    .map(|change| scope.spawn(move || make(home, change)));
+                for one in made {
+                    assert_eq!(one.join().unwrap(), Ok(()));
+                }
+            });
+            let held = std::fs::read_to_string(&file).unwrap();
+            let count = |body: &str| held.lines().filter(|line| line.contains(body)).count();
+            assert_eq!(count("AAAAfirst"), 0);
+            assert_eq!((count("AAAAsecond"), count("AAAAthird")), (1, 1));
+            assert!(held.starts_with(&others));
+            assert_eq!(held.lines().count(), 2002);
+            assert!(!lock_of(&file).exists());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_that_is_held_is_left_alone_and_so_is_the_file() {
+        let (scratch, file) = home("held");
+        let text = "ssh-ed25519 AAAAmine Octoboard on Desk\n";
+        std::fs::write(&file, text).unwrap();
+        let holder = lock_of(&file).join("4711");
+        std::fs::create_dir_all(&holder).unwrap();
+        for change in [KeyChange::Remove { body: "AAAAmine" }, SECOND] {
+            let ended = run(&scratch.0, change);
+            assert_eq!(outcome_of(change, &ended), Err(ChangeError::Locked));
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+            assert!(holder.is_dir());
+        }
+        // The file in place of the one it was does not let another change in either.
+        let new = file.with_file_name("new");
+        std::fs::write(&new, text).unwrap();
+        std::fs::rename(&new, &file).unwrap();
+        assert_eq!(run(&scratch.0, SECOND).status.code(), Some(5));
+        // Once it is let go, the change is made.
+        std::fs::remove_dir_all(lock_of(&file)).unwrap();
+        assert!(run(&scratch.0, SECOND).status.success());
+    }
+
+    /// A change under way, which says so and goes on, with `then`, once its input is closed.
+    #[cfg(unix)]
+    fn under_way(home: &std::path::Path, then: &str) -> std::process::Child {
+        use std::io::BufRead as _;
+        let command = posix_command(
+            "mkdir -p .ssh || exit 1",
+            &format!("echo held\ncat >/dev/null\n{then}\n"),
+        );
+        let mut child = start(home, &command);
+        let mut said = String::new();
+        std::io::BufReader::new(child.stdout.as_mut().unwrap())
+            .read_line(&mut said)
+            .unwrap();
+        assert_eq!(said, "held\n");
+        child
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_change_that_has_begun_is_made_whole_and_lets_go_of_its_lock_however_it_ends() {
+        let (scratch, file) = home("ends");
+        std::fs::write(&file, "").unwrap();
+        let line = "echo 'ssh-rsa AAAAlate x' >> \"$f\"";
+        // Asked to end, with nobody left to read what it says.
+        let mut asked = under_way(&scratch.0, line);
+        drop(asked.stdout.take());
+        drop(asked.stderr.take());
+        for signal in [libc::SIGHUP, libc::SIGTERM] {
+            // SAFETY: signals a child of this test that has not been waited for.
+            assert_eq!(unsafe { libc::kill(asked.id() as i32, signal) }, 0);
+        }
+        assert!(lock_of(&file).is_dir());
+        drop(asked.stdin.take());
+        assert!(asked.wait().unwrap().success());
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "ssh-rsa AAAAlate x\n"
+        );
+        assert!(!lock_of(&file).exists());
+        // One that fails ends as it did.
+        let mut failing = under_way(&scratch.0, "exit 7");
+        assert_eq!(failing.wait().unwrap().code(), Some(7));
+        assert!(!lock_of(&file).exists());
+        // One whose lock was taken away, and taken again by another, leaves that one's.
+        let mut robbed = under_way(&scratch.0, line);
+        std::fs::remove_dir_all(lock_of(&file)).unwrap();
+        let another = lock_of(&file).join("another");
+        std::fs::create_dir_all(&another).unwrap();
+        robbed.wait().unwrap();
+        assert!(another.is_dir());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_that_cannot_be_made_is_a_failure_with_its_reason_and_nothing_is_written() {
+        use std::os::unix::fs::PermissionsExt;
+        let (scratch, file) = home("unmade");
+        let text = "ssh-ed25519 AAAAmine Octoboard on Desk\n";
+        std::fs::write(&file, text).unwrap();
+        let folder = file.parent().unwrap();
+        let mode =
+            |mode| std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).unwrap();
+        mode(0o500);
+        let change = KeyChange::Remove { body: "AAAAmine" };
+        let ended = run(&scratch.0, change);
+        mode(0o700);
+        let outcome = outcome_of(change, &ended);
+        assert!(
+            matches!(&outcome, Err(ChangeError::Failed(detail)) if detail.contains("could not be made")),
+            "{outcome:?}"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    }
+
+    /// Makes a change whose attempts end as `answers` say, one after another; how it ended, how
+    /// often it was tried, and how long that took.
+    async fn tried(
+        answers: impl Fn(usize) -> Result<(), ChangeError>,
+    ) -> (Result<(), ChangeError>, usize, Duration) {
+        let count = std::cell::Cell::new(0);
+        let began = tokio::time::Instant::now();
+        let outcome = until_unlocked(|| {
+            count.set(count.get() + 1);
+            std::future::ready(answers(count.get()))
+        })
+        .await;
+        (outcome, count.get(), began.elapsed())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_change_is_tried_again_only_while_the_lock_is_held_and_only_so_long() {
+        let locked = || Err(ChangeError::Locked);
+        assert_eq!(
+            tried(|n| if n < 3 { locked() } else { Ok(()) }).await,
+            (Ok(()), 3, LOCK_RETRY * 2)
+        );
+        let (outcome, count, took) = tried(|_| locked()).await;
+        assert_eq!((outcome, count), (locked(), 16));
+        assert!(took <= LOCK_PATIENCE);
+        // Whatever else an attempt ends with may have written the file.
+        for other in [
+            || ChangeError::Unanswered("lost".into()),
+            || ChangeError::Failed("boom".into()),
+        ] {
+            assert_eq!(tried(|_| Err(other())).await.1, 1);
+            let after_a_wait = tried(|n| if n == 1 { locked() } else { Err(other()) }).await;
+            assert_eq!((after_a_wait.0, after_a_wait.1), (Err(other()), 2));
+        }
+        // Given up while it waits, it is not tried again.
+        let count = std::cell::Cell::new(0);
+        let given_up = tokio::time::timeout(
+            LOCK_RETRY / 2,
+            until_unlocked(|| {
+                count.set(count.get() + 1);
+                std::future::ready(locked())
+            }),
+        );
+        assert!(given_up.await.is_err());
+        tokio::time::sleep(LOCK_RETRY * 3).await;
+        assert_eq!(count.get(), 1);
+    }
+
+    #[test]
+    fn only_the_whole_answer_with_its_status_says_that_nothing_was_written() {
+        for change in [KeyChange::Remove { body: "AAAAsecond" }, SECOND] {
+            let outcome =
+                |status, stdout: &str| change_outcome(change, status, stdout.as_bytes(), b"");
+            assert_eq!(outcome(Some(5), "file-locked"), Err(ChangeError::Locked));
+            for (status, stdout) in [
+                (Some(1), "file-locked"),
+                (Some(5), ""),
+                (Some(5), "not file-locked"),
+                (Some(5), "file-locked\n"),
+                (Some(5), "file-locked and more"),
+            ] {
+                assert!(
+                    matches!(outcome(status, stdout), Err(ChangeError::Failed(_))),
+                    "{status:?} {stdout:?}"
+                );
+            }
+            // With no status at all, the change may have been made.
+            assert!(matches!(
+                outcome(None, "file-locked"),
+                Err(ChangeError::Unanswered(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn a_windows_change_holds_the_file_before_it_reads_it_and_fits_a_command_line() {
+        // The longest mark there is: a device name of 64 characters of three bytes each.
+        let line = format!(
+            "ssh-ed25519 {} Octoboard on {}",
+            "A".repeat(68),
+            "\u{540D}".repeat(64)
+        );
+        let body = "A".repeat(68);
+        for change in [
+            KeyChange::Add {
+                line: &line,
+                body: &body,
+            },
+            KeyChange::Remove { body: &body },
+        ] {
+            let command = change_command(Shell::Cmd, change);
+            // The longest command line `cmd.exe` takes, which the SSH server runs it through.
+            assert!(command.len() < 8191, "{}", command.len());
+            let script = decoded_script(&command);
+            let named = script.find("ToLowerInvariant()").unwrap();
+            let held = script.find("$mutex.WaitOne(").unwrap();
+            let read = script.find("ReadAllBytes($file)").unwrap();
+            assert!(script.find("$file = Join-Path").unwrap() < named);
+            assert!(named < held && held < read);
+        }
+    }
+
     /// The script a Windows command carries, decoded.
     fn decoded_script(command: &str) -> String {
         use base64::Engine as _;
@@ -885,8 +1546,9 @@ mod tests {
                 .lines()
                 .filter(|line| !line.starts_with("$line = ") && !line.starts_with("$body = "))
                 .collect();
-            let expected =
-                format!("{WINDOWS_SCRIPT_HEAD}{WINDOWS_INSTALL_SCRIPT}{WINDOWS_SCRIPT_TAIL}");
+            let expected = format!(
+                "{WINDOWS_SCRIPT_HEAD}{WINDOWS_LOCK}{WINDOWS_INSTALL_SCRIPT}{WINDOWS_SCRIPT_TAIL}"
+            );
             assert_eq!(fixed, expected.lines().collect::<Vec<_>>());
         }
     }
@@ -927,21 +1589,24 @@ mod tests {
                 .count(),
             2
         );
-        // The one other thing the removal writes there is where it kept the file's earlier content,
-        // should both the write and putting that content back fail; a copy it did not need is
-        // deleted, after a write that held and after one that was put back.
-        assert_eq!(script.matches("[Console]::Out.Write(").count(), 3);
+        // The other things written there are the lock's answer where another change holds it, and
+        // where the removal kept the file's earlier content, should both the write and putting that
+        // content back fail; a copy it did not need is deleted, after a write that held, after one
+        // that was put back and where nothing was written.
+        assert_eq!(script.matches("[Console]::Out.Write(").count(), 4);
+        assert_eq!(WINDOWS_LOCK.matches("[Console]::Out.Write(").count(), 1);
         assert!(script.contains(&format!(
             "[Console]::Out.Write('{INCOMPLETE_ANSWER}utf8:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($copy)))"
         )));
         assert_eq!(script.matches("exit 4").count(), 1);
         assert_eq!(INCOMPLETE_STATUS, 4);
-        let copied = script.find("[IO.File]::Copy($file, $copy, $true)").unwrap();
-        let written = script
-            .find("[IO.File]::WriteAllBytes($file, $bytes.GetBytes(")
-            .unwrap();
-        assert!(copied < written);
-        assert_eq!(script.matches("[IO.File]::Delete($copy)").count(), 2);
+        let at = |text: &str| script.find(text).unwrap_or_else(|| panic!("{text}"));
+        let copied = at("[IO.File]::WriteAllBytes($copy, $bytes.GetBytes($text))");
+        let compared = at("$same = [string]::Equals($bytes.GetString([IO.File]::ReadAllBytes($file)), $text, [StringComparison]::Ordinal)");
+        let refused = at("if (-not $same) { throw 'the file was changed by another program");
+        let written = at("[IO.File]::WriteAllBytes($file, $bytes.GetBytes(");
+        assert!(copied < compared && compared < refused && refused < written);
+        assert_eq!(script.matches("[IO.File]::Delete($copy)").count(), 3);
         // Asking which file it is writes nothing at all.
         let asked = decoded_script(&windows_command(WINDOWS_FILE_SCRIPT));
         assert!(asked.contains("[Console]::Out.Write('utf8:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($file)))"));
@@ -1049,10 +1714,6 @@ mod tests {
             change_outcome(remove, Some(1), b"no-such-line and more", b"boom"),
             failed(Some(1), "boom")
         );
-        assert_eq!(
-            change_outcome(remove, None, b"no-such-line", b""),
-            failed(None, "")
-        );
         // A file left possibly incomplete is told with where its earlier content is kept, as a
         // POSIX host writes it and as a Windows host carries it, whatever the status became.
         assert_eq!(
@@ -1111,5 +1772,268 @@ mod tests {
             .to_string(),
             "the file may be incomplete; its earlier content is kept on the host in /tmp/x/before: full"
         );
+    }
+}
+
+/// The Windows scripts as PowerShell runs them, on a file of the test's own.
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use crate::config_dir::test_support::Scratch;
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command, Output, Stdio};
+    use std::time::Instant;
+
+    const MINE: &str = "ssh-ed25519 AAAAmine Octoboard on Desk\r\n";
+    const OTHERS: &str = "ssh-rsa AAAAother laptop\r\n";
+    const REMOVE: KeyChange<'static> = KeyChange::Remove { body: "AAAAmine" };
+    const ADD: KeyChange<'static> = KeyChange::Add {
+        line: "ssh-ed25519 AAAAnew Octoboard on Laptop",
+        body: "AAAAnew",
+    };
+
+    /// A scratch folder with the file the scripts change, which holds `text`, and the temporary
+    /// folder they run with.
+    struct Host {
+        scratch: Scratch,
+        file: PathBuf,
+        temporary: PathBuf,
+    }
+
+    impl Host {
+        fn new(name: &str, text: impl AsRef<[u8]>) -> Self {
+            let scratch = Scratch::new("authorized-keys-windows", name);
+            let (folder, temporary) = (scratch.0.join("ssh"), scratch.0.join("temporary"));
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::create_dir_all(&temporary).unwrap();
+            let file = folder.join("authorized_keys");
+            std::fs::write(&file, text).unwrap();
+            Self {
+                scratch,
+                file,
+                temporary,
+            }
+        }
+
+        /// The whole script that runs `body` on this host's file. The part of `WINDOWS_SCRIPT_HEAD`
+        /// that picks the file is left out and the scratch one is named in its place, so no script
+        /// run here knows of the authorized keys of the user the tests run as, or of the machine's.
+        fn script(&self, body: &str) -> String {
+            let (kept, _picks) = WINDOWS_SCRIPT_HEAD
+                .split_once("$administrator = (")
+                .expect("the head picks the file last");
+            let script = format!(
+                "{kept}$administrator = $false\n$file = {}\n{body}{WINDOWS_SCRIPT_TAIL}",
+                powershell_value(self.file.to_str().unwrap())
+            );
+            for names_a_real_file in ["ProgramData", "$HOME", "administrators_authorized_keys"] {
+                assert!(!script.contains(names_a_real_file), "{script}");
+            }
+            assert_eq!(script.matches("$file = ").count(), 1, "{script}");
+            script
+        }
+
+        /// Starts PowerShell with `arguments`, its temporary folder this host's.
+        fn start(&self, arguments: &[&str]) -> Child {
+            let _spawning = crate::spawning();
+            Command::new("powershell.exe")
+                .args(["-NoProfile", "-NonInteractive"])
+                .args(arguments)
+                .env("TEMP", &self.temporary)
+                .env("TMP", &self.temporary)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        }
+
+        fn run(&self, body: &str) -> Output {
+            self.start(&["-EncodedCommand", &encoded_script(&self.script(body))])
+                .wait_with_output()
+                .unwrap()
+        }
+
+        fn change(&self, change: KeyChange<'_>) -> Result<(), ChangeError> {
+            outcome_of(change, &self.run(&windows_change(change)))
+        }
+
+        /// The removal, with `meanwhile` run once it has read the file and not yet compared it.
+        fn remove_while(&self, meanwhile: &str) -> Result<(), ChangeError> {
+            let script = windows_change(REMOVE);
+            let point = "$same = $false\n";
+            assert_eq!(script.matches(point).count(), 1);
+            let script = script.replace(point, &format!("{meanwhile}\n{point}"));
+            outcome_of(REMOVE, &self.run(&script))
+        }
+
+        /// A change of the test's own that holds the lock until the file it is given is there.
+        fn hold(&self, until: &Path) -> Child {
+            let held = self.scratch.0.join("held");
+            let _ = std::fs::remove_file(&held);
+            let body = format!(
+                "{WINDOWS_LOCK}[IO.File]::WriteAllText({}, '')\n\
+                 for ($i = 0; -not [IO.File]::Exists({}); $i++) {{\n\
+                 if ($i -gt 1200) {{ throw 'never let go' }}\n\
+                 Start-Sleep -Milliseconds 50\n\
+                 }}\n",
+                powershell_value(held.to_str().unwrap()),
+                powershell_value(until.to_str().unwrap()),
+            );
+            let holder = self.start(&["-EncodedCommand", &encoded_script(&self.script(&body))]);
+            let began = Instant::now();
+            while !held.exists() {
+                assert!(began.elapsed() < Duration::from_secs(30), "never held");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            holder
+        }
+
+        fn bytes(&self) -> Vec<u8> {
+            std::fs::read(&self.file).unwrap()
+        }
+
+        /// The copies of the file the scripts left behind.
+        fn copies(&self) -> Vec<PathBuf> {
+            std::fs::read_dir(&self.temporary)
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(|path| path.extension().is_some_and(|extension| extension == "tmp"))
+                .collect()
+        }
+    }
+
+    fn outcome_of(change: KeyChange<'_>, ended: &Output) -> Result<(), ChangeError> {
+        let status = ended.status.code().map(|code| code as u32);
+        change_outcome(change, status, &ended.stdout, &ended.stderr)
+    }
+
+    #[test]
+    fn a_line_is_added_once_and_taken_out_alone_with_the_lock_let_go_each_time() {
+        // A byte order mark, a comment in Latin-1, a NUL, and a last line with no line ending.
+        let before = b"\xef\xbb\xbfssh-rsa AAAAother caf\xe9\r\nssh-rsa AAAAnul a\0b\n";
+        let after = b"ssh-rsa AAAAtail \xff";
+        let host = Host::new("changes", [before, MINE.as_bytes(), after].concat());
+        assert_eq!(host.change(REMOVE), Ok(()));
+        assert_eq!(host.bytes(), [&before[..], after].concat());
+        // Nothing is left to take out, which is said as such and changes nothing.
+        assert_eq!(host.change(REMOVE), Err(ChangeError::NotFound));
+        for _ in 0..2 {
+            assert_eq!(host.change(ADD), Ok(()));
+            assert_eq!(
+                host.bytes(),
+                [
+                    &before[..],
+                    after,
+                    b"\r\nssh-ed25519 AAAAnew Octoboard on Laptop\r\n"
+                ]
+                .concat()
+            );
+        }
+        assert_eq!(host.copies(), Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn a_change_that_finds_the_lock_held_writes_nothing_and_is_made_once_it_is_let_go() {
+        let text = format!("{OTHERS}{MINE}");
+        let host = Host::new("held", &text);
+        let release = host.scratch.0.join("release");
+        let holder = host.hold(&release);
+        for change in [REMOVE, ADD] {
+            assert_eq!(host.change(change), Err(ChangeError::Locked));
+            // Run by a second PowerShell, as where that is the SSH server's shell, the answer
+            // arrives without its status, so the change fails and is not made again.
+            let command = format!(
+                "powershell.exe -NoProfile -NonInteractive -EncodedCommand {}",
+                encoded_script(&host.script(&windows_change(change)))
+            );
+            let nested = host
+                .start(&["-Command", &command])
+                .wait_with_output()
+                .unwrap();
+            assert!(
+                matches!(outcome_of(change, &nested), Err(ChangeError::Failed(_))),
+                "{nested:?}"
+            );
+            assert_eq!(host.bytes(), text.as_bytes());
+        }
+        std::fs::write(&release, "").unwrap();
+        let ended = holder.wait_with_output().unwrap();
+        assert!(ended.status.success(), "{ended:?}");
+        assert_eq!(host.change(REMOVE), Ok(()));
+        assert_eq!(host.bytes(), OTHERS.as_bytes());
+        // Windows lets go of the lock of a change that was killed outright.
+        let mut killed = host.hold(&host.scratch.0.join("never"));
+        assert_eq!(host.change(ADD), Err(ChangeError::Locked));
+        killed.kill().unwrap();
+        killed.wait().unwrap();
+        assert_eq!(host.change(ADD), Ok(()));
+        assert_eq!(host.copies(), Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn changes_made_at_once_neither_lose_a_line_nor_bring_one_back() {
+        let host = Host::new("at-once", format!("{MINE}{OTHERS}"));
+        let make = |change| {
+            let began = Instant::now();
+            loop {
+                match host.change(change) {
+                    Err(ChangeError::Locked) if began.elapsed() < Duration::from_secs(60) => {}
+                    outcome => return outcome,
+                }
+            }
+        };
+        std::thread::scope(|scope| {
+            let made = [REMOVE, ADD, ADD].map(|change| scope.spawn(move || make(change)));
+            for one in made {
+                assert_eq!(one.join().unwrap(), Ok(()));
+            }
+        });
+        assert_eq!(
+            String::from_utf8(host.bytes()).unwrap(),
+            format!("{OTHERS}ssh-ed25519 AAAAnew Octoboard on Laptop\r\n")
+        );
+    }
+
+    #[test]
+    fn a_removal_writes_nothing_over_what_a_program_without_the_lock_wrote_meanwhile() {
+        let text = format!("{OTHERS}{MINE}");
+        let host = Host::new("conflict", &text);
+        // A line appended, and a change that leaves the file as long as it was.
+        for (meanwhile, held) in [
+            (
+                "[IO.File]::AppendAllText($file, \"ssh-rsa AAAAphone x`r`n\")",
+                format!("{text}ssh-rsa AAAAphone x\r\n"),
+            ),
+            (
+                "[IO.File]::WriteAllText($file, $text.Replace('AAAAother', 'AAAAOTHER'))",
+                text.replace("AAAAother", "AAAAOTHER"),
+            ),
+        ] {
+            std::fs::write(&host.file, &text).unwrap();
+            let outcome = host.remove_while(meanwhile);
+            assert!(
+                matches!(&outcome, Err(ChangeError::Failed(detail)) if detail.contains("was changed by another program meanwhile")),
+                "{outcome:?}"
+            );
+            assert_eq!(host.bytes(), held.as_bytes());
+            assert_eq!(host.copies(), Vec::<PathBuf>::new());
+            // Asked for again, with nobody else writing, it takes out its own line alone.
+            assert_eq!(host.change(REMOVE), Ok(()));
+            assert_eq!(host.bytes(), held.replace(MINE, "").as_bytes());
+        }
+    }
+
+    #[test]
+    fn a_file_that_can_neither_be_written_nor_put_back_is_told_with_its_copy() {
+        let text = format!("{OTHERS}{MINE}");
+        let host = Host::new("incomplete", &text);
+        // Kept open for reading, which lets others read it and not write it.
+        let outcome = host.remove_while("$open = [IO.File]::Open($file, 'Open', 'Read', 'Read')");
+        let Err(ChangeError::Incomplete { copy, .. }) = outcome else {
+            panic!("{outcome:?}");
+        };
+        assert_eq!(std::fs::read(copy).unwrap(), text.as_bytes());
+        assert_eq!(host.copies().len(), 1);
     }
 }

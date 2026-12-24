@@ -10,11 +10,13 @@ import { ActionableError } from "../errors/actionableError";
 import { InlineReference } from "../i18n/InlineReference";
 import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
-import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonsCapability } from "../platform";
+import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLentKeyProblem, RemoteDaemonsCapability } from "../platform";
 import { RemoteDaemonMismatchDialog, type GenerationMismatch, type UpdateStage } from "./RemoteDaemonMismatchDialog";
+import { DeviceKeyLineLeft, KeysLocked, keysLockedText } from "./deviceKeyRemoval";
 import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
 import { hostAndPort, SSH_CONFIG, SSH_FOLDER, signedInUser, userAtHost } from "./sshDestination";
 import { RemoteDaemonPathDialog, RemoteDaemonSecretDialog } from "./RemoteDaemonPrompts";
+import type { KeyLoans } from "./useKeyLoans";
 import { RemoteDaemonRestartDialog, type RestartWouldInterrupt } from "./RemoteDaemonRestartDialog";
 
 type UpdateFailed = Extract<RemoteDaemonConnectOutcome, { outcome: "update_failed" }>;
@@ -60,16 +62,24 @@ interface PendingUpdate {
   step: Step;
 }
 
-/** One connection in progress: what the owner has given so far, which the retries of this one connection reuse and
- * which is dropped as the connection ends. */
-interface Flow {
-  entry: RemoteDaemonEntry;
+/** What the owner has given for one connection so far, which its retries reuse and which is dropped as it ends. */
+interface Given {
   secret: string | null;
   /** The passphrase of a private key file or of a pasted key (`secret` then holds its text), once the shell has asked for it. */
   passphrase: string | null;
   confirmFingerprint: string | null;
   /** The owner's answer about this computer's key, once given. */
   deviceKey?: boolean;
+  /** The device whose key the connection signs in with, where the owner chose one. */
+  lender?: RemoteDaemonEntry;
+}
+
+const NOTHING_GIVEN: Given = { secret: null, passphrase: null, confirmFingerprint: null };
+
+/** One connection in progress, waiting on the owner. */
+interface Flow {
+  entry: RemoteDaemonEntry;
+  given: Given;
   step: Step;
 }
 
@@ -83,6 +93,18 @@ function DeviceKeyUnusedMessage({ kind, unused }: { kind: "password" | "keyText"
   return unused === "refused"
     ? <Message id={`remoteDaemons.secret.deviceKeyRefused.signIn${suffix}`} />
     : <Message id={`remoteDaemons.secret.deviceKeyElsewhere.signIn${suffix}`} params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(unused)}</InlineReference> }} />;
+}
+
+/** What `given` adds to a request: a passphrase only for a private key that has one, the answer about this computer's key
+ * once the owner has given it, and the device that lends its key where one does. */
+function requestOf({ secret, passphrase, confirmFingerprint, deviceKey, lender }: Given) {
+  return {
+    secret,
+    confirmFingerprint,
+    ...(passphrase === null ? {} : { passphrase }),
+    ...(deviceKey === undefined ? {} : { deviceKey }),
+    ...(lender === undefined ? {} : { lentBy: lender.id }),
+  };
 }
 
 /** The command that prints a server's host key fingerprint, as the host key dialog tells the owner to run it. */
@@ -114,9 +136,12 @@ const LOCAL_SUFFIX = ".local";
  * when the shell may have changed the list (it pins the host key itself), and `onAttention` when a connection ended in
  * something to tell or ask the owner, so that the page showing it can be brought up. A connection asked for elsewhere
  * (a menu's saved daemon) is made by the shell, which hands what has to be shown to the Remote devices page as an
- * outcome, which `resume` takes up where `attempt` would have.
+ * outcome, which `resume` takes up where `attempt` would have. A new device the owner chose another one's key for (`loans`)
+ * signs in with that key in place of a password, and is asked about its own at once: a no lets this connection go on
+ * until it ends, and the next one asks for the password. The loan ends as a connection opens; one that failed keeps it,
+ * so that connecting again uses the same key, and an owner who wants another way to sign in chooses it on the device's page.
  */
-export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onChanged: () => void, onAttention?: () => void): {
+export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onChanged: () => void, loans: KeyLoans, onAttention?: () => void): {
   connecting: string | undefined;
   /** Starts a connection; `held` for an entry the shell already holds a connection to, by a window it brings forward or
    * for the browser it opens again, which so asks for no password. */
@@ -139,15 +164,48 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     raiseError(new ActionableError(message, "none", { detail }), { title, keepTitle: true, content });
   };
 
+  /** Tells the owner why another device's key was not used. */
+  const failLentKey = (problem: RemoteDaemonLentKeyProblem) => {
+    const title = t("remoteDaemons.lentKey.unavailable.title");
+    const remedy = `${t("common.sentenceSeparator")}${t("remoteDaemons.lentKey.unavailable.remedy")}`;
+    switch (problem.reason) {
+      case "host_key":
+        fail(title, t("remoteDaemons.lentKey.unavailable.hostKey"), t("remoteDaemons.error.hostKeyMismatch.details", { expected: problem.expected, actual: problem.actual }));
+        break;
+      case "account":
+        // The users are chips in the alert's body; the message keeps them as text for the report.
+        fail(
+          title,
+          t("remoteDaemons.lentKey.unavailable.account", { lender: isolate(problem.lender), user: isolate(problem.entry) }) + remedy,
+          undefined,
+          <>
+            <Message id="remoteDaemons.lentKey.unavailable.account" params={{ lender: <InlineReference monospace dir="ltr" wrap>{problem.lender}</InlineReference>, user: <InlineReference monospace dir="ltr" wrap>{problem.entry}</InlineReference> }} />
+            {remedy}
+          </>,
+        );
+        break;
+      case "gone":
+        fail(title, t("remoteDaemons.lentKey.unavailable.gone") + remedy);
+        break;
+      case "not_proven":
+        fail(title, t("remoteDaemons.lentKey.unavailable.notProven") + remedy);
+        break;
+      case "refused":
+        fail(title, t("remoteDaemons.lentKey.unavailable.refused") + remedy);
+        break;
+    }
+  };
+
   /** What the owner is told or asked once a connection has ended with `outcome`, whoever asked for it. */
-  const settle = (entry: RemoteDaemonEntry, secret: string | null, passphrase: string | null, confirmFingerprint: string | null, outcome: RemoteDaemonConnectOutcome, browser = false, deviceKey?: boolean) => {
+  const settle = (entry: RemoteDaemonEntry, given: Given, outcome: RemoteDaemonConnectOutcome, browser = false) => {
     const address = hostAndPort(entry);
     if (outcome.outcome !== "opened" && outcome.outcome !== "opened_in_browser") onAttention?.();
-    const ask = (step: Step) => setFlow({ entry, secret, passphrase, confirmFingerprint, deviceKey, step });
+    const ask = (step: Step) => setFlow({ entry, given, step });
     switch (outcome.outcome) {
       // The daemon's window is open or focused, or the shell has opened the browser: nothing more to do.
       case "opened":
       case "opened_in_browser":
+        if (given.lender) loans.lend(entry.id, null);
         break;
       case "secret_needed":
         ask({ kind: "secret", secretKind: outcome.kind });
@@ -218,6 +276,28 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       case "device_key_offered":
         ask({ kind: "device_key", mark: outcome.mark, file: outcome.file, browser });
         break;
+      case "lent_key_unavailable":
+        failLentKey(outcome.problem);
+        break;
+      case "own_key_not_installed": {
+        const { detail, lineLeft, locked } = outcome;
+        const line = lineLeft && { result: "left_on_host" as const, ...lineLeft, detail };
+        const ended = [t("remoteDaemons.lentKey.notInstalled.body"), ...(locked ? [keysLockedText(t, locked), t("remoteDaemons.lentKey.notInstalled.wait")] : [])].join(t("common.sentenceSeparator"));
+        const left = line && t("remoteDaemons.deviceKey.left.body", { host: isolate(line.host), user: isolate(line.user), mark: isolate(line.mark), file: isolate(line.file) });
+        fail(
+          t("remoteDaemons.lentKey.notInstalled.title"),
+          left ? `${ended}${t("common.sentenceSeparator")}${left}` : ended,
+          detail,
+          (line || locked) && (
+            <>
+              <p>{t("remoteDaemons.lentKey.notInstalled.body")}</p>
+              {locked && <p><KeysLocked locked={locked} />{t("common.sentenceSeparator")}{t("remoteDaemons.lentKey.notInstalled.wait")}</p>}
+              {line && <p><DeviceKeyLineLeft line={line} privateKeyRemoved={false} /></p>}
+            </>
+          ),
+        );
+        break;
+      }
       case "auth_failed":
         if (entry.auth === "auto") {
           // The folder is a chip in the alert's body; the message keeps it as text for the report.
@@ -270,17 +350,13 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     }
   };
 
-  const attempt = async (entry: RemoteDaemonEntry, secret: string | null, passphrase: string | null, confirmFingerprint: string | null, action: "start" | null, browser = false, deviceKey?: boolean) => {
+  const attempt = async (entry: RemoteDaemonEntry, given: Given, { action = null, browser = false }: { action?: "start" | null; browser?: boolean } = {}) => {
     if (running.current) return;
     running.current = true;
     setFlow(undefined);
     setConnecting(entry.id);
-    // The answer about this computer's key goes with the request only once the owner has given one.
-    const answered = deviceKey === undefined ? {} : { deviceKey };
-    // A passphrase goes with the request only for a private key that has one.
-    const unlocked = passphrase === null ? {} : { passphrase };
     await settleAction(
-      async () => settle(entry, secret, passphrase, confirmFingerprint, await capability.connect({ id: entry.id, secret, confirmFingerprint, action, browser, ...answered, ...unlocked }), browser, deviceKey),
+      async () => settle(entry, given, await capability.connect({ id: entry.id, action, browser, ...requestOf(given) }), browser),
       (error) => raiseError(error, { title: t("remoteDaemons.error.failed.title") }),
       () => {
         running.current = false;
@@ -300,9 +376,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     if (running.current) return;
     running.current = true;
     setConnecting(flow.entry.id);
-    const { entry, secret, passphrase, confirmFingerprint, deviceKey, step } = flow;
-    const answered = deviceKey === undefined ? {} : { deviceKey };
-    const unlocked = passphrase === null ? {} : { passphrase };
+    const { entry, given, step } = flow;
     const at = (next: Step) => setFlow({ ...flow, step: next });
     // A stage of the update in the mismatch dialog that offered it; the restart question on its own has none.
     const update = (stage: UpdateStage) => {
@@ -310,7 +384,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     };
     await settleAction(
       async () => {
-        const outcome = await capability.connect({ id: entry.id, secret, confirmFingerprint, action, browser: false, ...answered, ...unlocked });
+        const outcome = await capability.connect({ id: entry.id, action, browser: false, ...requestOf(given) });
         switch (outcome.outcome) {
           case "restart_would_interrupt":
             if (step.kind === "mismatch") update({ kind: "interrupts", restart: outcome });
@@ -335,7 +409,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             break;
           default:
             setFlow(undefined);
-            settle(entry, secret, passphrase, confirmFingerprint, outcome, false, deviceKey);
+            settle(entry, given, outcome);
         }
       },
       // The dialog's alert says it, under the update's title.
@@ -384,33 +458,37 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
 
   const connect = (entry: RemoteDaemonEntry, held = false) => {
     if (running.current) return;
-    if ((entry.auth === "password" || entry.auth === "keyText") && !held) setFlow({ entry, secret: null, passphrase: null, confirmFingerprint: null, step: { kind: "secret", secretKind: entry.auth === "password" ? "password" : "keyText" } });
-    else void attempt(entry, null, null, null, null);
+    const lender = held ? undefined : loans.lenderOf(entry);
+    if (lender) void attempt(entry, { ...NOTHING_GIVEN, lender });
+    else if ((entry.auth === "password" || entry.auth === "keyText") && !held) setFlow({ entry, given: NOTHING_GIVEN, step: { kind: "secret", secretKind: entry.auth === "password" ? "password" : "keyText" } });
+    else void attempt(entry, NOTHING_GIVEN);
   };
 
   const resume = (entry: RemoteDaemonEntry, outcome: RemoteDaemonConnectOutcome) => {
     if (running.current) return;
-    settle(entry, null, null, null, outcome);
+    // The shell knows of no loan: it asked for the password the other device's key stands in for.
+    if (outcome.outcome === "secret_needed" && loans.lenderOf(entry)) connect(entry);
+    else settle(entry, NOTHING_GIVEN, outcome);
   };
 
   const end = () => setFlow(undefined);
   const name = flow ? <InlineReference dir="auto" wrap>{flow.entry.name}</InlineReference> : null;
   let dialogs: React.ReactElement | null = null;
   if (flow) {
-    const { entry, secret, passphrase, confirmFingerprint, deviceKey, step } = flow;
+    const { entry, given, step } = flow;
     const errorTitle = t("remoteDaemons.error.failed.title");
     switch (step.kind) {
       case "secret":
         dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={(typeof step.deviceKey === "object" ? step.deviceKey.signsInAs : signedInUser(entry)) || undefined} message={step.deviceKey && <DeviceKeyUnusedMessage kind={step.secretKind === "keyText" ? "keyText" : "password"} unused={step.deviceKey} />} onSubmit={(value) => {
           // A passphrase unlocks the key the flow already has; anything else is the secret itself.
-          const given = step.secretKind === "passphrase" ? { secret, passphrase: value } : { secret: value, passphrase };
+          const answered: Given = step.secretKind === "passphrase" ? { ...given, passphrase: value } : { ...given, secret: value };
           const pending = step.pending;
           if (!pending) {
-            void attempt(entry, given.secret, given.passphrase, confirmFingerprint, null, false, deviceKey);
+            void attempt(entry, answered);
             return;
           }
           // Back to the question that started the update, which goes on with the secret, busy until it ends (`connecting`).
-          const resumed: Flow = { ...flow, ...given, step: pending.step };
+          const resumed: Flow = { ...flow, given: answered, step: pending.step };
           setFlow(resumed);
           runUpdate(resumed, pending.action).catch((error: unknown) => raiseError(error, { title: t("remoteDaemons.update.failed.title") }));
         }} onClose={end} />;
@@ -423,11 +501,15 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             errorTitle={errorTitle}
             unprompted
             hideCancel
-            otherAction={{ label: t("remoteDaemons.deviceKey.offer.decline"), onPress: () => void attempt(entry, secret, passphrase, confirmFingerprint, null, step.browser, false) }}
-            subject={<Message id={signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.offer.subject.keyText" : "remoteDaemons.deviceKey.offer.subject"} params={{ name }} />}
+            otherAction={{ label: t("remoteDaemons.deviceKey.offer.decline"), onPress: () => void attempt(entry, { ...given, deviceKey: false }, { browser: step.browser }) }}
+            subject={given.lender
+              ? <Message id="remoteDaemons.lentKey.offer.subject" params={{ name, lender: <InlineReference dir="auto" wrap>{given.lender.name}</InlineReference> }} />
+              : <Message id={signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.offer.subject.keyText" : "remoteDaemons.deviceKey.offer.subject"} params={{ name }} />}
             message={
               <>
                 <p>{t("remoteDaemons.deviceKey.offer.keep")}</p>
+                {/* In sight, since the next connection does not sign in as this one did. */}
+                {given.lender && <p>{t("remoteDaemons.lentKey.offer.later")}</p>}
                 {/* What is written where, what takes it back and what a no means, for whoever wants them: opening it
                     answers nothing. */}
                 <TextDisclosure label={t("remoteDaemons.prompt.learnMore")} contentClassName="flex flex-col gap-2">
@@ -443,12 +525,12 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
                     />
                   </p>
                   <p>{t("remoteDaemons.deviceKey.offer.cleanup")}</p>
-                  <p>{t("remoteDaemons.deviceKey.offer.later")}</p>
+                  {!given.lender && <p>{t("remoteDaemons.deviceKey.offer.later")}</p>}
                 </TextDisclosure>
               </>
             }
             confirmLabel={t("remoteDaemons.deviceKey.offer.confirm")}
-            onConfirm={async () => void attempt(entry, secret, passphrase, confirmFingerprint, null, step.browser, true)}
+            onConfirm={async () => void attempt(entry, { ...given, deviceKey: true }, { browser: step.browser })}
             onCancel={end}
           />
         );
@@ -472,7 +554,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
               </>
             }
             confirmLabel={t("remoteDaemons.connect")}
-            onConfirm={async () => void attempt(entry, secret, passphrase, step.fingerprint, null, false, deviceKey)}
+            onConfirm={async () => void attempt(entry, { ...given, confirmFingerprint: step.fingerprint })}
             onCancel={end}
           />
         );
@@ -485,7 +567,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             subject={<Message id="remoteDaemons.noDaemon.subject" params={{ name }} />}
             message={t("remoteDaemons.noDaemon.message")}
             confirmLabel={t("remoteDaemons.noDaemon.confirm")}
-            onConfirm={async () => void attempt(entry, secret, passphrase, confirmFingerprint, "start", false, deviceKey)}
+            onConfirm={async () => void attempt(entry, given, { action: "start" })}
             onCancel={end}
           />
         );
@@ -507,7 +589,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
               </>
             }
             confirmLabel={t("error.tryAgain")}
-            onConfirm={async () => void attempt(entry, secret, passphrase, confirmFingerprint, null, false, deviceKey)}
+            onConfirm={async () => void attempt(entry, given)}
             onCancel={end}
           />
         );
@@ -520,7 +602,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
               const saved = await capability.save({ ...entry, octoboarddPath: path });
               // The path alone gives up no key: the device was changed since this connection read it.
               if ("keyGiveUp" in saved) throw new Error("Saving the path of octoboardd would have given up this computer's key, so nothing was saved.");
-              void attempt(saved.entry, secret, passphrase, confirmFingerprint, null, false, deviceKey);
+              void attempt(saved.entry, given);
             }}
             onClose={end}
           />
@@ -533,7 +615,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             mismatch={step.mismatch}
             update={step.update}
             busy={connecting === entry.id}
-            onOpenInBrowser={() => void attempt(entry, secret, passphrase, confirmFingerprint, null, true, deviceKey)}
+            onOpenInBrowser={() => void attempt(entry, given, { browser: true })}
             onShowUpdates={() => {
               end();
               capability.showUpdates().catch(alertFailure({ title: t("remoteDaemons.mismatch.goToUpdatesFailedTitle") }));

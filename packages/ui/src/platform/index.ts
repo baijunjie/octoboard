@@ -819,10 +819,11 @@ export interface RemoteDaemonDeviceKey {
    * given up or refused: the method alone, never the secret. Absent with no key installed, and for a key an earlier
    * version installed, which signed in with a password. */
   previousAuth?: "password" | "keyText";
-  /** Where the key last signed in, which stays as it is while the entry is pointed at another address, until the key has
-   * signed in there. Absent with no key installed, and for a key an earlier version installed that has not signed in
+  /** Where the key is installed, which stays as it is while the entry is pointed at another address, until the key has
+   * signed in there; `signedIn` where the key itself was accepted there, for this user and host key, rather than the place
+   * being what the entry said when its address was changed. Absent with no key installed, and for a key an earlier version installed that has not signed in
    * since. */
-  place?: { host: string; port: number | null; user: string; fingerprint: string | null };
+  place?: { host: string; port: number | null; user: string; fingerprint: string | null; signedIn: boolean };
 }
 
 /** One remote daemon the shell can connect to, as the shell keeps it. The password or passphrase is never part of it.
@@ -854,14 +855,21 @@ export interface RemoteDaemonEntry {
 /** An entry to save: `id` is null for a new one. What it keeps about this device's key is not the form's to send. */
 export type RemoteDaemonEntryInput = Omit<RemoteDaemonEntry, "id" | "deviceKey"> & { id: string | null };
 
+/** The lock another change held on a server's authorized keys for as long as one was tried: `folder` is what an
+ * interrupted change would have left on the server; null where the lock goes with whoever held it. */
+export interface RemoteKeysLocked {
+  folder: string | null;
+}
+
 /** What became of the line a device key was installed as on its server: none was installed; the line was taken out
  * of the server's file; or it stays on a server that could not be reached, refused the key, or does not hold the line
  * where the shell looks for it, for the owner to remove there (`file` is null where the shell does not know it: a key
- * an earlier version installed; `detail` is why the file was not changed). */
+ * an earlier version installed; `detail` is why the file was not changed, and `locked` is there where another change held
+ * it). */
 export type RemoteDeviceKeyLine =
   | { result: "not_installed" }
   | { result: "removed" }
-  | { result: "left_on_host"; mark: string; file: string | null; host: string; user: string; detail: string }
+  | { result: "left_on_host"; mark: string; file: string | null; host: string; user: string; detail: string; locked?: RemoteKeysLocked }
   /** The server's file may be incomplete: it was being rewritten when the write failed, and its content could not be
    * put back, so other keys may be missing from it. `copy` is where the server keeps the content the file had before,
    * for the owner to restore it from. */
@@ -926,7 +934,25 @@ export interface RemoteDaemonConnectRequest {
   /** The owner's answer to `device_key_offered`: install this device's key, or do not and remember it. Absent while
    * the owner was not asked. */
   deviceKey?: boolean;
+  /** The entry whose device key this connection signs in with, where the one connected to has none of its own yet: one
+   * for the same user of the same computer at another address, which the owner chose. The shell checks the user, and the
+   * server's host key against the one pinned for that entry, before it signs in; the connection is then asked about a key
+   * of its own (`device_key_offered`). Sent with every request that is to use it, the answer's included; the shell keeps
+   * it nowhere. */
+  lentBy?: string;
 }
+
+/** Why the key of another entry (`lentBy`) was not used: that entry is not saved any more, has no key any more, or its
+ * key cannot be read on this computer; its key is not known to have signed in itself, for a user and under a host key
+ * still pinned, so nothing says whose key it is; it signs in as another
+ * user (`lender`) than this one (`entry`); the server's host key is not the one pinned for it, so nothing was signed in
+ * to; or the server does not accept the key. */
+export type RemoteDaemonLentKeyProblem =
+  | { reason: "gone" }
+  | { reason: "not_proven" }
+  | { reason: "account"; lender: string; entry: string }
+  | { reason: "host_key"; expected: string; actual: string }
+  | { reason: "refused" };
 
 /** A session of a remote daemon that a restart would interrupt, as that daemon reports it: each field a string it may
  * fill with a value this app does not know (an unknown `status` or `agent`), and empty where it could not read the
@@ -974,6 +1000,12 @@ export type RemoteDaemonConnectOutcome =
    * marked `mark` would be added to `file` for the user on the server. Nothing was written there and the connection was
    * ended; it is made again with the answer (`deviceKey`). */
   | { outcome: "device_key_offered"; mark: string; file: string }
+  /** The key of the entry `lentBy` names was not used: nothing changed on the server, and nothing is connected. */
+  | { outcome: "lent_key_unavailable"; problem: RemoteDaemonLentKeyProblem }
+  /** The connection signed in with the key of the entry `lentBy` names, and the entry's own could not be installed: the
+   * connection was ended. `lineLeft` is the line that may have stayed on a server that stopped answering; `locked` is there where nothing was
+   * written because another change held the server's authorized keys. */
+  | { outcome: "own_key_not_installed"; detail: string; lineLeft: { mark: string; file: string; host: string; user: string } | null; locked?: RemoteKeysLocked }
   | { outcome: "key_unreadable"; detail: string }
   | { outcome: "octoboardd_not_found"; tried: string[] }
   | { outcome: "no_daemon" }

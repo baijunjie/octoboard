@@ -14,12 +14,13 @@ use russh::keys::PrivateKey;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::watch;
 
-use super::authorized_keys::{self, ChangeError, KeyChange};
+use super::authorized_keys::{self, ChangeError, HeldLock, KeyChange};
 use super::credentials::Store;
 use super::entries::{self, Entry, KeyPlace};
 use super::key_removal;
+use super::lent_key::{self, Loan};
 use super::octoboardd::{self, Address, Remote, Shell};
-use super::outcome::{Action, ConnectOutcome, ConnectRequest, SecretKindName};
+use super::outcome::{Action, ConnectOutcome, ConnectRequest, LineLeft, SecretKindName};
 use super::saved::Saved;
 use super::ssh::{self, Auto, ConnectError, RunError, Secret, Session, Target};
 use super::ssh_config;
@@ -102,6 +103,7 @@ pub(super) fn quiet_request(id: &str) -> ConnectRequest {
         action: None,
         browser: false,
         device_key: None,
+        lent_by: None,
         without_asking: false,
     }
 }
@@ -333,8 +335,20 @@ async fn reach(
     home: Option<&Path>,
 ) -> Result<Reached, ConnectOutcome> {
     let target = target_for(entry, request, device_key, home)?;
+    reach_target(target, entry, request).await
+}
+
+/// `reach`, at the `target` worked out for `entry`.
+async fn reach_target(
+    target: Target,
+    entry: &Entry,
+    request: &ConnectRequest,
+) -> Result<Reached, ConnectOutcome> {
     let session = match ssh::connect(&target).await {
         Ok(session) => session,
+        Err(err) if matches!(target.secret, Secret::LentKey(_)) => {
+            return Err(lent_key::refusal(err))
+        }
         Err(ConnectError::AuthFailed(_)) if matches!(target.secret, Secret::DeviceKey(_)) => {
             return Err(ConnectOutcome::DeviceKeyRefused {
                 kind: secret_kind(entry.auth_without_device_key()),
@@ -435,7 +449,9 @@ enum KeyStep {
 /// to the daemon `entry` names. The owner's answer is taken only for a connection made with their
 /// own password or a pasted key; one made with the device key has it installed already, and one that
 /// signs in automatically or with a key file is not offered it: the former asks nothing, and the key
-/// file is a key the host already accepts.
+/// file is a key the host already accepts. One made with a lent key is asked about whatever the
+/// entry says: the key was lent for the entry to be given its own, so a connection never goes on
+/// with it unless the owner has just answered.
 fn key_step(entry: &Entry, request: &ConnectRequest, secret: &Secret) -> KeyStep {
     if matches!(
         secret,
@@ -446,6 +462,7 @@ fn key_step(entry: &Entry, request: &ConnectRequest, secret: &Secret) -> KeyStep
     match request.device_key {
         Some(true) => KeyStep::Install,
         Some(false) => KeyStep::Decline,
+        None if matches!(secret, Secret::LentKey(_)) => KeyStep::Ask,
         // A no that was noted and not carried out, the connection made with it having failed: the
         // entry still says its key is installed, and this sign-in takes it back.
         None if entry.device_key.declined && entry.has_device_key() => KeyStep::Decline,
@@ -472,12 +489,36 @@ struct Installed {
     key: Arc<PrivateKey>,
 }
 
+/// Why a device key was not installed, and the line of it that may have stayed on the host.
+#[derive(Debug, PartialEq, Eq)]
+struct NotInstalled {
+    detail: String,
+    line_left: Option<Box<LineLeft>>,
+    /// Where nothing was written because another change held the file.
+    locked: Option<HeldLock>,
+}
+
+/// Nothing was written on the host.
+impl From<String> for NotInstalled {
+    fn from(detail: String) -> Self {
+        Self {
+            detail,
+            line_left: None,
+            locked: None,
+        }
+    }
+}
+
 /// Takes the line of `key` out of the host's file over the connection `reached` made, where it is
-/// there; `whose` says which key it is, where that fails.
-async fn take_line_out(reached: &Reached, key: &PrivateKey, whose: &str) {
+/// there; `whose` says which key it is, where that fails. Whether the file is known not to hold it
+/// now.
+async fn take_line_out(reached: &Reached, key: &PrivateKey, whose: &str) -> bool {
     match key_removal::remove_line(&reached.session, reached.remote.shell, key).await {
-        Ok(()) | Err(ChangeError::NotFound) => {}
-        Err(err) => diagnostic!("cannot take {whose} out of the host's authorized keys: {err}"),
+        Ok(()) | Err(ChangeError::NotFound) => true,
+        Err(err) => {
+            diagnostic!("cannot take {whose} out of the host's authorized keys: {err}");
+            false
+        }
     }
 }
 
@@ -505,7 +546,7 @@ async fn install_device_key(
     service: &str,
     entry: &Entry,
     reached: &Reached,
-) -> Result<Installed, String> {
+) -> Result<Installed, NotInstalled> {
     let shell = reached.remote.shell;
     let file = authorized_keys::authorized_keys_file(&reached.session, shell).await?;
     let kept = if entry.has_device_key() {
@@ -513,7 +554,7 @@ async fn install_device_key(
     } else {
         device_key::make(store, service, &entry.id)?
     };
-    let installed = add_key(reached, &kept.key, file).await;
+    let installed = add_key(reached, entry, &kept.key, file).await;
     if installed.is_err() && kept.made {
         forget_key(
             store,
@@ -525,13 +566,15 @@ async fn install_device_key(
     installed
 }
 
-/// Adds the line of `key` to the host's `file` over the connection `reached` made, and checks
-/// that the host accepts the key; a key it does not accept is taken out again.
+/// Adds the line of `key` to the host's `file` for `entry` over the connection `reached` made, and
+/// checks that the host accepts the key; a key it does not accept is taken out again, and so is one
+/// the host did not say it added.
 async fn add_key(
     reached: &Reached,
+    entry: &Entry,
     key: &Arc<PrivateKey>,
     file: String,
-) -> Result<Installed, String> {
+) -> Result<Installed, NotInstalled> {
     let mark = device_key::comment(&device_key::device_name());
     let line = device_key::authorized_line(key, &mark)?;
     let body = device_key::public_body(key)?;
@@ -539,9 +582,32 @@ async fn add_key(
         line: &line,
         body: &body,
     };
-    authorized_keys::change_authorized_keys(&reached.session, reached.remote.shell, add)
-        .await
-        .map_err(|err| err.to_string())?;
+    let left = |mark: String, file: String| {
+        Box::new(LineLeft {
+            mark,
+            file,
+            host: entry.host.clone(),
+            user: reached.target.user.clone(),
+        })
+    };
+    match authorized_keys::change_authorized_keys(&reached.session, reached.remote.shell, add).await
+    {
+        Ok(()) => {}
+        Err(ChangeError::Unanswered(detail)) => {
+            let out = take_line_out(reached, key, "the key the host did not say it added").await;
+            return Err(NotInstalled {
+                detail,
+                line_left: (!out).then(|| left(mark, file)),
+                locked: None,
+            });
+        }
+        Err(err) => {
+            return Err(NotInstalled {
+                locked: HeldLock::of(&err, reached.remote.shell),
+                ..err.to_string().into()
+            })
+        }
+    }
     // A host may read keys from elsewhere, or refuse a file it finds too open: the key is used only
     // once a connection made with it has been accepted.
     let with_key = Target {
@@ -558,10 +624,12 @@ async fn add_key(
             })
         }
         Err(err) => {
-            take_line_out(reached, key, "the key the host did not accept").await;
-            Err(format!(
-                "the host did not accept the installed key: {err:?}"
-            ))
+            let out = take_line_out(reached, key, "the key the host did not accept").await;
+            Err(NotInstalled {
+                detail: format!("the host did not accept the installed key: {err:?}"),
+                line_left: (!out).then(|| left(mark, file)),
+                locked: None,
+            })
         }
     }
 }
@@ -578,20 +646,32 @@ async fn install_and_record(
     entry: &Entry,
     reached: &mut Reached,
     record: impl FnOnce(&Installed) -> bool,
-) -> Result<(), String> {
+) -> Result<(), NotInstalled> {
     let installed = install_device_key(store, service, entry, reached).await?;
     if record(&installed) {
         reached.target.secret = Secret::DeviceKey(installed.key);
         return Ok(());
     }
-    take_line_out(reached, &installed.key, "the key no saved daemon records").await;
+    let out = take_line_out(reached, &installed.key, "the key no saved daemon records").await;
     forget_key(
         store,
         service,
         entry,
         "the device key no saved daemon records",
     );
-    Err("the installed key could not be recorded for its saved daemon, and was taken back".into())
+    Err(NotInstalled {
+        detail: "the installed key could not be recorded for its saved daemon, and was taken back"
+            .into(),
+        line_left: (!out).then(|| {
+            Box::new(LineLeft {
+                mark: installed.mark,
+                file: installed.file,
+                host: entry.host.clone(),
+                user: reached.target.user.clone(),
+            })
+        }),
+        locked: None,
+    })
 }
 
 /// Leaves the host and this device without the key the owner said no to, over the connection
@@ -619,13 +699,15 @@ fn record_answer(saved: &Saved<'_>, mut entry: Entry, request: &ConnectRequest) 
     entry
 }
 
-/// Where the device key signs in over the connection `reached` made for `entry`.
+/// Where the device key signs in over the connection `reached` made for `entry`, once it has: the
+/// connection was made with it, or it was accepted after it was installed (`add_key`).
 fn key_place(entry: &Entry, reached: &Reached) -> KeyPlace {
     KeyPlace {
         host: entry.host.clone(),
         port: entry.port,
         user: reached.target.user.clone(),
         fingerprint: Some(reached.session.fingerprint.clone()),
+        signed_in: true,
     }
 }
 
@@ -642,6 +724,9 @@ fn note_key_place(saved: &Saved<'_>, entry: &Entry, reached: &Reached) {
 /// Does what `key_step` says about this device's key over the connection `reached` made for
 /// `entry`, one of the daemons `saved` keeps. A connection that has to ask the owner is ended, and
 /// the question is what it ends with; every other step lets it go on, a failed install included.
+/// One made with a lent key goes on only with the entry's own key, or with none where the owner has
+/// just said no: where the key could not be asked about or installed, it ends with why, since the
+/// owner would otherwise find out only at the next connection.
 async fn settle_key(
     saved: &Saved<'_>,
     entry: &Entry,
@@ -657,6 +742,7 @@ async fn settle_key(
         diagnostic!("the device key kept for {identity} is not this host's: it is left as it is");
         return Ok(());
     }
+    let lent = matches!(reached.target.secret, Secret::LentKey(_));
     match key_step(entry, request, &reached.target.secret) {
         KeyStep::Nothing => {
             if matches!(reached.target.secret, Secret::DeviceKey(_)) {
@@ -670,6 +756,7 @@ async fn settle_key(
             }
             // A host that does not say where its keys are kept is not asked about: the connection
             // goes on with what the owner signed in with, and the next one asks again.
+            Err(err) if lent => return Err(without_own_key(reached, err.into()).await),
             Err(err) => diagnostic!("cannot offer a device key for {identity}: {err}"),
         },
         KeyStep::Install => {
@@ -685,9 +772,12 @@ async fn settle_key(
             };
             let installed =
                 install_and_record(saved.store, &saved.service, entry, reached, record).await;
-            // The window opens all the same; the next connection asks again.
             if let Err(err) = installed {
-                diagnostic!("cannot install a device key on {identity}: {err}");
+                diagnostic!("cannot install a device key on {identity}: {}", err.detail);
+                if lent {
+                    return Err(without_own_key(reached, err).await);
+                }
+                // The window opens all the same; the next connection asks again.
             }
         }
         KeyStep::Decline => {
@@ -695,7 +785,48 @@ async fn settle_key(
             saved.decline_device_key(&entry.id);
         }
     }
+    // Whatever was decided, the lent key has done what it was lent for: a connection given no key
+    // of its own lasts until it drops.
+    if matches!(reached.target.secret, Secret::LentKey(_)) {
+        reached.target.secret = Secret::Spent;
+    }
     Ok(())
+}
+
+/// Ends the connection `reached` made with a lent key, for which the entry's own was not installed.
+async fn without_own_key(reached: &Reached, err: NotInstalled) -> ConnectOutcome {
+    reached.session.disconnect().await;
+    ConnectOutcome::OwnKeyNotInstalled {
+        detail: err.detail,
+        line_left: err.line_left,
+        locked: err.locked,
+    }
+}
+
+/// Signs in to the daemon `entry` names and reads what it says, pins the host key a first
+/// connection confirmed, and settles this device's key (`settle_key`). The connection signs in with
+/// what `entry` signs in with, or with the key it is lent (`loan`).
+async fn sign_in(
+    saved: &Saved<'_>,
+    entry: &Entry,
+    request: &ConnectRequest,
+    loan: Option<&Loan>,
+) -> Result<Reached, ConnectOutcome> {
+    let mut reached = match loan {
+        Some(loan) => reach_target(loan.target(saved, entry)?, entry, request).await?,
+        None => {
+            let device_key = match entry.auth {
+                entries::Auth::Device => device_key::load(saved.store, &saved.service, &entry.id),
+                _ => None,
+            };
+            reach(entry, request, device_key, saved.home.as_deref()).await?
+        }
+    };
+    if entry.fingerprint.is_none() {
+        saved.pin(&entry.id, &reached.session.fingerprint);
+    }
+    settle_key(saved, entry, request, &mut reached).await?;
+    Ok(reached)
 }
 
 /// The window's query with `key` in place of the key it carried, everything else kept.
@@ -788,15 +919,29 @@ pub(super) async fn connect(
     // A request for a daemon a connection is being made to waits for it, and then shows its window;
     // one for a daemon that is being removed or pointed elsewhere waits for that, and connects to
     // what is then saved.
-    let (entry, _making) = saved
-        .hold(&request.id)
-        .await
-        .ok_or_else(|| "This remote device has been removed.".to_owned())?;
+    // The saved daemon that lends its key is held too, so that its key is not taken back while the
+    // connection is signing in with it.
+    let held = match &request.lent_by {
+        Some(lender) => saved.hold_both(&request.id, lender).await,
+        None => saved
+            .hold(&request.id)
+            .await
+            .map(|(entry, making)| (entry, None, vec![making])),
+    };
+    let (entry, lender, _making) =
+        held.ok_or_else(|| "This remote device has been removed.".to_owned())?;
     // Before anything else can end this: the answer is the owner's whatever becomes of the request.
     let entry = record_answer(&saved, entry, &request);
-    let outcome = match show_existing(app, &entry.identity()) {
+    let loan = Loan::asked(&entry, &request, lender);
+    // One that is lent a key is made whatever already shows the daemon (its lender's window, where
+    // both name the same address): it is what the entry is given its own key with.
+    let shown = match loan {
+        Some(_) => None,
+        None => show_existing(app, &entry.identity()),
+    };
+    let outcome = match shown {
         Some(shown) => shown,
-        None => match hold(app, &saved, &entry, &request, order).await {
+        None => match hold(app, &saved, &entry, &request, loan.as_ref(), order).await {
             Ok(held) => show(app, held),
             Err(outcome) => outcome,
         },
@@ -816,24 +961,24 @@ struct Held {
 
 /// Holds a connection to the daemon `entry` names: reaches it, asks about this device's key or does
 /// as the owner answered (`key_step`), and serves its tunnel on a loopback port, kept in
-/// `RemoteState` under the label of a window registered for it, or of the browser.
+/// `RemoteState` under the label of a window registered for it, or of the browser. One that was lent
+/// a key (`loan`) and finds the daemon shown already ends there, and shows that.
 async fn hold(
     app: &AppHandle,
     saved: &Saved<'_>,
     entry: &Entry,
     request: &ConnectRequest,
+    loan: Option<&Loan>,
     order: Option<u64>,
 ) -> Result<Held, ConnectOutcome> {
     let identity = entry.identity();
-    let device_key = match entry.auth {
-        entries::Auth::Device => device_key::load(saved.store, &saved.service, &entry.id),
-        _ => None,
-    };
-    let mut reached = reach(entry, request, device_key, saved.home.as_deref()).await?;
-    if entry.fingerprint.is_none() {
-        saved.pin(&entry.id, &reached.session.fingerprint);
+    let reached = sign_in(saved, entry, request, loan).await?;
+    if loan.is_some() {
+        if let Some(shown) = show_existing(app, &identity) {
+            reached.session.disconnect().await;
+            return Err(shown);
+        }
     }
-    settle_key(saved, entry, request, &mut reached).await?;
     let bound = tunnel::bind().await.and_then(|listener| {
         let port = listener.local_addr()?.port();
         Ok((listener, port))
@@ -983,6 +1128,8 @@ mod tests {
     #[cfg(unix)]
     use super::super::credentials;
     use super::super::live;
+    #[cfg(unix)]
+    use super::super::outcome::LentKeyProblem;
     use super::super::ssh::test_server::{self, Behaviour, TestServer};
     use super::*;
     use crate::config_dir::test_support::Scratch;
@@ -1610,6 +1757,7 @@ mod tests {
             port: entry.port,
             user: entry.user.clone(),
             fingerprint: Some(server.fingerprint.clone()),
+            signed_in: true,
         };
         assert_eq!(recorded.device_key.place, Some(place));
         reached.session.disconnect().await;
@@ -1642,6 +1790,7 @@ mod tests {
             port: None,
             user: moved.user.clone(),
             fingerprint: moved.fingerprint.clone(),
+            signed_in: true,
         });
         moved
     }
@@ -1798,8 +1947,10 @@ mod tests {
             .map(|_| ())
             .unwrap_err();
         assert!(
-            failed.starts_with("changing the host's authorized keys ended with Some(1)"),
-            "{failed}"
+            failed
+                .detail
+                .starts_with("changing the host's authorized keys ended with Some(1)"),
+            "{failed:?}"
         );
         // The key pair made for this attempt is not kept: nothing would show it.
         assert!(kept.store.accounts().is_empty());
@@ -1873,8 +2024,10 @@ mod tests {
             .map(|_| ())
             .unwrap_err();
         assert!(
-            failed.starts_with("the host did not accept the installed key: HostKeyMismatch"),
-            "{failed}"
+            failed
+                .detail
+                .starts_with("the host did not accept the installed key: HostKeyMismatch"),
+            "{failed:?}"
         );
         // The line was added and taken out again, and the key made for it is not kept.
         assert!(server
@@ -1908,10 +2061,10 @@ mod tests {
         .await;
         assert_eq!(
             refused,
-            Err(
+            Err(NotInstalled::from(
                 "the installed key could not be recorded for its saved daemon, and was taken back"
                     .to_owned()
-            )
+            ))
         );
         assert_eq!(seen.unwrap().lines().count(), 1);
         assert_eq!(std::fs::read_to_string(keys_of(&home)).unwrap(), "");
@@ -2098,6 +2251,563 @@ mod tests {
         assert_eq!(now.auth, entries::Auth::Password);
         assert!(now.device_key.declined);
         assert_eq!(now.device_key.file, None);
+    }
+
+    /// A host whose keys file lets the key of a saved daemon `a` in, among another line; `a`, which
+    /// names the host by an address nothing answers at any more; and a new saved daemon `b` with
+    /// nothing pinned, which names it by an alias of the user's SSH configuration that says where
+    /// the host is now and which user to sign in as.
+    #[cfg(unix)]
+    struct Lent {
+        server: TestServer,
+        home: Scratch,
+        kept: Kept,
+        a: Entry,
+        b: Entry,
+        /// Nothing listens there.
+        _gone: crate::test_support::ClosedPort,
+    }
+
+    #[cfg(unix)]
+    const LENT: &str = "e-a";
+
+    /// What the host's file holds that is not the application's, a line the owner typed included.
+    #[cfg(unix)]
+    const BY_HAND: &str =
+        "ssh-rsa AAAAother laptop\n# typed by hand\n\n  ssh-ed25519 AAAAhand Octoboard on phone\n";
+
+    #[cfg(unix)]
+    impl Lent {
+        async fn new(name: &str) -> Self {
+            let (server, home) = host_with_home(name).await;
+            std::fs::create_dir_all(home.0.join(".ssh")).unwrap();
+            std::fs::write(
+                home.0.join(".ssh/config"),
+                format!(
+                    "Host tailnet\n  HostName 127.0.0.1\n  Port {}\n  User owner\n",
+                    server.port
+                ),
+            )
+            .unwrap();
+            let kept = Kept::default();
+            let key = device_key::load_or_make(&kept.store, "svc", LENT)
+                .unwrap()
+                .key;
+            let line = device_key::authorized_line(&key, "Octoboard on Desk").unwrap();
+            std::fs::write(keys_of(&home), format!("{BY_HAND}{line}\n")).unwrap();
+            let gone = crate::test_support::ClosedPort::new();
+            let mut a = Entry {
+                id: LENT.into(),
+                port: Some(gone.port()),
+                ..entry(&server)
+            };
+            assert!(entries::use_device_key(
+                std::slice::from_mut(&mut a),
+                LENT,
+                &format!("ssh:owner@127.0.0.1:{}", gone.port()),
+                "~/.ssh/authorized_keys",
+                "Octoboard on Desk",
+                KeyPlace {
+                    host: "127.0.0.1".into(),
+                    port: Some(gone.port()),
+                    user: "owner".into(),
+                    fingerprint: Some(server.fingerprint.clone()),
+                    signed_in: true,
+                },
+            ));
+            let b = Entry {
+                host: "tailnet".into(),
+                port: None,
+                user: String::new(),
+                fingerprint: None,
+                ..entry(&server)
+            };
+            Self {
+                server,
+                home,
+                kept,
+                a,
+                b,
+                _gone: gone,
+            }
+        }
+
+        fn saved(&self) -> Saved<'_> {
+            let saved = Saved {
+                home: Some(self.home.0.clone()),
+                ..saved_in(&self.kept, &self.home, &self.a)
+            };
+            entries::save(&saved.path, &[self.a.clone(), self.b.clone()]).unwrap();
+            saved
+        }
+
+        fn keys(&self) -> String {
+            std::fs::read_to_string(keys_of(&self.home)).unwrap()
+        }
+
+        /// The line of the device key kept for the saved daemon `id`, as it was installed.
+        fn line_of(&self, id: &str) -> String {
+            let key = device_key::load(&self.kept.store, "svc", id).unwrap();
+            let mark = match id {
+                LENT => "Octoboard on Desk".to_owned(),
+                _ => device_key::comment(&device_key::device_name()),
+            };
+            format!("{}\n", device_key::authorized_line(&key, &mark).unwrap())
+        }
+
+        /// The lender is as it was: its entry, its private key, its line on the host and what
+        /// surrounds it; and the new daemon has no key.
+        fn assert_nothing_changed(&self, saved: &Saved<'_>, lenders_line: &str) {
+            assert_eq!(saved.list()[0], self.a);
+            assert_eq!(self.kept.store.accounts(), [LENT]);
+            assert_eq!(self.line_of(LENT), lenders_line);
+            assert_eq!(self.keys(), format!("{BY_HAND}{lenders_line}"));
+            assert!(!saved.list()[1].has_device_key());
+        }
+    }
+
+    /// A request for `b` to sign in with the key of `a`, with the owner's answer about its own.
+    #[cfg(unix)]
+    fn borrowing(answer: Option<bool>) -> ConnectRequest {
+        ConnectRequest {
+            device_key: answer,
+            lent_by: Some(LENT.into()),
+            ..quiet_request("e")
+        }
+    }
+
+    /// Signs in to `b` as `connect` does for `request`, from what is saved now.
+    #[cfg(unix)]
+    async fn sign_in_as_saved(
+        saved: &Saved<'_>,
+        request: &ConnectRequest,
+    ) -> Result<Reached, ConnectOutcome> {
+        let (entry, lender, _making) = saved.hold_both("e", LENT).await.unwrap();
+        let entry = record_answer(saved, entry, request);
+        let loan = Loan::asked(&entry, request, lender);
+        sign_in(saved, &entry, request, loan.as_ref()).await
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_new_address_is_signed_in_to_once_with_the_key_of_a_daemon_whose_address_is_gone() {
+        let lent = Lent::new("lent").await;
+        let saved = lent.saved();
+        let before = lent.keys();
+        // The owner is asked first, with nothing written and no key made. The host at the new
+        // address showed the lender's host key, so the owner is not asked to confirm it.
+        let offered = sign_in_as_saved(&saved, &borrowing(None)).await.err();
+        assert_eq!(
+            offered,
+            Some(ConnectOutcome::DeviceKeyOffered {
+                mark: device_key::comment(&device_key::device_name()),
+                file: "~/.ssh/authorized_keys".into(),
+            })
+        );
+        // Left unanswered, that is where it ends.
+        lent.assert_nothing_changed(&saved, &lent.line_of(LENT));
+        // A yes gives the new daemon a key of its own, and its reconnections sign in with that one.
+        let reached = sign_in_as_saved(&saved, &borrowing(Some(true)))
+            .await
+            .unwrap();
+        let own = device_key::load(&lent.kept.store, "svc", "e").unwrap();
+        let lenders = device_key::load(&lent.kept.store, "svc", LENT).unwrap();
+        assert_ne!(own.public_key(), lenders.public_key());
+        assert!(matches!(&reached.target.secret,
+            Secret::DeviceKey(key) if key.public_key() == own.public_key()));
+        assert_eq!(
+            (reached.target.host.as_str(), reached.target.port),
+            ("127.0.0.1", lent.server.port)
+        );
+        reached.session.disconnect().await;
+        let installed = lent.keys();
+        assert!(installed.starts_with(&before));
+        assert_eq!(installed.lines().count(), before.lines().count() + 1);
+        // The lender is as it was, and nothing saved says who lent a key.
+        let all = saved.list();
+        assert_eq!(all[0], lent.a);
+        assert_eq!(all[1].auth, entries::Auth::Device);
+        assert_eq!(all[1].fingerprint.as_ref(), Some(&lent.server.fingerprint));
+        assert!(!serde_json::to_string(&all[1]).unwrap().contains(LENT));
+        // Asked for again (a second press), the loan is not made: the daemon has its own key.
+        assert!(Loan::asked(&all[1], &borrowing(Some(true)), Some(lent.a.clone())).is_none());
+        let again = sign_in_as_saved(&saved, &borrowing(Some(true)))
+            .await
+            .unwrap();
+        again.session.disconnect().await;
+        assert_eq!(lent.keys(), installed);
+        // Taking the new daemon's key back takes its own line alone, and the lender's stays.
+        let removal = saved.remove("e").await.unwrap();
+        assert_eq!(removal.line, key_removal::LineRemoval::Removed);
+        assert_eq!(lent.keys(), before);
+        assert_eq!(lent.kept.store.accounts(), [LENT]);
+        assert_eq!(saved.list(), std::slice::from_ref(&lent.a));
+    }
+
+    /// Whether the saved daemon `id` signs in by itself, with nothing asked and nothing lent.
+    #[cfg(unix)]
+    async fn signs_in_alone(saved: &Saved<'_>, id: &str) -> bool {
+        let entry = saved.list().into_iter().find(|entry| entry.id == id);
+        match sign_in(saved, &entry.unwrap(), &quiet_request(id), None).await {
+            Ok(reached) => {
+                reached.session.disconnect().await;
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn removing_either_daemon_takes_its_own_line_out_and_the_other_goes_on_signing_in() {
+        for (removed, left) in [(LENT, "e"), ("e", LENT)] {
+            let mut lent = Lent::new(&format!("independent-{removed}")).await;
+            // The lender still answers where it was saved, so that it can be signed in to.
+            lent.a.port = Some(lent.server.port);
+            let saved = lent.saved();
+            sign_in_as_saved(&saved, &borrowing(Some(true)))
+                .await
+                .unwrap()
+                .session
+                .disconnect()
+                .await;
+            // Two keys of their own: neither line is the other's, and neither is the private half
+            // kept under the other's id.
+            let (lenders, own) = (lent.line_of(LENT), lent.line_of("e"));
+            assert_ne!(lenders.split(' ').nth(1), own.split(' ').nth(1));
+            assert_eq!(lent.keys(), format!("{BY_HAND}{lenders}{own}"));
+            let kept = |id: &str| lent.kept.store.get("svc", id).unwrap().unwrap();
+            assert_ne!(kept(LENT), kept("e"));
+            assert!(signs_in_alone(&saved, LENT).await && signs_in_alone(&saved, "e").await);
+
+            let staying = lent.line_of(left);
+            let removal = saved.remove(removed).await.unwrap();
+            assert_eq!(removal.line, key_removal::LineRemoval::Removed);
+            assert_eq!(removal.private_key_left, None);
+            // Everything else in the file, typed by hand or not, is as it was.
+            assert_eq!(lent.keys(), format!("{BY_HAND}{staying}"));
+            assert_eq!(lent.kept.store.accounts(), [left]);
+            assert!(signs_in_alone(&saved, left).await, "{left}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn another_host_at_the_new_address_is_refused_before_anything_is_signed_in_with() {
+        let mut lent = Lent::new("lent-other-host").await;
+        lent.a.fingerprint = Some("SHA256:other".into());
+        lent.a.device_key.place.as_mut().unwrap().fingerprint = Some("SHA256:other".into());
+        let saved = lent.saved();
+        let line = lent.line_of(LENT);
+        // Not even a fingerprint confirmed with the request stands in for the lender's.
+        let confirmed = ConnectRequest {
+            confirm_fingerprint: Some(lent.server.fingerprint.clone()),
+            ..borrowing(Some(true))
+        };
+        for request in [borrowing(None), confirmed] {
+            assert_eq!(
+                sign_in_as_saved(&saved, &request).await.err(),
+                Some(ConnectOutcome::LentKeyUnavailable {
+                    problem: LentKeyProblem::HostKey {
+                        expected: "SHA256:other".into(),
+                        actual: lent.server.fingerprint.clone(),
+                    }
+                })
+            );
+        }
+        assert_eq!(lent.server.connections(), 2);
+        assert_eq!(lent.server.authentications(), 0);
+        lent.assert_nothing_changed(&saved, &line);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_key_that_cannot_be_vouched_for_is_not_lent_and_no_host_is_spoken_to() {
+        let lent = Lent::new("not-lent").await;
+        let (a, b) = (&lent.a, &lent.b);
+        let password = Entry {
+            auth: entries::Auth::Password,
+            ..a.clone()
+        };
+        let no_pin = Entry {
+            fingerprint: None,
+            ..a.clone()
+        };
+        let blank_pin = Entry {
+            fingerprint: Some(" ".into()),
+            ..a.clone()
+        };
+        let placed = |change: &dyn Fn(&mut KeyPlace)| {
+            let mut lender = a.clone();
+            change(lender.device_key.place.as_mut().unwrap());
+            lender
+        };
+        // Whose key it is comes from its own sign-in, whatever the entry says of the user.
+        let other_user = placed(&|place| place.user = "someone".into());
+        let unproven = placed(&|place| place.signed_in = false);
+        let unpinned_place = placed(&|place| place.fingerprint = None);
+        let mut no_place = a.clone();
+        no_place.device_key.place = None;
+        let no_private_key = Entry {
+            id: "unkept".into(),
+            ..a.clone()
+        };
+        let own_pin = Entry {
+            fingerprint: Some("SHA256:own".into()),
+            ..b.clone()
+        };
+        let account = LentKeyProblem::Account {
+            lender: "someone".into(),
+            entry: "owner".into(),
+        };
+        let host_key = LentKeyProblem::HostKey {
+            expected: lent.server.fingerprint.clone(),
+            actual: "SHA256:own".into(),
+        };
+        let saved = lent.saved();
+        let line = lent.line_of(LENT);
+        for (lender, entry, problem) in [
+            (None, b, LentKeyProblem::Gone),
+            (Some(&password), b, LentKeyProblem::Gone),
+            (Some(&no_private_key), b, LentKeyProblem::Gone),
+            (Some(b), b, LentKeyProblem::Gone),
+            (Some(&no_pin), b, LentKeyProblem::NotProven),
+            (Some(&blank_pin), b, LentKeyProblem::NotProven),
+            (Some(&unproven), b, LentKeyProblem::NotProven),
+            (Some(&unpinned_place), b, LentKeyProblem::NotProven),
+            (Some(&no_place), b, LentKeyProblem::NotProven),
+            (Some(&other_user), b, account),
+            (Some(a), &own_pin, host_key),
+        ] {
+            let request = borrowing(Some(true));
+            let loan = Loan::asked(entry, &request, lender.cloned());
+            assert_eq!(
+                sign_in(&saved, entry, &request, loan.as_ref()).await.err(),
+                Some(ConnectOutcome::LentKeyUnavailable { problem })
+            );
+        }
+        assert_eq!(lent.server.connections(), 0);
+        lent.assert_nothing_changed(&saved, &line);
+    }
+
+    /// A key an earlier build installed has no record of the account it signed in to: what the SSH
+    /// configuration says now may be another one, and an address the owner has typed since is not a
+    /// sign-in.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_key_with_no_sign_in_of_its_own_on_record_is_lent_once_it_has_signed_in() {
+        let mut lent = Lent::new("lent-unproven").await;
+        lent.a.device_key.place = None;
+        let saved = lent.saved();
+        let not_proven = Some(ConnectOutcome::LentKeyUnavailable {
+            problem: LentKeyProblem::NotProven,
+        });
+        let refused = || async { sign_in_as_saved(&saved, &borrowing(None)).await.err() };
+        assert_eq!(refused().await, not_proven);
+        // Saved for another address of the same account, which is all that is known of it.
+        let moved = entries::EntryInput {
+            id: Some(LENT.into()),
+            name: lent.a.name.clone(),
+            host: "tailnet".into(),
+            port: None,
+            user: String::new(),
+            auth: entries::Auth::Device,
+            key_path: None,
+            fingerprint: lent.a.fingerprint.clone(),
+            octoboardd_path: None,
+        };
+        saved.save(moved, None).await.unwrap();
+        let place = saved.list()[0].device_key.place.clone().unwrap();
+        assert_eq!((place.user.as_str(), place.signed_in), ("owner", false));
+        assert_eq!(refused().await, not_proven);
+        assert_eq!(lent.server.connections(), 0);
+        // Signed in to with the password instead, it says nothing of the key either.
+        let with_password = ConnectRequest {
+            secret: Some("right".into()),
+            without_asking: true,
+            ..quiet_request(LENT)
+        };
+        let by_hand = sign_in(&saved, &saved.list()[0], &with_password, None).await;
+        by_hand.unwrap().session.disconnect().await;
+        assert_eq!(refused().await, not_proven);
+        assert!(signs_in_alone(&saved, LENT).await);
+        assert!(matches!(
+            refused().await,
+            Some(ConnectOutcome::DeviceKeyOffered { .. })
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_lender_s_changed_ssh_configuration_does_not_change_whose_key_it_is() {
+        let lent = Lent::new("lent-config").await;
+        let saved = lent.saved();
+        let config = lent.home.0.join(".ssh/config");
+        let mut text = std::fs::read_to_string(&config).unwrap();
+        text = text.replace("User owner", "User someone");
+        std::fs::write(&config, text).unwrap();
+        // Both the lender and the new daemon would sign in as someone else now.
+        let mut lender = lent.a.clone();
+        (lender.host, lender.port, lender.user) = ("tailnet".into(), None, String::new());
+        let loan = Loan {
+            lender: Some(lender),
+        };
+        assert_eq!(
+            loan.target(&saved, &lent.b).err(),
+            Some(ConnectOutcome::LentKeyUnavailable {
+                problem: LentKeyProblem::Account {
+                    lender: "owner".into(),
+                    entry: "someone".into(),
+                }
+            })
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_file_another_change_holds_is_left_as_it_is_and_the_owner_is_told_of_the_lock() {
+        let lent = Lent::new("lent-locked").await;
+        let saved = lent.saved();
+        let line = lent.line_of(LENT);
+        let lock = lent.home.0.join(".ssh/authorized_keys.octoboard-lock");
+        std::fs::create_dir_all(lock.join("4711")).unwrap();
+        let failed = sign_in_as_saved(&saved, &borrowing(Some(true))).await.err();
+        let Some(ConnectOutcome::OwnKeyNotInstalled {
+            line_left, locked, ..
+        }) = failed
+        else {
+            panic!("{failed:?}");
+        };
+        assert_eq!(line_left, None);
+        assert_eq!(
+            locked,
+            Some(HeldLock {
+                folder: Some("~/.ssh/authorized_keys.octoboard-lock")
+            })
+        );
+        assert!(lock.join("4711").is_dir());
+        lent.assert_nothing_changed(&saved, &line);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_lender_s_key_the_host_took_out_is_told_apart_from_a_wrong_password() {
+        let lent = Lent::new("lent-refused").await;
+        let saved = lent.saved();
+        std::fs::write(keys_of(&lent.home), "ssh-rsa AAAAother laptop\n").unwrap();
+        assert_eq!(
+            sign_in_as_saved(&saved, &borrowing(None)).await.err(),
+            Some(ConnectOutcome::LentKeyUnavailable {
+                problem: LentKeyProblem::Refused
+            })
+        );
+        // Nothing about the lender changes: its own next connection finds that out.
+        assert_eq!(saved.list()[0], lent.a);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_no_keeps_the_connection_until_it_drops_and_the_lent_key_is_not_used_again() {
+        let lent = Lent::new("lent-declined").await;
+        let saved = lent.saved();
+        let line = lent.line_of(LENT);
+        let reached = sign_in_as_saved(&saved, &borrowing(Some(false)))
+            .await
+            .unwrap();
+        assert!(reached.session.run("true").await.is_ok());
+        lent.assert_nothing_changed(&saved, &line);
+        reached.session.disconnect().await;
+        // A reconnection does not reach the host at all.
+        let connections = lent.server.connections();
+        assert!(matches!(reached.target.secret, Secret::Spent));
+        assert!(matches!(
+            ssh::connect(&reached.target).await.err(),
+            Some(ConnectError::AuthFailed(_))
+        ));
+        assert_eq!(lent.server.connections(), connections);
+        // The next connection asks for the password, as for a daemon that was lent nothing.
+        let declined = saved.list().remove(1);
+        assert!(declined.device_key.declined);
+        assert_eq!(
+            sign_in(&saved, &declined, &quiet_request("e"), None)
+                .await
+                .err(),
+            Some(ConnectOutcome::SecretNeeded {
+                kind: SecretKindName::Password
+            })
+        );
+        // And a key lent again is asked about again, the no notwithstanding.
+        assert!(matches!(
+            sign_in_as_saved(&saved, &borrowing(None)).await.err(),
+            Some(ConnectOutcome::DeviceKeyOffered { .. })
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_key_that_could_not_be_installed_after_a_loan_ends_the_connection_and_can_be_retried()
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let lent = Lent::new("lent-blocked").await;
+        let saved = lent.saved();
+        let line = lent.line_of(LENT);
+        let mode = |mode| {
+            std::fs::set_permissions(keys_of(&lent.home), std::fs::Permissions::from_mode(mode))
+                .unwrap()
+        };
+        mode(0o400);
+        let failed = sign_in_as_saved(&saved, &borrowing(Some(true))).await.err();
+        mode(0o600);
+        let Some(ConnectOutcome::OwnKeyNotInstalled {
+            detail,
+            line_left,
+            locked,
+        }) = failed
+        else {
+            panic!("{failed:?}");
+        };
+        assert_eq!(locked, None);
+        assert!(detail.starts_with("changing the host's authorized keys ended with"));
+        assert_eq!(line_left, None);
+        lent.assert_nothing_changed(&saved, &line);
+        let again = sign_in_as_saved(&saved, &borrowing(Some(true)))
+            .await
+            .unwrap();
+        again.session.disconnect().await;
+        assert_eq!(saved.list()[1].auth, entries::Auth::Device);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_connection_lost_while_the_key_is_added_tells_of_the_line_that_may_have_stayed() {
+        let lent = Lent::new("lent-dropped").await;
+        let saved = lent.saved();
+        let loan = Loan {
+            lender: Some(lent.a.clone()),
+        };
+        let target = loan.target(&saved, &lent.b).unwrap();
+        let mut reached = reach_target(target, &lent.b, &borrowing(Some(true)))
+            .await
+            .unwrap();
+        reached.session.disconnect().await;
+        tokio::time::timeout(crate::test_support::PATIENCE, reached.session.closed())
+            .await
+            .expect("the connection is lost");
+        let ended = settle_key(&saved, &lent.b, &borrowing(Some(true)), &mut reached).await;
+        let Err(ConnectOutcome::OwnKeyNotInstalled { line_left, .. }) = ended else {
+            panic!("{ended:?}");
+        };
+        assert_eq!(
+            line_left,
+            Some(Box::new(LineLeft {
+                mark: device_key::comment(&device_key::device_name()),
+                file: "~/.ssh/authorized_keys".into(),
+                host: "tailnet".into(),
+                user: "owner".into(),
+            }))
+        );
+        // The private half is gone, so whatever line stayed lets nobody in.
+        assert_eq!(lent.kept.store.accounts(), [LENT]);
     }
 
     #[tokio::test]
@@ -2482,6 +3192,7 @@ mod tests {
                 port: None,
                 user: user.into(),
                 fingerprint: Some(fingerprint.into()),
+                signed_in: true,
             });
             target_for(&entry, &asking(None, None), Some(key.clone()))
                 .is_ok_and(|target| matches!(target.secret, Secret::DeviceKey(_)))
@@ -2675,6 +3386,7 @@ mod tests {
     #[test]
     fn the_quiet_request_gives_nothing_of_the_owner_s() {
         let quiet = quiet_request("e");
+        assert!(quiet.lent_by.is_none());
         assert_eq!(quiet.id, "e");
         assert!(quiet.secret.is_none() && quiet.confirm_fingerprint.is_none());
         assert!(quiet.action.is_none() && !quiet.browser);

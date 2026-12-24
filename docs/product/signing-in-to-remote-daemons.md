@@ -46,9 +46,10 @@ blank User or SSH port left out (see "A saved device" in `docs/product/remote-de
 A saved daemon signs in in one of four ways, chosen under **Sign-in** on the form: **Automatic**, what a new saved
 daemon starts with, **Password**, **Private key file** and **Private key text**. Once this computer's key has been added
 for it, it signs in with that key instead, unless its destination has come to resolve to another user, and the form
-shows no choice until the key is turned off (see `docs/product/this-computers-key-on-remote-hosts.md`). Nothing the
-owner types or pastes to sign in — a password, a passphrase, a private key — is ever saved: it is kept in memory for
-that connection and its reconnections only.
+shows no choice until the key is turned off (see `docs/product/this-computers-key-on-remote-hosts.md`). A new one can
+also make its first sign-in with the key of another saved device (see "Starting from another device's key" there).
+Nothing the owner types or pastes to sign in — a password, a passphrase, a private key — is ever saved: it is kept in
+memory for that connection and its reconnections only.
 
 Signing in has its own time limit of 20 seconds, after the host has been reached; for an automatic sign-in it applies
 to each step instead, the SSH agent's signing having a limit of its own (below). A sign-in that does not finish in time

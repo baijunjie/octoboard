@@ -13,14 +13,16 @@
 //! After a first connection authenticated with the remote user's own password or key, the
 //! application asks the owner whether to install a key of this device's own for the remote user,
 //! and where they agree connects with it from then on (`device_key`), its private key kept in the
-//! system's credential store (`credentials`). The key is taken back, its line out of the host's
-//! file and the private key out of the credential store, when the saved daemon is removed or, with
-//! the owner's agreement, saved as one the key cannot serve, when its key is turned off, and for all
-//! of them at once before an uninstall (`key_removal`). The host's file is written from one place
-//! alone (`authorized_keys`), and the saved daemons are read and changed through one place too
-//! (`saved`). The user's OpenSSH configuration applies to every connection (`ssh_config`): a host
-//! alias is connected to as the configuration says, and an entry that signs in automatically uses
-//! the SSH agent's keys and the key files, as `ssh` does.
+//! system's credential store (`credentials`). A new saved daemon that names another address of a
+//! host with such a key may have its first connection signed in with that key, to be given one of
+//! its own (`lent_key`). The key is taken back, its line out of the host's file and the private key
+//! out of the credential store, when the saved daemon is removed or, with the owner's agreement,
+//! saved as one the key cannot serve, when its key is turned off, and for all of them at once before
+//! an uninstall (`key_removal`). The host's file is written from one place alone
+//! (`authorized_keys`), and the saved daemons are read and changed through one place too (`saved`).
+//! The user's OpenSSH configuration applies to every connection (`ssh_config`): a host alias is
+//! connected to as the configuration says, and an entry that signs in automatically uses the SSH
+//! agent's keys and the key files, as `ssh` does.
 //!
 //! The owner reaches a remote daemon from the Remote devices page the main window provides
 //! (`page::request_page`, from the Remote Devices item), which lists, adds and connects to the
@@ -46,6 +48,7 @@ pub mod files;
 mod forward;
 mod key_removal;
 pub mod left_behind;
+mod lent_key;
 mod octoboardd;
 mod outcome;
 pub mod page;
@@ -745,6 +748,7 @@ mod tests {
                 host: "build.example".into(),
                 user: "dev".into(),
                 detail: "unreachable".into(),
+                locked: None,
             },
             private_key_left: None,
         };

@@ -14,7 +14,7 @@ const REMOVED_KEY: RemoteDeviceKeyRemoval = { line: { result: "removed" }, priva
 const trimmed = (value: string | null): string | null => value?.trim() || null;
 
 /** Where the key installed for `entry` last signed in, as the shell keeps it (`Entry::key_place`). */
-const keyPlaceOf = ({ deviceKey, host, port, user, fingerprint }: RemoteDaemonEntry) => deviceKey.place ?? { host, port, user, fingerprint };
+const keyPlaceOf = ({ deviceKey, host, port, user, fingerprint }: RemoteDaemonEntry) => deviceKey.place ?? { host, port, user, fingerprint, signedIn: false };
 
 /** Why the key installed for `previous` cannot serve it saved as `next`, as the shell decides it (`key_fate`), short of
  * the SSH config, which a scenario has none of. */

@@ -7,6 +7,7 @@ import { raiseError } from "../components/alerts/raiseError";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
 import { useDialogAction } from "../components/dialog/dialogHooks";
 import { useUnsavedChanges } from "../components/dialog/UnsavedChanges";
+import { OptionSelect, type Option } from "../components/form/OptionSelect";
 import { TextInput } from "../components/form/TextInput";
 import { useFocusFirstInvalid, useValidationMarks } from "../components/form/useValidationMarks";
 import { focusAfterModalCloses } from "../components/focus/modalFocus";
@@ -21,7 +22,8 @@ import { HelpTip } from "../components/hint/HelpTip";
 import { ConnectionDetailsDialog } from "./ConnectionDetailsDialog";
 import type { ConnectionDetails } from "./connectionDetails";
 import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
-import { DEFAULT_KEY_FILE, DEFAULT_SSH_PORT, hostCarriesPort, parsePort, savedHost, SSH_CONFIG, SSH_FOLDER, userAtHost } from "./sshDestination";
+import { hasProvenKey } from "./useKeyLoans";
+import { DEFAULT_KEY_FILE, DEFAULT_SSH_PORT, hostCarriesPort, parsePort, savedHost, signedInUser, SSH_CONFIG, SSH_FOLDER, userAtHost } from "./sshDestination";
 
 /** What the fields show, formats that are the same in every language: examples of what to type, and, for the port and the
  * key file, the value a blank field stands for, which takes no "Ex." (`docs/standards/ui.md`). */
@@ -31,26 +33,33 @@ const EXAMPLES = {
   keyPath: DEFAULT_KEY_FILE,
 } as const;
 
+/** How a device signs in, as the form offers it: `lent` is with the key of another device, until it has its own, which
+ * is saved as a password. */
+type SignIn = RemoteDaemonAuth | "lent";
+
 /** What the form edits. The pinned host key is shown and cleared, never typed. */
 interface Fields {
   name: string;
   host: string;
   port: string;
   user: string;
-  auth: RemoteDaemonAuth;
+  auth: SignIn;
+  /** The device whose key it signs in with, for `lent`. */
+  lentBy: string | null;
   keyPath: string;
   octoboarddPath: string;
   fingerprint: string | null;
 }
 
-/** The fields as `entry` holds them, or as a new entry starts. */
-function fieldsOf(entry: RemoteDaemonEntry | undefined): Fields {
+/** The fields as `entry` holds them, with the key of `lentBy` where it signs in with that one, or as a new entry starts. */
+function fieldsOf(entry: RemoteDaemonEntry | undefined, lentBy: string | undefined): Fields {
   return {
     name: entry?.name ?? "",
     host: entry?.host ?? "",
     port: entry?.port == null ? "" : String(entry.port),
     user: entry?.user ?? "",
-    auth: entry?.auth ?? "auto",
+    auth: lentBy === undefined ? entry?.auth ?? "auto" : "lent",
+    lentBy: lentBy ?? null,
     keyPath: entry?.keyPath ?? "",
     octoboarddPath: entry?.octoboarddPath ?? "",
     fingerprint: entry?.fingerprint ?? null,
@@ -65,6 +74,7 @@ const SAVED_AS: { [K in keyof Fields]: (fields: Fields) => unknown } = {
   port: (fields) => (fields.port.trim() ? parsePort(fields.port) ?? fields.port : null),
   user: (fields) => fields.user.trim(),
   auth: (fields) => fields.auth,
+  lentBy: (fields) => (fields.auth === "lent" ? fields.lentBy : null),
   keyPath: (fields) => (fields.auth === "key" ? fields.keyPath.trim() || null : null),
   octoboarddPath: (fields) => fields.octoboarddPath.trim() || null,
   fingerprint: (fields) => fields.fingerprint,
@@ -113,12 +123,22 @@ function giveUpMessage(t: Translate, entry: RemoteDaemonEntry, reason: RemoteDae
  * pinned host key cleared or replaced) is not made: the shell answers it with what to ask (`onSave` resolves with it),
  * and the form asks the owner to agree to the key's removal, the draft kept where they do not. Where the shell offers the system's open dialog, the key file's field has a Browse
  * button beside it that puts the chosen file's path in the field, the dialog opening where the field points, or at
- * `~/.ssh` while it is blank. `onSave` sends the entry, with the `confirmation` of the question the owner agreed to; a rejection is shown and the draft kept. A
+ * `~/.ssh` while it is blank. A new device can also sign in with the key of a saved one (`lenders`), chosen by the user, for
+ * another address of the same computer: it is saved as one that signs in with a password, and the chosen device goes to
+ * `onSave` beside it, which has its connections use that key until it has its own. The choice stays while that is so
+ * (`lentBy`), and is not offered to any other saved device. A device whose key is not known to have signed in
+ * (`hasProvenKey`) is listed but cannot be chosen, since nothing says whose key it is. `onSave` sends the entry, with the
+ * `confirmation` of the question the owner agreed to; a rejection is shown and the draft kept. A
  * caller that shows another entry gives the form another `key`, which drops the draft.
  */
-export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }: {
+export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel, autoFocus = false }: {
   entry?: RemoteDaemonEntry;
-  onSave: (entry: RemoteDaemonEntryInput, confirmed?: string) => Promise<RemoteDaemonKeyGiveUp | undefined>;
+  /** The devices that have a key a new one may sign in with. */
+  lenders?: RemoteDaemonEntry[];
+  /** The one of them `entry` signs in with the key of. */
+  lentBy?: string;
+  /** `lentBy` is the device whose key the entry is to sign in with until it has its own; null for none. */
+  onSave: (entry: RemoteDaemonEntryInput, confirmed: string | undefined, lentBy: string | null) => Promise<RemoteDaemonKeyGiveUp | undefined>;
   /** Given for a new entry, whose form has no saved state to revert to. */
   onCancel?: () => void;
   /** Puts focus in the form's first field (the name), for a new entry's. */
@@ -127,7 +147,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   const t = useT();
   const fromAnotherNetworkUrl = useDocsUrl(DOCS_LINKS.fromAnotherNetwork);
   const fingerprintLabelId = useId();
-  const saved = fieldsOf(entry);
+  const saved = fieldsOf(entry, lentBy);
   const [draft, setDraft] = useState<Partial<Fields>>({});
   const [fillingIn, setFillingIn] = useState(false);
   // The fields that were edited and then left, which say what is wrong with them; and a Save pressed on a form that was
@@ -167,7 +187,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
       );
       return kept.length === Object.keys(current).length ? current : Object.fromEntries(kept.map((key) => [key, current[key]]));
     });
-  }, [entry]);
+  }, [entry, lentBy]);
   const dirty = (Object.keys(fields) as (keyof Fields)[]).some((key) => differs(key, fields, saved));
   const portNumber = fields.port.trim() ? parsePort(fields.port) : null;
   const portReference = <InlineReference>{t("remoteDaemons.form.port")}</InlineReference>;
@@ -177,7 +197,15 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
       ? <Message id="remoteDaemons.form.host.withPort" params={{ port: portReference }} />
       : undefined;
   const portError = portNumber === undefined ? t("remoteDaemons.form.port.invalid") : undefined;
-  const valid = !hostError && !portError;
+  const lender = lenders.find((one) => one.id === fields.lentBy && hasProvenKey(one));
+  const lenderError = fields.auth === "lent" && !lender ? t("remoteDaemons.lentKey.device.required") : undefined;
+  const lenderOptions = lenders.map((one): Option<string> => {
+    // What stands under a device's name: where it is, or why it cannot be chosen.
+    const proven = hasProvenKey(one);
+    const note = proven ? userAtHost({ host: one.host, user: signedInUser(one) }) : t("remoteDaemons.lentKey.device.notProven");
+    return { value: one.id, label: one.name, detail: note, reason: { state: note }, isDisabled: !proven };
+  });
+  const valid = !hostError && !portError && !lenderError;
   const example = (value: string) => t("common.example", { example: value });
   const sshConfig = <InlineReference monospace>{SSH_CONFIG}</InlineReference>;
   const hostDescription = <Message id="remoteDaemons.form.host.description" params={{ config: sshConfig }} />;
@@ -237,26 +265,27 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
       host: savedHost(fields.host),
       port: portNumber,
       user: fields.user.trim(),
-      auth: fields.auth,
+      auth: fields.auth === "lent" ? "password" : fields.auth,
       keyPath: fields.auth === "key" ? fields.keyPath.trim() || null : null,
       fingerprint: fields.fingerprint,
       octoboarddPath: fields.octoboarddPath.trim() || null,
     };
-    void run(() => save(input));
+    void run(() => save(input, undefined, fields.auth === "lent" ? fields.lentBy : null));
   };
 
   /** Saves `input`, or asks what the shell wants agreed to first: again where the device changed since it was asked. */
-  const save = async (input: RemoteDaemonEntryInput, confirmed?: string) => {
-    const question = await onSave(input, confirmed);
+  const save = async (input: RemoteDaemonEntryInput, confirmed: string | undefined, lender: string | null) => {
+    const question = await onSave(input, confirmed, lender);
     setGivingUp(question && { input, question });
     if (question) return;
     marks.forget();
     // Save, which the question would give focus back to, is disabled once nothing is left to save.
     if (confirmed !== undefined) focusAfterModalCloses(() => formRef.current?.querySelector<HTMLElement>("input"));
   };
+  // Asked only of a device that has a key, which signs in with no other's.
   const saveAgreed = (input: RemoteDaemonEntryInput, confirmed: string) => {
     setSavingAgreed(true);
-    return save(input, confirmed).finally(() => setSavingAgreed(false));
+    return save(input, confirmed, null).finally(() => setSavingAgreed(false));
   };
 
   // Held by the window's guard while it has changes that are not saved, so that leaving the page asks first.
@@ -303,12 +332,25 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
           {entry?.auth === "device" ? (
             <p className="text-sm">{t(signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.signsIn.keyText" : "remoteDaemons.deviceKey.signsIn")}</p>
           ) : (
-            <RadioGroup variant="secondary" hideLabel label={t("remoteDaemons.form.section.signIn")} value={fields.auth} onChange={(value) => change({ auth: value as RemoteDaemonAuth })}>
+            <RadioGroup variant="secondary" hideLabel label={t("remoteDaemons.form.section.signIn")} value={fields.auth} onChange={(value) => change({ auth: value as SignIn })}>
               <Radio value="auto" description={<Message id="remoteDaemons.form.auth.auto.description" params={{ ssh: <InlineReference monospace>ssh</InlineReference> }} />}>{t("remoteDaemons.form.auth.auto")}</Radio>
               <Radio value="password" description={t("remoteDaemons.form.auth.password.description")}>{t("remoteDaemons.form.auth.password")}</Radio>
               <Radio value="key" description={t("remoteDaemons.form.auth.key.description")}>{t("remoteDaemons.form.auth.key")}</Radio>
               <Radio value="keyText" description={t("remoteDaemons.form.auth.keyText.description")}>{t("remoteDaemons.form.auth.keyText")}</Radio>
+              {lenders.length > 0 && (!entry || lentBy !== undefined) && (
+                <Radio value="lent" description={t("remoteDaemons.lentKey.option.description")}>{t("remoteDaemons.lentKey.option")}</Radio>
+              )}
             </RadioGroup>
+          )}
+          {fields.auth === "lent" && (
+            <OptionSelect
+              label={t("remoteDaemons.lentKey.device")}
+              options={lenderOptions}
+              value={lender?.id ?? null}
+              onChange={(chosen: string | null) => change({ lentBy: chosen })}
+              placeholder={t("remoteDaemons.lentKey.device.placeholder")}
+              errorMessage={marks.shown("lentBy", lenderError)}
+            />
           )}
           {fields.auth === "key" && (
             <TextInput

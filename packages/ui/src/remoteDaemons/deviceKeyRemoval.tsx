@@ -6,7 +6,7 @@ import type { Translate } from "../i18n/catalog";
 import { InlineReference } from "../i18n/InlineReference";
 import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
-import type { RemoteDeviceKeyRemoval } from "../platform";
+import type { RemoteDeviceKeyRemoval, RemoteKeysLocked } from "../platform";
 
 /**
  * Tells the owner what taking this computer's key back left behind: nothing where the key's line was removed from the
@@ -28,8 +28,9 @@ export function reportKeyRemoval(t: Translate, removal: RemoteDeviceKeyRemoval):
     const text = { host: isolate(host), user: isolate(user), mark: isolate(mark) };
     const message = file === null ? t("remoteDaemons.deviceKey.left.body.unknownFile", text) : t("remoteDaemons.deviceKey.left.body", { ...text, file: isolate(file) });
     // The sentence about the private key belongs to the alert only where the key did go.
+    const locked = line.locked ? `${t("common.sentenceSeparator")}${keysLockedText(t, line.locked)}` : "";
     const removed = privateKeyLeft === null ? `${t("common.sentenceSeparator")}${t("remoteDaemons.deviceKey.left.privateKeyRemoved")}` : "";
-    raiseError(new ActionableError(`${message}${removed}`, "none", { detail }), {
+    raiseError(new ActionableError(`${message}${locked}${removed}`, "none", { detail }), {
       title: t("remoteDaemons.deviceKey.left.title"),
       keepTitle: true,
       content: <DeviceKeyLineLeft line={line} privateKeyRemoved={privateKeyLeft === null} />,
@@ -57,6 +58,25 @@ export function reportKeyRemoval(t: Translate, removal: RemoteDeviceKeyRemoval):
   }
 }
 
+/** What is said of a server's authorized keys that another change held for as long as one was tried, so that nothing was
+ * written: that alone where the lock goes by itself, and, where an interrupted change would have left it behind, how to
+ * tell and where it is. It does not say to remove the lock, which may be in use. */
+export function keysLockedText(t: Translate, locked: RemoteKeysLocked): string {
+  const busy = t("remoteDaemons.deviceKey.locked");
+  return locked.folder === null ? busy : `${busy}${t("common.sentenceSeparator")}${t("remoteDaemons.deviceKey.locked.folder", { folder: isolate(locked.folder) })}`;
+}
+
+/** `keysLockedText` with the lock as a chip. */
+export function KeysLocked({ locked }: { locked: RemoteKeysLocked }): React.ReactElement {
+  const t = useT();
+  return (
+    <>
+      {t("remoteDaemons.deviceKey.locked")}
+      {locked.folder !== null && <>{t("common.sentenceSeparator")}<Message id="remoteDaemons.deviceKey.locked.folder" params={{ folder: literal(locked.folder) }} /></>}
+    </>
+  );
+}
+
 function literal(text: string): React.ReactElement {
   return <InlineReference monospace dir="ltr" wrap>{text}</InlineReference>;
 }
@@ -76,6 +96,7 @@ export function DeviceKeyLineLeft({ line, privateKeyRemoved }: { line: Extract<R
   return (
     <>
       {line.file === null ? <Message id="remoteDaemons.deviceKey.left.body.unknownFile" params={chips} /> : <Message id="remoteDaemons.deviceKey.left.body" params={{ ...chips, file: literal(line.file) }} />}
+      {line.locked && <>{t("common.sentenceSeparator")}<KeysLocked locked={line.locked} /></>}
       {privateKeyRemoved && `${t("common.sentenceSeparator")}${t("remoteDaemons.deviceKey.left.privateKeyRemoved")}`}
     </>
   );

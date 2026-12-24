@@ -21,6 +21,7 @@ import { RemoteDaemonForm } from "./RemoteDaemonForm";
 import { userAtHost } from "./sshDestination";
 import { RemoteDeviceKeyCard } from "./RemoteDeviceKeyCard";
 import { useRemoteDevices } from "./RemoteDevices";
+import { devicesWithKey } from "./useKeyLoans";
 
 /**
  * The Remote devices page's content area: the selected device's settings as a form (`RemoteDaemonForm`) under a header
@@ -38,7 +39,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
   const guideUrl = useDocsUrl(DOCS_LINKS.connectOverSsh);
   // The page's scroller is a region named by what the page is of: the device it shows, or the new one's form.
   const titleId = useId();
-  const { entries, entriesRead, statuses, leftBehind, selectedId, adding, startAdd, cancelAdd, save, connecting, connect, askRemove } = useRemoteDevices();
+  const { entries, entriesRead, statuses, leftBehind, selectedId, adding, startAdd, cancelAdd, save, connecting, connect, askRemove, lenderOf } = useRemoteDevices();
   const region = useFadeRegion({ labelledBy: entriesRead ? titleId : undefined });
   const pageRef = useRef<HTMLElement>(null);
   const entry = entries.find((one) => one.id === selectedId);
@@ -66,7 +67,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
       body = (
         <>
           <h1 id={titleId} className="text-2xl font-semibold">{t("remoteDaemons.add")}</h1>
-          <RemoteDaemonForm key="new" autoFocus onSave={save} onCancel={cancelAdd} />
+          <RemoteDaemonForm key="new" autoFocus lenders={devicesWithKey(entries)} onSave={save} onCancel={cancelAdd} />
         </>
       );
     } else if (entries.length === 0) {
@@ -119,7 +120,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
               {t(state ? "remoteDaemons.open" : "remoteDaemons.connect")}
             </Button>
           </header>
-          <RemoteDaemonForm key={entry.id} entry={entry} onSave={save} />
+          <RemoteDaemonForm key={entry.id} entry={entry} lenders={devicesWithKey(entries)} lentBy={lenderOf(entry)?.id} onSave={save} />
           {/* An entry that signs in automatically, or with a key file the host already accepts, is never offered this computer's key. */}
           {entry.auth !== "auto" && entry.auth !== "key" && <RemoteDeviceKeyCard entry={entry} />}
           <FormCard>

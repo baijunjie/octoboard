@@ -880,6 +880,7 @@ mod tests {
                         host: "build.example".into(),
                         user: "dev".into(),
                         detail: "unreachable".into(),
+                        locked: None,
                     },
                     private_key_left: Some(PrivateKeyLeft {
                         service: "dev.octoboard.desktop".into(),

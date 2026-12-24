@@ -9,6 +9,7 @@ import { commands, productName, sshAccess } from "../../commands.ts";
    - 拿到的是密钥文件（例如 <code dir="ltr">.pem</code> 文件），选<strong>私钥文件</strong>，指定文件在本机的位置。
    - 只有一段私钥文字，选<strong>私钥文本</strong>，连接时粘贴。
    - 已经能在终端用 SSH 密钥免密登录，选<strong>自动</strong>。
+   - 同一台服务器、同一个用户要再加一个地址（如 VPN 地址）时，选<strong>已保存设备的密钥</strong>，再选原设备。若原设备不可选，先用本机密钥连一次原设备。SSH 主机密钥和用户都必须匹配。只在首次登录时借用原设备的密钥。选<strong>添加密钥</strong>可为新设备添加独立密钥，选<strong>不添加</strong>则仅连接这一次，下次需要密码。
 5. 点击<strong>保存</strong>，再点击<strong>连接</strong>。如果提示核对指纹，先按下方说明确认主机身份。
 
 看到独立窗口中列出了主机上的项目和会话，就连好了。
