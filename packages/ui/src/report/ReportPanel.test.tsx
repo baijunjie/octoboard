@@ -537,7 +537,11 @@ describe("seen pages", () => {
   function mountSeen(shown: boolean) {
     const store = createStateStore({ pages: new Map([[SESSION, [pageOf("old", SESSION, markdownContent("Old"), 9)]]]) });
     const daemon = testDaemon({ store, request: vi.fn(), showNotice: vi.fn() });
-    const { container, show } = mountPanel(daemon, SESSION, shown);
+    let panel = mountPanel(daemon, SESSION, shown);
+    const show = (onScreen: boolean) => panel.show(onScreen);
+    /** Closes the panel, and opens it again as a fresh one. */
+    const close = () => panel.close();
+    const reopen = () => { panel = mountPanel(daemon, SESSION, true); };
     const send = (event: Event) => act(async () => { applyDaemonEvent(store, event); });
     /** Pushes pages `ids` in order, each newer than the last. */
     let pushed = 0;
@@ -547,28 +551,81 @@ describe("seen pages", () => {
     const revise = (id: string, revision: number, minutes: number) =>
       send({ type: "page_updated", page: { ...pageOf(id, SESSION, markdownContent(`${id} ${revision}`), minutes), content_revision: revision } });
     const unseen = () => store.getState().unseenPages.get(SESSION) ?? new Set<string>();
-    const previous = () => click(container.querySelector('[aria-label="Previous page"]'));
-    const next = () => click(container.querySelector('[aria-label="Next page"]'));
-    const position = () => container.querySelector("[dir=ltr]")?.textContent;
-    return { container, show, send, push, revise, unseen, previous, next, position };
+    const previous = () => click(panel.container.querySelector('[aria-label="Previous page"]'));
+    const next = () => click(panel.container.querySelector('[aria-label="Next page"]'));
+    const position = () => panel.container.querySelector("[dir=ltr]")?.textContent;
+    return { show, close, reopen, send, push, revise, unseen, previous, next, position };
   }
 
-  it("marks only the page it shows when it comes on screen, then takes an older page off the count once it is paged to", async () => {
-    const { push, show, unseen, previous, next, position } = mountSeen(false);
+  it("starts at the oldest unseen page and marks only the pages it shows", async () => {
+    const { push, show, unseen, next, position } = mountSeen(false);
     await push("a", "b", "c");
     show(true);
-    expect(position()).toBe("4 / 4");
-    // Coming on screen marks only the page it shows, the newest.
-    expect(unseen()).toEqual(new Set(["a", "b"]));
-    await previous();
-    expect(position()).toBe("3 / 4");
-    expect(unseen()).toEqual(new Set(["a"]));
-    await previous();
     expect(position()).toBe("2 / 4");
-    expect(unseen()).toEqual(new Set());
-    // Paging on past the pages already seen, and back, changes nothing.
-    await previous();
+    expect(unseen()).toEqual(new Set(["b", "c"]));
     await next();
+    expect(position()).toBe("3 / 4");
+    expect(unseen()).toEqual(new Set(["c"]));
+    await next();
+    expect(position()).toBe("4 / 4");
+    expect(unseen()).toEqual(new Set());
+    // Paged on to the newest page, it follows the next one.
+    await push("d");
+    expect(position()).toBe("5 / 5");
+    expect(unseen()).toEqual(new Set());
+  });
+
+  it.each(["closed", "hidden"])("starts at the oldest page still unseen each time it is reopened after being %s", async (how) => {
+    const { push, show, close, reopen, unseen, position } = mountSeen(true);
+    const away = () => (how === "closed" ? close() : show(false));
+    const back = () => (how === "closed" ? reopen() : show(true));
+    away();
+    await push("a", "b", "c", "d", "e");
+    for (const [at, left] of [[2, 4], [3, 3], [4, 2], [5, 1], [6, 0]]) {
+      back();
+      expect(position()).toBe(`${at} / 6`);
+      expect(unseen().size).toBe(left);
+      away();
+    }
+    // With none left, it shows the newest page and follows it.
+    back();
+    expect(position()).toBe("6 / 6");
+    await push("f");
+    expect(position()).toBe("7 / 7");
+  });
+
+  it("goes by the pages' order in the history, over gaps and a revised older page", async () => {
+    const { push, revise, close, reopen, unseen, position } = mountSeen(true);
+    await push("a", "b", "c");
+    close();
+    await push("d");
+    await revise("b", 1, 7);
+    await revise("old", 1, 9);
+    reopen();
+    expect(position()).toBe("1 / 5");
+    expect(unseen()).toEqual(new Set(["b", "d"]));
+    close();
+    reopen();
+    expect(position()).toBe("3 / 5");
+    close();
+    reopen();
+    expect(position()).toBe("5 / 5");
+    expect(unseen()).toEqual(new Set());
+  });
+
+  it("passes over the pages withdrawn, and follows the newest once those after the page read are withdrawn", async () => {
+    const { push, send, close, reopen, unseen, position } = mountSeen(true);
+    close();
+    await push("a", "b", "c");
+    await send({ type: "page_list", id: null, session_id: SESSION, pages: [pageOf("old", SESSION, markdownContent("Old"), 9)] });
+    await send({ type: "pages_deleted", session_id: SESSION, pages: ["a"] });
+    reopen();
+    expect(position()).toBe("2 / 3");
+    expect(unseen()).toEqual(new Set(["c"]));
+    await send({ type: "pages_deleted", session_id: SESSION, pages: ["c"] });
+    expect(position()).toBe("2 / 2");
+    await push("d");
+    expect(position()).toBe("3 / 3");
     expect(unseen()).toEqual(new Set());
   });
 

@@ -87,8 +87,10 @@ on screen is in "The panel toggles in the top bar" in `docs/product/right-pane-p
 in a hidden floating group, or with a page such as Remote devices covering the window — and a session not selected
 mark nothing as seen.
 
-- **Opening the panel shows the newest page, so only that page leaves the count**; the other counted pages stay counted
-  until the user pages to each of them.
+- **The panel coming on screen starts at the oldest counted page**, in the history's order, and only that page leaves
+  the count: with five counted, opening the panel leaves four. The others stay counted until the user pages to each of
+  them, or closes the panel and opens it again, which starts at the oldest one left (see "Paging through the history"
+  below).
 - A page pushed while the panel is on screen and displays it, following the newest page, never counts. One
   pushed while the user is reading another page counts until the user pages to it.
 - Withdrawing a counted page removes it from the count. Pages loaded from history add nothing.
@@ -136,7 +138,8 @@ Deleting is for good: there is no undo.
   page at once, only one reports it.
 
 The panel follows a deletion at once, in every window: the deleted pages leave the pager, and the total shrinks. A
-view on a page that was deleted moves to the newest page; one on a history page that is still there stays on it. When
+view on a page that was deleted moves to the newest page; one on a history page that is still there stays on it, and
+follows new pages again when the pages after it are gone. When
 the last page goes, a console session's panel shows its empty state (see "Paging through the history" below), while a
 project session's Report panel goes, its toggle with it (see "A project session's Report panel" in
 `docs/product/right-pane-panels.md`).
@@ -185,10 +188,24 @@ its order):
 The position and the total count the selected session's pages only. Where the header is short of room,
 the time is what shortens first (see "A panel's header" in `docs/product/right-pane-panels.md`).
 
-The page itself fills the card under the header and scrolls within it (see `docs/product/scrolling-surfaces.md`). The
-place the user has paged to is not kept: whenever the report panel is closed or gives way in the right pane — another
-session selected, or Open panel in a project's action menu putting a project's panel in its place — coming back to it
-shows its newest page again.
+The page itself fills the card under the header and scrolls within it (see `docs/product/scrolling-surfaces.md`).
+
+**Which page the panel starts on** is decided each time it comes on screen (see "Unseen pages on the Report toggle"
+above), whichever way it comes: opened by the user or by a page pushed, its session selected, its floating group shown again,
+or a page that covered the window left.
+
+- **With unseen pages, it starts at the oldest of them** in the history's order, whatever order they arrived or were
+  revised in, and wherever the user was before. Withdrawn pages are passed over.
+- **With none, the place the user has paged to is not kept** when the panel was closed or gave way in the right pane —
+  another session selected, or Open panel in a project's action menu putting a project's panel in its place: coming
+  back to it shows its newest page again. A panel that was only hidden or covered is still on the page it was on.
+- **Until the listing answers**, a page pushed or revised ahead of it is not shown in place of one the window does not
+  hold yet: an older unseen page, the history page the user is reading, or the newest page the panel was following. The
+  card shows its header alone, and the page that arrived stays counted. If the listing fails, the panel goes by the
+  pages the window holds. A revised page the panel started on before the listing stays in view when newer pages are
+  listed after it.
+
+As pages arrive and are listed:
 
 - The panel follows the newest page: a page pushed while the user is on the newest one moves the view
   to it.

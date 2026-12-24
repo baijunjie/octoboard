@@ -188,17 +188,19 @@ it("counts only unseen pages, keeping focus, and leaves the pages not yet shown 
   expect(badge.getAttribute("aria-hidden")).toBe("true");
   expect(badge.textContent).toBe("2");
 
-  // Showing the pane shows the newest page, which is seen; the other is still unseen, so the count stays, on the open panel's toggle.
+  // Showing the pane shows the older of the two, which is seen; the other is still unseen, so the count stays, on the open panel's toggle.
   await pressElement(button);
   expect(reportSession()).toBe("s-one");
   const open = toggle("Hide report panel (1 unseen page)")!;
   expect(open).toBe(button);
   expect(open.closest(partSelector.badgeAnchor)!.lastElementChild!.textContent).toBe("1");
 
-  // The page shown is revised, and another pushed while following the newest: both seen at once.
+  // Paged on to the newest page, it is revised, and another pushed: both seen at once.
+  await pressElement(byLabel("Next page", reportCard()!));
+  expect(toggle("Hide report panel")).toBe(button);
   await edit("second", 2);
   await push("s-one", "third");
-  expect(toggle("Hide report panel (1 unseen page)")).toBe(button);
+  expect(toggle("Hide report panel")).toBe(button);
 });
 
 it("shows how many of the reports an agent wrote at once are unseen, taking one off for each page the user reads", async () => {
@@ -212,18 +214,32 @@ it("shows how many of the reports an agent wrote at once are unseen, taking one 
   await pressElement(row("First work"));
   expect(toggle("Show report panel (5 unseen pages)")).not.toBeNull();
 
-  // Opening shows the newest of them only.
+  // Opening shows the oldest of them only.
   await pressElement(toggle("Show report panel (5 unseen pages)"));
   expect(toggle("Hide report panel (4 unseen pages)")).not.toBeNull();
-  expect(reportCard()!.textContent).toContain("6 / 6");
+  expect(reportCard()!.textContent).toContain("2 / 6");
 
-  const previous = () => pressElement(byLabel("Previous page", reportCard()!));
-  await previous();
+  // Closed and opened again, it goes on from the oldest one left.
+  await pressElement(toggle("Hide report panel (4 unseen pages)"));
+  await pressElement(toggle("Show report panel (4 unseen pages)"));
+  expect(reportCard()!.textContent).toContain("3 / 6");
   expect(toggle("Hide report panel (3 unseen pages)")).not.toBeNull();
-  await previous();
-  await previous();
+
+  // So does coming back to the session.
+  await pressElement(row("Second work"));
+  await pressElement(row("First work"));
+  expect(reportCard()!.textContent).toContain("4 / 6");
+
+  // A page pushed meanwhile maximizes the panel without moving the page being read.
+  await push("s-one", "r7");
+  expect(reportCard()!.textContent).toContain("4 / 7");
+  expect(toggle("Hide report panel (3 unseen pages)")).not.toBeNull();
+
+  const next = () => pressElement(byLabel("Next page", reportCard()!));
+  await next();
+  await next();
   expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
-  await previous();
+  await next();
   expect(toggle("Hide report panel")).not.toBeNull();
   expect(toggle("Hide report panel")!.closest(partSelector.badgeAnchor)!.textContent).toBe("");
 
@@ -287,7 +303,7 @@ it("follows a deletion live: the pager's pages go, and the panel and its toggle 
   await push("s-one", "page-2");
   await pressElement(row("First work"));
   expect(reportSession()).toBe("s-one");
-  // The newest page is shown; the other is not yet seen.
+  // The older page is shown; the newest is not yet seen.
   expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
 
   await receive({ type: "pages_deleted", session_id: "s-one", pages: ["page-1"] });
@@ -331,6 +347,116 @@ it("rechecks unseen pages of a closed console Report after a snapshot without co
   expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
   await receive({ type: "pages_deleted", session_id: session.id, pages: ["kept"] });
   expect(toggle("Show report panel")).not.toBeNull();
+});
+
+/** What the daemon lists for `s-one`: a page from before the window opened, then `ids`, oldest first. */
+const listingOf = (...ids: string[]): Event => ({
+  type: "page_list", id: null, session_id: "s-one",
+  pages: ["history", ...ids].map((id, i) => pageOf(id, "s-one", markdownContent(id), 9 - i)),
+});
+
+it("opens at the oldest unseen page once the listing after a snapshot answers, showing no page pushed ahead of it", async () => {
+  const { push, receive, resnapshot } = mountApp();
+  for (const id of ["r1", "r2"]) await push("s-one", id);
+  await resnapshot();
+  await pressElement(row("Second work"));
+  await push("s-one", "r3");
+  await pressElement(row("First work"));
+  expect(reportSession()).toBe("s-one");
+  expect(reportCard()!.textContent).not.toContain("r3");
+  expect(toggle("Hide report panel (3 unseen pages)")).not.toBeNull();
+
+  await receive(listingOf("r1", "r2", "r3"));
+  expect(reportCard()!.textContent).toContain("2 / 4");
+  expect(reportCard()!.textContent).toContain("r1");
+  expect(toggle("Hide report panel (2 unseen pages)")).not.toBeNull();
+});
+
+it("stays on the older page being read when a page is pushed ahead of the listing after a snapshot", async () => {
+  const { push, receive, resnapshot } = mountApp();
+  for (const id of ["r1", "r2"]) await push("s-one", id);
+  await pressElement(row("First work"));
+  await receive(listingOf("r1", "r2"));
+  expect(reportCard()!.textContent).toContain("2 / 3");
+
+  await resnapshot();
+  await push("s-one", "r3");
+  expect(reportCard()!.textContent).not.toContain("r3");
+  expect(toggle("Hide report panel (2 unseen pages)")).not.toBeNull();
+  await receive(listingOf("r1", "r2", "r3"));
+  expect(reportCard()!.textContent).toContain("2 / 4");
+  expect(toggle("Hide report panel (2 unseen pages)")).not.toBeNull();
+});
+
+/** An older daemon's in-place revision of the page from before the window opened. */
+const reviseHistory: Event = {
+  type: "page_updated", page: { ...pageOf("history", "s-one", markdownContent("history revised"), 9), content_revision: 1 },
+};
+/** `listingOf`, with that revision in it. */
+const revisedListingOf = (...ids: string[]): Event => {
+  const listing = listingOf(...ids) as Extract<Event, { type: "page_list" }>;
+  return { ...listing, pages: [(reviseHistory as Extract<Event, { type: "page_updated" }>).page, ...listing.pages.slice(1)] };
+};
+
+it("stays on an older page revised ahead of the first listing once the listing brings newer ones", async () => {
+  const { receive, push } = mountApp();
+  await receive(reviseHistory);
+  await pressElement(row("First work"));
+  expect(reportCard()!.textContent).toContain("history revised");
+  await receive(revisedListingOf("r1", "r2"));
+  expect(reportCard()!.textContent).toContain("1 / 3");
+  expect(reportCard()!.textContent).toContain("history revised");
+  await push("s-one", "r3");
+  expect(reportCard()!.textContent).toContain("1 / 4");
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+});
+
+it("keeps following the newest page, leaving an older one revised ahead of the listing after a snapshot counted", async () => {
+  const { receive, push, resnapshot } = mountApp();
+  await pressElement(row("First work"));
+  await receive(listingOf("r1"));
+  expect(reportCard()!.textContent).toContain("2 / 2");
+
+  await resnapshot();
+  await receive(reviseHistory);
+  expect(reportCard()!.textContent).not.toContain("history revised");
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+  await receive(revisedListingOf("r1"));
+  expect(reportCard()!.textContent).toContain("2 / 2");
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+  await push("s-one", "r2");
+  expect(reportCard()!.textContent).toContain("3 / 3");
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+});
+
+it("shows the pages it holds and follows new ones when the listing after a snapshot fails", async () => {
+  const { receive, push, resnapshot, request } = mountApp();
+  await pressElement(row("First work"));
+  await receive(listingOf("r1"));
+  request.mockImplementation(async (body: ClientRequestBody) => {
+    if (body.type === "list_pages") throw new Error("offline");
+    return defaultDaemonReply(body);
+  });
+  await resnapshot();
+  await receive(reviseHistory);
+  expect(reportCard()!.textContent).toContain("history revised");
+  await push("s-one", "r2");
+  expect(reportCard()!.textContent).toContain("2 / 2");
+  expect(toggle("Hide report panel")).not.toBeNull();
+});
+
+it("opens at the oldest unseen page it holds when the listing after a snapshot fails", async () => {
+  const { push, resnapshot, request } = mountApp();
+  await push("s-one", "r1");
+  request.mockImplementation(async (body: ClientRequestBody) => {
+    if (body.type === "list_pages") throw new Error("offline");
+    return defaultDaemonReply(body);
+  });
+  await resnapshot();
+  for (const id of ["r2", "r3"]) await push("s-one", id);
+  await pressElement(row("First work"));
+  expect(reportCard()!.textContent).toContain("1 / 2");
+  expect(toggle("Hide report panel (2 unseen pages)")).not.toBeNull();
 });
 
 it("keeps a project session's Report panel and its toggle through a snapshot, until the re-list answers", async () => {

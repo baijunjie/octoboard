@@ -38,24 +38,43 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   const t = useT();
   const { request, store } = useDaemon();
   const language = useCurrentLanguage();
-  const sessionPages = useDaemonStore((s) => s.pages.get(sessionId));
+  const heldPages = useDaemonStore((s) => s.pages.get(sessionId));
+  const unseenPages = useDaemonStore((s) => s.unseenPages.get(sessionId));
+  const deletedPages = useDaemonStore((s) => s.deletedPages.get(sessionId));
+  const listed = useDaemonStore((s) => s.listedPages.has(sessionId));
   const connectionState = useDaemonStore((s) => s.connectionState);
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
+  const shown = useContext(ReportShownContext);
 
   // The user's position, held as the id of the page they paged to rather than an index —
   // `undefined` means "following the newest". An id survives the list changing size or shape
   // (a reconnect's re-list, or a `page_created` appending) because it is looked up fresh on every
   // render instead of being carried across one as a stale index would be.
   const [anchorId, setAnchorId] = useState<string>();
+  // Whether the page this showing of the panel starts on has been chosen. Hiding the panel, mounted or not, ends the
+  // showing.
+  const [opened, setOpened] = useState(false);
+  // The page last shown while following the newest.
+  const [followedId, setFollowedId] = useState<string>();
   // Why the last listing failed, until one succeeds; `attempt` asks again. With no pages to show it is
   // the state of the panel, a whole-card failure that announces itself; with pages it is a mark at
   // the title (`showsPages`), which the panel's status region says.
   const [listFailure, setListFailure] = useState<ErrorPresentation>();
   // Counts the failures, so a whole-card failure that repeats in the same words is announced again.
   const [failures, setFailures] = useState(0);
+  // The snapshot whose listing failed last: until another, the pages held are all there is to show.
+  const [failedEpoch, setFailedEpoch] = useState<number>();
   // The failure (by its count) the whole card announced, which a mark that replaces it must not say again.
   const [spokenAsCard, setSpokenAsCard] = useState(0);
   const markId = useId();
+  // A page pushed after a snapshot, or an old one an older daemon revised, arrives ahead of the listing. While the page
+  // to show is not among those held, showing one of them would flash it and mark it seen, so the panel waits for the
+  // listing as if it held none. Following, the page last followed not being held is what says the newest is not known.
+  const position = anchorId ?? followedId;
+  const awaited = opened ? (position === undefined ? [] : [position]) : Array.from(shown ? (unseenPages ?? []) : []);
+  const awaitsListing = !listed && failedEpoch !== snapshotEpoch
+    && awaited.some((id) => !deletedPages?.has(id) && !heldPages?.some((page) => page.id === id));
+  const sessionPages = awaitsListing ? undefined : heldPages;
   const showsPages = sessionPages !== undefined && sessionPages.length > 0;
   const [attempt, setAttempt] = useState(0);
   // Whether Try again's listing is out: its button stays where it is, unavailable, rather than
@@ -83,6 +102,7 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
         if (stale) return;
         setListFailure(errorPresentation(err));
         setFailures((n) => n + 1);
+        setFailedEpoch(snapshotEpoch);
         setRetrying(false);
       },
     );
@@ -92,6 +112,22 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   }, [sessionId, connectionState, snapshotEpoch, attempt, request, store]);
 
   if (listFailure !== undefined && !showsPages && spokenAsCard !== failures) setSpokenAsCard(failures);
+
+  // Coming on screen starts at the oldest page not seen yet, chosen while rendering so that no other page is drawn, or
+  // marked seen, first. With none unseen the position stays: the newest page for a panel just mounted.
+  if (!shown && opened) setOpened(false);
+  if (shown && !opened && sessionPages !== undefined) {
+    setOpened(true);
+    const oldestUnseen = sessionPages.find((page) => unseenPages?.has(page.id));
+    // Before the listing, the last page held is the newest if it was pushed live, but a revised one can be of any age.
+    const newest = oldestUnseen === sessionPages.at(-1) && (listed || !oldestUnseen?.content_revision);
+    if (oldestUnseen) setAnchorId(newest ? undefined : oldestUnseen.id);
+  } else if (listed && anchorId !== undefined && sessionPages?.at(-1)?.id === anchorId) {
+    // The pages after it were withdrawn: the page read is the newest now, so the next push is followed.
+    setAnchorId(undefined);
+  } else if (opened && anchorId === undefined && showsPages && sessionPages.at(-1)?.id !== followedId) {
+    setFollowedId(sessionPages.at(-1)?.id);
+  }
 
   const retryList = () => {
     setRetrying(true);

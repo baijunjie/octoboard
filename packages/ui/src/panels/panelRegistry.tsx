@@ -74,7 +74,7 @@ function TerminalContent({ terminalScope: scope, project, switching, resizing, o
 }
 
 function ReportContent({ reportSessionId }: PanelContentProps): React.ReactElement | null {
-  // Keyed by the session, so another session's panel starts afresh, on its newest page.
+  // Keyed by the session, so another session's panel starts afresh, choosing its own page to start on.
   return reportSessionId ? <ReportPanel key={reportSessionId} sessionId={reportSessionId} /> : null;
 }
 
