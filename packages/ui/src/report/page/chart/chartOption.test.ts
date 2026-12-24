@@ -35,6 +35,15 @@ describe("withoutUnsafe", () => {
     });
   });
 
+  it("takes the Markdown marks off every text, a legend's names with its series', and still drops an address behind them", () => {
+    const option = {
+      title: { text: "**T**" },
+      legend: { data: ["`a`"], selected: { "`a`": false } },
+      series: [{ type: "line", name: "`a`", symbol: "**image://https://example.com/x.png**", data: [1] }],
+    };
+    expect(withoutUnsafe(option)).toEqual({ title: { text: "T" }, legend: { data: ["a"], selected: { a: false } }, series: [{ type: "line", name: "a", data: [1] }] });
+  });
+
   it("does not let a key replace an object's prototype, and leaves the page's own option unchanged", () => {
     const option = JSON.parse('{"legend": {"__proto__": {"polluted": true}, "show": true}}') as Record<string, unknown>;
     const copy = withoutUnsafe(option) as { legend: Record<string, unknown>; series: unknown };

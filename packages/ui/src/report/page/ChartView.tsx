@@ -5,6 +5,7 @@ import React, { Suspense } from "react";
 import { trackSuspenseFallback } from "../../components/hooks/lazyReadiness";
 import { StatusMark } from "../../components/status/StatusMark";
 import { retryableLazy } from "../../components/hooks/retryableLazy";
+import { withoutMarks } from "../../format/textMarkdown";
 import { useT } from "../../i18n/react";
 import { useOctoboardTheme } from "../../preferences/theme";
 import { RendererBoundary } from "../../viewer/code/codeRenderer";
@@ -32,7 +33,8 @@ export function ChartView({ component }: ComponentProps<"chart">): React.ReactEl
   const t = useT();
   const { resolved } = useOctoboardTheme();
   const height = component.height ?? DEFAULT_CHART_HEIGHT;
-  const name = component.summary ?? titleText(component.option) ?? t("report.chart.name");
+  const named = component.summary ?? titleText(component.option);
+  const name = named === undefined ? t("report.chart.name") : withoutMarks(named);
   // The box keeps the chart's height, so what is below it does not move; the sentence is the mark's name and its text.
   const failed = (
     <div style={{ height }} className="flex items-center justify-center text-sm">

@@ -1,27 +1,11 @@
+import { openableAddress } from "../../format/openableAddress";
+
 /**
  * Where an address written in a document may lead. Resolved against the document's own wire path.
  * Nothing in the text is allowed to leave the project: a path that would, or that is not a project
  * file at all, is refused rather than read. `URL` is not used to join the path, because it folds
  * `..` above the root back to the root and would accept a path that has left the project.
  */
-
-/** The Markdown parser percent-encodes every character outside its safe set in an address, brackets included, so an
- * IPv6 literal host (`http://[::1]:3000/`) reaches the renderer as `http://%5B::1%5D:3000/`, which is no valid host.
- * The brackets of the authority are put back; nothing else is touched. */
-function withBracketedHost(href: string): string {
-  return href.replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/?#]*)/, (authority) => authority.replace(/%5B/gi, "[").replace(/%5D/gi, "]"));
-}
-
-/** An address the platform may open: absolute, and one a person or a mail client takes. */
-export function openableAddress(href: string | undefined): string | undefined {
-  if (!href) return undefined;
-  try {
-    const url = new URL(withBracketedHost(href.trim()));
-    return url.protocol === "http:" || url.protocol === "https:" || url.protocol === "mailto:" ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /** An image's `data:` address, which carries its own bytes: the only image address an `untrusted` document may draw. */
 export function isDataImage(href: string | undefined): href is string {

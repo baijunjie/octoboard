@@ -8,11 +8,14 @@ import React, { useId } from "react";
 import { FieldErrorMessage } from "../components/form/FieldErrorMessage";
 import { LabelledGroup } from "../components/form/LabelledGroup";
 import { OptionSelect } from "../components/form/OptionSelect";
+import { DescriptionMarkdown, InlineMarkdown } from "../components/text/TextMarkdown";
 import { StatusBadge } from "../components/status/StatusBadge";
+import { withoutMarks } from "../format/textMarkdown";
 import { useCurrentLanguage, useT } from "../i18n/react";
-import { Checkbox, DatePicker, DatePickerInput, Description, Input, Label, Radio, RadioGroup, Slider, Switch, TextArea, TextField, TimeField, TimeInput } from "../primitives";
+import { Checkbox, DatePicker, DatePickerInput, Input, Label, Radio, RadioGroup, RadioNested, Slider, Switch, TextArea, TextField, TimeField, TimeInput } from "../primitives";
 import type { Component, FieldOption } from "../protocol";
 import { usePageForm } from "./PageFormContext";
+import { FieldDescription, FieldDescriptionText } from "./FieldDescription";
 import { issueText } from "./issueText";
 import { changeSelection, type InputComponent, type InputType } from "./formModel";
 
@@ -45,7 +48,7 @@ function LineField({ component, inputMode }: {
   const form = usePageForm();
   const error = useIssueText(component);
   // A locked field shows its value, or nothing: there is no prompt to fill it in.
-  const placeholder = !form.locked && "placeholder" in component ? component.placeholder : undefined;
+  const placeholder = !form.locked && component.type === "text" && component.placeholder !== undefined ? withoutMarks(component.placeholder) : undefined;
   return (
     <Field component={component}>
       <TextField
@@ -59,9 +62,9 @@ function LineField({ component, inputMode }: {
         inputMode={inputMode}
         onBlur={() => form.checkPattern(component.name)}
       >
-        <Label dir="auto" className={ALIGN}>{component.label}</Label>
+        <Label dir="auto" className={ALIGN}><InlineMarkdown text={component.label} /></Label>
         <Input data-1p-ignore required={component.required} dir={component.type === "text" ? "auto" : undefined} placeholder={placeholder} />
-        {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
+        {component.description && <FieldDescription text={component.description} />}
         <FieldErrorMessage>{error}</FieldErrorMessage>
       </TextField>
     </Field>
@@ -81,9 +84,9 @@ function TemporalField({ component }: { component: Of<"date" | "time" | "datetim
     return (
       <Field component={component}>
         <TextField fullWidth value="" onChange={() => {}} readOnly locked>
-          <Label dir="auto" className={ALIGN}>{component.label}</Label>
+          <Label dir="auto" className={ALIGN}><InlineMarkdown text={component.label} /></Label>
           <Input data-1p-ignore required={component.required} />
-          {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
+          {component.description && <FieldDescription text={component.description} />}
         </TextField>
       </Field>
     );
@@ -100,9 +103,9 @@ function TemporalField({ component }: { component: Of<"date" | "time" | "datetim
   };
   const parts = (input: React.ReactNode) => (
     <>
-      <Label dir="auto" className={ALIGN}>{component.label}</Label>
+      <Label dir="auto" className={ALIGN}><InlineMarkdown text={component.label} /></Label>
       {input}
-      {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
+      {component.description && <FieldDescription text={component.description} />}
       <FieldErrorMessage>{error}</FieldErrorMessage>
     </>
   );
@@ -144,11 +147,11 @@ export function TextareaFieldView({ component }: { component: Of<"textarea"> }):
       <TextField fullWidth value={textValue(form.values[component.name])} onChange={() => {}} readOnly locked>
         <Label dir="auto" className={ALIGN}>
           {form.answerNames.has(component.name)
-            ? <>{t("report.yourAnswer")}<span className="sr-only" dir="auto"> {component.label}</span></>
-            : component.label}
+            ? <>{t("report.yourAnswer")}<span className="sr-only" dir="auto"> {withoutMarks(component.label)}</span></>
+            : <InlineMarkdown text={component.label} />}
         </Label>
         <TextArea rows={component.rows ?? 4} required={component.required} dir="auto" />
-        {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
+        {component.description && <FieldDescription text={component.description} />}
       </TextField>
     </Field>
   );
@@ -157,12 +160,15 @@ export function TextareaFieldView({ component }: { component: Of<"textarea"> }):
 function OptionLabel({ option }: { option: FieldOption }): React.ReactElement {
   const t = useT();
   if (option.other) return <span className="select-text [overflow-wrap:anywhere]">{t("report.otherOption")}</span>;
-  const label = <span dir="auto" className="select-text align-match-parent [overflow-wrap:anywhere]">{option.label ?? option.value}</span>;
+  const label = <span dir="auto" className="select-text align-match-parent [overflow-wrap:anywhere]"><InlineMarkdown text={option.label ?? option.value} /></span>;
   if (!option.recommended) return label;
+  // The badge runs on from the label's last word, as one more word would. An inline block moves to the next line whole,
+  // and wraps only where it is wider than the line. The space before it carries the gap, so that a badge that starts a
+  // line stands at its very start.
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {label}{" "}
-      <StatusBadge color="accent" overflow="wrap">{t("report.recommended")}</StatusBadge>
+    <span className="block">
+      {label}<span className="[word-spacing:0.25rem]"> </span>
+      <StatusBadge color="accent" overflow="wrap" className="inline-block max-w-full align-top">{t("report.recommended")}</StatusBadge>
     </span>
   );
 }
@@ -170,7 +176,7 @@ function OptionLabel({ option }: { option: FieldOption }): React.ReactElement {
 /** An option's description at the body size, not a hint's: it is what the user reads to choose, and can run to several
  * lines. The label above it stands out by its weight and colour. */
 function optionDescription(option: FieldOption): React.ReactNode {
-  return option.description ? <span dir="auto" className="block text-sm leading-normal select-text align-match-parent [overflow-wrap:anywhere]">{option.description}</span> : undefined;
+  return option.description ? <span dir="auto" className="block text-sm select-text align-match-parent [overflow-wrap:anywhere]"><DescriptionMarkdown text={option.description} pressable /></span> : undefined;
 }
 
 /** A choice that is a question of its own, drawn under a heading of the page's: the heading (`labelledBy`) names the
@@ -188,7 +194,7 @@ export function RadioFieldView({ component, heading }: { component: Of<"radio">;
   return (
     <Field component={component}>
       <RadioGroup
-        {...(heading ? { labelledBy: heading.labelledBy, describedBy: heading.describedBy } : { label: component.label })}
+        {...(heading ? { labelledBy: heading.labelledBy, describedBy: heading.describedBy } : { label: <InlineMarkdown text={component.label} /> })}
         labelDir="auto"
         labelClassName={ALIGN}
         value={textValue(form.values[component.name])}
@@ -198,7 +204,9 @@ export function RadioFieldView({ component, heading }: { component: Of<"radio">;
         invalid={error !== undefined}
         required={component.required}
       >
-        {!heading && component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
+        {!heading && component.description && (
+          <RadioNested><FieldDescription text={component.description} /></RadioNested>
+        )}
         {component.options.map((option) => (
           <Radio key={option.value} value={option.value} description={optionDescription(option)}>
             <OptionLabel option={option} />
@@ -218,13 +226,17 @@ export function SelectFieldView({ component }: { component: Of<"select"> }): Rea
   return (
     <Field component={component}>
       <OptionSelect
-        label={component.label}
-        options={component.options.map((option) => ({ value: option.value, label: option.label ?? option.value }))}
+        label={withoutMarks(component.label)}
+        labelContent={<InlineMarkdown text={component.label} />}
+        options={component.options.map((option) => {
+          const label = option.label ?? option.value;
+          return { value: option.value, label: withoutMarks(label), labelContent: <InlineMarkdown text={label} /> };
+        })}
         value={value === "" ? null : value}
         onChange={(next: string | null) => form.setValue(component.name, next ?? "")}
         variant="primary"
-        placeholder={form.locked ? "" : (component.placeholder ?? t("report.selectPlaceholder"))}
-        description={component.description}
+        placeholder={form.locked ? "" : component.placeholder === undefined ? t("report.selectPlaceholder") : withoutMarks(component.placeholder)}
+        description={component.description && <FieldDescriptionText text={component.description} />}
         errorMessage={error}
         isDisabled={form.locked || form.disabled}
         locked={form.locked}
@@ -243,7 +255,7 @@ export function CheckboxesFieldView({ component, heading }: { component: Of<"che
   const chosen = Array.isArray(held) ? held : [];
   return (
     <Field component={component}>
-      <LabelledGroup {...(heading ? { labelledBy: heading.labelledBy, describedBy: heading.describedBy } : { label: component.label, description: component.description })} descriptionPlacement="before" dir="auto" errorMessage={error} errorId={errorId}>
+      <LabelledGroup {...(heading ? { labelledBy: heading.labelledBy, describedBy: heading.describedBy } : { label: <InlineMarkdown text={component.label} />, description: component.description && <FieldDescriptionText text={component.description} /> })} descriptionPlacement="before" dir="auto" errorMessage={error} errorId={errorId}>
         {/* Spaced as HeroUI spaces the radios of a vertical `RadioGroup` (`mt-4`), so both kinds of choice read alike: 16px
             between the options, and above the first one under the field's own label, 6px of it the group's gap. */}
         <div className={heading ? "flex flex-col gap-4" : "flex flex-col gap-4 pt-2.5"}>
@@ -273,11 +285,11 @@ export function ToggleFieldView({ component }: { component: Of<"toggle"> }): Rea
     <Field component={component}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Label dir="auto" className={ALIGN}>{component.label}</Label>
-          {component.description && <Description id={descriptionId} dir="auto" className={ALIGN}>{component.description}</Description>}
+          <Label dir="auto" className={ALIGN}><InlineMarkdown text={component.label} /></Label>
+          {component.description && <FieldDescription id={descriptionId} text={component.description} />}
         </div>
         <Switch
-          label={component.label}
+          label={withoutMarks(component.label)}
           describedBy={component.description ? descriptionId : undefined}
           selected={form.values[component.name] === true}
           onSelectedChange={(selected) => form.setValue(component.name, selected)}
@@ -296,7 +308,7 @@ export function SliderFieldView({ component }: { component: Of<"slider"> }): Rea
     <Field component={component}>
       <div className="flex flex-col gap-1">
         <Slider
-          label={component.label}
+          label={<InlineMarkdown text={component.label} />}
           labelDir="auto"
           value={typeof held === "number" ? held : component.min}
           onChange={(value) => form.setValue(component.name, value)}
@@ -307,7 +319,7 @@ export function SliderFieldView({ component }: { component: Of<"slider"> }): Rea
           disabled={form.locked || form.disabled}
           locked={form.locked}
         />
-        {component.description && <Description id={descriptionId} dir="auto" className={ALIGN}>{component.description}</Description>}
+        {component.description && <FieldDescription id={descriptionId} text={component.description} />}
       </div>
     </Field>
   );

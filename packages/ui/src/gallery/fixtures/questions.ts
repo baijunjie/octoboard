@@ -265,6 +265,73 @@ const conditionSet = questionSetOf(
   ]),
 );
 
+// Texts written with the inline marks and lists every description takes: the short question's description in paragraphs with
+// bold headings, one with lists, and an option's; then the labels and descriptions of the other fields.
+const markdownSession = sessionOf("s-q-markdown", console_.id, project.id, "检查提交前的误报", "idle");
+const markdownSet = questionSetOf(
+  "qs-markdown",
+  markdownSession.id,
+  questionSetContent([
+    {
+      name: "check",
+      label: "要不要在 **提交前** 加一道检查？",
+      description: "**会拦下什么：** 含有密钥、令牌的文件，以及超过 `5 MB` 的二进制文件。\n\n**可能误报：**测试用的假密钥也会被拦下，需要在 `.scanignore` 里逐条放行；文件名如 snake_case.ts 和 *.lock 不受影响。\n\n**关掉的办法：** 随时可以在设置里停用，详见[说明文档](https://example.com/docs)。",
+      options: [
+        { value: "on", label: "**加上**，并拦截提交", description: "每次提交多等约 *2 秒*，~~不能跳过~~ 可以用 `--allow` 跳过。", recommended: true },
+        { value: "warn", label: "只提示，不拦截", description: "适合刚接入的项目：\n- 提交照常完成\n- 问题列在终端里，**由你决定**改不改，说明较长时会折行，折行后的文字与上一行的文字对齐\n  - 同一个文件只提示一次" },
+      ],
+    },
+    {
+      name: "steps",
+      label: "按这个顺序上线可以吗？",
+      description: "**上线步骤：**\n1. 先在预发布环境跑一遍完整测试，确认没有新的失败，再把结果贴到发布记录里，方便之后回查\n2. 灰度 `10%` 的用户\n   - 观察错误率\n   - 观察响应时间\n3. 全量发布\n\n**不会改动的部分：**\n- 数据库结构\n- 已有的接口",
+      options: [{ value: "yes", label: "可以", recommended: true }, { value: "no", label: "换个顺序" }],
+    },
+    {
+      title: "填写 **发布信息**",
+      fields: [
+        { type: "text", name: "version", label: "**版本号**", description: "写成 `1.4.0` 这样的格式。\n不要带 **v**。" },
+        { type: "select", name: "region", label: "**首发**地区", placeholder: "选择地区", options: [{ value: "eu", label: "欧洲（**推荐**）" }, { value: "us", label: "美国" }], default: "eu" },
+        { type: "toggle", name: "notify", label: "**通知**订阅者", description: "只发给 *已验证* 的邮箱。", default: true },
+        { type: "slider", name: "rollout", label: "首批 `rollout` 比例", min: 0, max: 100, step: 5, default: 25 },
+      ],
+    },
+  ]),
+);
+
+// Descriptions with the blocks of a whole Markdown document: a short question's with a table wider than a narrow window, a
+// field's with a small and a wide one, and one with headings, a quote, code and a task list.
+const tableSession = sessionOf("s-q-table", console_.id, project.id, "选择迁移方案", "idle");
+const tableSet = questionSetOf(
+  "qs-table",
+  tableSession.id,
+  questionSetContent([
+    {
+      name: "plan",
+      label: "用哪个方案迁移订单表？",
+      description: "三个方案都在预发布环境跑过，数据量与线上相同：\n\n| 方案 | 停机时间 | 回滚 | 主要风险 | 需要的改动 |\n|---|---:|---|---|---|\n| **双写** | 0 分钟 | 随时可以 | 两边数据短时间不一致 | 改动 `OrderWriter` 和两个定时任务 |\n| 停机迁移 | 约 25 分钟 | 用备份恢复 | 超时后要重来 | 只改连接配置 |\n| 只读切换 | 约 5 分钟 | 切回旧库 | 期间不能下单 | 需要前端配合显示提示 |\n\n时间按 *120 万* 行估算，详见[测试记录](https://example.com/run)。",
+      options: [
+        { value: "dual", label: "双写", description: "不停机，改动最多。", recommended: true },
+        { value: "stop", label: "停机迁移", description: "最简单，要提前通知用户。" },
+      ],
+    },
+    {
+      title: "填写切换参数",
+      description: "按下表填写，**单位是毫秒**。\n没有把握时保留默认值。",
+      fields: [
+        { type: "number", name: "timeout", label: "超时", description: "各环境现在的值：\n\n| 环境 | 超时 |\n|---|---:|\n| 预发布 | 3000 |\n| 线上 | 5000 |\n\n超过 10000 会触发告警。", default: 5000 },
+        { type: "radio", name: "window", label: "切换时段", description: "| 时段 | 平均订单 | 值班 | 能否回滚 | 备注 |\n|---|---:|---|---|---|\n| 凌晨 | 12 / 分 | 有 | 可以 | 与每日备份错开 |\n| 中午 | 480 / 分 | 有 | 需要审批 | 高峰，不建议 |", options: [{ value: "night", label: "凌晨", recommended: true }, { value: "noon", label: "中午" }] },
+      ],
+    },
+    {
+      name: "script",
+      label: "可以执行这份脚本吗？",
+      description: "# 会做什么\n先建新索引，再删旧索引。\n\n## 影响\n- 写入会变慢约 10%\n- 查询不受影响\n\n> 上次在线上执行用了 **8 分钟**，没有报错。\n\n```sql\nCREATE INDEX idx_orders_paid ON orders (paid_at);\nDROP INDEX idx_orders_old ON orders;\n```\n\n---\n\n- [x] 已备份\n- [ ] 已通知值班",
+      options: [{ value: "yes", label: "可以", recommended: true }, { value: "no", label: "先不执行" }],
+    },
+  ]),
+);
+
 const failedSession = sessionOf("s-q-failed", console_.id, project.id, "Trim the dependency list", "idle");
 const failedSet = questionSetOf("qs-failed", failedSession.id, questionSetContent(retryQuestions.slice(0, 1)));
 
@@ -368,6 +435,30 @@ export const questionsScenarios: Scenario[] = [
     questionSets: [fieldsSet],
     preferences: NO_PANELS,
     steps: [openSession(fieldsSession.title)],
+  },
+  {
+    id: "questions-text-markdown",
+    group: GROUP,
+    category: "normal",
+    title: "Texts with bold, code, links and lists in a question",
+    description:
+      "Every text an agent writes draws its bold, italic, strikethrough, inline code and links in place, with no asterisks or backticks left on screen, at the size of the text around it. The lines of a description stand closer than the parts of the question, and a small gap stands only where a blank line was written, between paragraphs and around a list alike. The first question's description is three paragraphs, each opening with bold words, the second with no space after them; snake_case.ts and *.lock keep their characters. The link opens the browser. The second option's description holds a list with one nested in it, whose wrapped line starts under the item's text. Next shows a description with a numbered list, bullets nested in it and a second bulleted list; the third question has marks in its title, in the labels of a text field, a select, a switch and a slider, and in the select's options.",
+    state: stateOf([markdownSession]),
+    questionSets: [markdownSet],
+    preferences: NO_PANELS,
+    steps: [openSession(markdownSession.title)],
+  },
+  {
+    id: "questions-description-table",
+    group: GROUP,
+    category: "normal",
+    title: "Descriptions with tables, headings, a quote and code",
+    description:
+      "The first question, in the short form, is described by a table of five columns between two paragraphs. The table is never wider than the card: in a narrow window it scrolls sideways inside it, with a fade at the edge that has more, while the text around it stays, and Tab reaches it. Next shows a table of two columns under a number field and a wide one between a radio group's label and its options, at the size of a field's description; Left and Right scroll the wide one without changing the option. The last has two headings, no larger than the text and bold, bullets, a quote, highlighted code, a rule and a task list whose boxes cannot be pressed. A gap stands only at a blank line or beside such a block. The same holds in the dark theme.",
+    state: stateOf([tableSession]),
+    questionSets: [tableSet],
+    preferences: NO_PANELS,
+    steps: [openSession(tableSession.title)],
   },
   {
     id: "questions-date-calendar",

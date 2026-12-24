@@ -150,6 +150,12 @@
   --text-2xl--line-height: 1.3334;
 }
 
+/* The line height of a description of several lines (`DescriptionMarkdown`): tighter than the text around it, with room
+   still for the marks above and below the letters of Thai, Hindi, Arabic and Vietnamese. */
+@theme {
+  --leading-description: 1.375;
+}
+
 /* How thick the pieces of a groove and the hairline of a panel card are, which a display's density
    decides. A 1x display cannot draw half a pixel, so a groove's two lines would blend into one
    pixel of a single colour: there its first line takes the whole 1px, the second has none, and
@@ -357,6 +363,7 @@ html {
 }
 
 @import "./primitives/Checkbox.css";
+@import "./primitives/Radio.css";
 
 @import "./primitives/Toast.css";
 

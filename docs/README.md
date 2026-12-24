@@ -263,6 +263,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
   follows, how it is chosen and stored, and the windows that show no daemon.
 - [Right-to-left layout](product/right-to-left-layout.md) — what is mirrored under a right-to-left language.
 - [Dialogs](product/dialogs.md) — dialog titles, initial focus, what Enter and confirm buttons do, and where an unasked question stands among other dialogs.
+- [Markdown in short texts](product/text-markdown.md) — the bold, italic, code, links, line breaks and lists that the
+  labels, descriptions, values and cells of a question or a report take, field by field, and what stays as written.
 - [Multi-line text fields](product/multi-line-text-fields.md) — how tall a multi-line plain text field is: its starting
   lines, growing with its text up to 12 lines, then scrolling.
 - [Error alerts](product/error-alerts.md) — where a failure, warning or note is shown, by how it arises.

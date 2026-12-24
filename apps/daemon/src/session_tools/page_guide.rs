@@ -150,6 +150,12 @@ const REPORT_COMPONENTS: &str = "\
 What a visual report shows beyond Markdown. They sit anywhere in the body. Each is drawn in the \
 app's own style and colours, in light and dark alike.
 
+A page's title and headings, and the labels, titles, captions, keys, values and cells below, take a \
+small part of Markdown: bold, italic, strikethrough, inline code and links (a tab's name and a \
+column's header show a link as its text). A string `value` of `key_values` also keeps its line breaks \
+and shows lists. Anything else, such as a heading or an image, shows as typed. The content of a \
+`code`, a `diff` and a `copyable` is never read as Markdown.
+
 ## Layout
 
 - `columns`: its `children` side by side, each child one column, 2 to 4 of them; a column of \
@@ -211,7 +217,7 @@ each with its `name` and `data`, and options such as `stack`, `smooth`, `areaSty
 Not in the subset, so refused: every colour, font, background and style (the app draws a chart in \
 its own palette, in light and dark, so a series' colour follows its order); every `formatter`, \
 `rich` text and HTML tooltip (nothing in a chart renders as HTML: every string you give is drawn as \
-plain text, so give the words as you want them read); anything that loads or opens an address \
+plain text, with the marks of bold, inline code and the like taken off); anything that loads or opens an address \
 (images, `link`); `dataset`, `toolbox`, `graphic`, `geo` and maps. Put numbers in the units you want \
 shown, and name the unit in the axis `name` or the series `name`.
 

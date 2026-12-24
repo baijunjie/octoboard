@@ -2,6 +2,8 @@
 import { ArrowDown, ArrowRight, ArrowUp, CircleAlert, CircleCheck, Info, type LucideIcon, TriangleAlert } from "lucide-react";
 import React from "react";
 
+import { InlineMarkdown, TextMarkdown } from "../../components/text/TextMarkdown";
+import { withoutMarks } from "../../format/textMarkdown";
 import { useT } from "../../i18n/react";
 import type { CalloutTone, StatSentiment, StatTrend } from "../../protocol";
 import { useOctoboardTheme } from "../../preferences/theme";
@@ -38,7 +40,7 @@ export function CalloutView({ component }: ComponentProps<"callout">): React.Rea
       <Icon className={`mt-0.5 size-4 shrink-0 ${icon}`} />
       <div className="min-w-0 flex-1">
         <span className="sr-only">{t(`report.callout.${tone}`)}</span>
-        {component.title !== undefined && <Tag className="text-sm font-semibold align-match-parent" dir="auto">{component.title}</Tag>}
+        {component.title !== undefined && <Tag className="text-sm font-semibold align-match-parent" dir="auto"><InlineMarkdown text={component.title} links /></Tag>}
         <HeadingLevelContext.Provider value={inner}>
           <PageMarkdown text={component.text} imageSources={component.image_sources} />
         </HeadingLevelContext.Provider>
@@ -53,8 +55,8 @@ export function KeyValuesView({ component }: ComponentProps<"key_values">): Reac
     <dl className={`${REPORT_CARD_CLASS} grid grow content-start grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-2.5 p-4 text-sm`}>
       {component.items.map((item, index) => (
         <React.Fragment key={index}>
-          <dt className="font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto">{item.key}</dt>
-          <dd className="font-medium tabular-nums align-match-parent [overflow-wrap:anywhere]" dir="auto">{cellText(item.value)}</dd>
+          <dt className="font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={item.key} links /></dt>
+          <dd className="font-medium tabular-nums align-match-parent [overflow-wrap:anywhere]" dir="auto">{typeof item.value === "string" ? <TextMarkdown text={item.value} links /> : cellText(item.value)}</dd>
         </React.Fragment>
       ))}
     </dl>
@@ -86,14 +88,14 @@ export function StatView({ component }: ComponentProps<"stat">): React.ReactElem
     <div className={`${REPORT_CARD_CLASS} flex grow flex-col gap-1.5 p-3 @md:p-4`}>
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className="h-3 w-1 shrink-0 rounded-full bg-accent" />
-        <span className="text-xs font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto">{component.label}</span>
+        <span className="text-xs font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={component.label} links /></span>
       </div>
-      <span className="text-2xl font-semibold tracking-tight tabular-nums align-match-parent [overflow-wrap:anywhere]" dir="auto">{cellText(component.value)}</span>
+      <span className="text-2xl font-semibold tracking-tight tabular-nums align-match-parent [overflow-wrap:anywhere]" dir="auto">{typeof component.value === "string" ? <InlineMarkdown text={component.value} links /> : cellText(component.value)}</span>
       {(component.change !== undefined || trend !== undefined) && (
         <span className={`inline-flex items-center gap-1 text-xs font-medium [overflow-wrap:anywhere] ${SENTIMENT_CLASS[sentiment]}`}>
           {TrendIcon && <TrendIcon className="size-3.5 shrink-0" />}
           {trend && <span className="sr-only">{t(TREND_TEXT[trend])}</span>}
-          {component.change !== undefined && <span dir="auto">{component.change}</span>}
+          {component.change !== undefined && <span dir="auto"><InlineMarkdown text={component.change} links /></span>}
         </span>
       )}
     </div>
@@ -109,7 +111,7 @@ export function CodeView({ component }: ComponentProps<"code">): React.ReactElem
     <div className="flex flex-col gap-1">
       <BlockLabel label={component.label} />
       <CopyBox text={component.code} dir="ltr" surface={surface} {...names}>
-        <FencedCode language={component.language} text={component.code} theme={theme} highlight scroll label={component.label ?? t("report.block.code")} />
+        <FencedCode language={component.language} text={component.code} theme={theme} highlight scroll label={component.label === undefined ? t("report.block.code") : withoutMarks(component.label)} />
       </CopyBox>
     </div>
   );
@@ -143,7 +145,7 @@ export function DiffView({ component }: ComponentProps<"diff">): React.ReactElem
     <div className="flex flex-col gap-1">
       <BlockLabel label={component.label} />
       <CopyBox text={component.diff} dir="ltr" surface={surface} tint={firstLineFill(lines[0])} {...names}>
-        <ScrollBox label={component.label ?? t("report.block.diff")} className={boxClass} style={style}>
+        <ScrollBox label={component.label === undefined ? t("report.block.diff") : withoutMarks(component.label)} className={boxClass} style={style}>
           <pre dir="ltr" className="w-max min-w-full py-2 font-mono text-xs leading-5">
             {lines.map((line, index) => <div key={index} className={`ps-3 ${COPY_BUTTON_INSET} ${diffLineClass(line)}`}>{line === "" ? " " : line}</div>)}
           </pre>

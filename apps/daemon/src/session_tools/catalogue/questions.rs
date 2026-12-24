@@ -66,7 +66,15 @@ pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
                   for the answers that need it: a question's condition names a field of an \
                   earlier question, a field's one of an earlier question or another field of its \
                   own; a question whose condition is not met is skipped, and a hidden field or a \
-                  skipped question is neither checked nor answered. Write everything in the user's \
+                  skipped question is neither checked nor answered. The \
+                  `description` of a question, in either form, and of a field is Markdown, \
+                  tables, headings, quotes and code blocks included, with every line break kept. \
+                  The other texts the user reads take a small \
+                  part of it: bold, italic, strikethrough, inline code and links everywhere \
+                  (an option shows a link as its text), and line breaks and lists in an option's \
+                  `description`; anything else in \
+                  them, such as a heading or a table, shows as typed. Values are never read as \
+                  Markdown. Write everything in the user's \
                   language. A set is answered once. To change the questions while the set is \
                   unanswered, call this again with the whole new set: it replaces the old one \
                   under a new id, the result then carries `replaced`, the id of the set it \

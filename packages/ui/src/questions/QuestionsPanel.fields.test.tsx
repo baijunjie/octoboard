@@ -216,7 +216,7 @@ it("draws the description of a single and of a multiple choice's option at the b
   ]);
   const descriptions = [...document.querySelectorAll(`[data-question-page] ${partSelector.fieldDescription} > span`)];
   expect(descriptions.map((description) => description.textContent)).toEqual(["What a does", "What b does"]);
-  for (const description of descriptions) expect(description.className).toContain("text-sm leading-normal");
+  for (const description of descriptions) expect(description.className).toContain("text-sm");
 });
 
 it("spaces a multiple choice's options as HeroUI spaces a single choice's, leaving the group's label and error out of it", async () => {
@@ -263,4 +263,22 @@ it("disables every kind of field outright while the answers are being sent", asy
   expect(slot("pick").querySelector("button")?.disabled).toBe(true);
   expect(slot("urgent").querySelector("input")?.getAttribute("aria-disabled") ?? String(slot("urgent").querySelector("input")?.disabled)).toBe("true");
   expect(slot("level").querySelector("input")?.disabled).toBe(true);
+});
+
+it("draws the Markdown of labels, descriptions and options, names the controls without the marks, and sends the values as given", async () => {
+  const panel = await ask([
+    { type: "text", name: "version", label: "**Version**", description: "As `1.4.0`\n- no **v**\n- [rules](https://example.com/)", default: "**1**" },
+    { type: "radio", name: "mode", label: "Mode", options: [{ value: "**on**", label: "**On**", description: "Then:\n- [a](https://example.com/)\n- b" }, { value: "off" }] },
+    { type: "toggle", name: "notify", label: "**Notify** all" },
+  ]);
+  expect(field("Version").value).toBe("**1**");
+  expect(slot("version").querySelector("label strong")?.textContent).toBe("Version");
+  expect(slot("version").querySelectorAll(":is(li, [role=listitem])")).toHaveLength(2);
+  expect(slot("version").querySelector("a")?.getAttribute("href")).toBe("https://example.com/");
+  // An option's description describes a control, so nothing in it is a control or a structure of its own.
+  expect(slot("mode").querySelector("a, [role=list]")).toBeNull();
+  expect(slot("notify").querySelector("[role=switch]")?.getAttribute("aria-label") ?? slot("notify").textContent).toBe("Notify all");
+  await click(slot("mode").querySelector("label strong"));
+  await submitted();
+  expect(data(panel)).toMatchObject({ version: "**1**", mode: "**on**" });
 });

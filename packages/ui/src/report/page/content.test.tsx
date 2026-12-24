@@ -123,3 +123,26 @@ describe("stat", () => {
     expect(without.host.textContent).toContain("ok");
   });
 });
+
+describe("Markdown in short texts", () => {
+  it("draws the marks of titles, keys, values and figures, and a value's list", async () => {
+    const { host } = await renderPage({
+      title: "**Page**",
+      body: [
+        { type: "section", heading: "**Part**", children: [{ type: "stat", label: "`main`", value: "**4** s", change: "*+1*" }] },
+        { type: "key_values", items: [{ key: "**Key**", value: "- a\n- b" }] },
+      ],
+    });
+    expect([...host.querySelectorAll("strong")].map((element) => element.textContent)).toEqual(["Page", "Part", "4", "Key"]);
+    expect(host.querySelector("code")?.textContent).toBe("main");
+    expect(host.querySelectorAll("dd [role=listitem]")).toHaveLength(2);
+  });
+
+  it("leaves code and text to copy as written under a drawn label", async () => {
+    const { host } = await renderPage({ body: [{ type: "code", label: "**a**", code: "x = **y**" }, { type: "copyable", label: "**b**", text: "**c**" }] });
+    expect([...host.querySelectorAll("strong")].map((element) => element.textContent)).toEqual(["a", "b"]);
+    expect(host.textContent).toContain("x = **y**");
+    expect(host.textContent).toContain("**c**");
+    expect(host.innerHTML).not.toMatch(/aria-label="[^"]*\*\*/);
+  });
+});

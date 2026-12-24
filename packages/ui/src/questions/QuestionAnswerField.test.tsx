@@ -31,6 +31,7 @@ function setUp(state: Partial<PageFormState> = {}, component: Extract<Component,
     isShown: () => true,
     answerNames: new Set(["color_answer"]),
     checkPattern: () => {},
+    renderDescription: (text) => text,
     ...state,
   };
   const session = daemon.store.getState().sessions.get("s")!;

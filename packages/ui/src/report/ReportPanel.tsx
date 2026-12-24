@@ -13,6 +13,7 @@ import { handFocusToRegionLanding } from "../components/focus/modalFocus";
 import { PanelHeader } from "../components/panel/PanelHeader";
 import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
 import { FadeOverflow } from "../components/text/FadeOverflow";
+import { withoutMarks } from "../format/textMarkdown";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import type { Page } from "../protocol";
 import { markPageSeen, useDaemon, useDaemonStore } from "../store";
@@ -270,7 +271,7 @@ function PageSection({ sessionId, page }: { sessionId: string; page: Page }): Re
     <>
       <HandoffOnUnmount from={`[id="${pageId}"]`} to={() => handFocusToRegionLanding("panel-report")} />
       <PageChange key={epoch} page={page} />
-      <SelectablePage id={pageId} content={page.content} label={page.content.title ?? t("panel.report.name")} className="min-h-0 flex-1">
+      <SelectablePage id={pageId} content={page.content} label={page.content.title === undefined ? t("panel.report.name") : withoutMarks(page.content.title)} className="min-h-0 flex-1">
         <PageView content={page.content} submission={page.submission} />
       </SelectablePage>
     </>

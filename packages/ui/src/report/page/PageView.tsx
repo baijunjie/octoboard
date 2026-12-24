@@ -1,11 +1,13 @@
 import React, { useMemo } from "react";
 
+import { InlineMarkdown } from "../../components/text/TextMarkdown";
 import type { Component, Page, PageContent } from "../../protocol";
 import { HeadingLevelContext } from "./headingLevel";
 import { PageFormContext, type PageFormState } from "../../forms/PageFormContext";
 import { PageTablesContext, tableNumbers } from "./PageTable";
 import { Components } from "./registry";
 import { defaultValues, questionFields, pageVisibility, valuesOfSubmission } from "../../forms/formModel";
+import { PageDescription } from "./PageMarkdown";
 
 /** The kinds that submit a form, which a page that was never submitted no longer draws. */
 const SUBMITTERS: ReadonlySet<Component["type"]> = new Set(["submit", "choices"]);
@@ -32,6 +34,7 @@ export function PageView({ content, submission }: { content: PageContent; submis
     issues: new Map(),
     locked: true,
     checkPattern: () => {},
+    renderDescription: (text) => <PageDescription text={text} />,
     submission,
     isShown,
     answerNames: questions.answers,
@@ -40,7 +43,7 @@ export function PageView({ content, submission }: { content: PageContent; submis
   return (
     <PageFormContext.Provider value={form}>
       <div className="@container flex flex-col gap-6">
-        {content.title !== undefined && <h3 className="-mb-2 text-xl font-semibold tracking-tight align-match-parent [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>}
+        {content.title !== undefined && <h3 className="-mb-2 text-xl font-semibold tracking-tight align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={content.title} links /></h3>}
         <HeadingLevelContext.Provider value={content.title !== undefined ? 3 : 2}>
           <PageTablesContext.Provider value={tables}>
             <Components list={content.body} />

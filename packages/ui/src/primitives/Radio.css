@@ -1,0 +1,10 @@
+/* A radio's circle sits on its label's first line, centred in that line, as a checkbox's box does (`Checkbox.css`).
+   HeroUI centres the 16px circle on the whole label, which floats it between the lines of a wrapping one. The offset is
+   half the difference, in the line height of the radio's content, which its label shares. Unlayered, so it wins over
+   HeroUI's layered rule. */
+.radio__content {
+  align-items: flex-start;
+}
+.radio__content > .radio__control {
+  margin-block-start: calc((1lh - 1rem) / 2);
+}

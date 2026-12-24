@@ -512,6 +512,38 @@ const retryCode = [
   "}",
 ].join("\n");
 
+/** Every component whose texts are no full Markdown, with marks in each of them, and the blocks whose content stays as
+ * written. */
+const markedReport: PageContent = {
+  title: "**发布检查** 报告",
+  body: [
+    { type: "columns", children: [
+      { type: "stat", label: "**通过**的测试", value: "**214** 项", change: "比上周 *+12*", trend: "up", sentiment: "positive" },
+      { type: "stat", label: "`main` 覆盖率", value: "91%", change: "~~93%~~ 下降", trend: "down", sentiment: "negative" },
+    ] },
+    { type: "callout", tone: "warning", title: "**注意：**上线前先备份", text: "正文是完整的 Markdown，**照旧显示**。" },
+    { type: "section", heading: "**基本信息**", children: [
+      { type: "key_values", items: [
+        { key: "**版本**", value: "`1.4.0`" },
+        { key: "变更", value: "- 新增 **导出** 功能\n- 修复登录超时，重试次数改为可配置，默认值保持不变\n- 移除旧接口" },
+        { key: "负责人", value: "**林**，备份人见[值班表](https://example.com/oncall)\n\n夜间联系值班电话" },
+        { key: "忽略规则", value: "src/**/*.snap、*.lock、snake_case_name" },
+      ] },
+      { type: "table", caption: "**模块**状态", columns: [{ label: "**模块**" }, { label: "状态" }], rows: [
+        ["`api`", "**通过**"], ["`web`", "~~阻塞~~ 已修复"], ["worker", "见[记录](https://example.com/log)"],
+      ] },
+    ] },
+    { type: "divider", label: "**原样**保留的内容" },
+    { type: "code", label: "`retry.ts` 的**片段**", language: "ts", code: "const total = a ** b; // **not bold**" },
+    { type: "copyable", label: "**发布命令**", text: "release --tag **1.4.0**" },
+    { type: "tabs", tabs: [
+      { label: "**图表**", children: [{ type: "chart", height: 360, option: { title: { text: "**每周**构建" }, legend: {}, xAxis: { type: "category", data: ["**周一**", "周二", "周三"] }, yAxis: { type: "value" }, series: [{ type: "bar", name: "`main`", data: [12, 18, 9] }, { type: "bar", name: "**发布**", data: [3, 5, 4] }] } }] },
+      { label: "说明", children: [{ type: "markdown", text: "第二个标签页。" }] },
+    ] },
+  ],
+};
+const markedHub = sessionOf("s-hub-marked", console_.id, undefined, "发布检查", "idle", { colour: "blue" });
+
 /** Stats in columns, then every tone of callout, key-values, code, a diff and both kinds of copyable block, with a rule
  * between blocks: plain and labelled in the page's body, in a section, in a column (a section, as the daemon asks for
  * a column of several components) and with a label long enough to wrap. */
@@ -674,6 +706,15 @@ export const reportVisualScenarios: Scenario[] = [
     description: "Three stats side by side, each with its figure and change: a down arrow in green, an up arrow in red and a right arrow in grey. A plain rule separates them from a second row of columns: key-values beside a column of two stats with a labelled rule between them. A rule labelled Findings, its label at the start in small muted text, leads into callouts of each tone (information, success, then warning and error in a section headed Open risks with a plain rule between them, the last callout without a title). A rule whose label is long wraps it over several lines. Then a code block, a diff whose added lines are tinted green and removed lines red, and two copyable blocks, one monospace and one in the page's own font, on the code block's surface with the copy button over the top end corner of each. A line too long for the code, the diff and the monospace block scrolls sideways inside it, the copy button staying in its corner; the page's own font wraps. Choose Phone (390px) with the page's width control: the columns stack one under the other.",
     state: visualPages,
     steps: [openForm(visualHub.title)],
+  },
+  {
+    id: "report-text-markdown",
+    group: GROUP,
+    category: "normal",
+    title: "Page whose titles, labels, values and cells hold Markdown marks",
+    description: "Every text outside the Markdown blocks draws its bold, italic, strikethrough, inline code and links in place, at the size and line height around it: the page's title, two stats, a callout's title, a section's heading, key-values (one value a bulleted list whose wrapped line starts under its text, one two paragraphs with a small gap between them; the ignore patterns keep their asterisks), the table's caption, headers and cells, the rule's label, the captions of the code and copyable blocks, and the tabs' names. The code and the copyable text keep their asterisks, as they are copied. The chart draws plain text, so its title, legend and axis only lose the marks. Sort the table by 模块, and filter it by 阻塞.",
+    state: snapshotState({ consoles: [console_], projects: [project], sessions: [markedHub], pages: { [markedHub.id]: [pageOf("marked-1", markedHub.id, markedReport, 5)] } }),
+    steps: [openForm(markedHub.title)],
   },
   {
     id: "report-tabs",

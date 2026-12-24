@@ -2,6 +2,7 @@
 // only on a page that was submitted before then, as disabled buttons with the one that was pressed marked.
 import React, { useId } from "react";
 
+import { InlineMarkdown } from "../../components/text/TextMarkdown";
 import { useT } from "../../i18n/react";
 import { Button, Label } from "../../primitives";
 import type { Component } from "../../protocol";
@@ -17,7 +18,7 @@ export function SubmitView({ component }: { component: Of<"submit"> }): React.Re
   const sent = submission !== null && (!named || submission[component.name!] === component.value);
   return (
     <Button variant={sent ? "primary" : "secondary"} disabled current={sent && named}>
-      <span dir={component.label === undefined ? undefined : "auto"}>{component.label ?? t("report.submit")}</span>
+      <span dir={component.label === undefined ? undefined : "auto"}>{component.label === undefined ? t("report.submit") : <InlineMarkdown text={component.label} />}</span>
     </Button>
   );
 }
@@ -27,13 +28,13 @@ export function ChoicesView({ component }: { component: Of<"choices"> }): React.
   const labelId = useId();
   return (
     <div role="group" aria-labelledby={component.label ? labelId : undefined} className="flex flex-col gap-1.5">
-      {component.label && <Label id={labelId} dir="auto" className="align-match-parent">{component.label}</Label>}
+      {component.label && <Label id={labelId} dir="auto" className="align-match-parent"><InlineMarkdown text={component.label} /></Label>}
       <div className="flex flex-wrap gap-2">
         {component.options.map((option) => {
           const sent = submission?.[component.name] === option.value;
           return (
             <Button key={option.value} variant={sent ? "primary" : "secondary"} disabled current={sent}>
-              <span dir="auto">{option.label ?? option.value}</span>
+              <span dir="auto"><InlineMarkdown text={option.label ?? option.value} /></span>
             </Button>
           );
         })}

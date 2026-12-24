@@ -1317,7 +1317,8 @@ properties beside it and an optional `visible_when: { field, equals }` that show
   `neutral`), `code` (`code`, `language?`, `label?`), `diff` (`diff`, a unified diff, `label?`), `copyable` (`text`,
   `label?`, `monospace?`), `table` (`columns`, each `{ label, align? }` with `align` `start` or `end`; `rows`, each an
   array of a string, number, boolean or `null` per column; `caption?`, `sortable?`, `filterable?`) and `chart`
-  (`option`, `height?` from 160 to 720 pixels, `summary?`);
+  (`option`, `height?` from 160 to 720 pixels, `summary?`). The other texts (titles, headings, labels, keys, string values
+  and cells) are carried as given, and a client may draw the Markdown `docs/product/text-markdown.md` names for each;
 - input fields: `text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, `toggle` and
   `slider`, each with `name`, `label`, `description?`, `required?` (every kind but `toggle` and `slider`) and its own
   optional `default` and limits. Each `radio` or `checkboxes` option can include a `description` and a boolean
@@ -7137,12 +7138,13 @@ directory.
   setting of that name, read-only, so a session that cannot read `get_settings` knows whether an account it leaves out
   is chosen for it. See `docs/product/listing-agents-from-a-session.md`.
 - `ask_questions` is offered to every role (a console session, a project coordinator with or without a parent, and a
-  project worker). It takes `questions`, 1 to 50 items, each either a general question `{ title, description?
-  (Markdown), images?, visible_when?, fields }` or, in the short form, one decision `{ name, label, description?,
+  project worker). It takes `questions`, 1 to 50 items, each either a general question `{ title, description?,
+  images?, visible_when?, fields }` or, in the short form, one decision `{ name, label, description?,
   options, multiple?, note_label, images?, visible_when? }`. A field is any input kind of a report page, with its
   properties and checks, or `{ type: "choice", name, label, options, multiple?, note_label, … }`: `options` are at least
   two `{ value, label, description, recommended? }` with distinct values, exactly one marked `recommended: true` and none
-  valued `__other__`; `multiple: true` makes a multiple choice. A set holds at most 200 fields over all its questions.
+  valued `__other__`; `multiple: true` makes a multiple choice. The `description` of a question, in either form, and of a
+  field is Markdown (see "Descriptions" in `docs/product/text-markdown.md`); an option's takes the small part of it. A set holds at most 200 fields over all its questions.
   `images` are `{ file, description }`, local files read as for a page's `image_files` (see below), at most 30 over the
   whole set and within the 2 MiB of a request. A field name is unique over the set, notes and answers included.
   `visible_when` works on questions and on fields, as `QuestionSet` describes. The

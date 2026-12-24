@@ -1,6 +1,7 @@
 import React from "react";
 
 import { FadeOverflow } from "../components/text/FadeOverflow";
+import { withoutMarks } from "../format/textMarkdown";
 import type { QuestionImage } from "../protocol";
 import { EmbeddedImagePreview } from "../viewer/markdown/EmbeddedImagePreview";
 import { isDataImage } from "../viewer/markdown/projectAddress";
@@ -10,8 +11,10 @@ import { isDataImage } from "../viewer/markdown/projectAddress";
  * and pan, and its previous / next buttons and Left / Right keys step through the question's embedded images. The
  * image's `description` is its accessible name and its caption. Only an embedded `data:` image is drawn, which carries its own bytes; any other address draws the description alone, and nothing is ever fetched. The row sits
  * inside a radio group, whose arrow keys move its choice wherever they are pressed, so they stop here. */
-export function QuestionImages({ images }: { images: readonly QuestionImage[] }): React.ReactElement | null {
-  if (images.length === 0) return null;
+export function QuestionImages({ images: given }: { images: readonly QuestionImage[] }): React.ReactElement | null {
+  if (given.length === 0) return null;
+  // An accessible name, a tooltip and a caption cut to one line: the text without its marks.
+  const images = given.map((image) => ({ ...image, description: withoutMarks(image.description) }));
   // Only an embedded image is drawn, so only those are in the dialog's sequence, in the question's order.
   const embedded = images.filter((image) => isDataImage(image.url)).map((image) => ({ url: image.url, alt: image.description, source: image.source }));
   return (

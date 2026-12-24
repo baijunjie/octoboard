@@ -1,35 +1,31 @@
-// The one module that touches the Markdown library (`react-markdown`, `remark-gfm`, `remark-math`).
-// It is loaded lazily by `MarkdownSurface.tsx`, the first time a document is shown. Raw HTML is parsed
-// and sanitized before it reaches a component, except in an `untrusted` document, which never parses it. Diagram and
-// formula libraries load on first use; images may read project files or load HTTP(S) addresses, except in an
+// The component that draws a Markdown text, with `react-markdown` and the plugins of `documentPlugins.ts`. It is loaded
+// lazily, the first time a document (`MarkdownSurface.tsx`) or a text of an agent (`UntrustedMarkdown.tsx`) is shown. Raw
+// HTML is parsed and sanitized before it reaches a component, except in an `untrusted` document, which never parses it.
+// Diagram and formula libraries load on first use; images may read project files or load HTTP(S) addresses, except in an
 // `untrusted` document.
 // An address is never followed by the viewer itself: a project file is handed to `onOpenFile`, and
 // an absolute web or mail address to `onOpenLink`.
 import React, { memo, useEffect, useId, useMemo, useRef } from "react";
 import Markdown, { defaultUrlTransform, type Components, type ExtraProps, type Options } from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
 
 import type { ImageOrigin } from "../../protocol";
-import { useExternalLinkAction } from "../../components/text/ExternalLink";
+import { ExternalLink, useExternalLinkAction } from "../../components/text/ExternalLink";
 import { textDirection } from "../../i18n/languages";
 import { useCurrentLanguage, useT } from "../../i18n/react";
-import { type Direction, type DirectionNode, firstStrongDirection } from "./blockDirection";
+import { type DirectionNode, firstStrongDirection } from "./blockDirection";
 import { classNamesOf, codeChild, fenceOf, isImageLink, textOf, type DocumentNode } from "./documentNodes";
+import { DescriptionTable } from "./DescriptionTable";
 import { DocumentImage } from "./DocumentImage";
+import { documentPlugins } from "./documentPlugins";
 import type { EmbeddedImage } from "./EmbeddedImagePreview";
 import { FormulaView } from "./FormulaView";
 import { LinkWithMarks } from "./linkMarks";
-import { markdownHtmlSchema, rawHtmlAsText, sanitizedFragments, untrustedMarkdownSchema } from "./markdownHtml";
-import { collectDataImages, headingIds, limitRenderings, prepareMarkdown } from "./markdownPlugins";
-import { markdownStyle, type MarkdownStyle } from "./markdownStyle";
+import { markdownStyle } from "./markdownStyle";
 import { MermaidBlock } from "./MermaidBlock";
 import { isDataImage, resolveProjectAddress } from "./projectAddress";
 import { useFocusVisibleProps } from "../../primitives";
 
-export { openableAddress } from "./projectAddress";
+export { openableAddress } from "../../format/openableAddress";
 
 export interface MarkdownDocumentProps {
   text: string;
@@ -65,6 +61,9 @@ export interface MarkdownDocumentProps {
    * to `onOpenLink`. */
   untrusted?: boolean;
   imageSources?: Record<string, ImageOrigin>;
+  /** The text describes a question or a field (`DescriptionDocument`): it is read by the rules of `descriptionSyntax.ts`, a
+   * wide table scrolls sideways, and a link is drawn as in the short texts beside it. */
+  description?: boolean;
 }
 
 /** What `untrusted` lets an address be: an image's `data:` address, which carries its own bytes; the rest is
@@ -72,50 +71,6 @@ export interface MarkdownDocumentProps {
 function untrustedUrl(url: string, key: string, node: { tagName?: string }): string {
   if (key === "src" && node.tagName === "img") return isDataImage(url) ? url : "";
   return defaultUrlTransform(url);
-}
-
-/** Puts the document's content in the frame `<div data-markdown-document>`, which takes the
- * direction of the first strong letter of the whole text, or `fallback` when it has none, and the
- * classes of the document's `style` (`markdown.css`). Done on the syntax tree because the wrapper
- * has to be told a direction that only the tree can give: the library is a component of its own,
- * which draws after the one around it. Called with that direction before it is placed in the plugin
- * list, so this returns the plugin: unified calls each entry to obtain the transformer, and a
- * transformer placed in the list runs once at setup and never on the tree. */
-function frameDocument(fallback: Direction, style: MarkdownStyle, idPrefix: string) {
-  return () => (tree: DirectionNode & { children: DirectionNode[] }) => {
-    tree.children = [
-      {
-        type: "element",
-        tagName: "div",
-        properties: {
-          dir: firstStrongDirection(tree) ?? fallback,
-          dataMarkdownDocument: "",
-          dataMarkdownIdPrefix: idPrefix,
-          dataMarkdownStyle: style,
-          className: style === "tailwind" ? "markdown-prose prose prose-sm max-w-none" : "markdown-prose markdown-styled",
-        },
-        children: tree.children,
-      },
-    ];
-  };
-}
-
-/** Gives the footnotes' heading, whose id the library fixes as `footnote-label`, an id of its own,
- * and points the references that the library describes by it (`aria-describedby`) there, so
- * documents side by side do not share one. */
-function scopeFootnoteLabel(scope: string) {
-  const scoped = `footnote-label-${scope}`;
-  return () => (tree: DirectionNode & { children: DirectionNode[] }) => {
-    const visit = (node: DirectionNode & { properties?: Record<string, unknown>; children?: DirectionNode[] }) => {
-      const props = node.properties;
-      if (props?.id === "footnote-label") props.id = scoped;
-      if (Array.isArray(props?.ariaDescribedBy)) {
-        props.ariaDescribedBy = props.ariaDescribedBy.map((id) => (id === "footnote-label" ? scoped : id));
-      }
-      node.children?.forEach(visit);
-    };
-    visit(tree);
-  };
 }
 
 /** A link in the document. The anchor does not follow `href` itself. `onActivate` scrolls within
@@ -317,6 +272,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
   headingLevel = 3,
   untrusted = false,
   imageSources,
+  description = false,
 }: MarkdownDocumentProps): React.ReactElement {
   const t = useT();
   const appDirection = textDirection(useCurrentLanguage());
@@ -331,18 +287,8 @@ export const MarkdownDocument = memo(function MarkdownDocument({
     if (root) revealInDocument(root, anchor);
   }, [anchor, text]);
   // Not memoised, unlike the components below: the library builds its processor on every render
-  // whatever this array's identity is, so holding one would buy nothing.
-  const remarkPlugins: NonNullable<Options["remarkPlugins"]> = [remarkGfm, remarkMath, prepareMarkdown(text)];
-  const rehypePlugins: NonNullable<Options["rehypePlugins"]> = [
-    ...(untrusted ? [rawHtmlAsText] : [rehypeRaw]),
-    ...(embedded ? [scopeFootnoteLabel(idScope)] : []),
-    [rehypeSanitize, { ...(untrusted ? untrustedMarkdownSchema : markdownHtmlSchema), clobberPrefix: idPrefix }],
-    sanitizedFragments(idPrefix),
-    limitRenderings(path),
-    [collectDataImages, untrusted ? imageSources : undefined],
-    ...(!embedded ? [headingIds] : []),
-    frameDocument(appDirection, style, idPrefix),
-  ];
+  // whatever these arrays' identity is, so holding them would buy nothing.
+  const { remarkPlugins, rehypePlugins } = documentPlugins({ text, path, embedded, untrusted, description, imageSources, style, direction: appDirection, idScope, idPrefix });
   // Memoised: the library takes a new component for an element to be a new kind of element and
   // mounts it afresh, which would take the focus of a link with it and draw every fenced block again
   // each time the caller renders (as it does when the frame gains or loses its focus ring).
@@ -350,6 +296,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
     () => ({
       ...BLOCKS,
       ...(embedded ? DEMOTED_BLOCKS[headingLevel] : {}),
+      ...(description ? { table: DescriptionTable } : {}),
       input: TaskBox,
       img: ({ src, alt, width, height, node }) => (
         <DocumentImage src={src} alt={alt} width={width} height={height} documentPath={path} project={project} overBudget={overBudget(node)} dataOnly={untrusted} {...imageSequence(node)} />
@@ -393,6 +340,8 @@ export const MarkdownDocument = memo(function MarkdownDocument({
         const props = rest as Record<string, unknown>;
         const address = resolveProjectAddress(path, href);
         const unnamed = node ? node.children.map(textOf).join("").trim() === "" : false;
+        // The title shows where it goes, as on the links below.
+        if (description && address.kind === "external" && !isImageLink(node)) return <ExternalLink href={address.href} title={href}>{unnamed ? address.href : children}</ExternalLink>;
         let link: React.ReactElement | undefined;
         if (href?.startsWith("#") && (props["data-footnote-ref"] !== undefined || props["data-footnote-backref"] !== undefined)) {
           link = (
@@ -426,7 +375,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
         return link ? <LinkWithMarks>{link}</LinkWithMarks> : <>{children}</>;
       },
     }),
-    [renderCode, onOpenLink, onOpenFile, isDirectory, path, project, theme, embedded, headingLevel, untrusted],
+    [renderCode, onOpenLink, onOpenFile, isDirectory, path, project, theme, embedded, headingLevel, untrusted, description],
   );
   // The library words the footnotes' heading and each backlink's name in English.
   const remarkRehypeOptions = useMemo<Options["remarkRehypeOptions"]>(

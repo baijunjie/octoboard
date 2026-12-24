@@ -4,6 +4,7 @@
 import { SquareDashed } from "lucide-react";
 import React from "react";
 
+import { InlineMarkdown } from "../../components/text/TextMarkdown";
 import { Message } from "../../i18n/react";
 import type { Component } from "../../protocol";
 import { isInput } from "../../forms/formModel";
@@ -34,7 +35,7 @@ function SectionView({ component }: ComponentProps<"section">): React.ReactEleme
   const { Tag, inner } = useChildHeadingLevel(component.heading !== undefined);
   return (
     <section className="flex flex-col gap-4">
-      {component.heading !== undefined && <Tag className="-mb-2.5 text-base font-semibold align-match-parent" dir="auto">{component.heading}</Tag>}
+      {component.heading !== undefined && <Tag className="-mb-2.5 text-base font-semibold align-match-parent" dir="auto"><InlineMarkdown text={component.heading} links /></Tag>}
       <HeadingLevelContext.Provider value={inner}>
         <Components list={component.children} />
       </HeadingLevelContext.Provider>

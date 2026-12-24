@@ -59,14 +59,16 @@ export function disabledGroupProps(disabled: boolean | undefined): { "data-disab
 }
 
 /** HeroUI's description: the note under a field, which describes the field it sits in, or, given an `id`, whatever
- * points to it. Inside a menu or list item it is the item's description. */
-export function Description({ id, dir, className, children }: {
+ * points to it. Inside a menu or list item it is the item's description. `block` for content with blocks of its own (a table),
+ * which a `span` may not hold. */
+export function Description({ id, dir, className, block, children }: {
   id?: string;
   dir?: "auto";
   className?: string;
+  block?: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
-  return <HeroDescription {...definedProps({ id, dir, className })}>{children}</HeroDescription>;
+  return <HeroDescription {...definedProps({ id, dir, className, elementType: block ? "div" : undefined })}>{children}</HeroDescription>;
 }
 
 /** HeroUI's field error: what is wrong with the field it sits in, shown only while the field is invalid. */

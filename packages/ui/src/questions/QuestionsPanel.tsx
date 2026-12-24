@@ -6,6 +6,7 @@ import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { PanelHeader } from "../components/panel/PanelHeader";
 import { LoadingState } from "../components/panel/LoadingState";
+import { InlineMarkdown } from "../components/text/TextMarkdown";
 import { appendDraftLine } from "../composer/composerDrafts";
 import { CodedError } from "../errors/codedError";
 import { CheckboxesFieldView, FieldView, RadioFieldView, textValue, type ChoiceHeading } from "../forms/fields";
@@ -15,9 +16,9 @@ import { checkPattern } from "../forms/patternCheck";
 import { useT } from "../i18n/react";
 import { Button, useFocusVisibleProps } from "../primitives";
 import type { Component, PageContent, QuestionSet, Session } from "../protocol";
-import { PageMarkdown } from "../report/page/PageMarkdown";
 import { useDaemon } from "../store";
 import { quotedText } from "../terminal/quotedText";
+import { DescriptionDocument } from "../viewer/markdown/DescriptionDocument";
 import { SelectablePage } from "../viewer/SelectablePage";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { noteAnswersSent } from "./answersSent";
@@ -213,6 +214,7 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
     isShown,
     answerNames: questions.answers,
     checkPattern: checkField,
+    renderDescription: (text) => <DescriptionDocument text={text} />,
   };
   const lastEditor = useRef<HTMLElement | null>(null);
   const localQuote = () => {
@@ -290,15 +292,14 @@ function QuestionPageBody({ page, session, setId, onViewFile }: { page: Question
   const descriptionId = useId();
   const short = page.title === undefined ? page.fields.find((field): field is QuestionChoice => field.kind === "choice") : undefined;
   const title = page.title ?? short?.choice.label;
-  const shortDescription = short?.choice.description;
-  const heading = short && { labelledBy: headingId, ...(shortDescription !== undefined && { describedBy: descriptionId }) };
+  const description = page.description ?? short?.choice.description;
+  const heading = short && { labelledBy: headingId, ...(description !== undefined && { describedBy: descriptionId }) };
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h3 id={headingId} className="text-lg font-semibold align-match-parent [overflow-wrap:anywhere]" dir="auto">{title}</h3>
+        <h3 id={headingId} className="text-lg font-semibold align-match-parent [overflow-wrap:anywhere]" dir="auto">{title !== undefined && <InlineMarkdown text={title} links />}</h3>
         {/* One step quieter than the heading, as an image's caption is. */}
-        {page.description !== undefined && <PageMarkdown text={page.description} muted />}
-        {shortDescription !== undefined && <p id={descriptionId} dir="auto" className="text-sm leading-normal text-app-muted align-match-parent [overflow-wrap:anywhere]">{shortDescription}</p>}
+        {description !== undefined && <div className="text-sm [overflow-wrap:anywhere]"><DescriptionDocument id={descriptionId} muted text={description} /></div>}
         <QuestionImages images={page.images} />
       </div>
       {page.fields.map((field) =>

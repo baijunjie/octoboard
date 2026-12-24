@@ -7,6 +7,8 @@ import React, { createContext, useContext, useMemo, useState } from "react";
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { EmptyPanel } from "../../components/panel/EmptyPanel";
 import { FadedScroller, useFadeRegion } from "../../components/scroll/scrollFade";
+import { InlineMarkdown } from "../../components/text/TextMarkdown";
+import { withoutMarks } from "../../format/textMarkdown";
 import { isolate } from "../../i18n/isolate";
 import { useCurrentLanguage, useT } from "../../i18n/react";
 import { REPORT_CARD_CLASS } from "./card";
@@ -41,16 +43,18 @@ function compareValues(collator: Intl.Collator, a: CellValue, b: CellValue): num
   return Number(a) - Number(b);
 }
 
+/** A cell as it reads, which is what it is sorted, filtered and measured by: a text without its Markdown marks. */
+const readCell = (cell: Cell | undefined): Cell => (typeof cell === "string" ? withoutMarks(cell) : cell ?? null);
+
 /** The rows by `sorting`, an empty cell last whichever way it goes; the given order where none is picked or cells tie. */
 export function sortedRows(rows: readonly (readonly Cell[])[], sorting: Sorting | undefined, collator: Intl.Collator): (readonly Cell[])[] {
   if (!sorting) return [...rows];
   const sign = sorting.descending ? -1 : 1;
   return rows
-    .map((row, index) => ({ row, index }))
+    .map((row, index) => ({ row, index, cell: readCell(row[sorting.column]) }))
     .sort((a, b) => {
-      const x = a.row[sorting.column];
-      const y = b.row[sorting.column];
-      if (x === null || x === undefined || y === null || y === undefined) return Number(x === null || x === undefined) - Number(y === null || y === undefined) || a.index - b.index;
+      const [x, y] = [a.cell, b.cell];
+      if (x === null || y === null) return Number(x === null) - Number(y === null) || a.index - b.index;
       return sign * compareValues(collator, x, y) || a.index - b.index;
     })
     .map(({ row }) => row);
@@ -73,10 +77,11 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
   const collator = useMemo(() => new Intl.Collator(language, { numeric: true }), [language]);
   const [sorting, setSorting] = useState<Sorting>();
   const [query, setQuery] = useState("");
+  const caption = component.caption === undefined ? undefined : withoutMarks(component.caption);
   const number = useContext(PageTablesContext).get(component);
   // The table's own name where the page has several: its caption, else its place among them.
-  const name = number === undefined ? undefined : (component.caption ?? t("report.table.labelNumbered", { index: number }));
-  const regionName = name ?? component.caption ?? t("report.table.label");
+  const name = number === undefined ? undefined : (caption ?? t("report.table.labelNumbered", { index: number }));
+  const regionName = name ?? caption ?? t("report.table.label");
   const region = useFadeRegion({ label: regionName });
   const sortable = component.sortable !== false;
   const filterable = component.filterable !== false;
@@ -92,7 +97,7 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
   const needle = filterable ? query.trim().toLocaleLowerCase(language) : "";
   const shown = useMemo(() => {
     const sorted = sortedRows(component.rows, sortable ? sorting : undefined, collator);
-    return needle === "" ? sorted : sorted.filter((row) => row.some((cell) => cell !== null && [cellText(cell), String(cell)].some((text) => text.toLocaleLowerCase(language).includes(needle))));
+    return needle === "" ? sorted : sorted.filter((row) => row.map(readCell).some((cell) => cell !== null && [cellText(cell), String(cell)].some((text) => text.toLocaleLowerCase(language).includes(needle))));
   }, [component.rows, sortable, sorting, collator, needle, language, cellText]);
 
   const count = needle === "" ? undefined : t("report.table.count", { shown: shown.length, total: component.rows.length });
@@ -102,7 +107,10 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
     : column.align === "end");
 
   // A column of running text keeps room for most of a note on a line or two, so its rows stay even beside short cells.
-  const prose = component.columns.map((_, index) => component.rows.some((row) => typeof row[index] === "string" && row[index].length > 24));
+  const prose = component.columns.map((_, index) => component.rows.some((row) => {
+    const cell = readCell(row[index]);
+    return typeof cell === "string" && cell.length > 24;
+  }));
 
   const sortBy = (column: number) => setSorting((held) => ({ column, descending: held?.column === column && !held.descending }));
 
@@ -123,7 +131,7 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
             token longer than a cell's maximum width still breaks. */}
           <FadedScroller orientation="horizontal" region={region}>
             <table className="w-full border-collapse text-sm">
-              {component.caption !== undefined && <caption className="sr-only">{component.caption}</caption>}
+              {caption !== undefined && <caption className="sr-only">{caption}</caption>}
               <thead>
                 <tr className="hairline-b bg-default/40">
                   {component.columns.map((column, index) => {
@@ -137,12 +145,12 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
                         className={`px-3 py-2 font-medium whitespace-nowrap ${alignEnd[index] ? "text-end" : "text-start"}`}
                       >
                         {sortable ? (
-                          <BareButton onPress={() => sortBy(index)} label={name === undefined ? undefined : t("report.table.sortNamed", { column: isolate(column.label), table: isolate(name) })} className={`inline-flex items-center gap-1 rounded-sm outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus ${alignEnd[index] ? "flex-row-reverse" : ""}`}>
-                            <span dir="auto" className="align-match-parent">{column.label}</span>
+                          <BareButton onPress={() => sortBy(index)} label={name === undefined ? undefined : t("report.table.sortNamed", { column: isolate(withoutMarks(column.label)), table: isolate(name) })} className={`inline-flex items-center gap-1 rounded-sm outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus ${alignEnd[index] ? "flex-row-reverse" : ""}`}>
+                            <span dir="auto" className="align-match-parent"><InlineMarkdown text={column.label} /></span>
                             <Arrow className={`size-3.5 shrink-0 ${active ? "" : "text-app-muted"}`} />
                           </BareButton>
                         ) : (
-                          <span dir="auto" className="align-match-parent">{column.label}</span>
+                          <span dir="auto" className="align-match-parent"><InlineMarkdown text={column.label} /></span>
                         )}
                       </th>
                     );
@@ -162,7 +170,7 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
                       const cell = row[index];
                       return (
                         <td key={index} dir={alignEnd[index] ? undefined : "auto"} className={`px-3 py-2.5 align-top max-w-80 ${prose[index] ? "min-w-80" : "min-w-28"} [overflow-wrap:break-word] ${alignEnd[index] ? "text-end tabular-nums" : "align-match-parent text-start"}`}>
-                          {cell === null || cell === undefined ? "" : cellText(cell)}
+                          {cell === null || cell === undefined ? "" : typeof cell === "string" ? <InlineMarkdown text={cell} links /> : cellText(cell)}
                         </td>
                       );
                     })}

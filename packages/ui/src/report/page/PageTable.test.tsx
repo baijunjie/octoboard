@@ -312,3 +312,14 @@ describe("sorting a column of mixed types", () => {
     expect(shown.slice(0, -2).sort()).toEqual(["-1", "3", "No", "Yes", "alpha", "beta"].sort());
   });
 });
+
+it("draws the Markdown of its labels and cells, and sorts, filters and names by the text without the marks", async () => {
+  const { host } = await renderTable({ caption: "**Modules**", columns: [{ label: "**Name**" }], rows: [["**b**"], ["`a`"], ["[c](https://example.com/)"]] });
+  expect(host.querySelector("caption")?.textContent).toBe("Modules");
+  expect(host.querySelector("td strong")?.textContent).toBe("b");
+  expect(host.querySelector("td a")?.getAttribute("href")).toBe("https://example.com/");
+  await click(sortButton(host, "Name"));
+  expect(column(host, 0)).toEqual(["a", "b", "c"]);
+  await type(filterField(host), "*");
+  expect(column(host, 0)).toEqual(["No rows match"]);
+});

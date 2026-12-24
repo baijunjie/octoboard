@@ -28,7 +28,7 @@ export function LabelledGroup({
   errorId,
   children,
 }: ({
-  label: string;
+  label: Exclude<React.ReactNode, null | undefined | boolean>;
   labelledBy?: undefined;
 } | {
   /** The id of what names the group elsewhere on the page (a heading), in place of a `label` of its own, which it then
@@ -45,7 +45,7 @@ export function LabelledGroup({
   description?: React.ReactNode;
   descriptionPlacement?: "before" | "after";
   /** `auto` where the label and the description are a page's or a user's text, so that they take the direction of
-   * their own text and align with the interface. */
+   * their own text and align with the interface. A description that is an element sets its own. */
   dir?: "auto";
   isDisabled?: boolean;
   errorMessage?: React.ReactNode;
@@ -57,7 +57,7 @@ export function LabelledGroup({
   const descriptionId = useId();
   const textClass = dir === undefined ? undefined : "align-match-parent";
   const descriptionNode = description && !errorMessage
-    ? <Description id={descriptionId} dir={dir} className={textClass}>{description}</Description>
+    ? <Description block id={descriptionId} {...(typeof description === "string" && { dir, className: textClass })}>{description}</Description>
     : null;
   return (
     <div

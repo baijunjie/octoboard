@@ -1,12 +1,15 @@
 import React, { useEffect, useId, useRef } from "react";
 
+import { InlineMarkdown } from "../components/text/TextMarkdown";
 import { INACTIVE_VEIL_CLASS } from "../components/status/inactiveVeil";
 import { FieldErrorMessage } from "../components/form/FieldErrorMessage";
 import { editorHeightOfRows } from "../composer/composerHeight";
 import { RichTextInput, type RichTextInputHandle } from "../composer/RichTextInput";
+import { linesWithoutInlineMarks, withoutMarks } from "../format/textMarkdown";
 import { useT } from "../i18n/react";
-import { Description, Label, TEXT_AREA_MAX_ROWS, TextField } from "../primitives";
+import { Label, TEXT_AREA_MAX_ROWS, TextField } from "../primitives";
 import type { Component, Session } from "../protocol";
+import { FieldDescription } from "../forms/FieldDescription";
 import { usePageForm } from "../forms/PageFormContext";
 import { textValue, useIssueText } from "../forms/fields";
 import { useDaemon } from "../store";
@@ -59,8 +62,8 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
       <TextField fullWidth value={text} onChange={(value) => form.setValue(name, value)} disabled={form.disabled} invalid={error !== undefined}>
         <Label id={labelId} dir="auto" className={ALIGN}>
           {form.answerNames.has(name)
-            ? <>{t("report.yourAnswer")}<span className="sr-only" dir="auto"> {component.label}</span></>
-            : component.label}
+            ? <>{t("report.yourAnswer")}<span className="sr-only" dir="auto"> {withoutMarks(component.label)}</span></>
+            : <InlineMarkdown text={component.label} />}
         </Label>
         {/* While the set is out the whole input is dimmed alike, frame, chips and Attach, by a veil in the card's colour, not
             by `opacity` on an ancestor (WKWebView blanks the editor under one); Attach keeps its own disabled look off, so the veil
@@ -76,7 +79,7 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
             {...(describedBy !== "" && { describedBy })}
             required={component.required}
             invalid={error !== undefined}
-            {...((component.placeholder ?? decision) && { placeholder: component.placeholder ?? t(form.answerNames.has(name) ? "questions.answerPlaceholder" : "questions.notePlaceholder") })}
+            {...((component.placeholder ?? decision) && { placeholder: component.placeholder !== undefined ? linesWithoutInlineMarks(component.placeholder) : t(form.answerNames.has(name) ? "questions.answerPlaceholder" : "questions.notePlaceholder") })}
             height={editorHeightOfRows(rows)}
             maxHeight={editorHeightOfRows(TEXT_AREA_MAX_ROWS)}
             historyKey={`${setId} ${name}`}
@@ -85,7 +88,7 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
             {...(onViewFile && { onViewFile })}
           />
         </div>
-        {component.description && <Description id={descriptionId} dir="auto" className={ALIGN}>{component.description}</Description>}
+        {component.description && <FieldDescription id={descriptionId} text={component.description} />}
         <FieldErrorMessage id={errorId}>{error}</FieldErrorMessage>
       </TextField>
     </div>

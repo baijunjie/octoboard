@@ -9,7 +9,7 @@ import { useDisabled } from "./busy";
  * value shown (a percentage, say) in the window's language; `hideLabel` keeps the label for assistive technology only,
  * for a slider whose name already stands beside it (a settings row's). */
 export function Slider({ label, labelDir, hideLabel, value, onChange, min, max, step, formatOptions, describedBy, disabled, locked, className }: {
-  label: string;
+  label: React.ReactNode;
   hideLabel?: boolean;
   /** `auto` for a label that is a page's or a user's text. */
   labelDir?: "auto";

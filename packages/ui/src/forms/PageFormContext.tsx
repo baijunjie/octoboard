@@ -1,3 +1,4 @@
+import type React from "react";
 import { createContext, useContext } from "react";
 
 import type { Component } from "../protocol";
@@ -25,6 +26,9 @@ export interface PageFormState {
   /** Checks the field's value against its `pattern`, which is tested when the user leaves the field and when the form is
    * submitted, not as they type. */
   checkPattern: (name: string) => void;
+  /** Draws a field's description, whose Markdown takes the renderer of `viewer/`, which the forms do not reach. It holds
+   * blocks. */
+  renderDescription: (text: string) => React.ReactNode;
 }
 
 export const PageFormContext = createContext<PageFormState | undefined>(undefined);

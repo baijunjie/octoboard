@@ -3,6 +3,8 @@
 import React from "react";
 
 import { COPY_BUTTON_INSET, CopyBox, CopyCommand } from "../../components/controls/CopyBox";
+import { InlineMarkdown } from "../../components/text/TextMarkdown";
+import { withoutMarks } from "../../format/textMarkdown";
 import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import { useOctoboardTheme } from "../../preferences/theme";
@@ -13,7 +15,7 @@ import type { ComponentProps } from "./registry";
  * for a block whose name is read from elsewhere. */
 export function BlockLabel({ label, decorative }: { label?: string; decorative?: boolean }): React.ReactElement | null {
   if (label === undefined) return null;
-  return <span aria-hidden={decorative || undefined} className="text-xs font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto">{label}</span>;
+  return <span aria-hidden={decorative || undefined} className="text-xs font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={label} /></span>;
 }
 
 /** The surface a copy block is drawn on, the same as a `code` block's: the code theme's own fill and text colour, which
@@ -29,7 +31,7 @@ export function useCodeSurface(): { style: React.CSSProperties; surface: string;
  * when the copy fails. */
 export function useCopyNames(label: string | undefined): { copyText: string; failedText: string } {
   const t = useT();
-  return { copyText: label === undefined ? t("common.copy") : t("report.copyNamed", { label: isolate(label) }), failedText: t("report.copyFailed") };
+  return { copyText: label === undefined ? t("common.copy") : t("report.copyNamed", { label: isolate(withoutMarks(label)) }), failedText: t("report.copyFailed") };
 }
 
 export function CopyableView({ component }: ComponentProps<"copyable">): React.ReactElement {
@@ -41,7 +43,7 @@ export function CopyableView({ component }: ComponentProps<"copyable">): React.R
     <div className="flex flex-col gap-1">
       <BlockLabel label={component.label} />
       {monospace ? (
-        <CopyCommand text={component.text} variant={codeSurface} dir="auto" wrap={false} scrollLabel={component.label ?? t("report.block.copyable")} {...names} />
+        <CopyCommand text={component.text} variant={codeSurface} dir="auto" wrap={false} scrollLabel={component.label === undefined ? t("report.block.copyable") : withoutMarks(component.label)} {...names} />
       ) : (
         <CopyBox text={component.text} dir="auto" surface={codeSurface.surface} {...names}>
           <pre dir="auto" style={codeSurface.style} className={`${codeSurface.boxClass} py-2 ps-3 ${COPY_BUTTON_INSET} align-match-parent font-sans text-sm leading-5 break-words whitespace-pre-wrap`}>

@@ -242,6 +242,7 @@ function SearchableOptions<T extends string>({ search, options, groups }: { sear
  * `groups`, such a list's options that belong under headings, follow `options`. */
 export function OptionSelect<T extends string>({
   label,
+  labelContent = label,
   options,
   search,
   groups,
@@ -271,6 +272,8 @@ export function OptionSelect<T extends string>({
   virtualized = false,
 }: {
   label: string;
+  /** The visible label, in place of `label`'s text. */
+  labelContent?: React.ReactNode;
   options: Option<T>[];
   inline?: boolean;
   /** Draws the trigger as a ghost button (see above); it implies `inline`. */
@@ -384,14 +387,14 @@ export function OptionSelect<T extends string>({
     >
       {!inline && !joined && !hideLabel && (labelMark ? (
         <div className="flex items-start gap-1">
-          <Label {...textProps}>{label}</Label>
+          <Label {...textProps}>{labelContent}</Label>
           {handoffToTrigger(labelMarkId)}
           {/* The mark is not a part of the select, as for `mark` below. */}
           <MarkLineBox size="text-sm">
             <OutsideFieldParts>{labelMark(labelMarkId)}</OutsideFieldParts>
           </MarkLineBox>
         </div>
-      ) : <Label {...textProps}>{label}</Label>)}
+      ) : <Label {...textProps}>{labelContent}</Label>)}
       {/* The trigger and the mark share a box, as the mark is laid over the trigger's trailing room. */}
       <div className="relative min-w-0">
         {/* Joined: the two parts square the corners they meet at and touch. Nothing is drawn between
@@ -457,7 +460,7 @@ export function OptionSelect<T extends string>({
           {optionItem}
         </MotionListBox>}
       </SelectPopover>
-      {description && <Description id={descriptionId} {...textProps}>{description}</Description>}
+      {description && <Description block id={descriptionId} {...(typeof description === "string" && textProps)}>{description}</Description>}
       {errorMessage !== undefined && (
         <FieldErrorMessage>{invalid ? errorMessage : null}</FieldErrorMessage>
       )}

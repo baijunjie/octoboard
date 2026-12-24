@@ -269,8 +269,9 @@ and the footer share a column of readable width, centred in a wide card.
 Each page shows one question, top to bottom:
 
 - **one heading**: a question's `title`, or, for a question in the short form, its choice's `label`;
-- **the description**, one step quieter than the heading, in the muted text colour: a question's Markdown `description`,
-  or the short form's `description`;
+- **the description**, one step quieter than the heading, in the muted text colour: the `description` of a
+  question in either form, as Markdown with tables, headings, quotes and code blocks, its line breaks kept (see
+  "Descriptions" in `docs/product/text-markdown.md`);
 - **its images** (see "Images" below);
 - **its fields**, in order (see `docs/product/question-fields.md`). A short form's choice draws neither its label nor its
   description again: the heading names its group of options and the description above describes it, also to

@@ -3,6 +3,8 @@
 // loses no value.
 import React from "react";
 
+import { InlineMarkdown } from "../../components/text/TextMarkdown";
+import { withoutMarks } from "../../format/textMarkdown";
 import { useT } from "../../i18n/react";
 import { Tab, TabList, TabListContainer, TabPanel, Tabs } from "../../primitives";
 import { usePageForm } from "../../forms/PageFormContext";
@@ -43,7 +45,7 @@ export function TabsView({ component }: ComponentProps<"tabs">): React.ReactElem
         {/* The list pads its tabs for their focus rings, so the indicator moves down by that padding to sit on the
           strip's line, as the agent tabs' does. */}
         <TabList label={t("report.tabsLabel")} fit="content">
-          {component.tabs.map((tab, index) => <Tab key={index} id={String(index)} size="content" indicatorClassName="-bottom-1"><span dir="auto">{tab.label}</span></Tab>)}
+          {component.tabs.map((tab, index) => <Tab key={index} id={String(index)} size="content" indicatorClassName="-bottom-1"><span dir="auto"><InlineMarkdown text={tab.label} /></span></Tab>)}
         </TabList>
       </TabListContainer>
       {component.tabs.map((tab, index) => (
@@ -62,8 +64,8 @@ export function TabsView({ component }: ComponentProps<"tabs">): React.ReactElem
 export function DividerView({ component }: ComponentProps<"divider">): React.ReactElement {
   if (component.label === undefined) return <hr className="-my-2 border-0 hairline-b" />;
   return (
-    <div role="separator" aria-label={component.label} className="-my-1 flex items-center gap-3">
-      <span aria-hidden="true" className="min-w-0 text-xs text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto">{component.label}</span>
+    <div role="separator" aria-label={withoutMarks(component.label)} className="-my-1 flex items-center gap-3">
+      <span aria-hidden="true" className="min-w-0 text-xs text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto"><InlineMarkdown text={component.label} /></span>
       <span aria-hidden="true" className="min-w-8 flex-1 hairline-b" />
     </div>
   );

@@ -4,6 +4,8 @@
 // wall, a block-list of the keys that do those things at any depth, so that what reaches ECharts is safe whatever the
 // stored page holds.
 
+import { linesWithoutInlineMarks } from "../../../format/textMarkdown";
+
 /** The colours of one appearance, from the UI's tokens where they can be read. */
 export interface ChartLook {
   /** Primary text: titles, the legend, labels on the data. */
@@ -72,20 +74,31 @@ const ADDRESS = /^\s*(image|path):\/\//i;
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
 
-/** `value` without the dropped keys and address strings, at any depth: a fresh copy, so the page is not changed. */
+/** `value` without the dropped keys and address strings, at any depth: a fresh copy, so the page is not changed. ECharts
+ * draws plain text, so every text loses its Markdown marks, alike wherever it stands, since a legend finds its series by
+ * name; the address check reads what is left. */
 export function withoutUnsafe(value: unknown): Json | undefined {
   if (value === null || typeof value === "boolean" || typeof value === "number") return value;
-  if (typeof value === "string") return ADDRESS.test(value) ? undefined : value;
+  if (typeof value === "string") {
+    const text = linesWithoutInlineMarks(value);
+    return ADDRESS.test(text) ? undefined : text;
+  }
   if (Array.isArray(value)) return value.map(withoutUnsafe).filter((item): item is Json => item !== undefined);
   if (typeof value !== "object") return undefined;
   if ("image" in value) return undefined;
   const out: JsonObject = {};
   for (const [key, item] of Object.entries(value)) {
     if (DROPPED.has(key)) continue;
-    const kept = withoutUnsafe(item);
+    const kept = key === "selected" && isObject(item as Json) ? withoutUnsafeNames(item as object) : withoutUnsafe(item);
     if (kept !== undefined) out[key] = kept;
   }
   return out;
+}
+
+/** A legend's `selected`, whose keys are its series' names. */
+function withoutUnsafeNames(value: object): JsonObject {
+  const names = Object.entries(value).map(([name, on]) => [linesWithoutInlineMarks(name), withoutUnsafe(on) ?? null] as const);
+  return Object.fromEntries(names.filter(([name]) => !DROPPED.has(name)));
 }
 
 function isObject(value: Json | undefined): value is JsonObject {

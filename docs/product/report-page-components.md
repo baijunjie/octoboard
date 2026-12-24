@@ -143,8 +143,8 @@ nothing on the page, so it works on a read-only page too.
 
 ### The image dialog
 
-An embedded image opened from a page's Markdown — a `markdown` block, a `callout`'s text, or a question's description
-or images in the Questions card (see "Images" in `docs/product/questions-card.md`) — shows in the **image dialog**,
+An embedded image opened from a page's Markdown — a `markdown` block, a `callout`'s text, or the description of a
+question or a field, or a question's images in the Questions card (see "Images" in `docs/product/questions-card.md`) — shows in the **image dialog**,
 titled with the image's description, or a generic name where it has none. The image starts fitted to the view; zoom and pan follow
 `docs/product/zooming-images-in-the-file-viewer.md`, and start over for each image shown.
 
@@ -167,7 +167,7 @@ its header, and the **Left** and **Right** arrow keys, mirrored under a right-to
 cases. They stop at either end rather than going round, the button towards the missing end disabled. The images
 stepped through are:
 
-- for a Markdown text, the embedded images of that one text — one block, one callout or one question's
+- for a Markdown text, the embedded images of that one text — one block, one callout or one
   description — in the order they appear;
 - for a question's images, that question's embedded images, in order.
 
@@ -279,7 +279,7 @@ by it, else by the title's text, else by the word for a chart in the UI's langua
   `value`, `time` or `log`), `radar`, `dataZoom` and `visualMap`, each with the properties that shape data and layout.
 
 Left out of the subset, so refused: every colour, font, background and style; every option that writes a string as HTML
-— any `formatter`, `rich` text, the HTML tooltip — so every string in a chart is drawn as plain text; everything that
+— any `formatter`, `rich` text, the HTML tooltip — so every string in a chart is drawn as plain text, without its Markdown marks; everything that
 loads or opens an address — image symbols and patterns, `graphic`, a title's `link`; and `dataset`, `toolbox`, `geo`
 and maps. Every series names its `type`; a series on axes (`line`, `bar`, `scatter`, `heatmap`) needs `xAxis` and
 `yAxis`, and the two it is drawn on in one grid; a `radar` series needs a `radar` with its `indicator`; a `heatmap`
@@ -307,7 +307,7 @@ option cannot be drawn, the chart's box keeps its height, and a chart that canno
 ## Language and direction in a page
 
 The words of a page — its title, headings, labels, options, Markdown and cells — are the session's and are shown as
-written. Everything Octoboard supplies follows the UI's language (see "What follows the language" in
+written; the short ones take a small part of Markdown (see `docs/product/text-markdown.md`). Everything Octoboard supplies follows the UI's language (see "What follows the language" in
 `docs/product/language.md`): a stored form's submit button's default text and the labels of its decision questions'
 Other and written answer, the words for yes and no in a cell, the table's filter, count and empty state, the copy button's name and
 the states the panel shows. Numbers in a key-value list, a stat or a table are formatted for the UI's language.

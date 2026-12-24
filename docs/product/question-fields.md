@@ -18,6 +18,9 @@ A field is an object whose `type` names its kind, with that kind's properties be
   options);
 - optionally `visible_when` (see "Conditional display" below).
 
+Its description is Markdown, tables included, and its label and its options' texts take a small part of Markdown (see
+`docs/product/text-markdown.md`); its `name` and every value are used as given.
+
 Every kind but `toggle` and `slider` also takes `required`; a choice is always required. A required field carries no
 visible mark: it is announced as required to assistive technology. A placeholder is shown only where the field gives
 one, except the drop-down's, which has a default of its own, and a choice's note and written answer, which have the
@@ -39,7 +42,8 @@ card's own (see "The written field" in `docs/product/questions-card.md`).
 | `slider` | `min` and `max` (both required, `min` below `max`), `step`, `default` (`min` when left out) | a slider | a number |
 
 In `radio` and `checkboxes`, each option can also carry a `description`, shown below its own label, and a boolean
-`recommended`, which adds a localized Recommended badge. Any number of options may be recommended.
+`recommended`, which adds a localized Recommended badge. Any number of options may be recommended. The badge follows the
+last word of the label; where the label's last line has no room for it, the whole badge starts the next line.
 
 **Initial selections in the Questions card.** An explicit `default` takes precedence, including an empty list for
 `checkboxes`. Otherwise a `radio` starts with the first recommended option selected, and `checkboxes` starts with the

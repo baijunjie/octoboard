@@ -147,6 +147,31 @@ it("describes recommended radio and checkbox options without preselecting them",
   }
 });
 
+it("runs the recommended badge on from the option's label, with its Markdown drawn and its name unchanged", async () => {
+  const options = [
+    { value: "night", label: "Back up **nightly**", recommended: true },
+    { value: "manual", label: "Manual" },
+  ];
+  const { host } = await render({
+    body: [
+      { type: "radio", name: "schedule", label: "Backup", options },
+      { type: "checkboxes", name: "checks", label: "Verify", options },
+    ],
+  });
+  for (const name of ["schedule", "checks"]) {
+    const option = slot(host, name).querySelector("input[type=radio], input[type=checkbox]")!.closest("label")!;
+    const badge = option.querySelector(partSelector.chip)!;
+    const title = option.querySelector("strong")!.parentElement!;
+    expect(title.textContent).toBe("Back up nightly");
+    expect(title.classList).toContain("select-text");
+    // One line of text holds both: a flex row would keep the badge off the label's last line.
+    expect(badge.parentElement).toBe(title.parentElement);
+    expect(badge.parentElement!.className).toBe("block");
+    expect(badge.classList).toContain("inline-block");
+    expect(option.textContent).toBe("Back up nightly , Recommended");
+  }
+});
+
 function questionFields(kind: "radio" | "checkboxes", name: string, label: string, description?: string): PageContent["body"] {
   return [
     {
@@ -525,4 +550,9 @@ it("starts an untitled page's headings under the panel's own: a section's headin
     ],
   });
   await outlineIs(host, ["h3 Top", "h4 From Markdown", "h3 Part", "h4 Inner", "h4 In section", "h3 Without heading"]);
+});
+
+it("draws the headings of a stored field's description one level below the section it sits in", async () => {
+  const { host } = await render({ title: "Release", body: [{ type: "section", heading: "Outer", children: [{ type: "section", heading: "Inner", children: [{ type: "text", name: "name", label: "Name", description: "# Rules" }] }] }] });
+  await outlineIs(host, ["h3 Release", "h4 Outer", "h5 Inner", "h6 Rules"]);
 });

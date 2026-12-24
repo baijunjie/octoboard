@@ -72,8 +72,8 @@ export function Radio({ value, description, dir, children }: {
   );
 }
 
-/** Content that belongs to one choice of a `RadioGroup` and stands inside the group under it (the options that narrow
- * that choice). The group moves its choice on arrow keys pressed anywhere inside it, so they stop here and keep to the
+/** Content that stands inside a `RadioGroup` and has controls of its own: the options that narrow one choice, under it, or
+ * the group's description, whose table scrolls by the arrow keys. The group moves its choice on arrow keys pressed anywhere inside it, so they stop here and keep to the
  * content's own controls. `className` lays it out. */
 export function RadioNested({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
   return (
