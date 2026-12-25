@@ -132,10 +132,10 @@ it("hints that a note or files can be added where the agent gave no placeholder,
   expect(setUp({ answerNames: new Set() }, { ...notes, placeholder: "What changed" }, true, false).container.textContent).toContain("What changed");
 });
 
-it("dims a disabled form's input with a veil in the panel's own colour", () => {
-  const veil = (container: HTMLElement) => container.querySelector<HTMLElement>("[class*='after:bg-panel/55']");
+it("dims a disabled form's input with a veil in the Questions card's own colour", () => {
+  const veil = (container: HTMLElement) => container.querySelector<HTMLElement>("[class*='after:bg-panel-sidebar/55']");
   const on = setUp({ disabled: true }).container;
   expect(veil(on)!.hasAttribute("data-disabled")).toBe(true);
-  expect(veil(on)!.classList.contains("data-disabled:after:bg-panel/55")).toBe(true);
+  expect(veil(on)!.classList.contains("data-disabled:after:bg-panel-sidebar/55")).toBe(true);
   expect(setUp().container.querySelector("[data-disabled]")).toBeNull();
 });

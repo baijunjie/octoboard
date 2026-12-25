@@ -62,10 +62,10 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
             ? <>{t("report.yourAnswer")}<span className="sr-only" dir="auto"> {component.label}</span></>
             : component.label}
         </Label>
-        {/* While the set is out the whole input is dimmed alike, frame, chips and Attach, by a veil in the panel's colour, not
+        {/* While the set is out the whole input is dimmed alike, frame, chips and Attach, by a veil in the card's colour, not
             by `opacity` on an ancestor (WKWebView blanks the editor under one); Attach keeps its own disabled look off, so the veil
             is the only dimming. */}
-        <div {...FIND_SKIP} className={`${INACTIVE_VEIL_CLASS} flex flex-col gap-1 [--disabled-opacity:1] data-disabled:after:bg-panel/55 data-disabled:after:rounded-xl`} data-disabled={form.disabled ? "" : undefined}>
+        <div {...FIND_SKIP} className={`${INACTIVE_VEIL_CLASS} flex flex-col gap-1 [--disabled-opacity:1] data-disabled:after:bg-panel-sidebar/55 data-disabled:after:rounded-xl`} data-disabled={form.disabled ? "" : undefined}>
           <RichTextInput
             ref={inputRef}
             session={session}
