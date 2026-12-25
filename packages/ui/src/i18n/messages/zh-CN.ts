@@ -4684,6 +4684,8 @@ export const zhCN: Translation<"other"> = {
   "remoteDaemons.actionsLabel": "远程设备 {name} 的操作",
   "remoteDaemons.state.browser": "已在浏览器中打开",
   "remoteDaemons.state.versionMismatch": "版本不匹配",
+  "remoteDaemons.state.connecting": "正在连接",
+  "remoteDaemons.state.notConnected": "未连接",
   "remoteDaemons.leftBehind.notification.title": { other: "无法重新打开 {count} 个远程窗口" },
   "remoteDaemons.leftBehind.notification.body": { other: "{names} 上的守护进程版本与本应用不匹配。" },
   "remoteDaemons.browser.open": "在浏览器中打开",

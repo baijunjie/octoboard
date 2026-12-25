@@ -4600,6 +4600,8 @@ export const ja: Translation<"other"> = {
   "remoteDaemons.actionsLabel": "リモートデバイス {name} の操作",
   "remoteDaemons.state.browser": "ブラウザで開いています",
   "remoteDaemons.state.versionMismatch": "バージョンが一致しません",
+  "remoteDaemons.state.connecting": "接続中",
+  "remoteDaemons.state.notConnected": "未接続",
   "remoteDaemons.leftBehind.notification.title": { other: "{count} 個のリモートウィンドウを再び開けませんでした" },
   "remoteDaemons.leftBehind.notification.body": { other: "{names} のデーモンのバージョンがこのアプリと一致しません。" },
   "remoteDaemons.browser.open": "ブラウザで開く",

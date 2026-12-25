@@ -4433,6 +4433,8 @@ export const it: Translation<"one" | "many" | "other"> = {
   "remoteDaemons.actionsLabel": "Azioni per il dispositivo remoto {name}",
   "remoteDaemons.state.browser": "Aperto nel browser",
   "remoteDaemons.state.versionMismatch": "Le versioni non corrispondono",
+  "remoteDaemons.state.connecting": "Connessione in corso",
+  "remoteDaemons.state.notConnected": "Non connesso",
   "remoteDaemons.leftBehind.notification.title": { one: "Impossibile riaprire una finestra remota", many: "Impossibile riaprire {count} finestre remote", other: "Impossibile riaprire {count} finestre remote" },
   "remoteDaemons.leftBehind.notification.body": { one: "La versione del servizio in background su {names} non corrisponde a quella di questa app.", many: "Le versioni dei servizi in background su {names} non corrispondono a quella di questa app.", other: "Le versioni dei servizi in background su {names} non corrispondono a quella di questa app." },
   "remoteDaemons.browser.open": "Apri nel browser",

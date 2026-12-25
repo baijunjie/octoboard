@@ -1,4 +1,4 @@
-import { AppWindow, Link, Plug, Plus, Server, ServerPlus, Trash2, TriangleAlert } from "lucide-react";
+import { AppWindow, Plug, Plus, Server, ServerCrash, ServerOff, ServerPlus, Trash2 } from "lucide-react";
 import React, { useRef } from "react";
 
 import { RowControls, RowIconGroup, RowIconSlot } from "../components/controls/RowControls";
@@ -10,6 +10,7 @@ import { RowIconButton } from "../components/rows/RowIconButton";
 import { RowLabel, TreeRow } from "../components/rows/TreeRow";
 import { FadedScroller } from "../components/scroll/scrollFade";
 import { StatusSlot } from "../components/status/statusGlyphs";
+import type { PlainMessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import type { RemoteDaemonEntry } from "../platform";
@@ -18,9 +19,10 @@ import { useRemoteDevices } from "./RemoteDevices";
 import { Spinner, Tooltip } from "../primitives";
 
 /** The sidebar's content while the Remote devices page shows: a header with the page's title and Add remote daemon, and
- * below it the saved devices in the order they were saved, one row each: the server glyph, the name, where the device
- * is connected, or a launch left it unconnected for a version mismatch, a status glyph with a tooltip, and the row's
- * menu (Connect or Open, Remove), also on a right-click.
+ * below it the saved devices in the order they were saved, one row each: a server glyph that shows the device's
+ * connection state, with the state's words in a tooltip, the name, for a connection held for the browser a grey browser
+ * window at the row's end, and the row's menu (Connect or Open, Remove), also on a right-click. The controls are laid
+ * out as a session row's: the mark sits at the row's end while the menu is hidden, and the menu slides in beside it.
  * The selected row is marked as the current item. With none saved, one compact empty row stands in the list's place,
  * whose press starts Add remote daemon. The menu's Connect and Open are unavailable while another device is being
  * connected, as the page's button is. */
@@ -54,6 +56,7 @@ export function RemoteDevicesSidebar(): React.ReactElement {
                     state={status && connectionState(status)}
                     leftBehind={leftBehind(entry)}
                     selected={entry.id === selectedId}
+                    connectingNow={connecting === entry.id}
                     connectable={connecting === undefined || connecting === entry.id}
                     onSelect={select}
                     onConnect={connect}
@@ -69,11 +72,13 @@ export function RemoteDevicesSidebar(): React.ReactElement {
   );
 }
 
-function DeviceRow({ entry, state, leftBehind, selected, connectable, onSelect, onConnect, onRemove }: {
+function DeviceRow({ entry, state, leftBehind, connectingNow, selected, connectable, onSelect, onConnect, onRemove }: {
   entry: RemoteDaemonEntry;
   state: ConnectionState | undefined;
   /** A launch left it unconnected for a version mismatch. */
   leftBehind: boolean;
+  /** This device is the one being connected. */
+  connectingNow: boolean;
   selected: boolean;
   /** No other device is being connected. */
   connectable: boolean;
@@ -84,21 +89,19 @@ function DeviceRow({ entry, state, leftBehind, selected, connectable, onSelect, 
   const t = useT();
   const rowRef = useRef<HTMLDivElement>(null);
   const name = isolate(entry.name);
-  const statusLabel = state ? t(CONNECTION_STATE_WORDS[state]) : leftBehind ? t("remoteDaemons.state.versionMismatch") : undefined;
+  const glyph: RowGlyph = state ?? (connectingNow ? "connecting" : leftBehind ? "version_mismatch" : "not_connected");
+  const statusLabel = t(ROW_GLYPH_WORDS[glyph]);
   return (
     <TreeRow
       ref={rowRef}
-      ariaLabel={statusLabel ? t("session.status.named", { name, status: statusLabel }) : entry.name}
+      ariaLabel={t("session.status.named", { name, status: statusLabel })}
       selected={selected}
       onActivate={() => onSelect(entry.id)}
     >
-      <RowIconSlot placement="leading"><Server className="size-4 text-app-muted" /></RowIconSlot>
+      <RowIconSlot placement="leading"><ConnectionStatusIcon glyph={glyph} label={statusLabel} /></RowIconSlot>
       <RowLabel title={entry.name} className="min-w-0 flex-1">{entry.name}</RowLabel>
       <RowControls
-        reserve
-        fixed={statusLabel ? (
-          <RowIconSlot><ConnectionStatusIcon state={state ?? "version_mismatch"} label={statusLabel} /></RowIconSlot>
-        ) : undefined}
+        fixed={state === "browser" ? <RowIconSlot><BrowserMark label={t(CONNECTION_STATE_WORDS.browser)} /></RowIconSlot> : undefined}
       >
         <ActionMenu
           label={t("remoteDaemons.actionsLabel", { name })}
@@ -114,19 +117,43 @@ function DeviceRow({ entry, state, leftBehind, selected, connectable, onSelect, 
   );
 }
 
-/** The row names the state itself and handles a tap on the glyph as a row press. `version_mismatch` is a device a launch
- * left unconnected for a version mismatch. */
-function ConnectionStatusIcon({ state, label }: { state: ConnectionState | "version_mismatch"; label: string }): React.ReactElement {
-  const ConnectedIcon = state === "connected" ? Link : AppWindow;
+/** What a row's glyph shows: a held connection's state, else the device being connected, a launch having left it
+ * unconnected for a version mismatch, or nothing holding it. */
+type RowGlyph = ConnectionState | "connecting" | "version_mismatch" | "not_connected";
+
+const ROW_GLYPH_WORDS = {
+  ...CONNECTION_STATE_WORDS,
+  connecting: "remoteDaemons.state.connecting",
+  version_mismatch: "remoteDaemons.state.versionMismatch",
+  not_connected: "remoteDaemons.state.notConnected",
+} as const satisfies Record<RowGlyph, PlainMessageKey>;
+
+/** The row names the state itself and handles a tap on the glyph as a row press. Every state takes the same 16px box,
+ * so the name never moves when it changes; a window and the browser look alike here, as both are connected, and
+ * `BrowserMark` tells the browser apart. Not connected is the quiet grey of an ordinary row, not a warning. */
+function ConnectionStatusIcon({ glyph, label }: { glyph: RowGlyph; label: string }): React.ReactElement {
   return (
     <Tooltip trigger="mark" content={label} className="inline-flex shrink-0" touchPopover={false}>
       <StatusSlot aria-hidden="true">
-        {state === "reconnecting"
+        {glyph === "reconnecting" || glyph === "connecting"
           ? <Spinner size="sm" />
-          : state === "version_mismatch"
-            ? <TriangleAlert className="size-4 text-warning-soft-foreground" />
-            : <ConnectedIcon className="size-4 text-success-soft-foreground" />}
+          : glyph === "version_mismatch"
+            ? <ServerCrash className="size-4 text-warning-soft-foreground" />
+            : glyph === "not_connected"
+              ? <ServerOff className="size-4 text-app-muted" />
+              : <Server className="size-4 text-success-soft-foreground" />}
       </StatusSlot>
+    </Tooltip>
+  );
+}
+
+/** Marks a connection held for the browser, a kind of being connected, so it is grey rather than a state's colour. The
+ * row's name already includes the state, so the mark is hidden from assistive technology and only shows its words in a
+ * tooltip. */
+function BrowserMark({ label }: { label: string }): React.ReactElement {
+  return (
+    <Tooltip trigger="mark" content={label} className="inline-flex shrink-0" touchPopover={false}>
+      <StatusSlot aria-hidden="true"><AppWindow className="size-4 text-app-muted" /></StatusSlot>
     </Tooltip>
   );
 }

@@ -4433,6 +4433,8 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "remoteDaemons.actionsLabel": "Действия для удалённого устройства {name}",
   "remoteDaemons.state.browser": "Открыто в браузере",
   "remoteDaemons.state.versionMismatch": "Версии не совпадают",
+  "remoteDaemons.state.connecting": "Подключение",
+  "remoteDaemons.state.notConnected": "Не подключено",
   "remoteDaemons.leftBehind.notification.title": { one: "Не удалось снова открыть {count} удалённое окно", few: "Не удалось снова открыть {count} удалённых окна", many: "Не удалось снова открыть {count} удалённых окон", other: "Не удалось снова открыть {count} удалённого окна" },
   "remoteDaemons.leftBehind.notification.body": { one: "Версия фоновой службы на {names} не совпадает с версией этого приложения.", few: "Версии фоновых служб на {names} не совпадают с версией этого приложения.", many: "Версии фоновых служб на {names} не совпадают с версией этого приложения.", other: "Версии фоновых служб на {names} не совпадают с версией этого приложения." },
   "remoteDaemons.browser.open": "Открыть в браузере",

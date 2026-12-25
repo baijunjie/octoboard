@@ -4599,6 +4599,8 @@ export const th: Translation<"other"> = {
   "remoteDaemons.actionsLabel": "การทำงานของอุปกรณ์ระยะไกล {name}",
   "remoteDaemons.state.browser": "เปิดในเบราว์เซอร์แล้ว",
   "remoteDaemons.state.versionMismatch": "เวอร์ชันไม่ตรงกัน",
+  "remoteDaemons.state.connecting": "กำลังเชื่อมต่อ",
+  "remoteDaemons.state.notConnected": "ยังไม่ได้เชื่อมต่อ",
   "remoteDaemons.leftBehind.notification.title": { other: "เปิดหน้าต่างระยะไกล {count} หน้าต่างอีกครั้งไม่ได้" },
   "remoteDaemons.leftBehind.notification.body": { other: "เวอร์ชันของดีมอนบน {names} ไม่ตรงกับเวอร์ชันของแอปนี้" },
   "remoteDaemons.browser.open": "เปิดในเบราว์เซอร์",

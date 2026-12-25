@@ -4469,6 +4469,8 @@ export const de: Translation<"one" | "other"> = {
   "remoteDaemons.actionsLabel": "Aktionen für Remote-Gerät {name}",
   "remoteDaemons.state.browser": "Im Browser geöffnet",
   "remoteDaemons.state.versionMismatch": "Versionen passen nicht zusammen",
+  "remoteDaemons.state.connecting": "Verbindung wird hergestellt",
+  "remoteDaemons.state.notConnected": "Nicht verbunden",
   "remoteDaemons.leftBehind.notification.title": { one: "Ein Remote-Fenster konnte nicht wieder geöffnet werden", other: "{count} Remote-Fenster konnten nicht wieder geöffnet werden" },
   "remoteDaemons.leftBehind.notification.body": { one: "Die Version des Hintergrunddienstes auf {names} passt nicht zu dieser App.", other: "Die Versionen der Hintergrunddienste auf {names} passen nicht zu dieser App." },
   "remoteDaemons.browser.open": "Im Browser öffnen",

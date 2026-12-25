@@ -4601,6 +4601,8 @@ export const zhTW: Translation<"other"> = {
   "remoteDaemons.actionsLabel": "遠端裝置 {name} 的操作",
   "remoteDaemons.state.browser": "已在瀏覽器中開啟",
   "remoteDaemons.state.versionMismatch": "版本不相符",
+  "remoteDaemons.state.connecting": "正在連線",
+  "remoteDaemons.state.notConnected": "未連線",
   "remoteDaemons.leftBehind.notification.title": { other: "無法重新開啟 {count} 個遠端視窗" },
   "remoteDaemons.leftBehind.notification.body": { other: "{names} 上的背景服務版本與本應用程式不相符。" },
   "remoteDaemons.browser.open": "在瀏覽器中開啟",

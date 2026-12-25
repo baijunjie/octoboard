@@ -1571,16 +1571,15 @@ it("lists the saved devices in the order saved, each with its state where it is 
   const container = await mount();
   const rows = deviceRows(container);
   expect(rows.map((row) => row.textContent)).toEqual(["Keyed", "Staging", "Home lab"]);
-  expect(rows[0].getAttribute("aria-label")).toBe("Keyed");
-  expect(rows[0].querySelector("[role=presentation]")).toBeNull();
+  expect(nameOf(rows[0])).toBe("Keyed, Not connected");
   expect(heading(container)).toBe("Keyed");
 });
 
 it.each([
-  ["connected", "window", "Connected", "lucide-link"],
-  ["connected", "browser", "Opened in browser", "lucide-app-window"],
+  ["connected", "window", "Connected", "lucide-server"],
+  ["connected", "browser", "Opened in browser", "lucide-server"],
   ["reconnecting", "window", "Reconnecting", undefined],
-] as const)("shows the %s connection via %s as a glyph with a tooltip and names it on the row", async (state, via, label, glyph) => {
+] as const)("shows the %s connection via %s as the row's leading glyph with a tooltip and names it on the row", async (state, via, label, glyph) => {
   list.mockResolvedValue([KEYED, STAGING]);
   status.mockResolvedValue([{ id: "staging", state, via }]);
   const container = await mount();
@@ -1598,11 +1597,55 @@ it.each([
     expect(icon.classList.contains("size-4")).toBe(true);
     expect(trigger.querySelector(partSelector.spinner)).toBeNull();
   }
+  // Only the browser marks its kind of connection again, at the row's end; the name says the state once.
+  expect(row.querySelectorAll(`svg[class*="lucide-server"], svg.lucide-link, svg.lucide-triangle-alert, ${partSelector.spinner}`)).toHaveLength(1);
+  expect(row.querySelectorAll("svg.lucide-app-window")).toHaveLength(via === "browser" ? 1 : 0);
+  expect(nameOf(row)).toBe(`Staging, ${label}`);
 
   fakeTimers({ beforeDrain: closeOpenTooltip });
   enter(trigger);
   runOutTimers();
   expect(openTooltip()?.textContent).toBe(label);
+});
+
+/** The row's ⋮ menu button. */
+const menuOf = (row: ParentNode, name: string) =>
+  Array.from(row.querySelectorAll<HTMLButtonElement>("button")).find((button) => nameOf(button) === `Actions for remote device ${name}`)!;
+
+it("marks a connection held for the browser with a grey browser window before the row's menu, its words in a tooltip", async () => {
+  list.mockResolvedValue([KEYED, STAGING]);
+  status.mockResolvedValue([{ id: "staging", state: "connected", via: "browser" }]);
+  const container = await mount();
+  const row = rowNamed(container, "Staging");
+  const marks = row.querySelectorAll("[role=presentation]");
+  const mark = Array.from(marks).find((one) => one.querySelector("svg.lucide-app-window"))!;
+  expect(mark).not.toBe(marks[0]);
+  const icon = mark.querySelector("svg.lucide-app-window")!;
+  expect(icon.classList.contains("text-app-muted")).toBe(true);
+  expect(icon.closest('[aria-hidden="true"]')).not.toBeNull();
+  const menu = menuOf(row, "Staging");
+  expect(mark.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  fakeTimers({ beforeDrain: closeOpenTooltip });
+  enter(mark);
+  runOutTimers();
+  expect(openTooltip()?.textContent).toBe("Opened in browser");
+});
+
+it("lays out a row's controls as a session row's: the menu folds away beside the browser mark, which then ends the row", async () => {
+  list.mockResolvedValue([KEYED, STAGING]);
+  status.mockResolvedValue([{ id: "staging", state: "connected", via: "browser" }]);
+  const container = await mount();
+  for (const name of ["Keyed", "Staging"]) {
+    const slot = menuOf(rowNamed(container, name), name).closest('[class*="transition-[opacity,max-width]"]')!;
+    expect(slot.classList.contains("max-w-0"), name).toBe(true);
+    expect(slot.classList.contains("overflow-hidden"), name).toBe(true);
+    expect(slot.classList.contains("opacity-0"), name).toBe(true);
+  }
+  // The mark stands outside the folding slot, so it stays at the row's end while the menu is hidden.
+  const row = rowNamed(container, "Staging");
+  const mark = row.querySelector("svg.lucide-app-window")!;
+  expect(mark.closest('[class*="transition-[opacity,max-width]"]')).toBeNull();
 });
 
 it("draws a reconnecting device's row with the grey spinner, nothing amber", async () => {
@@ -1614,6 +1657,38 @@ it("draws a reconnecting device's row with the grey spinner, nothing amber", asy
   expect(spinner.closest('[aria-hidden="true"]')).not.toBeNull();
   expect(spinner.classList.contains("text-app-muted")).toBe(true);
   expect(trigger.innerHTML).not.toContain("text-warning-soft-foreground");
+});
+
+it("draws a device nothing holds with the grey crossed-out server glyph and names it Not connected, in a tooltip too", async () => {
+  list.mockResolvedValue([KEYED, STAGING]);
+  const container = await mount();
+  const row = rowNamed(container, "Staging");
+  expect(nameOf(row)).toBe("Staging, Not connected");
+  const trigger = row.querySelector("[role=presentation]")!;
+  const icon = trigger.querySelector("svg.lucide-server-off")!;
+  expect(icon.closest('[aria-hidden="true"]')).not.toBeNull();
+  expect(icon.classList.contains("text-app-muted")).toBe(true);
+  expect(icon.classList.contains("size-4")).toBe(true);
+
+  fakeTimers({ beforeDrain: closeOpenTooltip });
+  enter(trigger);
+  runOutTimers();
+  expect(openTooltip()?.textContent).toBe("Not connected");
+});
+
+it("draws the device being connected with the spinner in its glyph's place and names it Connecting", async () => {
+  list.mockResolvedValue([KEYED, STAGING]);
+  let finish!: (outcome: RemoteDaemonConnectOutcome) => void;
+  connect.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  const container = await mount();
+  await pressTile(container, "Keyed");
+  const row = rowNamed(container, "Keyed");
+  expect(nameOf(row)).toBe("Keyed, Connecting");
+  const trigger = row.querySelector("[role=presentation]")!;
+  expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
+  expect(trigger.querySelector("svg.lucide-server-off")).toBeNull();
+  expect(nameOf(rowNamed(container, "Staging"))).toBe("Staging, Not connected");
+  await act(async () => finish({ outcome: "opened" }));
 });
 
 it("marks the selected device's row, and a press on another row shows that device in its place", async () => {
@@ -2011,9 +2086,9 @@ it("marks a device a launch left unconnected for a version mismatch in its heade
   const container = await mount();
   const row = rowNamed(container, "Staging");
   expect(row.getAttribute("aria-label")).toContain("Versions do not match");
-  const icon = row.querySelector("[role=presentation] svg.lucide-triangle-alert")!;
+  const icon = row.querySelector("[role=presentation] svg.lucide-server-crash")!;
   expect(icon.classList.contains("text-warning-soft-foreground")).toBe(true);
-  expect(rowNamed(container, "Keyed").getAttribute("aria-label")).toBe("Keyed");
+  expect(rowNamed(container, "Keyed").getAttribute("aria-label")).not.toContain("Versions do not match");
   await act(async () => row.click());
   const badge = container.querySelector('header [data-color="warning"][data-variant="soft"]')!;
   expect(badge.textContent).toBe("Versions do not match");

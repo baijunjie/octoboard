@@ -56,12 +56,21 @@ a drawer as that one is (see `docs/product/pane-docking.md` and `docs/product/si
 with no console at all. To assistive technology it is named Remote devices.
 
 - **Its header** reads **Remote devices**, with a **+** button, Add remote device.
-- **One row for each saved remote device**, in the order they were saved: a server glyph, its name, and where it is
-  connected a status glyph. A green chain link means **Connected**, a green browser window means
-  **Opened in browser**, and the grey spinner means **Reconnecting**. The spinner holds still with reduced motion. A
-  device not connected whose window a launch could not bring back for a version mismatch (see "Bringing remote windows
-  back at launch" in `docs/product/remote-daemons.md`) shows an amber warning triangle, **Versions do not match**.
-  Hovering over the glyph shows the status in words. The glyphs follow connections as they are made, dropped and ended.
+- **One row for each saved remote device**, in the order they were saved: a leading glyph that shows its connection
+  state, then its name. A green server means **Connected**, and also **Opened in browser**, which a small grey browser
+  window at the row's end tells apart, with **Opened in browser** in its tooltip; no other
+  state shows anything there. The grey spinner means **Connecting** (the device being connected from this page,
+  including while an update offered by the version mismatch dialog connects it) or **Reconnecting**, and holds still
+  with reduced motion. A connection started outside this page, from a menu that lists the saved devices (see
+  "Where remote devices are reached from" in `docs/product/remote-daemons.md`), leaves the row at **Not connected**
+  until it is made. A device not connected whose window a launch could not bring
+  back for a version mismatch (see "Bringing remote windows back at launch" in `docs/product/remote-daemons.md`) shows
+  an amber server with a lightning bolt, **Versions do not match**. Any other device shows a grey crossed-out server,
+  **Not connected**, the quiet look of an ordinary row. Every glyph takes the same place, so the names stay in one
+  column as states change. As in a session row, the ⋮ menu folds away while the row is not hovered, focused or
+  selected, and slides in at the row's end when it is, moving the browser window to its left. Hovering over the glyph shows the state
+  in words, and the row's accessible name includes it. The glyphs follow connections as they are made, dropped and
+  ended.
   The row of the device the content area shows is marked as the selected one, and choosing a row shows that device.
 - **A row's ⋮ menu**, also opened by a right-click on the row, holds **Connect** (**Open** for one that is connected)
   and, after a separator, **Remove**. Connect and Open are unavailable while another device is being connected.

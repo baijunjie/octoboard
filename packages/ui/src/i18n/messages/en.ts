@@ -4908,6 +4908,8 @@ export const en = {
   "remoteDaemons.actionsLabel": "Actions for remote device {name}",
   "remoteDaemons.state.browser": "Opened in browser",
   "remoteDaemons.state.versionMismatch": "Versions do not match",
+  "remoteDaemons.state.connecting": "Connecting",
+  "remoteDaemons.state.notConnected": "Not connected",
   "remoteDaemons.leftBehind.notification.title": { one: "Could not reopen a remote window", other: "Could not reopen {count} remote windows" },
   "remoteDaemons.leftBehind.notification.body": { one: "The daemon on {names} does not match this app’s version.", other: "The daemons on {names} do not match this app’s version." },
   "remoteDaemons.browser.open": "Open in browser",

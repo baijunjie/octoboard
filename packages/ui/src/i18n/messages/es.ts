@@ -4433,6 +4433,8 @@ export const es: Translation<"one" | "many" | "other"> = {
   "remoteDaemons.actionsLabel": "Acciones para el dispositivo remoto {name}",
   "remoteDaemons.state.browser": "Abierto en el navegador",
   "remoteDaemons.state.versionMismatch": "Las versiones no coinciden",
+  "remoteDaemons.state.connecting": "Conectando",
+  "remoteDaemons.state.notConnected": "No conectado",
   "remoteDaemons.leftBehind.notification.title": { one: "No se pudo volver a abrir una ventana remota", many: "No se pudieron volver a abrir {count} ventanas remotas", other: "No se pudieron volver a abrir {count} ventanas remotas" },
   "remoteDaemons.leftBehind.notification.body": { one: "La versión del servicio en segundo plano de {names} no coincide con la de esta aplicación.", many: "Las versiones de los servicios en segundo plano de {names} no coinciden con la de esta aplicación.", other: "Las versiones de los servicios en segundo plano de {names} no coinciden con la de esta aplicación." },
   "remoteDaemons.browser.open": "Abrir en el navegador",

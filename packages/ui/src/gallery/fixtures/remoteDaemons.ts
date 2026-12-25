@@ -146,9 +146,15 @@ const restartInterrupts: Extract<RemoteDaemonConnectOutcome, { outcome: "restart
 /** Presses Connect on the entry and then the Update daemon the dialog of its version mismatch offers. */
 const pressUpdate = [showPage, (ui: Ui) => ui.press(connectOf(ui, staging)), (ui: Ui) => ui.press(ui.t("remoteDaemons.mismatch.update.confirm"))];
 
+/** Matches the sidebar row of `entry`, whose name is the device's name followed by its connection state. */
+const rowOf = (ui: Ui, entry: RemoteDaemonEntry) => {
+  const prefix = ui.t("session.status.named", { name: entry.name, status: "" });
+  return (name: string) => name.startsWith(prefix);
+};
+
 /** Selects a device in the sidebar by pressing its row, which the page shows the form of; the first one saved is
  * selected already. */
-const selectDevice = (ui: Ui, entry: RemoteDaemonEntry) => ui.press(entry.name);
+const selectDevice = (ui: Ui, entry: RemoteDaemonEntry) => ui.press(rowOf(ui, entry));
 
 export const remoteDaemonsScenarios: Scenario[] = [
   {
@@ -193,7 +199,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page with saved remote devices",
     description:
-      "The Remote devices page, a page of the main window like a console's sessions: the rail's button is drawn as the current item, a filled circle (a console button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote devices as session-style rows: the Server glyph, the name and, where one is connected, a status glyph with a tooltip (a green chain link for Connected, a green browser window for Opened in browser, and a grey spinner for Reconnecting); the long-named relay is cut off at the row's end. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the sign-in choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
+      "The Remote devices page, a page of the main window like a console's sessions: the rail's button is drawn as the current item, a filled circle (a console button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote devices as session-style rows: a leading glyph that shows the device's connection state, with the state's words in a tooltip (a green server for Connected and for Opened in browser, a grey spinner for Reconnecting, a grey crossed-out server for Home lab and the relay, which are not connected), then the name; Production, opened in the browser, also has a small grey browser window at the row's end, and no other row has anything there. As in a session row, the row's menu button slides in on hover, focus or the selected row and pushes the window to its left; the long-named relay is cut off at the row's end. `remote-devices-row-states` draws every state together. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the sign-in choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -201,11 +207,29 @@ export const remoteDaemonsScenarios: Scenario[] = [
   },
 
   {
+    id: "remote-devices-row-states",
+    group: GROUP,
+    category: "normal",
+    title: "Remote device rows in every connection state",
+    description:
+      "One list with a row for each connection state, each led by its glyph in the same 16px place, so the names start in one column whatever the state: Staging Connected and Production Opened in browser (both a green server, Production with a small grey browser window at the row's end, its tooltip reading Opened in browser), Build server Reconnecting (a grey spinner), Home lab Connecting (a grey spinner: Connect was pressed on it and has not ended), the relay Versions do not match (an amber server with a lightning bolt: a launch left it unconnected), and Office workstation Not connected (a grey crossed-out server, the quiet look of an ordinary row, not an error). Home lab is selected, its row filled and its glyph keeping the spinner. Rest the pointer on a glyph to see its state's words; the row's accessible name gives them too.",
+    state,
+    desktopApp: true,
+    remoteDaemons: {
+      entries: [staging, production, buildServer, homeLab, relay, workstation],
+      status: [...CONNECTED],
+      outcomes: { relay: behind },
+      leftBehind: [{ id: relay.id, outcome: behind }],
+    },
+    steps: [showPage, (ui) => selectDevice(ui, homeLab), (ui) => ui.press(connectOf(ui, homeLab))],
+  },
+
+  {
     id: "remote-devices-status-tooltip",
     group: GROUP,
     category: "normal",
     title: "Remote device connection status tooltip",
-    description: "The pointer rests on Production's green browser glyph, showing its Opened in browser tooltip. The selected device's page header still shows its connection as a text badge.",
+    description: "The pointer rests on Production's leading green server glyph, showing its Opened in browser tooltip; the small grey browser window at the row's end says the same in its own tooltip. The selected device's page header still shows its connection as a text badge.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -302,7 +326,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
-    steps: [showPage, (ui) => ui.contextMenu(homeLab.name)],
+    steps: [showPage, (ui) => ui.contextMenu(rowOf(ui, homeLab))],
   },
 
   {
@@ -369,7 +393,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page while a connection is being made",
     description:
-      "Connect was pressed on Staging and the connection has not ended: the Connect button in the page's header shows its spinner. Selecting another device shows its Connect disabled until the connection ends, so a second one cannot be started; Remove stays available.",
+      "Connect was pressed on Staging and the connection has not ended: the Connect button in the page's header shows its spinner, and so does Staging's row in the leading glyph's place, its tooltip reading Connecting. Selecting another device shows its Connect disabled until the connection ends, so a second one cannot be started; Remove stays available.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging, homeLab, buildServer] },
@@ -519,7 +543,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging, homeLab] },
-    steps: [showPage, (ui) => ui.press(homeLab.name), (ui) => ui.press(ui.t("remoteDaemons.removeLabel", { name: homeLab.name }))],
+    steps: [showPage, (ui) => selectDevice(ui, homeLab), (ui) => ui.press(ui.t("remoteDaemons.removeLabel", { name: homeLab.name }))],
   },
 
   {
@@ -753,7 +777,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote devices page with a daemon a launch left behind",
     description:
-      "At launch Staging's window could not be brought back because its daemon is of another version, and nothing holds a connection to it: its page header carries the warning badge Versions do not match, and its sidebar row a warning glyph, whose tooltip (the pointer rests on it) reads the same. Production, which is connected, carries no mark. Connect shows the version mismatch dialog again.",
+      "At launch Staging's window could not be brought back because its daemon is of another version, and nothing holds a connection to it: its page header carries the warning badge Versions do not match, and its sidebar row leads with an amber server glyph with a lightning bolt, whose tooltip (the pointer rests on it) reads the same. Production, which is connected (opened in the browser), leads with the green server glyph, with the grey browser window at its end and no warning. Connect shows the version mismatch dialog again.",
     state,
     desktopApp: true,
     remoteDaemons: {

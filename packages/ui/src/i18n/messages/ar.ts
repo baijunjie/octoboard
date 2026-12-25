@@ -4433,6 +4433,8 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "remoteDaemons.actionsLabel": "إجراءات الجهاز البعيد {name}",
   "remoteDaemons.state.browser": "فُتحت في المتصفح",
   "remoteDaemons.state.versionMismatch": "الإصدارات غير متطابقة",
+  "remoteDaemons.state.connecting": "جارٍ الاتصال",
+  "remoteDaemons.state.notConnected": "غير متصلة",
   "remoteDaemons.leftBehind.notification.title": { zero: "تعذّرت إعادة فتح {count} نافذة بعيدة", one: "تعذّرت إعادة فتح نافذة بعيدة", two: "تعذّرت إعادة فتح نافذتين بعيدتين", few: "تعذّرت إعادة فتح {count} نوافذ بعيدة", many: "تعذّرت إعادة فتح {count} نافذة بعيدة", other: "تعذّرت إعادة فتح {count} نافذة بعيدة" },
   "remoteDaemons.leftBehind.notification.body": { zero: "إصدارات الخدمات الخلفية على {names} لا تطابق إصدار هذا التطبيق.", one: "إصدار الخدمة الخلفية على {names} لا يطابق إصدار هذا التطبيق.", two: "إصدارا الخدمتين الخلفيتين على {names} لا يطابقان إصدار هذا التطبيق.", few: "إصدارات الخدمات الخلفية على {names} لا تطابق إصدار هذا التطبيق.", many: "إصدارات الخدمات الخلفية على {names} لا تطابق إصدار هذا التطبيق.", other: "إصدارات الخدمات الخلفية على {names} لا تطابق إصدار هذا التطبيق." },
   "remoteDaemons.browser.open": "فتح في المتصفح",

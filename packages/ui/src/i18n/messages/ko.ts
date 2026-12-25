@@ -4601,6 +4601,8 @@ export const ko: Translation<"other"> = {
   "remoteDaemons.actionsLabel": "원격 기기 {name}의 작업",
   "remoteDaemons.state.browser": "브라우저에서 열림",
   "remoteDaemons.state.versionMismatch": "버전이 일치하지 않습니다",
+  "remoteDaemons.state.connecting": "연결 중",
+  "remoteDaemons.state.notConnected": "연결 안 됨",
   "remoteDaemons.leftBehind.notification.title": { other: "원격 창 {count}개를 다시 열 수 없습니다" },
   "remoteDaemons.leftBehind.notification.body": { other: "{names}의 데몬 버전이 이 앱의 버전과 일치하지 않습니다." },
   "remoteDaemons.browser.open": "브라우저에서 열기",

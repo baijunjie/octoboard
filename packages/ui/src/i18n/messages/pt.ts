@@ -4432,6 +4432,8 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "remoteDaemons.actionsLabel": "Ações do dispositivo remoto {name}",
   "remoteDaemons.state.browser": "Aberto no navegador",
   "remoteDaemons.state.versionMismatch": "As versões não são compatíveis",
+  "remoteDaemons.state.connecting": "Conectando",
+  "remoteDaemons.state.notConnected": "Não conectado",
   "remoteDaemons.leftBehind.notification.title": { one: "Não foi possível reabrir uma janela remota", many: "Não foi possível reabrir {count} janelas remotas", other: "Não foi possível reabrir {count} janelas remotas" },
   "remoteDaemons.leftBehind.notification.body": { one: "A versão do daemon em {names} não é compatível com a deste app.", many: "As versões dos daemons em {names} não são compatíveis com a deste app.", other: "As versões dos daemons em {names} não são compatíveis com a deste app." },
   "remoteDaemons.browser.open": "Abrir no navegador",

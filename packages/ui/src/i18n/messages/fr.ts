@@ -4433,6 +4433,8 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "remoteDaemons.actionsLabel": "Actions pour l’appareil distant {name}",
   "remoteDaemons.state.browser": "Ouvert dans le navigateur",
   "remoteDaemons.state.versionMismatch": "Les versions ne correspondent pas",
+  "remoteDaemons.state.connecting": "Connexion",
+  "remoteDaemons.state.notConnected": "Non connecté",
   "remoteDaemons.leftBehind.notification.title": { one: "Impossible de rouvrir une fenêtre distante", many: "Impossible de rouvrir {count} fenêtres distantes", other: "Impossible de rouvrir {count} fenêtres distantes" },
   "remoteDaemons.leftBehind.notification.body": { one: "La version du service d’arrière-plan sur {names} ne correspond pas à celle de cette application.", many: "Les versions des services d’arrière-plan sur {names} ne correspondent pas à celle de cette application.", other: "Les versions des services d’arrière-plan sur {names} ne correspondent pas à celle de cette application." },
   "remoteDaemons.browser.open": "Ouvrir dans le navigateur",

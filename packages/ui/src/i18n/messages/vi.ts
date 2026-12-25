@@ -4432,6 +4432,8 @@ export const vi: Translation<"other"> = {
   "remoteDaemons.actionsLabel": "Thao tác cho thiết bị từ xa {name}",
   "remoteDaemons.state.browser": "Đã mở trong trình duyệt",
   "remoteDaemons.state.versionMismatch": "Phiên bản không khớp",
+  "remoteDaemons.state.connecting": "Đang kết nối",
+  "remoteDaemons.state.notConnected": "Chưa kết nối",
   "remoteDaemons.leftBehind.notification.title": { other: "Không thể mở lại {count} cửa sổ từ xa" },
   "remoteDaemons.leftBehind.notification.body": { other: "Phiên bản daemon trên {names} không khớp với phiên bản của ứng dụng này." },
   "remoteDaemons.browser.open": "Mở trong trình duyệt",

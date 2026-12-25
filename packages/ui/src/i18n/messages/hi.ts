@@ -4432,6 +4432,8 @@ export const hi: Translation<"one" | "other"> = {
   "remoteDaemons.actionsLabel": "रिमोट डिवाइस {name} की कार्रवाइयाँ",
   "remoteDaemons.state.browser": "ब्राउज़र में खुला है",
   "remoteDaemons.state.versionMismatch": "वर्शन मेल नहीं खाते",
+  "remoteDaemons.state.connecting": "कनेक्ट हो रहा है",
+  "remoteDaemons.state.notConnected": "कनेक्ट नहीं",
   "remoteDaemons.leftBehind.notification.title": { one: "एक रिमोट विंडो फिर से नहीं खुल सकी", other: "{count} रिमोट विंडो फिर से नहीं खुल सकीं" },
   "remoteDaemons.leftBehind.notification.body": { one: "{names} पर डेमन का वर्शन इस ऐप के वर्शन से मेल नहीं खाता।", other: "{names} पर डेमन के वर्शन इस ऐप के वर्शन से मेल नहीं खाते।" },
   "remoteDaemons.browser.open": "ब्राउज़र में खोलें",

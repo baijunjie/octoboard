@@ -4433,6 +4433,8 @@ export const id: Translation<"other"> = {
   "remoteDaemons.actionsLabel": "Tindakan untuk perangkat jarak jauh {name}",
   "remoteDaemons.state.browser": "Dibuka di browser",
   "remoteDaemons.state.versionMismatch": "Versi tidak cocok",
+  "remoteDaemons.state.connecting": "Menghubungkan",
+  "remoteDaemons.state.notConnected": "Tidak terhubung",
   "remoteDaemons.leftBehind.notification.title": { other: "Tidak dapat membuka kembali {count} jendela jarak jauh" },
   "remoteDaemons.leftBehind.notification.body": { other: "Versi daemon di {names} tidak cocok dengan versi aplikasi ini." },
   "remoteDaemons.browser.open": "Buka di browser",

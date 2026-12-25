@@ -4682,6 +4682,8 @@ export const tr: Translation<"one" | "other"> = {
   "remoteDaemons.actionsLabel": "{name} uzak cihazının işlemleri",
   "remoteDaemons.state.browser": "Tarayıcıda açıldı",
   "remoteDaemons.state.versionMismatch": "Sürümler uyuşmuyor",
+  "remoteDaemons.state.connecting": "Bağlanıyor",
+  "remoteDaemons.state.notConnected": "Bağlı değil",
   "remoteDaemons.leftBehind.notification.title": { one: "Bir uzak pencere yeniden açılamadı", other: "{count} uzak pencere yeniden açılamadı" },
   "remoteDaemons.leftBehind.notification.body": { one: "{names} üzerindeki arka plan hizmetinin sürümü bu uygulamanınkiyle uyuşmuyor.", other: "{names} üzerindeki arka plan hizmetlerinin sürümleri bu uygulamanınkiyle uyuşmuyor." },
   "remoteDaemons.browser.open": "Tarayıcıda aç",
