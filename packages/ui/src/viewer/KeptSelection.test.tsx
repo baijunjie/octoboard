@@ -3,6 +3,7 @@ import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { holdsSelectionEnd } from "./heldSelection";
 import { KeptSelection } from "./KeptSelection";
 import type { SelectionEnds } from "./textSelection";
 
@@ -79,6 +80,13 @@ it("draws the text where it is, moved back by the offset of its own origin, and 
   expect(path().getAttribute("d")).toBe("M10 20H50V30H10Z");
   expect(path().getAttribute("transform")).toBe("translate(-100 -50)");
   expect(nativeSelection()).toBe("");
+});
+
+it("counts the text between its ends as selected, for what it cleared, until it is gone", () => {
+  render();
+  expect(holdsSelectionEnd(region)).toBe(true);
+  act(() => root.render(null));
+  expect(holdsSelectionEnd(region)).toBe(false);
 });
 
 // The native selection may have been put back by then, just before the outline leaves the page.

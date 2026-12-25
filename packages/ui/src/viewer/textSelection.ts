@@ -17,6 +17,17 @@ export interface SelectionEnds {
   endOffset: number;
 }
 
+/** The ends of `selection`, those inside `roots` where they are and those in any other shadow root at its host; the
+ * composed ones where the browser has them, as WebKit can report a collapsed light-DOM range for a nonempty selection in
+ * a shadow root. */
+export function selectionEnds(selection: Selection, roots: ShadowRoot[] = []): SelectionEnds[] {
+  const ranges = selection.getComposedRanges?.({ shadowRoots: roots });
+  // Plain objects: the fields of a `StaticRange` are accessors, which a copy by spreading would lose.
+  if (ranges?.length) return ranges.map(({ startContainer, startOffset, endContainer, endOffset }) => ({ startContainer, startOffset, endContainer, endOffset }));
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  return anchorNode && focusNode ? [{ startContainer: anchorNode, startOffset: anchorOffset, endContainer: focusNode, endOffset: focusOffset }] : [];
+}
+
 /** What `readSelection` found: the text of the selection and its ends, to put it back with `restoreSelection`. */
 export interface FoundSelection {
   text: string;
@@ -37,15 +48,7 @@ export function readSelection(container: HTMLElement): FoundSelection | null {
   for (const selection of selections) {
     const text = selection?.toString();
     if (!selection || !text) continue;
-    // WebKit can report a collapsed light-DOM range for a nonempty selection in a shadow root.
-    const ranges = selection.getComposedRanges?.({ shadowRoots: roots });
-    const ends: SelectionEnds[] = ranges?.length
-      // Plain objects: the fields of a `StaticRange` are accessors, which a copy by spreading would lose.
-      ? ranges.map(({ startContainer, startOffset, endContainer, endOffset }) => ({ startContainer, startOffset, endContainer, endOffset }))
-      : selection.anchorNode && selection.focusNode
-        ? [{ startContainer: selection.anchorNode, startOffset: selection.anchorOffset, endContainer: selection.focusNode, endOffset: selection.focusOffset }]
-        : [];
-    const inside = ends.find((range) => regions.some((region) => containsAcrossRoots(region, range.startContainer) && containsAcrossRoots(region, range.endContainer)));
+    const inside = selectionEnds(selection, roots).find((range) => regions.some((region) => containsAcrossRoots(region, range.startContainer) && containsAcrossRoots(region, range.endContainer)));
     if (inside) return { text, ends: inside };
   }
   return null;

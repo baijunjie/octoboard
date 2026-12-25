@@ -11,9 +11,14 @@ const FIND_REGION_SELECTOR = `[${Object.keys(FIND_REGION)[0]}]`;
 export const FIND_SKIP = { "data-find-skip": "" } as const;
 const FIND_SKIP_SELECTOR = `[${Object.keys(FIND_SKIP)[0]}]`;
 
+/** Marks a hidden second copy of text that the region shows already: left out as a placeholder is, but the region's text
+ * is all there. */
+export const FIND_DUPLICATE = { "data-find-duplicate": "" } as const;
+const FIND_DUPLICATE_SELECTOR = `[${Object.keys(FIND_DUPLICATE)[0]}]`;
+
 /** What the text of a document does not offer to a reader: scripts and styles, drawn diagrams, the
- * formula markup read aloud rather than seen, text hidden visually, placeholders of the viewer's. */
-const NOT_TEXT = `script, style, svg, .katex-mathml, .sr-only, ${FIND_SKIP_SELECTOR}`;
+ * formula markup read aloud rather than seen, text hidden visually, placeholders and hidden copies of the viewer's. */
+const NOT_TEXT = `script, style, svg, .katex-mathml, .sr-only, ${FIND_SKIP_SELECTOR}, ${FIND_DUPLICATE_SELECTOR}`;
 
 /** The elements a rendered document's text runs are cut at, so a match never joins the end of one
  * paragraph to the start of the next. */

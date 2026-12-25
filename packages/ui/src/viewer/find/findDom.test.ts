@@ -107,6 +107,15 @@ it("does not search a placeholder of the viewer's drawn in a region", () => {
   expect(search("text", [found]).texts).toEqual(["text"]);
 });
 
+it("leaves a hidden copy out of find and a whole-page copy, without taking it for a placeholder", () => {
+  const found = region('<pre>const a;</pre><div class="hidden" data-find-duplicate><div></div></div><p>after</p>');
+  found.querySelector("[data-find-duplicate] > div")!.attachShadow({ mode: "open" }).innerHTML = '<div data-content><div data-line="1">const a;</div></div>';
+  expect(search("const", [found]).texts).toEqual(["const"]);
+  document.getSelection()!.selectAllChildren(found);
+  expect(selectedReportText(found)).toBe("const a;\nafter");
+  expect(hasPlaceholder([found])).toBe(false);
+});
+
 it("searches plain text across its lines", () => {
   const found = region("<pre>one\ntwo\none</pre>");
   expect(search("one", [found]).texts).toEqual(["one", "one"]);

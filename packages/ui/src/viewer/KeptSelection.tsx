@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useStableHandler } from "../components/hooks/useLatest";
+import { holdSelection } from "./heldSelection";
 import { selectionShape } from "./selectionShape";
 import type { SelectionEnds } from "./textSelection";
 
@@ -34,6 +35,8 @@ export function KeptSelection({ ends, region }: {
     setDrawn((last) => (last.shape === shape && last.x === x && last.y === y ? last : { shape, x, y }));
     return shape;
   });
+  // Before the native selection is cleared, so that the text is never taken for unselected.
+  useLayoutEffect(() => holdSelection(ends), [ends]);
   // Once for each opening, before it is painted. Only here is the native selection cleared: a later measurement could
   // come between its being put back and this leaving the page. New text is not followed: `ViewerEditMenu` takes this
   // away then.

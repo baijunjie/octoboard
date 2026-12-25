@@ -1,9 +1,11 @@
-import React, { Suspense, useCallback, useState } from "react";
+import React, { Suspense, useRef } from "react";
 
 import { trackSuspenseFallback } from "../../components/hooks/lazyReadiness";
 import { FadedScroller, useFadeRegion } from "../../components/scroll/scrollFade";
 import { CODE_THEMES } from "../code/codeTheme";
 import { HighlightedFile, RendererBoundary } from "../code/codeRenderer";
+import { FIND_DUPLICATE } from "../find/findDom";
+import { useHighlightSwap } from "./useHighlightSwap";
 
 /** The end padding of a scrolling block's content: room at its end for something laid over the block's end edge, which
  * the longest line can be scrolled clear of. */
@@ -39,15 +41,17 @@ export function FencedCode({
   /** The name of the scrolling region, with `scroll`. */
   label?: string;
 }): React.ReactElement {
-  const [drawn, setDrawn] = useState(false);
-  const onDrawn = useCallback(() => setDrawn(true), []);
+  const plainText = useRef<HTMLPreElement>(null);
+  const drawable = highlight && text.trim() !== "";
+  const { drawing, onDrawn } = useHighlightSwap(plainText, drawable);
+  const drawn = drawing === "drawn";
+  const waiting = drawing === "waiting";
   const colours = CODE_THEMES[theme];
   const plain = (
-    <pre className={scroll ? `w-max min-w-full p-3 ${END_INSET} font-mono text-xs leading-5` : "p-3 font-mono text-xs leading-5 break-words whitespace-pre-wrap"}>
+    <pre ref={plainText} className={scroll ? `w-max min-w-full p-3 ${END_INSET} font-mono text-xs leading-5` : "p-3 font-mono text-xs leading-5 break-words whitespace-pre-wrap"}>
       <code>{text}</code>
     </pre>
   );
-  const drawable = highlight && text.trim() !== "";
   const region = useFadeRegion({ label: label ?? "" });
   const content = (
     <>
@@ -55,7 +59,9 @@ export function FencedCode({
       {drawable && (
         <RendererBoundary resetKey={text} fallback={drawn ? plain : null}>
           <Suspense fallback={trackSuspenseFallback(null)}>
-            <HighlightedFile name="code" language={language} lineNumbers={false} text={text} theme={theme} wrap={!scroll} onDrawn={onDrawn} />
+            <div className={waiting ? "hidden" : "contents"} {...(waiting && FIND_DUPLICATE)}>
+              <HighlightedFile name="code" language={language} lineNumbers={false} text={text} theme={theme} wrap={!scroll} onDrawn={onDrawn} />
+            </div>
           </Suspense>
         </RendererBoundary>
       )}
