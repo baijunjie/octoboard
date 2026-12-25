@@ -17,7 +17,8 @@ import type { MarkdownLocation } from "./markdownLocation";
 import { openableAddress } from "./MarkdownDocument";
 import { LAZY_IMPORT_TIMEOUT_MS, settleLazyImport } from "../../test/lazyImport";
 import { IS_MAC } from "../../test/hosts";
-import { chooseItem, closeMenu, menuEntries, recordSelections, rightClick, ViewerHost } from "../viewerTestSupport";
+import { chooseItem, closeMenu, HeaderSlots, menuEntries, recordSelections, rightClick, ViewerHost } from "../viewerTestSupport";
+import { MarkdownSurface } from "./MarkdownSurface";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -546,4 +547,36 @@ it("opens the document's menu from the keyboard on the focused document", async 
   await act(async () => { region().dispatchEvent(event); });
   expect(event.defaultPrevented).toBe(true);
   expect(menuEntries()).toEqual(["Select all"]);
+});
+
+it("mounts the document anew with a working menu for another reset key, with no duplicate keys", async () => {
+  const errors = vi.spyOn(console, "error");
+  onTestFinished(() => errors.mockRestore());
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  const show = (resetKey: string, text: string) =>
+    act(() =>
+      root.render(
+        <ViewerHost>
+          <ThemeProvider>
+            <HeaderSlots>
+              <MarkdownSurface resetKey={resetKey} name={resetKey} text={text} theme="light" />
+            </HeaderSlots>
+          </ThemeProvider>
+        </ViewerHost>,
+      ),
+    );
+  show("a.md", "# First");
+  await settleLazyImport();
+  const first = region();
+  show("b.md", "# Second");
+  expect(first.isConnected).toBe(false);
+  expect(region().querySelector("h1")?.textContent).toBe("Second");
+  await rightClick(region());
+  expect(menuEntries()).toEqual(["Select all"]);
+  expect(errors.mock.calls.filter(([message]) => String(message).includes("same key"))).toEqual([]);
 });

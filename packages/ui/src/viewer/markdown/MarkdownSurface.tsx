@@ -116,7 +116,7 @@ function DocumentSurface({
     <RendererBoundary resetKey={resetKey} fallback={fallback} retry={markdownDocument.retry}>
       <FrameSurface focused={region.focused} background={colours.background}>
         <div
-          key={resetKey}
+          key={`document:${resetKey}`}
           {...fade}
           {...FIND_REGION}
           onKeyDown={(event) => {
@@ -139,7 +139,7 @@ function DocumentSurface({
           </Suspense>
         </div>
         {/* Re-keyed with the region div: the menu listens on that element, so a new one needs its listeners attached again. */}
-        <ViewerEditMenu key={resetKey} region={fade.ref} content={text} selectAll={selectDocument} source={text} />
+        <ViewerEditMenu key={`menu:${resetKey}`} region={fade.ref} content={text} selectAll={selectDocument} source={text} />
       </FrameSurface>
     </RendererBoundary>
   );
