@@ -4648,7 +4648,6 @@ export const en = {
   "scheduledTasks.runs.startedIndependent": "The session started without reporting to a console session, because the one it was to report to could not take it.",
   "scheduledTasks.runs.failed": "Could not start a session",
   "scheduledTasks.running": "Running",
-  "scheduledTasks.row.detailRunning": "{detail} · Running",
   "scheduledTasks.form.section.script": "Script",
   "scheduledTasks.form.script": "Source",
   "scheduledTasks.form.script.kind.none": "None",

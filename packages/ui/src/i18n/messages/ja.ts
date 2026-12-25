@@ -4339,7 +4339,6 @@ export const ja: Translation<"other"> = {
   "scheduledTasks.runs.startedIndependent": "報告先として予定していたコンソールセッションが受け付けられなかったため、どのコンソールセッションにも報告せずにセッションを開始しました。",
   "scheduledTasks.runs.failed": "セッションを開始できませんでした",
   "scheduledTasks.running": "実行中",
-  "scheduledTasks.row.detailRunning": "{detail} · 実行中",
   "scheduledTasks.form.section.script": "スクリプト",
   "scheduledTasks.form.script": "種類",
   "scheduledTasks.form.script.kind.none": "なし",

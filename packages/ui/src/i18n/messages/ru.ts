@@ -4172,7 +4172,6 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "scheduledTasks.runs.startedIndependent": "Сеанс запущен и не подчиняется ни одному сеансу консоли, так как сеанс, которому он должен был подчиняться, не смог его принять.",
   "scheduledTasks.runs.failed": "Не удалось запустить сеанс",
   "scheduledTasks.running": "Выполняется",
-  "scheduledTasks.row.detailRunning": "{detail} · Выполняется",
   "scheduledTasks.form.section.script": "Скрипт",
   "scheduledTasks.form.script": "Источник",
   "scheduledTasks.form.script.kind.none": "Нет",

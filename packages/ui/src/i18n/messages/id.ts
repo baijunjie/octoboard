@@ -4172,7 +4172,6 @@ export const id: Translation<"other"> = {
   "scheduledTasks.runs.startedIndependent": "Sesi dimulai tanpa melapor ke sesi konsol, karena sesi yang seharusnya menerima laporannya tidak dapat menerimanya.",
   "scheduledTasks.runs.failed": "Sesi tidak dapat dimulai",
   "scheduledTasks.running": "Berjalan",
-  "scheduledTasks.row.detailRunning": "{detail} · Berjalan",
   "scheduledTasks.form.section.script": "Skrip",
   "scheduledTasks.form.script": "Sumber",
   "scheduledTasks.form.script.kind.none": "Tidak ada",

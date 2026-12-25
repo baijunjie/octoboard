@@ -248,6 +248,8 @@ function enterDateTime(scope: ParentNode, [year, month, day, hour, minute]: [num
 }
 const heading = (container: ParentNode) => page(container)?.querySelector("h1")?.textContent;
 const rows = (container: ParentNode) => [...sidebar(container).querySelectorAll<HTMLElement>("[data-list-motion] [role=button]")];
+/** A row's accessible name: the task's, then its state. */
+const nameOf = (row: HTMLElement) => withoutIsolates(row.getAttribute("aria-label"));
 /** The icons-and-words lines of a row, without its description. */
 const meta = (row: HTMLElement) => withoutIsolates([...row.querySelectorAll("[data-task-meta]")].map((line) => line.textContent).join(""));
 const when = (row: HTMLElement) => row.querySelector("[data-task-when]")?.textContent;
@@ -278,7 +280,8 @@ it("lists each task with what it starts, its schedule and when it next runs, and
   const { container } = await mount();
   expect(sidebar(container).querySelector("h2")?.textContent).toBe("Scheduled tasks");
   const [report, deploy] = rows(container);
-  expect(report.getAttribute("aria-label")).toBe("Morning report");
+  expect(nameOf(report)).toBe("Morning report, Enabled");
+  expect(nameOf(deploy)).toBe("Check the deploy, Off");
   // The line under the name is a few words, the schedule first, and the countdown at its end; the long wording is the
   // row's description.
   expect(meta(report)).toBe("Daily 9:00 AM · Main");
@@ -286,7 +289,7 @@ it("lists each task with what it starts, its schedule and when it next runs, and
   expect(withoutIsolates(report.textContent)).toContain("Console session in Main · Every day at 9:00 AM · Next run Fri, Nov 20, 2026, 9:00 AM");
   expect(report.getAttribute("aria-describedby")).toBe(report.querySelector(".sr-only")!.id);
   // Unnamed, a task goes by its prompt's first line; one that is off says so instead of a next run.
-  expect(withoutIsolates(deploy.textContent)).toContain("Project session in Website · Mon and Fri at 5:30 PM · Off");
+  expect(withoutIsolates(deploy.querySelector(".sr-only")!.textContent)).toBe("Project session in Website · Mon and Fri at 5:30 PM");
   expect(meta(deploy)).toBe("Mon, Fri 5:30 PM · Website");
   expect(when(deploy)).toBe("Off");
   expect(heading(container)).toBe("Morning report");
@@ -427,7 +430,7 @@ it("asks before deleting a task, naming it, and shows the next one after", async
   expect(withoutIsolates(modal()!.textContent)).toContain("Morning report will be deleted.");
   await press(buttonNamed(modal()!, "Delete"));
   expect(lastSent("delete_scheduled_task")).toEqual({ type: "delete_scheduled_task", task: REPORT.id });
-  expect(rows(container).map((row) => row.getAttribute("aria-label"))).toEqual(["Other"]);
+  expect(rows(container).map(nameOf)).toEqual(["Other, Enabled"]);
   expect(heading(container)).toBe("Other");
 });
 
@@ -985,15 +988,17 @@ it("leaves the end of an enabled task's line empty with no next run, marks an Of
   expect(when(dormant)).toBe("Off");
   expect(when(upcoming)).toBe("in 10 hr");
   const line = (row: HTMLElement) => row.querySelector("[data-task-meta]")!.parentElement!;
-  // No row's line is faded: its muted name and the word Off mark a task that is off.
+  // No row's line is faded: its glyph and the word Off mark a task that is off.
   for (const row of [manual, ran, dormant, upcoming]) expect(line(row).className).not.toContain("disabled-opacity");
   for (const row of [manual, ran, dormant, upcoming]) {
     // The line is for the eye; the row is read by its description, which is not hidden.
     expect(row.querySelector("[data-task-meta]")!.getAttribute("aria-hidden")).toBe("true");
     expect(row.querySelector("[data-task-when]")?.getAttribute("aria-hidden") ?? "true").toBe("true");
     expect(row.querySelector(".sr-only")!.closest("[aria-hidden=true]")).toBeNull();
-    // No leading icon: the only icons in a row belong to its menu's button.
-    expect([...row.querySelectorAll("svg")].every((icon) => icon.closest("button") !== null)).toBe(true);
+    // Besides its menu's, a row's only icon is its state's, which the row's name says.
+    const icons = [...row.querySelectorAll("svg")].filter((icon) => icon.closest("button") === null);
+    expect(icons).toHaveLength(1);
+    expect(icons[0].closest("[data-task-state]")!.getAttribute("aria-hidden")).toBe("true");
   }
 });
 
@@ -1519,14 +1524,14 @@ it("keeps focus in the sidebar, on its first task, when the Try again of its fai
   expect(document.activeElement!.hasAttribute("data-focus-visible")).toBe(true);
 });
 
-it("words a task of a schedule kind it does not know in the row's description, with Off and the next run", async () => {
+it("words a task of a schedule kind it does not know in the row's description, with the next run", async () => {
   fakeTimers({ now: EVENING });
   const at = new Date(2026, 10, 20, 9, 0).getTime();
   held = [{ ...FUTURE, next_run_at: at }, { ...FUTURE, id: "t-off", enabled: false }];
   const { container } = await mount();
   const [on, off] = rows(container);
   expect(withoutIsolates(on.querySelector(".sr-only")!.textContent)).toBe("Console session in Main · Next run Fri, Nov 20, 2026, 9:00 AM");
-  expect(withoutIsolates(off.querySelector(".sr-only")!.textContent)).toBe("Console session in Main · Off");
+  expect(withoutIsolates(off.querySelector(".sr-only")!.textContent)).toBe("Console session in Main");
 });
 
 it("keeps the error mark of a field edited and left while a save is in flight once the save is done", async () => {
@@ -1840,7 +1845,7 @@ it("names a task with a blank prompt and no name by its script: the first line o
     taskOf("t-file", { prompt: "", script: { source: { kind: "file", path: "/opt/tools/check-disk.sh", args: [] }, condition: "never", timeout_seconds: 600 } }),
   ];
   const { container } = await mount();
-  expect(rows(container).map((row) => row.getAttribute("aria-label"))).toEqual(["backup --all", "check-disk.sh"]);
+  expect(rows(container).map(nameOf)).toEqual(["backup --all, Enabled", "check-disk.sh, Enabled"]);
   expect(heading(container)).toBe("backup --all");
 });
 
@@ -1928,12 +1933,50 @@ it("marks a task as running on its row and in its header while its script execut
   held = [{ ...REPORT, script_running: true }, taskOf("t-quiet", { prompt: "Quiet task" })];
   const { container } = await mount();
   const [running, quiet] = rows(container);
-  expect(running.querySelector("[data-task-running]")).not.toBeNull();
-  expect(withoutIsolates(running.textContent)).toContain("Running");
-  expect(quiet.querySelector("[data-task-running]")).toBeNull();
+  expect(running.querySelector('[data-task-state="running"]')).not.toBeNull();
+  expect(nameOf(running)).toBe("Morning report, Running");
+  expect(quiet.querySelector('[data-task-state="running"]')).toBeNull();
   expect(page(container)!.querySelector("header")!.textContent).toContain("Running");
   await press(quiet);
   expect(page(container)!.querySelector("header")!.textContent).not.toContain("Running");
+});
+
+it("folds a row's menu away as a session row's, leaving its width to the name", async () => {
+  held = [REPORT, taskOf("t-other", { prompt: "Other" })];
+  const { container } = await mount();
+  const slot = named(sidebar(container), "Actions for scheduled task Other")!.closest('[class*="transition-[opacity,max-width]"]')!;
+  for (const folded of ["max-w-0", "overflow-hidden", "opacity-0"]) expect(slot.classList.contains(folded), folded).toBe(true);
+});
+
+it.each([
+  ["enabled", { enabled: true }, "Enabled", "lucide-alarm-clock"],
+  ["off", { enabled: false }, "Off", "lucide-alarm-clock-off"],
+  ["running", { enabled: true, script_running: true }, "Running", undefined],
+  ["running while it is off", { enabled: false, script_running: true }, "Running", undefined],
+] as const)("leads the row of a task that is %s with its state's glyph, in a tooltip and the row's name too", async (_, fields, words, glyph) => {
+  await tooltipsCooledDown();
+  held = [taskOf("t-one", { launch: { title: "Report", compatibility: {} }, ...fields })];
+  const { container } = await mount();
+  onTestFinished(closeOpenTooltip);
+  const [row] = rows(container);
+  expect(nameOf(row)).toBe(`Report, ${words}`);
+  const mark = row.querySelector<HTMLElement>("[data-task-state]")!;
+  expect(mark.classList.contains("size-4")).toBe(true);
+  expect(mark.querySelector(partSelector.spinner) !== null).toBe(glyph === undefined);
+  if (glyph) expect(mark.querySelector("svg")!.classList.contains(glyph)).toBe(true);
+  // The glyph comes before the name, which has one colour whatever the state.
+  const title = [...row.querySelectorAll<HTMLElement>("span")].find((one) => one.textContent === "Report" && one.classList.contains("font-medium"))!;
+  expect(mark.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(title.classList.contains("text-app-muted")).toBe(false);
+  // Off stays at the line's end, and is read once: in the name, or in the description where the name says Running.
+  const off = !fields.enabled;
+  expect(when(row)).toBe(off ? "Off" : undefined);
+  expect(withoutIsolates(row.querySelector(".sr-only")!.textContent)!.endsWith("Off")).toBe(off && words === "Running");
+
+  fakeTimers({ beforeDrain: closeOpenTooltip });
+  enter(mark);
+  act(() => void vi.advanceTimersByTime(CONTROL_TOOLTIP_DELAY_MS));
+  expect(openTooltip()?.textContent).toBe(words);
 });
 
 it.each([
@@ -1949,7 +1992,7 @@ it.each([
   await act(async () => {
     container = mountHost(<LanguageProvider><Harness /></LanguageProvider>, { daemon });
   });
-  expect(rows(container)[0].querySelector("[data-task-running]") !== null).toBe(marked);
+  expect(rows(container)[0].querySelector('[data-task-state="running"]') !== null).toBe(marked);
 });
 
 it("follows the session of a run as it starts working and goes idle", async () => {
@@ -1959,7 +2002,7 @@ it("follows the session of a run as it starts working and goes idle", async () =
   await act(async () => {
     container = mountHost(<LanguageProvider><Harness /></LanguageProvider>, { daemon });
   });
-  const marked = () => rows(container)[0].querySelector("[data-task-running]") !== null;
+  const marked = () => rows(container)[0].querySelector('[data-task-state="running"]') !== null;
   const setStatus = (status: Session["status"]) => act(async () => daemon.store.setState((state) => ({ sessions: new Map(state.sessions).set(fixSession.id, { ...fixSession, status }) })));
   expect(marked()).toBe(false);
   await setStatus("working");

@@ -4338,7 +4338,6 @@ export const th: Translation<"other"> = {
   "scheduledTasks.runs.startedIndependent": "เริ่มเซสชันโดยไม่รายงานต่อเซสชันคอนโซลใด เพราะเซสชันคอนโซลที่ต้องรายงานต่อรับเซสชันไม่ได้",
   "scheduledTasks.runs.failed": "เริ่มเซสชันไม่ได้",
   "scheduledTasks.running": "กำลังทำงาน",
-  "scheduledTasks.row.detailRunning": "{detail} · กำลังทำงาน",
   "scheduledTasks.form.section.script": "สคริปต์",
   "scheduledTasks.form.script": "ที่มา",
   "scheduledTasks.form.script.kind.none": "ไม่มี",

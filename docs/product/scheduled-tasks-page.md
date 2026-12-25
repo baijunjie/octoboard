@@ -66,18 +66,24 @@ technology it is named Scheduled tasks; the dimmed area behind the drawer is nam
 - **Its header** reads **Scheduled tasks**, with a **+** button, New scheduled task. With no console it is unavailable,
   its reason saying to add a console first, since a task starts its session in one (see
   `docs/product/controls-unavailable-for-a-reason.md`).
-- **One row for each task**: its name, then under it one quiet line with its schedule in a few words ("Daily 9:00 AM",
-  "Mon, Wed, Fri 9:30 AM", "Monthly, day 15 9:00 AM", "Yearly, Mar 15 9:00 AM", "Hourly :15", "Manual", or a one-off's short date and time;
-  an hourly schedule at minute 0 reads "Hourly, on the hour", and at any other minute gives the minute in two digits in
-  the language's own digits and notation, such as "Hourly :15", 每小时 15 分 or 毎時 15 分),
-  then the name of the console or project it starts a session in, and at the line's end how long until it next runs, in
-  one unit ("in 3 days", "in 2 hr", "in < 1 min"), whose tooltip is the exact time. A disabled task's name is drawn
-  muted and its line ends with **Off**; a task with no next run has nothing there. While the task is running (see "Run
-  records" in `docs/product/scheduled-tasks.md`), a small spinner follows its name, with the tooltip **Running**. A part
-  of the line too long for the row fades, with the whole line in its tooltip. To assistive technology the row is named
-  by the task and described by its target, its schedule in words and its next run's time, or Off, followed by Running
-  while it runs. The row of the task the content area shows is marked as the selected one, and choosing a row shows
-  that task.
+- **One row for each task**: a leading glyph that shows its state, its name, then under the name one quiet line with its
+  schedule in a few words ("Daily 9:00 AM", "Mon, Wed, Fri 9:30 AM", "Monthly, day 15 9:00 AM", "Yearly, Mar 15 9:00
+  AM", "Hourly :15", "Manual", or a one-off's short date and time; an hourly schedule at minute 0 reads "Hourly, on the
+  hour", and at any other minute gives the minute in two digits in the language's own digits and notation, such as
+  "Hourly :15", 每小时 15 分 or 毎時 15 分), then the name of the console or project it starts a session in, and at the line's
+  end how long until it next runs, in one unit ("in 3 days", "in 2 hr", "in < 1 min"), whose tooltip is the exact time.
+  A disabled task's line ends with **Off**; a task with no next run has nothing there. The glyph is an alarm clock for
+  an enabled task (**Enabled**), the same clock crossed out in grey for a disabled one (**Off**), and the grey spinner
+  while the task is running, enabled or not (**Running**; see "Run records" in `docs/product/scheduled-tasks.md`), which
+  holds still with reduced motion. Hovering over it shows the state in words. Every glyph takes the same place, so the
+  names stay in one column as states change, and a disabled task's name keeps the colour of the others. The name takes
+  one line: one too long for the row fades at its end and scrolls while the pointer is over it, as a session's title
+  does. As in a session row, the ⋮ menu folds away while the row is not hovered, focused or selected, leaving the name
+  the row's whole width, and slides in at the end of the name's line when it is. A part of the line under it too long
+  for the row fades, with the whole line in its tooltip. To assistive technology the row is named by the task and its
+  state, and described by its target, its schedule in words and its next run's time; a disabled task that is running is
+  described as Off too. The row of the task the content area shows is marked as the selected one, and choosing a row
+  shows that task.
 - **A row's ⋮ menu**, also opened by a right-click on the row, holds **Run now** (unavailable while that task's own Run
   now is being asked for), **Enable** or **Disable**, and, after a separator, **Delete**.
 - **With no task**, one compact empty row says there are no scheduled tasks yet; pressing it starts New scheduled task,

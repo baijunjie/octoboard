@@ -13,7 +13,7 @@ import type { PlatformAdapter, RemoteDaemonEntry, StatusItemCapability } from ".
 import { pressWithMouse } from "./primitives/testSupport";
 import type { ScheduledTask, ScheduledTaskRun } from "./protocol";
 import { acknowledgeAllAlerts } from "./test/alertQueue";
-import { type, buttons } from "./test/dom";
+import { type, buttons, withoutIsolates } from "./test/dom";
 import { BROWSER_HOST, MAC_HOST } from "./test/hosts";
 import { applyDaemonEvent, type Daemon } from "./store";
 
@@ -133,7 +133,8 @@ const prompt = () => page()!.querySelector<HTMLTextAreaElement>("textarea")!;
 const topBar = () => document.querySelector<HTMLElement>("[data-region=topbar]")!;
 const topBarButton = (label: string) => topBar().querySelector<HTMLElement>(`[aria-label="${label}"]`);
 const isCurrent = (element: Element | null | undefined) => element?.getAttribute("aria-current") === "true";
-const sidebarRow = (name: string) => [...document.querySelectorAll<HTMLElement>("[data-region=sidebar] [data-list-motion] [role=button]")].find((one) => one.getAttribute("aria-label") === name);
+/** A task's row, whose name is the task's followed by its state. */
+const sidebarRow = (name: string) => [...document.querySelectorAll<HTMLElement>("[data-region=sidebar] [data-list-motion] [role=button]")].find((one) => withoutIsolates(one.getAttribute("aria-label"))!.startsWith(`${name}, `));
 const asking = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]');
 const answer = (name: string) => pressElement(buttons().find((button) => asking()!.contains(button) && button.textContent === name));
 const pageButton = (name: string) => buttons().find((button) => page()!.contains(button) && button.textContent === name);

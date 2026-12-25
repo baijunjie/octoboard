@@ -1,5 +1,5 @@
 import { SAMPLE, minutesAgo, sessionOf, snapshotState } from "../../fixtures/builders";
-import { describing, type Ui } from "../../fixtures/interact";
+import { describing, type Matcher, type Ui } from "../../fixtures/interact";
 import { lastOccurrence, scheduledRunOf, scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
 import type { Schedule, ScheduledTask, ScheduledTaskRun, ScheduledTaskScript, ScriptOutcome } from "../../protocol";
 import { weekdayName } from "../../scheduledTasks/scheduleText";
@@ -352,6 +352,16 @@ const closeDrawer = (ui: Ui) => ui.closeDrawer();
 /** One of `RUNS` by its id. */
 const runOf = (id: string): ScheduledTaskRun => RUNS.find((run) => run.id === id)!;
 
+/** One task for each state a row can show, and two with a name too long for the row, one of them off. */
+const STATE_TASKS: ScheduledTask[] = [
+  scheduledTaskOf("t-state-on", console_.id, { launch: { title: "Morning report", compatibility: {} }, schedule: { kind: "daily", time: { hour: 8, minute: 0 } } }),
+  scheduledTaskOf("t-state-running", console_.id, { launch: { title: "Disk space check", compatibility: {} }, schedule: { kind: "hourly", minute: 15 }, script_running: true }),
+  scheduledTaskOf("t-state-off", console_.id, { launch: { title: "Nightly backup check", compatibility: {} }, schedule: { kind: "daily", time: { hour: 6, minute: 0 } }, enabled: false }),
+  scheduledTaskOf("t-state-off-running", console_.id, { launch: { title: "Clean up stale branches", compatibility: {} }, schedule: { kind: "manual" }, enabled: false, script_running: true }),
+  scheduledTaskOf("t-state-long", console_.id, { launch: { title: LONG_NAME, compatibility: {} }, schedule: { kind: "weekly", time: { hour: 10, minute: 0 }, days: ["tuesday", "thursday"] } }),
+  scheduledTaskOf("t-state-long-off", console_.id, { launch: { title: `Retired: ${LONG_NAME}`, compatibility: {} }, schedule: { kind: "monthly", day: 1, time: { hour: 9, minute: 0 } }, enabled: false }),
+];
+
 /** A zone the daemon reads schedules in that is not the window's own, so the page names it. */
 const OTHER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Tokyo" ? "America/New_York" : "Asia/Tokyo";
 
@@ -360,10 +370,16 @@ const showPage = (ui: Ui) => ui.press(describing("the rail's Scheduled tasks but
 
 /** Scrolls the task's page, a scroll region named by the task, to its end, where the Schedule card stands above Delete; the
  * offset is past the end, which the step clamps, so it holds whatever the window's height. */
-const scrollToSchedule = (id: string) => (ui: Ui) => ui.scrollRegion(rowOf(id), 100_000);
+const scrollToSchedule = (id: string) => (ui: Ui) => ui.scrollRegion(titleOf(id), 100_000);
 
-/** The name a task's row in the sidebar goes by. */
-const rowOf = (id: string): string => taskName([...TASKS, NEWER_KIND_TASK, DISK_TASK, NIGHTLY_TASK, WATCH_TASK].find((task) => task.id === id)!, "unix");
+/** The name a task goes by, which its page is named by. */
+const titleOf = (id: string): string => taskName([...TASKS, ...STATE_TASKS, NEWER_KIND_TASK, DISK_TASK, NIGHTLY_TASK, WATCH_TASK].find((task) => task.id === id)!, "unix");
+
+/** Matches a task's row in the sidebar, whose name is the task's followed by its state. */
+const rowOf = (ui: Ui, id: string): Matcher => {
+  const prefix = ui.t("session.status.named", { name: titleOf(id), status: "" });
+  return describing(`rowOf(${id})`, (name) => name.startsWith(prefix));
+};
 
 export const scheduledTasksScenarios: Scenario[] = [
   {
@@ -372,7 +388,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Scheduled tasks page with several tasks",
     description:
-      "The rail's Scheduled tasks button, directly above Remote devices, is drawn as the current item while the page shows, and no console avatar button is drawn as the current one (no filled circle behind an avatar); it carries a green badge reading 9, the tasks that are enabled (ten are listed and Nightly backup check is off). The sidebar lists the tasks, oldest first, one row of two lines each, with no icons: the name (the first line of the prompt for the one with no name), then the schedule in short form and the name of what the task starts (\"Mon, Wed, Fri 9:30 AM · Web app\", \"Daily 8:00 AM\", \"Hourly :15\", \"Monthly, day 31 9:00 AM\", \"Yearly, Feb 29 9:00 AM\", a date for the one-off, \"Manual\"), fading at its end, and at the line's end a one-unit countdown to the next run (\"in 2 hr\", whose tooltip is the exact next run time) or Off for the one that is off. The long name is cut at the row's end. The first, a project task that reports to the console session, is selected: the header is its name and Run now, which stays beside a long name, then a quiet line of the target's icon and name and the schedule in words; below it one card holds two figures, Next run (the countdown over its time) and Last run (the time ago with an outcome mark, over its time); then two tabs, Settings (selected) and Run history: the Session card (Console and Project side by side, Name, Agent and account, Report to, Prompt, whose placeholder asks what the agent should do, the switch Archive sessions automatically, off, and Advanced settings), the Script card (only Source, set to None, as this task has no script), the Schedule card (the kind and the fields it needs in one row where the area is wide, and stacked where it is narrow; then the Catch up missed runs select, set to 12 hours, with its description under it; Enabled below) and the Delete card, with Save and Revert (disabled until something changes) pinned in a bar at the bottom of the area that stays in view while the form scrolls. Choose a narrow width to see the sidebar become a drawer.",
+      "The rail's Scheduled tasks button, directly above Remote devices, is drawn as the current item while the page shows, and no console avatar button is drawn as the current one (no filled circle behind an avatar); it carries a green badge reading 9, the tasks that are enabled (ten are listed and Nightly backup check is off). The sidebar lists the tasks, oldest first, one row of two lines each, led by a glyph of the task's state (an alarm clock, crossed out and grey for the one that is off), with both lines starting in one column after it: the name (the first line of the prompt for the one with no name), then the schedule in short form and the name of what the task starts (\"Mon, Wed, Fri 9:30 AM · Web app\", \"Daily 8:00 AM\", \"Hourly :15\", \"Monthly, day 31 9:00 AM\", \"Yearly, Feb 29 9:00 AM\", a date for the one-off, \"Manual\"), fading at its end, and at the line's end a one-unit countdown to the next run (\"in 2 hr\", whose tooltip is the exact next run time) or Off for the one that is off. The long name is cut at the row's end. The first, a project task that reports to the console session, is selected: the header is its name and Run now, which stays beside a long name, then a quiet line of the target's icon and name and the schedule in words; below it one card holds two figures, Next run (the countdown over its time) and Last run (the time ago with an outcome mark, over its time); then two tabs, Settings (selected) and Run history: the Session card (Console and Project side by side, Name, Agent and account, Report to, Prompt, whose placeholder asks what the agent should do, the switch Archive sessions automatically, off, and Advanced settings), the Script card (only Source, set to None, as this task has no script), the Schedule card (the kind and the fields it needs in one row where the area is wide, and stacked where it is narrow; then the Catch up missed runs select, set to 12 hours, with its description under it; Enabled below) and the Delete card, with Save and Revert (disabled until something changes) pinned in a bar at the bottom of the area that stays in view while the form scrolls. Choose a narrow width to see the sidebar become a drawer.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging, production] },
@@ -398,10 +414,22 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Disabled scheduled task",
     description:
-      "Nightly backup check selected, a task that is turned off: its row's name is muted, with Off in place of a countdown; the header has an Off badge after the name, and Next run says Off while Last run still shows when it last ran. Run now is still there. At the end of the Settings view's Schedule card (scroll down), Enabled is off and its line says the task runs once it is turned on.",
+      "Nightly backup check selected, a task that is turned off: its row leads with the grey crossed-out alarm clock, its name in the same colour as the others', with Off in place of a countdown; the header has an Off badge after the name, and Next run says Off while Last run still shows when it last ran. Run now is still there. At the end of the Settings view's Schedule card (scroll down), Enabled is off and its line says the task runs once it is turned on.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.press(rowOf("t-backup"))],
+    steps: [showPage, (ui) => ui.press(rowOf(ui, "t-backup"))],
+  },
+
+  {
+    id: "scheduled-tasks-row-states",
+    group: GROUP,
+    category: "normal",
+    title: "Scheduled task rows in every state",
+    description:
+      "One list with a row for each state, each led by its glyph in the same 16px place, so the names start in one column whatever the state: Morning report is enabled (an alarm clock), Disk space check is running (the grey spinner, still under reduced motion), Nightly backup check is off (the same clock crossed out, in grey) and Clean up stale branches runs while it is off (the spinner, with Off still at the line's end). Every name has the same colour, the tasks that are off included. The two long names, one of an enabled task and one of the selected task that is off, stay on one line and fade at the end. The enabled one, not selected, runs to the row's end, as its menu button is folded away; rest the pointer on it and the button slides in, the name giving way and scrolling. The selected one keeps its button shown. Hover a glyph for its state in words.",
+    state: scriptState,
+    scheduledTasks: { tasks: STATE_TASKS },
+    steps: [showPage, (ui) => ui.press(rowOf(ui, "t-state-long-off"))],
   },
 
   {
@@ -413,7 +441,7 @@ export const scheduledTasksScenarios: Scenario[] = [
       "Month-end ledger close selected: its Schedule card has Every month beside the Time, as every kind has, and Day of month 31 in a row of its own below, with a line under it saying that a month without that day runs on its last day (the line shows only from day 29 on). Where the card is narrow the three stack.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.press(rowOf("t-ledger")), scrollToSchedule("t-ledger")],
+    steps: [showPage, (ui) => ui.press(rowOf(ui, "t-ledger")), scrollToSchedule("t-ledger")],
   },
 
   {
@@ -425,7 +453,7 @@ export const scheduledTasksScenarios: Scenario[] = [
       "Annual licence renewal check selected: its Schedule card has Every year beside the Time, and Month (February) and Day (29) in a row of their own below, followed by the Catch up missed runs select (7 days). The Day field's description says that in a year without February 29 the task runs on February 28 (it shows only for that date). Where the card is narrow the fields stack.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.press(rowOf("t-annual")), scrollToSchedule("t-annual")],
+    steps: [showPage, (ui) => ui.press(rowOf(ui, "t-annual")), scrollToSchedule("t-annual")],
   },
 
   {
@@ -437,7 +465,7 @@ export const scheduledTasksScenarios: Scenario[] = [
       "Release announcement draft selected, a one-off task: its Schedule card is the kind beside Date and time, the application's segmented date and time field, and the field's calendar button was pressed, so the calendar opens in a popover on the floating surface over the form, on the month of the chosen day, which is marked as selected (today is lightly marked too where it falls in that month, which it does not near a month's end). Any day may be picked, none is greyed out. Hover either month arrow for its tooltip; the calendar button's own tooltip shows once Escape has closed the calendar.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.press(rowOf("t-release")), scrollToSchedule("t-release"), (ui) => ui.press(ui.t("calendar.open"))],
+    steps: [showPage, (ui) => ui.press(rowOf(ui, "t-release")), scrollToSchedule("t-release"), (ui) => ui.press(ui.t("calendar.open"))],
   },
 
   {
@@ -472,7 +500,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     description: "The Run history view of Clean up stale branches, a manual task that has never run: the history card holds one compact line, No runs yet, with its glyph, and nothing else. The header's Last run says Never.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.press(rowOf("t-branches")), (ui) => ui.press(ui.t("scheduledTasks.view.runs"))],
+    steps: [showPage, (ui) => ui.press(rowOf(ui, "t-branches")), (ui) => ui.press(ui.t("scheduledTasks.view.runs"))],
   },
 
   {
@@ -481,7 +509,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Scheduled task with a script that is running",
     description:
-      "Disk space check selected while its script is executing: its row in the sidebar carries a small spinner after the name (its tooltip says Running), and the header has a Running badge with a spinner after the name. Below, the Settings view (scroll down): the Session card shows Archive sessions automatically switched on above Advanced settings, with a short description and a help tip beside the label that explains the rules even when switched off; the new Script card sits between Session and Schedule: Source reads Script text and the script is in a monospace field, then Start a session (When standard output is not empty) and Timeout as a number beside its unit (10 and Minutes; where the card is narrow they stack). The second task in the sidebar has no name and no prompt, so its row is named by its script's file.",
+      "Disk space check selected while its script is executing: its row in the sidebar has the spinner in the place of its leading alarm clock (its tooltip says Running), and the header has a Running badge with a spinner after the name. Below, the Settings view (scroll down): the Session card shows Archive sessions automatically switched on above Advanced settings, with a short description and a help tip beside the label that explains the rules even when switched off; the new Script card sits between Session and Schedule: Source reads Script text and the script is in a monospace field, then Start a session (When standard output is not empty) and Timeout as a number beside its unit (10 and Minutes; where the card is narrow they stack). The second task in the sidebar has no name and no prompt, so its row is named by its script's file.",
     state: scriptState,
     scheduledTasks: { tasks: [DISK_TASK, NIGHTLY_TASK] },
     steps: [showPage, closeDrawer],
@@ -496,7 +524,7 @@ export const scheduledTasksScenarios: Scenario[] = [
       "A task with no name, no prompt and a script condition of Never, which runs the script and starts no session: it is named by its script's file (rotate-logs) in the sidebar and as the page's heading. In its Settings view the Prompt is empty and its explanation says it is optional when the script never starts a session; the Script card (scroll down) has Source File, the File path (monospace, left to right) and the Arguments field with one argument to a line, then Start a session (Never, only run the script) and a Timeout of 90 Seconds.",
     state: scriptState,
     scheduledTasks: { tasks: [DISK_TASK, NIGHTLY_TASK] },
-    steps: [showPage, closeDrawer, (ui) => ui.press(rowOf("t-nightly")), (ui) => ui.scrollRegion(rowOf("t-nightly"), 900)],
+    steps: [showPage, closeDrawer, (ui) => ui.press(rowOf(ui, "t-nightly")), (ui) => ui.scrollRegion(titleOf("t-nightly"), 900)],
   },
 
   {
@@ -516,7 +544,7 @@ export const scheduledTasksScenarios: Scenario[] = [
       (ui) => ui.press(ui.t("scheduledTasks.runs.script.output")),
       (ui) => ui.press(ui.t("scheduledTasks.runs.script.reason")),
       // Pressing a disclosure scrolls the page to it; back to the top, where the header and the latest run are.
-      (ui) => ui.scrollRegion(rowOf("t-watch"), 0),
+      (ui) => ui.scrollRegion(titleOf("t-watch"), 0),
     ],
   },
 
@@ -576,7 +604,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     description: "The menu a task's row opens (by its button or a right-click), here on Nightly backup check, which is off: Run now, Enable (an enabled task offers Disable), then Delete in the destructive style under a separator.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.contextMenu(rowOf("t-backup"))],
+    steps: [showPage, (ui) => ui.contextMenu(rowOf(ui, "t-backup"))],
   },
 
   {
@@ -587,7 +615,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     description: "Delete at the bottom of a task's page asks first, in a destructive confirmation naming the task over the page; nothing else is touched, and sessions the task already started stay as they are.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.press(ui.t("scheduledTasks.deleteLabel", { name: rowOf("t-deps") }))],
+    steps: [showPage, (ui) => ui.press(ui.t("scheduledTasks.deleteLabel", { name: titleOf("t-deps") }))],
   },
 
   {
@@ -599,7 +627,7 @@ export const scheduledTasksScenarios: Scenario[] = [
       "The Name of Weekly dependency review was edited and another task, Morning report, was pressed: before anything changes a destructive confirmation opens over the page, titled Discard changes, saying that the changes in this form have not been saved and will be lost, with Keep editing and Discard. The form behind it still shows the edited name with Save enabled, and Weekly dependency review is still the selected row. Keep editing, Escape and the close button return to the form with focus where it was; Discard drops the edit and shows Morning report. Revert, Cancel and the Settings and Run history tabs never ask. Remote devices asks the same question when its form is left.",
     state,
     scheduledTasks: { tasks: TASKS },
-    steps: [showPage, (ui) => ui.focus(ui.t("common.name")), (ui) => ui.type("Weekly dependency review, edited"), (ui) => ui.press(rowOf("t-report"))],
+    steps: [showPage, (ui) => ui.focus(ui.t("common.name")), (ui) => ui.type("Weekly dependency review, edited"), (ui) => ui.press(rowOf(ui, "t-report"))],
   },
 
   {

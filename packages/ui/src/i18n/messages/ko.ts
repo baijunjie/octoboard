@@ -4340,7 +4340,6 @@ export const ko: Translation<"other"> = {
   "scheduledTasks.runs.startedIndependent": "보고하기로 한 콘솔 세션이 세션을 받을 수 없어, 어떤 콘솔 세션에도 보고하지 않고 세션을 시작했습니다.",
   "scheduledTasks.runs.failed": "세션을 시작할 수 없습니다",
   "scheduledTasks.running": "실행 중",
-  "scheduledTasks.row.detailRunning": "{detail} · 실행 중",
   "scheduledTasks.form.section.script": "스크립트",
   "scheduledTasks.form.script": "소스",
   "scheduledTasks.form.script.kind.none": "없음",

@@ -4172,7 +4172,6 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "scheduledTasks.runs.startedIndependent": "بدأت الجلسة دون أن تتبع أي جلسة وحدة تحكم، لأن الجلسة التي كان يُفترض أن تتبعها لم تستطع استقبالها.",
   "scheduledTasks.runs.failed": "تعذّر بدء جلسة",
   "scheduledTasks.running": "قيد التشغيل",
-  "scheduledTasks.row.detailRunning": "{detail} · قيد التشغيل",
   "scheduledTasks.form.section.script": "البرنامج النصي",
   "scheduledTasks.form.script": "المصدر",
   "scheduledTasks.form.script.kind.none": "بلا",

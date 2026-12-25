@@ -4172,7 +4172,6 @@ export const es: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.runs.startedIndependent": "La sesión se inició sin informar a una sesión de consola, porque aquella a la que debía informar no pudo recibirla.",
   "scheduledTasks.runs.failed": "No se pudo iniciar una sesión",
   "scheduledTasks.running": "En ejecución",
-  "scheduledTasks.row.detailRunning": "{detail} · En ejecución",
   "scheduledTasks.form.section.script": "Script",
   "scheduledTasks.form.script": "Origen",
   "scheduledTasks.form.script.kind.none": "Ninguno",

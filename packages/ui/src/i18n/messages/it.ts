@@ -4172,7 +4172,6 @@ export const it: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.runs.startedIndependent": "La sessione è stata avviata senza riferire a una sessione di console, perché quella a cui doveva riferire non ha potuto prenderla in carico.",
   "scheduledTasks.runs.failed": "Impossibile avviare una sessione",
   "scheduledTasks.running": "In esecuzione",
-  "scheduledTasks.row.detailRunning": "{detail} · In esecuzione",
   "scheduledTasks.form.section.script": "Script",
   "scheduledTasks.form.script": "Origine",
   "scheduledTasks.form.script.kind.none": "Nessuno",

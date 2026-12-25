@@ -20,6 +20,7 @@ import { daemonError } from "./test/daemonError";
 import { defaultDaemonReply } from "./test/testDaemon";
 import { BROWSER_HOST, MAC_HOST } from "./test/hosts";
 import { applyDaemonEvent, type Daemon } from "./store";
+import { withoutIsolates } from "./test/dom";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // Each test mounts the whole App, which a machine under load can take longer than the default 5s for.
@@ -129,7 +130,8 @@ const topBarButton = (label: string) => topBar().querySelector<HTMLElement>(`[ar
 const isCurrent = (element: Element | null | undefined) => element?.getAttribute("aria-current") === "true";
 /** Whether `element` is out of the layout, as what the page takes the place of is: kept mounted, `display: none`. */
 const hidden = (element: Element | null | undefined) => element?.closest(".hidden") != null;
-const sidebarRow = (name: string) => [...document.querySelectorAll<HTMLElement>("[data-region=sidebar] [data-list-motion] [role=button]")].find((one) => one.getAttribute("aria-label") === name);
+/** A task's row, whose name is the task's followed by its state. */
+const sidebarRow = (name: string) => [...document.querySelectorAll<HTMLElement>("[data-region=sidebar] [data-list-motion] [role=button]")].find((one) => withoutIsolates(one.getAttribute("aria-label"))!.startsWith(`${name}, `));
 const showPage = () => pressElement(tasksButton());
 const pressF6 = () => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "F6", bubbles: true, cancelable: true })));
 

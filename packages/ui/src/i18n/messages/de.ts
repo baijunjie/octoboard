@@ -4208,7 +4208,6 @@ export const de: Translation<"one" | "other"> = {
   "scheduledTasks.runs.startedIndependent": "Die Sitzung wurde gestartet, ohne an eine Konsolensitzung zu berichten, weil die Sitzung, an die sie berichten sollte, sie nicht aufnehmen konnte.",
   "scheduledTasks.runs.failed": "Sitzung konnte nicht gestartet werden",
   "scheduledTasks.running": "Läuft",
-  "scheduledTasks.row.detailRunning": "{detail} · Läuft",
   "scheduledTasks.form.section.script": "Skript",
   "scheduledTasks.form.script": "Quelle",
   "scheduledTasks.form.script.kind.none": "Keines",

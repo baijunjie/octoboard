@@ -4171,7 +4171,6 @@ export const vi: Translation<"other"> = {
   "scheduledTasks.runs.startedIndependent": "Phiên được khởi động mà không báo cáo cho phiên bảng điều khiển nào, vì phiên cần báo cáo không thể nhận phiên.",
   "scheduledTasks.runs.failed": "Không khởi động được phiên",
   "scheduledTasks.running": "Đang chạy",
-  "scheduledTasks.row.detailRunning": "{detail} · Đang chạy",
   "scheduledTasks.form.section.script": "Tập lệnh",
   "scheduledTasks.form.script": "Nguồn",
   "scheduledTasks.form.script.kind.none": "Không có",

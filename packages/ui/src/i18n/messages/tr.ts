@@ -4421,7 +4421,6 @@ export const tr: Translation<"one" | "other"> = {
   "scheduledTasks.runs.startedIndependent": "Oturum, hiçbir konsol oturumuna rapor vermeden başlatıldı, çünkü rapor verilecek konsol oturumu onu alamadı.",
   "scheduledTasks.runs.failed": "Oturum başlatılamadı",
   "scheduledTasks.running": "Çalışıyor",
-  "scheduledTasks.row.detailRunning": "{detail} · Çalışıyor",
   "scheduledTasks.form.section.script": "Betik",
   "scheduledTasks.form.script": "Kaynak",
   "scheduledTasks.form.script.kind.none": "Yok",

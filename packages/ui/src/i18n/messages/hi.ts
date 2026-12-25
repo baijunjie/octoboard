@@ -4171,7 +4171,6 @@ export const hi: Translation<"one" | "other"> = {
   "scheduledTasks.runs.startedIndependent": "सेशन किसी कंसोल सेशन को रिपोर्ट किए बिना शुरू हुआ, क्योंकि जिसे रिपोर्ट करना था वह उसे नहीं ले सका।",
   "scheduledTasks.runs.failed": "सेशन शुरू नहीं हो सका",
   "scheduledTasks.running": "चल रहा है",
-  "scheduledTasks.row.detailRunning": "{detail} · चल रहा है",
   "scheduledTasks.form.section.script": "स्क्रिप्ट",
   "scheduledTasks.form.script": "स्रोत",
   "scheduledTasks.form.script.kind.none": "कोई नहीं",

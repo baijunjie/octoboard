@@ -4172,7 +4172,6 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.runs.startedIndependent": "La session a démarré sans rendre compte à une session de console, car celle à laquelle elle devait rendre compte n’a pas pu la prendre en charge.",
   "scheduledTasks.runs.failed": "Impossible de démarrer une session",
   "scheduledTasks.running": "En cours",
-  "scheduledTasks.row.detailRunning": "{detail} · En cours",
   "scheduledTasks.form.section.script": "Script",
   "scheduledTasks.form.script": "Source",
   "scheduledTasks.form.script.kind.none": "Aucun",

@@ -1,19 +1,21 @@
-import { CircleAlert, Clock, ClockPlus, Play, Plus, Power, PowerOff, Trash2 } from "lucide-react";
+import { AlarmClock, AlarmClockOff, CircleAlert, Clock, ClockPlus, Play, Plus, Power, PowerOff, Trash2 } from "lucide-react";
 import React, { useId, useRef } from "react";
 
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { FOCUSABLE } from "../components/focus/selectors";
-import { RowControls, RowIconGroup } from "../components/controls/RowControls";
+import { RowControls, RowIconGroup, RowIconLine } from "../components/controls/RowControls";
 import { ActionMenu } from "../components/menus/ActionMenu";
 import { useListMotion } from "../components/motion/useListMotion";
 import { EmptyPanel } from "../components/panel/EmptyPanel";
 import { PANE_HEADER_FRAME_CLASS } from "../components/panel/paneHeaderFrame";
 import { RowIconButton } from "../components/rows/RowIconButton";
 import { RowLabel, TreeRow } from "../components/rows/TreeRow";
+import { StatusSlot } from "../components/status/statusGlyphs";
 import { FadedScroller } from "../components/scroll/scrollFade";
 import { useHostPathsOrEmpty } from "../components/hooks/useHostPaths";
 import { useNow } from "../format/useNow";
 import { isolate } from "../i18n/isolate";
+import type { PlainMessageKey } from "../i18n/catalog";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { retryCanHelp } from "../errors/errorRecovery";
 import { Button, Spinner, Tooltip } from "../primitives";
@@ -26,11 +28,11 @@ import { useTarget } from "./useTarget";
 import { useTaskZone } from "./useTaskZone";
 
 /** The sidebar's content while the Scheduled tasks page shows: a header with the page's title and New scheduled task,
- * and below it the tasks, oldest first, one row each: the task's name, and under it one quiet line with its schedule in
+ * and below it the tasks, oldest first, one row each: a glyph showing the task's state (`TaskStateIcon`), its name on one
+ * line whatever the state, and under the name one quiet line with its schedule in
  * a few words, then the name of the console or project it starts a session in (the part that fades where the row is
- * too narrow), and at the line's end how long until it next runs, or that it is off; a task that is off is drawn
- * marked by its muted name and the word Off; a task that is running (its script is executing, or a session one of its runs
- * started is starting or working) shows a small spinner after its name, named Running by its tooltip and by the row's description. The countdown's tooltip is the time of the next run, and the line's own is its whole text where it is cut
+ * too narrow), and at the line's end how long until it next runs, or that it is off. The row's accessible name includes
+ * the state the glyph shows. The countdown's tooltip is the time of the next run, and the line's own is its whole text where it is cut
  * short; the long wording, with that time, is the row's description for assistive technology.
  * The row's menu (Run now, unavailable while that task's own run is being asked for; Enable or Disable; Delete) opens
  * from its ⋮ and on a right-click. The selected row is marked as the current item. With none, one compact
@@ -118,36 +120,31 @@ export function TaskRow({ task, selected, running, onSelect, onRunNow, onSetEnab
   const next = task.next_run_at;
   // The full wording the row's description carries, one message for each form; the countdown is left out of it so that it
   // does not change under a screen reader as the minutes pass. A schedule of a kind a newer daemon sends has no words, so
-  // its part is left out, and Off and the next run stay.
+  // its part is left out, and Off and the next run stay. The row's name says the state its glyph shows, so Off is said
+  // here only for a task that is off while it runs, whose glyph and name say Running.
   const time = next !== null ? formatInstant(language, next, zone) : undefined;
-  const full = !task.enabled
+  const executing = useTaskAtWork(task);
+  const state: TaskState = executing ? "running" : task.enabled ? "enabled" : "off";
+  const full = !task.enabled && executing
     ? schedule === undefined ? t("scheduledTasks.row.detailOffNoSchedule", { target: target.words }) : t("scheduledTasks.row.detailOff", { target: target.words, schedule })
-    : time !== undefined
+    : task.enabled && time !== undefined
       ? schedule === undefined ? t("scheduledTasks.row.detailNextNoSchedule", { target: target.words, time }) : t("scheduledTasks.row.detailNext", { target: target.words, schedule, time })
       : schedule === undefined ? target.words : t("scheduledTasks.row.detail", { target: target.words, schedule });
   const short = scheduleShort(t, language, task.schedule, zone);
   const meta = short === undefined ? isolate(target.name) : t("scheduledTasks.row.meta", { schedule: short, target: isolate(target.name) });
-  const executing = useTaskAtWork(task);
   const when = !task.enabled ? t("scheduledTasks.row.off") : next !== null ? countdownWords(t, language, next, now, 1) : undefined;
   return (
     <TreeRow
       ref={rowRef}
-      ariaLabel={name}
+      ariaLabel={t("session.status.named", { name: isolate(name), status: t(TASK_STATE_WORDS[state]) })}
       describedBy={detailId}
       selected={selected}
       onActivate={() => onSelect(task.id)}
       className="flex-col px-(--row-content-inset) pb-2"
     >
-      <div className="flex h-8 min-w-0 items-center gap-(--row-control-gap) [--row-controls-gap:var(--row-control-gap)]">
-        <RowLabel title={name} className={`min-w-0 flex-1 font-medium ${task.enabled ? "" : "text-app-muted"}`}>{name}</RowLabel>
-        {executing && (
-          // No popover on a tap: a tap on the mark selects the row, as the countdown's does, and Running reaches assistive
-          // technology through the row's description.
-          <Tooltip trigger="mark" content={t("scheduledTasks.running")} touchPopover={false} className="inline-flex shrink-0">
-            <span aria-hidden="true" data-task-running className="inline-flex"><Spinner size="compact" /></span>
-          </Tooltip>
-        )}
-        <RowControls reserve>
+      <RowIconLine icon={<TaskStateIcon state={state} />} className="h-8 [--row-controls-gap:var(--row-control-gap)]">
+        <RowLabel title={name} className="min-w-0 flex-1 font-medium">{name}</RowLabel>
+        <RowControls>
           <ActionMenu
             label={t("scheduledTasks.actionsLabel", { name: isolate(name) })}
             items={[
@@ -161,22 +158,47 @@ export function TaskRow({ task, selected, running, onSelect, onRunNow, onSetEnab
             contextTargetRef={rowRef}
           />
         </RowControls>
-      </div>
-      <div className="-mt-1 flex min-w-0 items-baseline gap-3 text-xs text-app-muted">
-        <span aria-hidden="true" data-task-meta className="flex min-w-0 flex-1">
-          <RowLabel title={meta} className="min-w-0">{meta}</RowLabel>
-        </span>
-        {when !== undefined &&
-          (task.enabled && next !== null ? (
-            // The countdown rounds the wait to one unit, so the time itself is a hover away.
-            <Tooltip trigger="mark" content={formatInstant(language, next, zone)} touchPopover={false} className="shrink-0">
-              <span aria-hidden="true" data-task-when className="tabular-nums">{when}</span>
-            </Tooltip>
-          ) : (
-            <span aria-hidden="true" data-task-when className="shrink-0">{when}</span>
-          ))}
-      </div>
-      <span id={detailId} className="sr-only">{executing ? t("scheduledTasks.row.detailRunning", { detail: full }) : full}</span>
+      </RowIconLine>
+      <RowIconLine className="-mt-1">
+        <div className="flex min-w-0 flex-1 items-baseline gap-3 text-xs text-app-muted">
+          <span aria-hidden="true" data-task-meta className="flex min-w-0 flex-1">
+            <RowLabel title={meta} className="min-w-0">{meta}</RowLabel>
+          </span>
+          {when !== undefined &&
+            (task.enabled && next !== null ? (
+              // The countdown rounds the wait to one unit, so the time itself is a hover away.
+              <Tooltip trigger="mark" content={formatInstant(language, next, zone)} touchPopover={false} className="shrink-0">
+                <span aria-hidden="true" data-task-when className="tabular-nums">{when}</span>
+              </Tooltip>
+            ) : (
+              <span aria-hidden="true" data-task-when className="shrink-0">{when}</span>
+            ))}
+        </div>
+      </RowIconLine>
+      <span id={detailId} className="sr-only">{full}</span>
     </TreeRow>
+  );
+}
+
+/** What a row's glyph shows. Running comes before the other two, as an enabled and a disabled task can both be at work. */
+type TaskState = "enabled" | "off" | "running";
+
+const TASK_STATE_WORDS = {
+  enabled: "scheduledTasks.form.enabled",
+  off: "scheduledTasks.row.off",
+  running: "scheduledTasks.running",
+} as const satisfies Record<TaskState, PlainMessageKey>;
+
+/** A task's state before its name: an alarm clock, the same clock crossed out in grey while the task is off, or the
+ * spinner while it runs. Every state takes the same 16px box, so the name never moves. The row's name includes the state,
+ * so the glyph is hidden from assistive technology, and a tap on it selects the row rather than opening a popover. */
+function TaskStateIcon({ state }: { state: TaskState }): React.ReactElement {
+  const t = useT();
+  return (
+    <Tooltip trigger="mark" content={t(TASK_STATE_WORDS[state])} touchPopover={false} className="inline-flex shrink-0">
+      <StatusSlot aria-hidden="true" data-task-state={state}>
+        {state === "running" ? <Spinner size="sm" /> : state === "off" ? <AlarmClockOff className="size-4 text-app-muted" /> : <AlarmClock className="size-4" />}
+      </StatusSlot>
+    </Tooltip>
   );
 }

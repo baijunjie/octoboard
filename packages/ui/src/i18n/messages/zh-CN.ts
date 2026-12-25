@@ -4423,7 +4423,6 @@ export const zhCN: Translation<"other"> = {
   "scheduledTasks.runs.startedIndependent": "会话已启动，但没有汇报对象，因为它要汇报的控制台会话当时无法接收。",
   "scheduledTasks.runs.failed": "无法启动会话",
   "scheduledTasks.running": "运行中",
-  "scheduledTasks.row.detailRunning": "{detail} · 运行中",
   "scheduledTasks.form.section.script": "脚本",
   "scheduledTasks.form.script": "来源",
   "scheduledTasks.form.script.kind.none": "无",

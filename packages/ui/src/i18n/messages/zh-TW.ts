@@ -4340,7 +4340,6 @@ export const zhTW: Translation<"other"> = {
   "scheduledTasks.runs.startedIndependent": "工作階段已啟動，但沒有彙報對象，因為它要彙報的主控台工作階段當時無法接收。",
   "scheduledTasks.runs.failed": "無法啟動工作階段",
   "scheduledTasks.running": "執行中",
-  "scheduledTasks.row.detailRunning": "{detail} · 執行中",
   "scheduledTasks.form.section.script": "指令碼",
   "scheduledTasks.form.script": "來源",
   "scheduledTasks.form.script.kind.none": "無",
