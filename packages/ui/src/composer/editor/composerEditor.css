@@ -19,11 +19,11 @@
   --field-border-focus: transparent;
   --field-shadow: 0 0 0 0 transparent inset;
   /* The first line's text sits where an `Input`'s or a `TextArea`'s does, 11px below the field's top edge and 12px in
-     from its side: their 8px and 12px of padding, less what this field adds, its 1px border and the 4px its 28px line
+     from its side: their 8px and 12px of padding, less what this field adds, its 1px border and the 1px its 22px line
      has over their 20px one above the text. One line of it is then as tall as an `Input` (`composerHeight.ts`).
      This holds for the 14px text of windows wider than 768px; at narrower ones, whose fields take 16px text on a 24px
      line, the text sits 2px higher than theirs, so that the heights do not depend on the window's width. */
-  padding: 3px 11px;
+  padding: 6px 11px;
   /* HeroUI keeps a text area at least 38px tall, over the 36px of one line here. */
   min-height: 0;
 }
@@ -69,11 +69,11 @@
   outline: none;
 }
 
-/* Every line is 28px, a chip's line too (a chip is 18px, below), so a chip keeps 5px off the lines around it and the
-   rhythm is even; the composer's heights count on it (`composerHeight.ts`). */
+/* Every line but a heading's is 22px, a chip's line too (a chip is 18px, below), so a chip keeps 2px off the lines
+   around it and the rhythm is even; the composer's heights count on it (`composerHeight.ts`). */
 .composer-editor .cm-editor .cm-scroller {
   font-family: inherit;
-  line-height: 28px;
+  line-height: 22px;
   /* The caret drawn at a line's start straddles the text's edge, which the scroller would clip to a sliver (an
      empty line's caret all but vanished), and a list's two-digit number reaches out of the start of its slot
      (`.md-marker`), 7.3px at 14px text and 10px at the 16px text of windows 768px and narrower: the scroller reaches
@@ -145,25 +145,27 @@
 }
 
 /* A heading's line takes its size; the marks on it, where they show, take the same. Its height is whole pixels, so
-   the lines after it stay on whole pixels: a level 1 heading's line 32px, a level 2's as tall as any other.
+   the lines after it stay on whole pixels: 30px, 26px and 24px for levels 1 to 3, over the 22px of any other.
    `--md-heading-scale` is told to the list mark on the line, which keeps the text's own size. */
 .composer-editor .cm-editor .md-h1 {
   --md-heading-scale: 1.5;
   font-size: calc(1em * var(--md-heading-scale));
-  line-height: 32px;
+  line-height: 30px;
 }
 
 .composer-editor .cm-editor .md-h2 {
   --md-heading-scale: 1.3;
   font-size: calc(1em * var(--md-heading-scale));
+  line-height: 26px;
 }
 
 .composer-editor .cm-editor .md-h3 {
   --md-heading-scale: 1.15;
   font-size: calc(1em * var(--md-heading-scale));
+  line-height: 24px;
 }
 
-/* Code, in its own face, sets no line of its own: its box is no taller than its text, inside the line's 28px, so the
+/* Code, in its own face, sets no line of its own: its box is no taller than its text, inside the line's 22px, so the
    monospace face's other baseline does not make its line taller than any other. */
 .composer-editor .md-code {
   @apply font-mono;
@@ -190,8 +192,8 @@
 }
 
 /* A fenced code block's lines, one box on the code background, each line as tall as any other. The box is drawn behind
-   the lines rather than as their background, so it stops 4px inside the first line's top and the last line's bottom
-   keeping the lines around it 9px off the box. Blocks are set apart only by the blank lines the text holds. */
+   the lines rather than as their background, so it stops 1px inside the first line's top and the last line's bottom,
+   off the text of the lines around it. Blocks are set apart only by the blank lines the text holds. */
 .composer-editor .cm-editor .cm-line.md-codeblock {
   position: relative;
   isolation: isolate;
@@ -208,12 +210,12 @@
 
 .composer-editor .cm-editor .md-codeblock-first::before {
   @apply rounded-t-md;
-  top: 4px;
+  top: 1px;
 }
 
 .composer-editor .cm-editor .md-codeblock-last::before {
   @apply rounded-b-md;
-  bottom: 4px;
+  bottom: 1px;
 }
 
 .composer-editor .cm-editor .md-blockquote {
@@ -269,7 +271,7 @@
   display: inline-flex;
   justify-content: flex-end;
   align-items: center;
-  height: 28px;
+  height: 1lh;
   vertical-align: top;
   box-sizing: border-box;
   /* `--md-marker-wide`, and `--md-indent-wide` below: how many digits past two (`liveMarkdown`'s `extraDigits`). */
@@ -358,7 +360,7 @@
   text-decoration: none;
 }
 
-/* A chip is 18px tall in its 28px line, so it never makes its line taller nor meets the chip or code on the line above
+/* A chip is 18px tall in its 22px line, so it never makes its line taller nor meets the chip or code on the line above
    or below. */
 .composer-editor .cm-chip .chip {
   padding-block: 0;

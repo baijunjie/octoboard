@@ -1601,7 +1601,7 @@ describe("the composer's editor", () => {
 
   it("sizes the marker slot so every mark sits 6px before its item's text, a two-digit number reaching out of its start and each digit past two widening it", () => {
     const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
-    expect(css).toMatch(/\.md-marker \{[^}]*display: inline-flex;[^}]*justify-content: flex-end;[^}]*align-items: center;[^}]*height: 28px;[^}]*vertical-align: top;[^}]*width: calc\(20px \+ var\(--md-marker-wide, 0\) \* 1ch\);[^}]*padding-inline-end: 6px;/u);
+    expect(css).toMatch(/\.md-marker \{[^}]*display: inline-flex;[^}]*justify-content: flex-end;[^}]*align-items: center;[^}]*height: 1lh;[^}]*vertical-align: top;[^}]*width: calc\(20px \+ var\(--md-marker-wide, 0\) \* 1ch\);[^}]*padding-inline-end: 6px;/u);
     expect(css).toMatch(/\.md-marker-number \{[^}]*font-variant-numeric: tabular-nums;/u);
     expect(css).toMatch(/\.md-marker-strut \{[^}]*width: 0;[^}]*overflow: hidden;/u);
     expect(css).toMatch(/\.md-task \{[^}]*position: relative;[^}]*top: 1px;/u);
