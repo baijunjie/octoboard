@@ -234,7 +234,7 @@ function PageSection({ sessionId, page }: { sessionId: string; page: Page }): Re
     <>
       <HandoffOnUnmount from={`[id="${pageId}"]`} to={() => handFocusToRegionLanding("panel-report")} />
       <PageChange key={epoch} page={page} />
-      <SelectablePage id={pageId} label={page.content.title ?? t("panel.report.name")} className="min-h-0 flex-1">
+      <SelectablePage id={pageId} content={page.content} label={page.content.title ?? t("panel.report.name")} className="min-h-0 flex-1">
         <PageView content={page.content} submission={page.submission} />
       </SelectablePage>
     </>

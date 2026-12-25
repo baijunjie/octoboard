@@ -19,7 +19,7 @@ import { withStatus } from "./builders";
 import type { FixtureDaemon } from "./fixtureDaemon";
 import type { TerminalElement } from "../terminal/terminalTextView";
 import { readHost } from "../platform/host";
-import { renderedCodeRange } from "../viewer/code/rendererDom";
+import { renderedCodeRange, shadowRootsIn } from "../viewer/code/rendererDom";
 import { STATUS_LABELS, type StatusKey } from "../viewer/statusMarks";
 import { partSelector, segmentSelector } from "../primitives";
 
@@ -363,6 +363,12 @@ export interface Ui {
    * code: the renderer draws it a moment after the frame is there, and a step that selects the code (Select All)
    * before then selects nothing. Fails if the frame never draws any, which also catches one that holds plain text. */
   codeDrawn: (name: Matcher) => Promise<void>;
+  /** Selects the text of the scroll region named `name` (as `tabToRegion` finds it) from the start of `from`, in the
+   * document's own text, to the end of `to`, in the code of one of its highlighted blocks, which stands in a shadow root
+   * of its own: the selection a drag from the one into the other makes. It waits for both, the code until it is
+   * highlighted: the highlighted tokens replace the plain drawing, and a selection in that goes with it. Tab to the region
+   * first: WebKit drops a selection made while the surface is not focused. */
+  selectIntoCode: (name: Matcher, from: string, to: string) => Promise<void>;
   /** Scrolls a named grid, tree or list box to a settled offset without moving keyboard focus. */
   scrollCollection: (name: Matcher, top: number) => Promise<void>;
   /** Scrolls the tab panel named `name` (a Settings section, by its tab's name) to a settled offset without moving
@@ -1147,6 +1153,31 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
         const region = findRegion(matcher);
         return region && renderedCodeRange(region) ? region : undefined;
       }, `The code frame named ${String(matcher)} never drew its code`);
+    },
+    async selectIntoCode(matcher, from, to) {
+      /** Where `text` starts or ends among the text nodes of `root`, a highlighted line being one node per token. */
+      const pointOf = (root: Node, text: string, side: "start" | "end"): [Text, number] | undefined => {
+        const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const nodes: Text[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+        const at = nodes.map((node) => node.data).join("").indexOf(text);
+        if (at < 0) return undefined;
+        let offset = side === "start" ? at : at + text.length;
+        for (const node of nodes) {
+          if (offset < node.length || (side === "end" && offset === node.length)) return [node, offset];
+          offset -= node.length;
+        }
+        return undefined;
+      };
+      const [start, end] = await waitFor(() => {
+        const region = findRegion(matcher);
+        if (!region) return undefined;
+        const first = pointOf(region, from, "start");
+        const last = shadowRootsIn(region).map((root) => pointOf(root, to, "end")).find((point) => point !== undefined);
+        // A highlighted token carries its colours in a style attribute; the plain drawing's text does not.
+        return first && last?.[0].parentElement?.hasAttribute("style") ? [first, last] : undefined;
+      }, `The region named ${String(matcher)} never held "${from}" before "${to}" in its code`);
+      doc.getSelection()?.setBaseAndExtent(...start, ...end);
     },
     async scrollCollection(matcher, top) {
       const collection = await waitFor(

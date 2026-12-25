@@ -220,7 +220,9 @@ modal dialog is open, focus stays within it instead. Replacing a page leaves foc
 
 Right-click the page or, with focus on it, press the Menu key or `Shift+F10`. With no text selected on the page,
 the menu offers only **Select all**. With text selected, it offers **Copy**, **Quote** and **Select all** in that
-order. Text fields such as a table's filter keep their own editing menu and shortcuts.
+order. Text fields such as a table's filter keep their own editing menu and shortcuts. The selected text stays
+highlighted while the menu is open, until the page is revised, as in the file viewer (see "Selecting and copying" in
+`docs/product/file-viewer.md`).
 
 - **Select all** or Cmd+A / Ctrl+A selects the current page's title and content. The panel header, pager and other
   pages stay outside the selection. Copying or quoting the whole page includes highlighted code in reading order.

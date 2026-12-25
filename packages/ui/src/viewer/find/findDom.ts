@@ -216,7 +216,7 @@ export function clearMatches(): void {
 }
 
 /** The element a node sits in, stepping out of a shadow root to its host. */
-function parentAcross(node: Node): Element | null {
+export function parentAcross(node: Node): Element | null {
   const parent = node.parentNode;
   return parent instanceof ShadowRoot ? parent.host : parent instanceof Element ? parent : null;
 }

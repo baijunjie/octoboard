@@ -139,7 +139,7 @@ function DocumentSurface({
           </Suspense>
         </div>
         {/* Re-keyed with the region div: the menu listens on that element, so a new one needs its listeners attached again. */}
-        <ViewerEditMenu key={resetKey} region={fade.ref} selectAll={selectDocument} source={text} />
+        <ViewerEditMenu key={resetKey} region={fade.ref} content={text} selectAll={selectDocument} source={text} />
       </FrameSurface>
     </RendererBoundary>
   );

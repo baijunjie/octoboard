@@ -7,8 +7,10 @@ import { FIND_REGION, selectedReportText } from "./find/findDom";
 import { copyDocument, isSelectAll, selectDocument } from "./selectAll";
 import { ViewerEditMenu } from "./ViewerEditMenu";
 
-export function SelectablePage({ id, label, className, localQuote, children }: {
+export function SelectablePage({ id, content: shown = id, label, className, localQuote, children }: {
   id: string;
+  /** What the page shows, by identity, where it can change under the same `id` (`ViewerEditMenu`'s `content`). */
+  content?: unknown;
   label: string;
   className: string;
   localQuote?: () => ((text: string) => void) | undefined;
@@ -34,7 +36,7 @@ export function SelectablePage({ id, label, className, localQuote, children }: {
       >
         {children}
       </FadedScroller>
-      <ViewerEditMenu region={content} selectAll={selectDocument} source={selectedReportText} revealOnQuote {...(localQuote && { localQuote })} />
+      <ViewerEditMenu region={content} content={shown} selectAll={selectDocument} source={selectedReportText} revealOnQuote {...(localQuote && { localQuote })} />
     </div>
   );
 }

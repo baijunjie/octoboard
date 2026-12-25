@@ -85,7 +85,7 @@ export function PlainText({
       <pre dir="ltr" {...fade} {...FIND_REGION} onKeyDown={frame.onKeyDown}>
         {text}
       </pre>
-      <ViewerEditMenu region={pre} selectAll={selectCode} />
+      <ViewerEditMenu region={pre} content={text} selectAll={selectCode} />
     </FrameSurface>
   );
 }
@@ -123,12 +123,15 @@ function useCodeFrame(label: string): { region: FadeRegion; onKeyDown: (event: R
 function CodeFrame({
   label,
   resetKey,
+  text,
   theme,
   preserveRowBackgrounds = false,
   children,
 }: {
   label: string;
   resetKey: string;
+  /** The text the code is drawn from. */
+  text: string;
   theme: "light" | "dark";
   preserveRowBackgrounds?: boolean;
   children: (onDrawn: () => void) => React.ReactNode;
@@ -148,7 +151,7 @@ function CodeFrame({
         {!drawn && <LoadingOverlay />}
         <Suspense fallback={trackSuspenseFallback(null)}>{children(onDrawn)}</Suspense>
       </div>
-      <ViewerEditMenu region={fade.ref} selectAll={selectCode} />
+      <ViewerEditMenu region={fade.ref} content={text} selectAll={selectCode} />
     </FrameSurface>
   );
 }
@@ -225,7 +228,7 @@ export function CodeSurface({
       <RendererBoundary resetKey={resetKey} fallback={fallback}>
         {plainFor === resetKey && <FileNotice tone="failed" sentence={t("viewer.plain.failed")} speak />}
         <WrapToggle />
-        <CodeFrame label={label} resetKey={resetKey} theme={theme}>
+        <CodeFrame label={label} resetKey={resetKey} text={text} theme={theme}>
           {(onDrawn) => (
             <div ref={setAnchor} className="contents">
               <HighlightedFile
@@ -326,7 +329,7 @@ export function DiffSurface({
       {ending && <FileNotice sentence={t(ending)} />}
       {expansionNote !== undefined && <FileNotice tone={status?.kind === "failed" ? "failed" : "explained"} sentence={expansionNote} line={expansionLine} detail={status?.kind === "failed" ? status.detail : undefined} />}
       <StatusAnnouncer text={status?.kind === "loading" ? t("viewer.expand.loading") : status?.kind === "failed" ? undefined : expansionNote} clearAfterRead />
-      <CodeFrame label={label} resetKey={resetKey} theme={theme} preserveRowBackgrounds>
+      <CodeFrame label={label} resetKey={resetKey} text={patch} theme={theme} preserveRowBackgrounds>
         {(onDrawn) => (
           <RenderedDiff
             name={name}

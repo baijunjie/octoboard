@@ -1292,7 +1292,7 @@ async function documentSubjects(): Promise<ViewerSubject[]> {
 }
 
 // The find bar's scenarios search for a word that stands several times in each subject, so the current match
-// and the others are both on screen.
+// and the others are both on screen. The text menu's selection runs from its prose into its code block.
 const FIND_NOTES = `# Session handling
 
 A session is waiting once it has been idle for longer than the limit. The sidebar lists every session with
@@ -1324,6 +1324,8 @@ const selectCodeAndOpenMenu: Step[] = [
   (ui) => ui.chord({ code: "KeyA", primary: true }),
   (ui) => ui.contextMenuRegion(SESSION_CODE),
 ];
+/** The scrolling surface of the rendered sessions.md. */
+const SESSIONS_DOCUMENT = describing("the document surface of sessions.md", (name) => name.includes("sessions.md"));
 async function findCodeSubjects(): Promise<ViewerSubject[]> {
   return [file("src/session.ts", newSession)];
 }
@@ -1570,9 +1572,13 @@ export const viewerScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Text menu with text selected",
-    description: "The same menu with the code selected, over a session that can take a quote: Copy, Quote and Select all, with Quote enabled.",
-    viewer: { subjects: findCodeSubjects },
-    steps: selectCodeAndOpenMenu,
+    description: "The same menu over a rendered document, with a selection that runs from a paragraph into the code block, over a session that can take a quote: Copy, Quote and Select all, with Quote enabled. The selected text keeps the selection colour behind the open menu, in the prose and in the code alike and nowhere else, in light and dark; it goes on showing as selected once Escape closes the menu.",
+    viewer: { subjects: findDocumentSubjects },
+    steps: [
+      (ui) => ui.tabToRegion(SESSIONS_DOCUMENT),
+      (ui) => ui.selectIntoCode(SESSIONS_DOCUMENT, "The sidebar", "sessions.get(id);"),
+      (ui) => ui.contextMenuRegion(SESSIONS_DOCUMENT),
+    ],
   },
   {
     id: "viewer-text-menu-quote-unavailable",

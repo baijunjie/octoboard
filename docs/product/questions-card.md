@@ -294,7 +294,8 @@ card with Try again, and a set this version cannot read at all says so and asks 
 
 Right-click the question or, with focus on its page, press the Menu key or `Shift+F10`. With no text selected, the
 menu offers only **Select all**. With a selection, it offers **Copy**, **Quote** and **Select all**. Text inputs
-keep their own editing menus and shortcuts.
+keep their own editing menus and shortcuts. The selected text stays highlighted while the menu is open, as in the file
+viewer (see "Selecting and copying" in `docs/product/file-viewer.md`).
 
 - **Select all** or Cmd+A / Ctrl+A selects the current question only. Copying or quoting the whole question includes
   the visible options and descriptions and skips written answers, editor placeholders and hidden dropdown options.

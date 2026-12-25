@@ -80,7 +80,8 @@ it("gives the ends of the selection it reads, anchor first, and none for a selec
   expect(readSelection(container)).toBeNull();
 });
 
-it("gives the composed range's ends where the browser reports one", () => {
+// A `StaticRange`'s fields are accessors: the ends must be values of their own, which a copy by spreading keeps.
+it("gives the composed range's ends, as plain values, where the browser reports one", () => {
   const container = content();
   const root = container.querySelector("[data-find-region] > div")!.attachShadow({ mode: "open" });
   root.innerHTML = "<pre>selected code</pre>";
@@ -88,7 +89,8 @@ it("gives the composed range's ends where the browser reports one", () => {
   const composed = new StaticRange({ startContainer: node, startOffset: 2, endContainer: node, endOffset: 9 });
   const selection = { anchorNode: container, focusNode: container, toString: () => "lected ", getComposedRanges: () => [composed] } as unknown as Selection;
   vi.spyOn(document, "getSelection").mockReturnValue(selection);
-  expect(readSelection(container)?.ends).toMatchObject({ startContainer: node, startOffset: 2, endContainer: node, endOffset: 9 });
+  expect({ ...composed }).toEqual({});
+  expect({ ...readSelection(container)!.ends }).toEqual({ startContainer: node, startOffset: 2, endContainer: node, endOffset: 9 });
 });
 
 it("puts a selection back where the document has none, and in place of another selection", () => {

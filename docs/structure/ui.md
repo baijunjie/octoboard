@@ -283,6 +283,8 @@ their cascade order does not depend on which screen opened first.
   leaving fields their own editing actions through `usesNativeEditing` (`src/input/contextMenuGuard.ts`).
   `selectAll.ts` and `selectedReportText` in `find/findDom.ts` supply whole-page text, including highlighted code
   and skipping the answer editors marked with `FIND_SKIP` by `QuestionAnswerField`.
+  While `ViewerEditMenu` is open, `KeptSelection.tsx` draws the surface's selection in place of the native one, from
+  the outline `selectionShape.ts` measures across the code renderer's shadow roots.
   Its `EmbeddedImagePreview.tsx` opens report images in a dialog using `image/ImageSurface.tsx`, the zoomable surface
   shared with `BodyView.tsx` for image files, and steps between a document's embedded images (listed by `markdownPlugins.ts`'s `collectDataImages` rehype plugin) with `NavigationPager.tsx`, the previous and next buttons the file viewer's header shares. The viewer also holds `code/` (the
   code and diff renderer and its budgets, and `lineMarks.ts`, the marks a file opened at a line shows on that line's text), `find/` (the find bar) and `image/` (the zoomable image of an image file or an image change:

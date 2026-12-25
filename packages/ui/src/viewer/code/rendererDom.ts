@@ -372,14 +372,19 @@ function revealSideways(scroller: Element, range: Range, visibleLeft: number): v
   scroller.scrollLeft = Math.max(0, scroller.scrollLeft + rect.left - visibleLeft - (visibleRight - visibleLeft) / 4);
 }
 
+/** Where the code of a column starts to show: the right edge of the line numbers, which stay in place over it as it
+ * scrolls sideways. `undefined` when `element` is no column of the library's (`[data-code]`), or has no line numbers. */
+export function codeStartsAt(element: Element): number | undefined {
+  return element.matches("[data-code]") ? element.querySelector("[data-gutter]")?.getBoundingClientRect().right : undefined;
+}
+
 /** Scrolls unwrapped rendered code sideways to bring `range` (a range of its text) into view where it is not, beside the
  * sticky line numbers rather than under them. Wrapped code does not scroll sideways and is left as it is. */
 export function revealCodeRangeSideways(range: Range): void {
-  // `[data-code]` is the library's horizontal scroller of unwrapped code, and `[data-gutter]` its sticky line numbers.
+  // `[data-code]` is the library's horizontal scroller of unwrapped code.
   const scroller = range.startContainer.parentElement?.closest("[data-code]");
   if (!scroller) return;
-  const gutter = scroller.querySelector("[data-gutter]");
-  revealSideways(scroller, range, gutter ? gutter.getBoundingClientRect().right : scroller.getBoundingClientRect().left);
+  revealSideways(scroller, range, codeStartsAt(scroller) ?? scroller.getBoundingClientRect().left);
 }
 
 /** Scrolls a preformatted element sideways to bring `range` (a range of its text) into view where it is not. */

@@ -336,10 +336,18 @@ button. Its items form one group:
   document.
 
 On macOS a right-click on text with nothing selected first selects the word under the pointer, as the platform does,
-so Copy and Quote are then offered for that word. The selection survives the menu: closing it without Select all — with
-Escape, a click elsewhere or Copy — leaves the text that was selected when it opened selected, and opening it again before it
-has gone offers the same text. A right-click puts keyboard focus on the region, unless a control inside it already has
-it; closing the menu gives focus back there.
+so Copy and Quote are then offered for that word.
+
+The selected text stays highlighted while the menu is open, and the highlight follows it when the window is resized.
+Only the text itself is highlighted, where the browser's own selection may fill a table cell or a list row; code keeps
+its syntax colours. In a high-contrast (forced colours) mode the text is outlined instead of filled. If what the
+region shows changes while the menu is open, as when the file changes on disk, the highlight goes; the menu stays, and
+Copy and Quote still use the text that was selected when it opened.
+
+The selection survives the menu: closing it without Select all — with Escape, a click elsewhere or Copy — leaves the
+text that was selected when it opened selected, and opening it again before it has gone offers the same text. A
+right-click puts keyboard focus on the region, unless a control inside it already has it; closing the menu gives focus
+back there.
 
 In a browser, a right-click on a link or an image inside a rendered document shows the browser's own menu instead; in
 the desktop app it opens the text menu. Nothing else the viewer shows has this menu: an image shown as an image, a

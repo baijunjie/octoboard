@@ -40,7 +40,8 @@ export function readSelection(container: HTMLElement): FoundSelection | null {
     // WebKit can report a collapsed light-DOM range for a nonempty selection in a shadow root.
     const ranges = selection.getComposedRanges?.({ shadowRoots: roots });
     const ends: SelectionEnds[] = ranges?.length
-      ? ranges
+      // Plain objects: the fields of a `StaticRange` are accessors, which a copy by spreading would lose.
+      ? ranges.map(({ startContainer, startOffset, endContainer, endOffset }) => ({ startContainer, startOffset, endContainer, endOffset }))
       : selection.anchorNode && selection.focusNode
         ? [{ startContainer: selection.anchorNode, startOffset: selection.anchorOffset, endContainer: selection.focusNode, endOffset: selection.focusOffset }]
         : [];
@@ -60,9 +61,17 @@ function isEditableElement(element: Element | null): boolean {
   return element instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(element.type);
 }
 
+/** Whether kept ends can still be selected: the surface may have re-rendered while the menu was open (the file changed),
+ * leaving them out of the document or past the end of their nodes. */
+export function endsFit(ends: SelectionEnds): boolean {
+  const fits = (node: Node, offset: number) => node.isConnected && offset <= (node.nodeType === Node.TEXT_NODE ? (node as Text).length : node.childNodes.length);
+  return fits(ends.startContainer, ends.startOffset) && fits(ends.endContainer, ends.endOffset);
+}
+
 /** Puts a selection `readSelection` read back, for a document that has lost it (WebKit clears it as focus moves into a
- * menu) or has another now (WebKit selects the word under a second right-click). Skipped where focus has gone to an
- * editable element outside `region` (the find bar's input, say), whose caret it would disturb. */
+ * menu, and `KeptSelection` as it draws in its place) or has another now (WebKit selects the word under a second
+ * right-click). Skipped where focus has gone to an editable element outside `region` (the find bar's input, say), whose
+ * caret it would disturb. */
 export function restoreSelection(ends: SelectionEnds, region: Element | null): void {
   const doc = ends.startContainer.ownerDocument;
   if (!doc) return;
@@ -70,9 +79,6 @@ export function restoreSelection(ends: SelectionEnds, region: Element | null): v
   if (isEditableElement(active) && !region?.contains(active)) return;
   const selection = doc.getSelection();
   if (!selection) return;
-  // The surface may have re-rendered while the menu was open (the file changed), leaving the kept ends out of the document
-  // or past the end of their nodes.
-  const fits = (node: Node, offset: number) => node.isConnected && offset <= (node.nodeType === Node.TEXT_NODE ? (node as Text).length : node.childNodes.length);
-  if (!fits(ends.startContainer, ends.startOffset) || !fits(ends.endContainer, ends.endOffset)) return;
+  if (!endsFit(ends)) return;
   selection.setBaseAndExtent(ends.startContainer, ends.startOffset, ends.endContainer, ends.endOffset);
 }

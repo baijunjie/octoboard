@@ -1,0 +1,35 @@
+/* The stand-in for a text surface's selection while its right-click menu is open (`KeptSelection.tsx`). It lies over
+   the text rather than behind it, so it is blended: it colours the background and leaves the text, which is darker than
+   it in the light appearance and lighter in the dark one. The colours are the ones Chromium selects with on macOS: its
+   `Highlight` stays pale in the dark appearance, and is the system's strong accent on Windows. */
+.kept-selection {
+  fill: rgb(128 188 254 / 0.6);
+  mix-blend-mode: darken;
+}
+
+.dark .kept-selection,
+[data-theme="dark"] .kept-selection {
+  fill: rgb(63 99 139 / 0.8);
+  mix-blend-mode: lighten;
+}
+
+/* WebKit's `Highlight` is what it selects with, in either appearance and in the colour chosen in the system's settings. */
+@supports (font: -apple-system-body) {
+  .kept-selection,
+  .dark .kept-selection,
+  [data-theme="dark"] .kept-selection {
+    fill: Highlight;
+  }
+}
+
+/* Forced colours set the text and `Highlight` without regard to each other, so the text is outlined, not covered. */
+@media (forced-colors: active) {
+  .kept-selection,
+  .dark .kept-selection,
+  [data-theme="dark"] .kept-selection {
+    fill: none;
+    stroke: Highlight;
+    stroke-width: 2px;
+    mix-blend-mode: normal;
+  }
+}

@@ -34,7 +34,7 @@ vi.mock("../../../viewer/code/CodeSurface", async () => {
       return (
         <>
           <pre ref={region} tabIndex={0} {...FIND_REGION} data-code-surface="">{props.text}</pre>
-          <ViewerEditMenu region={region} selectAll={() => true} />
+          <ViewerEditMenu region={region} content="" selectAll={() => true} />
         </>
       );
     },

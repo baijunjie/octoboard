@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 
-import { codeLineOf, diffRowColumns, isSeparatorRow, lineStart, scrollTextToLine, scrollToLine } from "./rendererDom";
+import { codeLineOf, codeStartsAt, diffRowColumns, isSeparatorRow, lineStart, scrollTextToLine, scrollToLine } from "./rendererDom";
 
 /** A scrolling region 100px tall holding a library host with a shadow root of numbered lines, as the library draws them,
  * each 20px tall at 20px times its number. */
@@ -122,4 +122,17 @@ it("takes a row for a separator only when it is marked as one", () => {
   expect(isSeparatorRow(separator)).toBe(true);
   expect(isSeparatorRow(line)).toBe(false);
   expect(isSeparatorRow(inside)).toBe(false);
+});
+
+it("says code starts at the right edge of a column's line numbers, and nothing for other elements", () => {
+  const column = document.createElement("div");
+  column.setAttribute("data-code", "");
+  expect(codeStartsAt(column)).toBeUndefined();
+  const gutter = column.appendChild(document.createElement("div"));
+  gutter.setAttribute("data-gutter", "");
+  gutter.getBoundingClientRect = () => new DOMRect(10, 0, 30, 100);
+  expect(codeStartsAt(column)).toBe(40);
+  const other = document.createElement("div");
+  other.append(column);
+  expect(codeStartsAt(other)).toBeUndefined();
 });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import type { ClipboardCapability } from "../platform";
 import { QuoteTargetContext, type QuoteBlock, type QuoteTarget } from "../components/host/quoteTarget";
+import { holdExitAnimations } from "../components/menus/menuTestSupport";
 import { PlatformProvider } from "../platform/react";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { BROWSER_HOST } from "../test/hosts";
@@ -28,7 +29,7 @@ let quoteTarget: QuoteTarget | undefined;
 let closeViewer: (() => void) | undefined;
 const regionRef = createRef<HTMLDivElement>();
 
-function render(props: { source?: DocumentSource } = {}) {
+function render(props: { source?: DocumentSource; content?: unknown } = {}) {
   act(() => root.render(
     <QuoteTargetContext.Provider value={quoteTarget}>
       <SurfaceCloseContext.Provider value={closeViewer}>
@@ -38,7 +39,7 @@ function render(props: { source?: DocumentSource } = {}) {
             <p id="second">second</p>
             <p><a id="link" href="https://example.com/">link</a> <button id="inner" type="button">inner</button> <img id="image" alt="" src="data:image/png;base64,AAAA" /></p>
           </div>
-          <ViewerEditMenu region={regionRef} selectAll={selectAll} source={props.source} />
+          <ViewerEditMenu region={regionRef} content={props.content ?? SOURCE} selectAll={selectAll} source={props.source} />
         </PlatformProvider>
       </SurfaceCloseContext.Provider>
     </QuoteTargetContext.Provider>,
@@ -443,6 +444,112 @@ it("drops a Select All still waiting for the close when the menu is opened again
   await reopenBeforeClose("Select all");
   expect(selectAll).not.toHaveBeenCalled();
   expect(set).toEqual(["first"]);
+});
+
+describe("the stand-in for the selection", () => {
+  // jsdom lays nothing out: the surface is given a box, and every run of text one inside it.
+  beforeEach(() => {
+    const element = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 200));
+    const text = vi.spyOn(Range.prototype, "getClientRects").mockImplementation(() => [new DOMRect(10, 10, 40, 12)] as unknown as DOMRectList);
+    onTestFinished(() => {
+      element.mockRestore();
+      text.mockRestore();
+    });
+  });
+
+  const standIn = () => document.querySelector("[data-kept-selection]");
+
+  async function openOverSelection() {
+    select("first");
+    await open();
+  }
+
+  it.each(["Escape", "Copy"])("is drawn in place of the native selection until the menu closes by %s", async (how) => {
+    await openOverSelection();
+    expect(standIn()?.getAttribute("aria-hidden")).toBe("true");
+    const set = recordSelections();
+    if (how === "Copy") {
+      await chooseItem("Copy");
+      expect(clipboard!.writeText).toHaveBeenCalledExactlyOnceWith("first");
+    } else await closeMenu();
+    expect(standIn()).toBeNull();
+    expect(set).toEqual(["first"]);
+  });
+
+  it("stays while the closed menu is still leaving, and through a reopen before it has gone", async () => {
+    await openOverSelection();
+    const set = recordSelections();
+    holdExitAnimations();
+    await closeMenu();
+    expect(document.querySelector("[role=menu]")).not.toBeNull();
+    expect(standIn()).not.toBeNull();
+    expect(set).toEqual([]);
+    await rightClickAgain();
+    expect(standIn()).not.toBeNull();
+  });
+
+  it("is gone once a Select All has followed the menu", async () => {
+    await openOverSelection();
+    await chooseItem("Select all");
+    expect(standIn()).toBeNull();
+  });
+
+  it("is not drawn without a selection in the surface", async () => {
+    const outside = document.body.appendChild(document.createElement("p"));
+    outside.textContent = "elsewhere";
+    document.getSelection()!.selectAllChildren(outside);
+    await open();
+    expect(menuEntries()).toEqual(["Select all"]);
+    expect(standIn()).toBeNull();
+  });
+
+  it("is not drawn over text that measures as nothing", async () => {
+    vi.mocked(Range.prototype.getClientRects).mockReturnValue([] as unknown as DOMRectList);
+    await openOverSelection();
+    expect(menuEntries()).toEqual(["Copy", "Select all"]);
+    expect(standIn()).toBeNull();
+  });
+
+  it("stays through a re-render, and goes once the surface shows other content, leaving the menu to copy what it found", async () => {
+    const text = document.getElementById("first")!.firstChild as Text;
+    onTestFinished(() => { text.data = "first"; });
+    // As a drag selects: ends within the text, which the new content then makes shorter.
+    document.getSelection()!.setBaseAndExtent(text, 0, text, 5);
+    await open();
+    render();
+    expect(standIn()).not.toBeNull();
+    text.data = "new";
+    render({ content: "new" });
+    expect(standIn()).toBeNull();
+    expect(menuEntries()).toEqual(["Copy", "Select all"]);
+    await chooseItem("Copy");
+    expect(clipboard!.writeText).toHaveBeenCalledExactlyOnceWith("first");
+    expect(document.querySelector("[role=menu]")).toBeNull();
+  });
+
+  // The kept ends still fit what has replaced their text, so only the content they were read from tells.
+  it("is not drawn again over other content by a reopen before the menu has gone", async () => {
+    await openOverSelection();
+    render({ content: "new" });
+    await rightClickAgain();
+    expect(menuEntries()).toEqual(["Copy", "Select all"]);
+    expect(standIn()).toBeNull();
+  });
+
+  // A file that changes on disk re-renders its surface under the open menu, leaving the found selection past the end.
+  it("does not break a reopen after the selected text has become shorter under the menu", async () => {
+    const failures: unknown[] = [];
+    const record = (event: ErrorEvent) => { failures.push(event.error); event.preventDefault(); };
+    window.addEventListener("error", record);
+    onTestFinished(() => window.removeEventListener("error", record));
+    const text = document.getElementById("first")!.firstChild as Text;
+    // As a drag selects: ends within the text, not around its element.
+    document.getSelection()!.setBaseAndExtent(text, 0, text, 5);
+    await open();
+    text.data = "f";
+    await rightClickAgain();
+    expect(failures).toEqual([]);
+  });
 });
 
 /** What a Quote refused at the moment it would be written says, by what blocks the target. */
