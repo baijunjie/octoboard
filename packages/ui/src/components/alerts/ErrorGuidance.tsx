@@ -33,6 +33,8 @@ export function recoveryAction(t: Translate, recovery: ErrorRecovery): RecoveryA
     case "account":
     case "accountDisabled":
     case "accountNotSignedIn":
+    case "noUsableAccount":
+    case "quotaUsedUp":
     case "resetCreditLogin":
     case "addedAgents": return { kind: "settings", label: t("sidebar.session.manageAccounts") };
     case "changeModelSetting":

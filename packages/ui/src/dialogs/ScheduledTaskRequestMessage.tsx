@@ -5,12 +5,13 @@ import { joinValues } from "../i18n/joinPhrases";
 import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import { catchUpWindowWords, timeoutWords } from "../format/duration";
 import { scheduleWords } from "../scheduledTasks/scheduleText";
+import { isAutomaticLaunch } from "../scheduledTasks/taskFields";
 import { SCRIPT_CONDITION_LABELS } from "../scheduledTasks/scriptText";
 import { display, hostPathsOf } from "../format/hostPath";
 import { taskName } from "../scheduledTasks/taskName";
 import { useTaskZone } from "../scheduledTasks/useTaskZone";
 import { useDaemonStore, type ScheduledTaskRequest } from "../store";
-import { hasLaunchRows, ScheduledTaskLaunchRows } from "./ScheduledTaskLaunchRows";
+import { ScheduledTaskLaunchRows } from "./ScheduledTaskLaunchRows";
 import { recordReference, requesterOf } from "./sessionRequestReferences";
 
 /** The sentence of each request for a scheduled task, which names the requesting session, the task and where it starts
@@ -30,8 +31,10 @@ const QUESTIONS = {
  * else the existing task's) is not manual-only, the script step where it carries one (its condition and timeout, the file and its
  * arguments of a file script, in full, or that it is removed; an inline script's text is the dialog's disclosure,
  * `RequestScript`), and the launch
- * settings the task names, each as the page and the session dialogs show it, a setting left open left out, and each
- * compatibility switch its launch holds (`ScheduledTaskLaunchRows`). A name is the page's (`taskName`): of an existing task
+ * settings the task names, each as the page and the session dialogs show it, a setting left open left out but the agent,
+ * which is Automatic then, and each
+ * compatibility switch its launch holds (`ScheduledTaskLaunchRows`), with a note under the list, where the agent is
+ * Automatic and the launch holds a model, effort or switch, that they are the default agent's alone. A name is the page's (`taskName`): of an existing task
  * the window holds, from its list, else its id; of a task to create, from its launch settings, prompt and script. The task's
  * name (a create's, an update's Name row) is the one thing here the requesting session wrote, a short title or the first
  * line of its prompt, shown as the page shows a name; the prompt itself is the dialog's disclosure (`RequestPrompt`). The
@@ -111,12 +114,15 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
     rows.push({ label: t("scheduledTasks.form.script.timeout"), value: timeoutWords(language, script.timeout_seconds) });
   }
   const projectTask = request.project !== null;
+  // What an Automatic launch holds is for the agent a run starts on; another one it moves to inherits its own.
+  const defaultAgentOnly = launch !== undefined && isAutomaticLaunch(launch)
+    && (launch.model !== undefined || launch.effort !== undefined || Object.keys(launch.compatibility).length > 0);
   return (
     <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">
       <p>{question}</p>
       {request.action === "delete_scheduled_task" && <p>{t("scheduledTasks.deleteMessage")}</p>}
       {changes && <p>{changes}</p>}
-      {(rows.length > 0 || (launch && hasLaunchRows(launch, projectTask))) && (
+      {(rows.length > 0 || launch) && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
           {rows.map(({ label, value }) => (
             <React.Fragment key={label}>
@@ -127,6 +133,7 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
           {launch && <ScheduledTaskLaunchRows launch={launch} projectTask={projectTask} />}
         </dl>
       )}
+      {defaultAgentOnly && <p className="text-app-muted">{t("scheduledTasks.launch.defaultAgentOnly")}</p>}
     </div>
   );
 }

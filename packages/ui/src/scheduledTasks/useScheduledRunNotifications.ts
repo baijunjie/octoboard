@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { useStableHandler } from "../components/hooks/useLatest";
+import { codeRecord } from "../errors/codes";
 import { daemonMessage } from "../errors/daemonMessage";
 import { hostPathsOf } from "../format/hostPath";
 import type { PlainMessageKey } from "../i18n/catalog";
@@ -21,7 +22,7 @@ const TARGET_PREFIX = "scheduled-task:";
  * failed (on by default), one whose script ended with its condition not met so that no session started, and one that
  * started its session (both off by default). The switches are the daemon's, read as each run arrives, so a change
  * applies from the next run. The notification names the task and the outcome, in the language and with the names of
- * the moment it arrives; a failure is worded from its code. Choosing it brings the window forward and opens the
+ * the moment it arrives; a failure is worded from its code, without the list it may end in (`itemsApart`). Choosing it brings the window forward and opens the
  * Scheduled tasks page on that task (`onOpen`), where the platform hears the choice.
  *
  * Best-effort, as the waiting notifications are (`useWaitingNotifications`): with no notifications on the platform, the
@@ -42,7 +43,7 @@ export function useScheduledRunNotifications(onOpen: (taskId: string) => void): 
           // Off only when the daemon says so; the store takes a missing value from its default already, and this keeps a
           // missing one from turning the notification off should it ever reach here (a second safeguard).
           if (settings.notify_scheduled_task_failed !== false) {
-            void notifyRun(notifications, daemon, run.task_id, "scheduledTasks.notification.failedTitle", { detail: (state) => daemonMessage(currentLanguage(), outcome.code, outcome.params, outcome.message, state), fallback: "" });
+            void notifyRun(notifications, daemon, run.task_id, "scheduledTasks.notification.failedTitle", { detail: (state) => daemonMessage(currentLanguage(), outcome.code, outcome.params, outcome.message, state, codeRecord(outcome.code)?.itemsApart), fallback: "" });
           }
           break;
         case "condition_not_met":

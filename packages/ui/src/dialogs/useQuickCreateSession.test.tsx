@@ -124,6 +124,19 @@ it("refuses a signed-out account with the short unavailable message", async () =
   expect((error as Error).message).toBe("No account is currently available to open a session.");
 });
 
+it.each([
+  ["agent_not_installed", "is not installed.", "tool", { agentAvailability: new Map(TEST_AGENTS.map((value) => [value, { agent: value, availability: value === parent.default_agent ? ("unavailable" as const) : ("available" as const), default_account_dir: null }])) }],
+  ["agent_not_added", "is not added.", "agentNotAdded", { settings: { ...createStateStore({}).getState().settings, added_agents: ["codex" as const] } }],
+])("raises %s, naming the default agent, and moves to no other", async (code, sentence, recovery, state) => {
+  const { daemon, run } = mount(state);
+  await run({ kind: "new-console-session", console: parent });
+  expect(daemon.request).not.toHaveBeenCalled();
+  const [error] = raised();
+  expect(error).toMatchObject({ code });
+  expect((error as Error).message.replace(/[\u2066-\u2069]/g, "")).toBe(`Claude Code ${sentence}`);
+  expect(errorAlerts.getSnapshot()[0].classification).toEqual({ kind: "actionable", recovery });
+});
+
 it("refuses an owner that is no longer live, as the dialog does, and sends nothing", async () => {
   const { daemon, run } = mount(stored({ ...hub, status: "archived" }));
   await run({ kind: "new-session", console: parent, project, binding: { kind: "bound", to: hub } });
@@ -168,11 +181,11 @@ it("sends nothing when the question about an incomplete account is cancelled, an
   expect(document.body.querySelector(ASKING)).not.toBeNull();
 });
 
-it("quick creates on another usable agent without showing an error when automatic selection is on", async () => {
+it("says why nothing was created when the default agent has no account to open on, though another agent has one", async () => {
   const settings = { ...createStateStore({}).getState().settings, auto_select_account: true, added_agents: ["claude", "codex"] as const, disabled_default_accounts: ["claude" as const] };
   const { daemon, onOpened, run } = mount({ settings: { ...settings, added_agents: [...settings.added_agents] } });
   await run({ kind: "new-console-session", console: parent });
-  expect(daemon.request).toHaveBeenCalledWith(expect.objectContaining({ agent: "codex", account: null }));
-  expect(raised()).toHaveLength(0);
-  expect(onOpened).toHaveBeenCalledWith("s-new");
+  expect(daemon.request).not.toHaveBeenCalled();
+  expect(raised()).toHaveLength(1);
+  expect(onOpened).not.toHaveBeenCalled();
 });

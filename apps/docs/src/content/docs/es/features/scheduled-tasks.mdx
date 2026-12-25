@@ -32,7 +32,8 @@ Por ejemplo, pide al agente que resuma todos los lunes por la mañana los cambio
 - El script se ejecuta con los permisos de tu usuario en el equipo donde se ejecuta el servicio. Escríbelo como cualquier otro script que ejecutarías tú. En Windows, el texto se ejecuta en PowerShell (<code dir="ltr">pwsh</code> o, si no está disponible, Windows PowerShell). Si ninguno está disponible, se usa el <code dir="ltr">bash</code> de Git para Windows o <code dir="ltr">cmd</code>. El archivo se ejecuta directamente, de modo que un archivo <code dir="ltr">.ps1</code> se debe iniciar desde el texto del script.
 - Las tareas solo se ejecutan mientras se ejecuta el servicio. Si el equipo está apagado o suspendido, no se ejecutan en ese momento, aunque después se pueden recuperar como se describe arriba. Consulta [Evitar la suspensión](../keep-awake/).
 - Si llega la hora de una ejecución mientras aún trabaja la sesión que inició una ejecución anterior, se inicia otra sesión. Las ejecuciones que coinciden no se omiten.
-- Si la cuenta que usa una tarea está desactivada, ha agotado su cuota o no tiene sesión iniciada en el momento de ejecutarse, solo pasa a otra cuenta si <strong>Seleccionar automáticamente una cuenta</strong> está activado. Si no, la ejecución falla e indica el motivo de la cuenta.
+- Con <strong>Agente</strong> en <strong>Automático</strong>, como empieza toda tarea nueva, la ejecución usa el agente predeterminado, pasa a otra de sus cuentas y después a otro agente añadido si hace falta, y solo falla si no se puede usar ninguna cuenta.
+- Si eliges un agente, su cuenta también empieza en <strong>Automática</strong>: cada ejecución usa una de las cuentas disponibles de ese agente, nunca otro agente, y solo falla si no se puede usar ninguna. Si además eliges una cuenta, incluida la predeterminada, todas las ejecuciones la mantienen y fallan indicando el motivo de la cuenta si está desactivada, ha agotado su cuota o no tiene sesión iniciada.
 - Si la sesión de consola a la que informa la tarea está archivada, se ha eliminado o aún se está iniciando, la sesión se inicia igualmente, te informa directamente y el registro de ejecución deja constancia de ello.
 - Si cambia la zona horaria del equipo, la próxima ejecución ya calculada conserva la hora de la zona anterior. Las posteriores siguen la nueva zona.
 - Los cambios que solicita una sesión se comprueban otra vez cuando los apruebas. Si entretanto se eliminó la tarea o quedó fuera del alcance de la sesión, se quitó un proyecto o pasó la hora de una ejecución única, la aprobación falla y nada cambia. Lo mismo ocurre si la cuenta indicada se desactivó después de la solicitud. Una solicitud que la aplicación rechazaría de todos modos en la página, como un prompt vacío, se rechaza antes de preguntarte. Tienes hasta 8 minutos para responder a una solicitud.
@@ -51,7 +52,7 @@ Para empezar, prueba a generar un informe del proyecto los lunes por la mañana.
 <Steps>
 
 1. Selecciona <strong>Tareas programadas</strong> (el reloj de la barra izquierda) y luego <strong>Nueva tarea programada</strong>.
-2. En <strong>Sesión</strong>, selecciona <strong>Consola</strong> y <strong>Proyecto</strong>. Comprueba el agente y la cuenta. Puedes llamar a la tarea «Informe semanal del proyecto».
+2. En <strong>Sesión</strong>, selecciona <strong>Consola</strong> y <strong>Proyecto</strong>. Deja <strong>Agente</strong> en <strong>Automático</strong> o elige un agente y, si quieres una concreta, una cuenta. Puedes llamar a la tarea «Informe semanal del proyecto».
 3. En <strong>Prompt</strong>, escribe «Según los commits de Git del lunes al domingo de la semana pasada, resume los cambios por función y enumera los commits. Solo lee los archivos.».
 4. En <strong>Script</strong>, deja <strong>Origen</strong> en <strong>Ninguno</strong>.
 5. En <strong>Programación</strong>, configura <strong>Se ejecuta</strong> como <strong>Cada semana</strong>, marca el lunes y elige una hora por la mañana.
@@ -73,7 +74,7 @@ La barra lateral muestra cuándo será la próxima ejecución. Selecciona <stron
 
 </details>
 
-Para ver qué ha hecho una tarea, abre su pestaña <strong>Historial de ejecuciones</strong>. Una ejecución que ha iniciado una sesión enlaza a ella. Si ha fallado, muestra <strong>No se pudo iniciar una sesión</strong> y un botón <strong>Detalles</strong> con el motivo. En una tarea con script, <strong>Salida del script</strong> muestra su salida estándar y de error.
+Para ver qué ha hecho una tarea, abre su pestaña <strong>Historial de ejecuciones</strong>. Una ejecución que ha iniciado una sesión enlaza a ella. Si ha fallado, muestra <strong>No se pudo iniciar una sesión</strong> y un botón <strong>Detalles</strong> con el motivo y lo que puedes hacer, como <strong>Gestionar cuentas</strong>. En una tarea con script, <strong>Salida del script</strong> muestra su salida estándar y de error.
 
 <Screenshot id="scheduled-task-runs" alt="El «Historial de ejecuciones» de una tarea muestra cuándo se produjo cada ejecución, qué la inició y qué sesión abrió." />
 

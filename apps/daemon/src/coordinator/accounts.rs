@@ -202,8 +202,12 @@ pub(crate) enum AccountGate {
     /// not refused, since the reading may be wrong and the user is at the terminal to sign in; the
     /// session is told instead (`account_sign_in_unconfirmed`, raised by the opening).
     OwnOpen,
-    /// Turned off only: an opening whose account the user still chooses, refused at approval.
+    /// Turned off only: an opening whose account the user still chooses, refused at approval, and
+    /// a saved one that names its account.
     DisabledOnly,
+    /// None, a sharing change running on the account included: a saved opening that names no
+    /// account, which is settled when it is opened.
+    Unchecked,
 }
 
 /// Refuses to put a session on an account that cannot take one under `gate`: turned off
@@ -219,12 +223,15 @@ pub(crate) fn refuse_unless_account_usable(
     config_dir: Option<&str>,
     gate: AccountGate,
 ) -> Result<()> {
-    refuse_if_account_disabled(state, agent, account_id)?;
-    let (quota, signed_out) = match gate {
-        AccountGate::Full => (true, true),
-        AccountGate::SignedIn => (false, true),
-        AccountGate::OwnOpen | AccountGate::DisabledOnly => (false, false),
+    let (disabled, quota, signed_out) = match gate {
+        AccountGate::Full => (true, true, true),
+        AccountGate::SignedIn => (true, false, true),
+        AccountGate::OwnOpen | AccountGate::DisabledOnly => (true, false, false),
+        AccountGate::Unchecked => (false, false, false),
     };
+    if disabled {
+        refuse_if_account_disabled(state, agent, account_id)?;
+    }
     if quota {
         refuse_if_account_quota_exhausted(state, agent, account_id, config_dir)?;
     }

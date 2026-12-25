@@ -14064,7 +14064,7 @@
           "description": "The started session's title; absent or blank names it as `open_session` does by default."
         },
         "agent": {
-          "description": "Absent takes the project's default agent, else the console's, at each run.",
+          "description": "Absent, with no `account` either, leaves it to each run: the project's default agent, else\nthe console's, or the next added agent when none of its accounts can be used. Absent beside\nan account, it is that account's agent.",
           "$ref": "#/$defs/Agent"
         },
         "account": {
@@ -14072,7 +14072,7 @@
             "string",
             "null"
           ],
-          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run; an explicit `null` chooses the default account."
+          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run, or another account of the agent when that one cannot be used; an\nexplicit `null` chooses the default account. A run keeps to the account named here."
         },
         "model": {
           "type": [
@@ -15258,7 +15258,7 @@
         },
         "auto_select_account": {
           "type": "boolean",
-          "description": "Whether a new session whose account was left out runs on the account of its agent whose\nweekly quota resets soonest and still has some left. Off unless the user turned it on.\nWithout a weekly pick, try the inherited account, then the first usable in saved order.\nA new session with no named agent or account also tries other installed, added agents in\nadded order when the preferred agent has no usable account. A resume, switch or handoff\nkeeps its target agent."
+          "description": "Whether a new session whose account was left out runs on the account of its agent whose\nweekly quota resets soonest and still has some left. Off unless the user turned it on.\nOff, and without a weekly pick, the choice starts from the inherited account; when that one\ncannot be used, the first usable one in saved order is taken either way. It never moves a\nsession to another agent."
         },
         "auto_switch_on_usage_limit": {
           "type": "boolean",

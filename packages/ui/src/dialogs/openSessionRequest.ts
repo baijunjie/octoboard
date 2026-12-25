@@ -1,7 +1,10 @@
 import type { LaunchOverrides } from "../agents/agentLaunchSettings";
 import { choiceGroups, type AccountChoice } from "../accounts/choiceEntries";
 import { settledInitialChoice } from "../accounts/openingChoice";
+import { defaultSessionAgent, isAgentAdded, isAgentUnavailable } from "../agents/agents";
+import { providerLabel } from "../agents/providers";
 import type { Translate } from "../i18n/catalog";
+import { isolate } from "../i18n/isolate";
 import type { AccountQuota, AccountSharing, Agent, AgentAvailability, Console, Project, ClientRequestBody, ProviderInfo, Settings } from "../protocol";
 import type { NewSessionBinding, NewSessionRequest } from "./dialogRequest";
 
@@ -47,7 +50,7 @@ export interface QuickCreateState {
 
 /** The agent and account the session dialog opens on (`settledInitialChoice`) for a session in `parentConsole`
  * and `project`, with the window that still keeps the account from running a session. When
- * `auto_select_account` is on, weekly quota ranks the accounts and another agent is tried if necessary. */
+ * `auto_select_account` is on, weekly quota ranks the agent's accounts. */
 function settledQuickChoice(parentConsole: Console, project: Project | undefined, state: QuickCreateState, now: number) {
   const { accounts, added_agents, auto_select_account } = state.settings;
   const groups = choiceGroups(accounts, state.agentAvailability, added_agents, state.providers, () => "", { quotas: state.accountQuotas, now }, state.accountSharing, state.settings.disabled_default_accounts, state.settings.account_order);
@@ -63,16 +66,39 @@ function settledQuickChoice(parentConsole: Console, project: Project | undefined
   );
 }
 
-/** Whether the settled choice for `target` has no account a session can open on after any automatic fallback, so
- * that creating with defaults has nothing to run on. A used-up account does not count: a session may be opened on one
- * all the same. The dialog still opens, as the user can pick another agent there. */
-export function quickCreateUnavailable(target: NewSessionRequest, state: QuickCreateState, now: number): boolean {
-  const { changingSharing, signedOut, disabled } = settledQuickChoice(target.console, target.kind === "new-session" ? target.project : undefined, state, now);
-  return changingSharing || signedOut || disabled;
+/** Why creating with defaults has nothing to run on: the default agent's CLI is not installed, or it is not added,
+ * or none of its accounts can open a session. */
+export type QuickCreateRefusal =
+  | { code: "agent_not_installed" | "agent_not_added"; agent: Agent }
+  | { code: "quick_create_unavailable" };
+
+/** What `refusal` says in short, under the "+" that cannot create and as its menu item's note. */
+export function quickCreateRefusalNote(t: Translate, providers: readonly ProviderInfo[], refusal: QuickCreateRefusal): string {
+  if (refusal.code === "quick_create_unavailable") return t("sidebar.project.openSessionQuickUnavailable");
+  const key = refusal.code === "agent_not_installed" ? "sidebar.project.openSessionQuickNotInstalled" : "sidebar.project.openSessionQuickNotAdded";
+  return t(key, { agent: isolate(providerLabel(t, providers, refusal.agent)) });
+}
+
+/** The choice a session with defaults opens on, or why there is none. It stays on the default agent, unlike the dialog,
+ * which preselects another where the user can see it. An agent not known to be missing is not "not installed". A used-up
+ * account does not refuse: a session may be opened on one all the same. */
+function quickChoice(parentConsole: Console, project: Project | undefined, state: QuickCreateState, now: number): { choice: AccountChoice } | { refusal: QuickCreateRefusal } {
+  const agent = defaultSessionAgent(parentConsole, project);
+  if (isAgentUnavailable(state.agentAvailability, agent)) return { refusal: { code: "agent_not_installed", agent } };
+  if (!isAgentAdded(state.settings.added_agents, agent)) return { refusal: { code: "agent_not_added", agent } };
+  const { choice, changingSharing, signedOut, disabled } = settledQuickChoice(parentConsole, project, state, now);
+  return changingSharing || signedOut || disabled ? { refusal: { code: "quick_create_unavailable" } } : { choice };
+}
+
+/** Why creating with defaults for `target` has nothing to run on (`quickChoice`), if so. The dialog still opens, as the
+ * user can pick another agent there. */
+export function quickCreateRefusal(target: NewSessionRequest, state: QuickCreateState, now: number): QuickCreateRefusal | undefined {
+  const settled = quickChoice(target.console, target.kind === "new-session" ? target.project : undefined, state, now);
+  return "refusal" in settled ? settled.refusal : undefined;
 }
 
 /** The request the untouched session dialog would send, including its localized name and any fixed owner.
- * Automatic selection can try other agents. With no account a session can open on, no request is sent. */
+ * With nothing to run on (`quickChoice`), no request is sent. */
 export function defaultOpenSessionRequest(
   t: Translate,
   parentConsole: Console,
@@ -81,9 +107,10 @@ export function defaultOpenSessionRequest(
   state: QuickCreateState,
   now: number,
   appearance: "light" | "dark",
-): { request: OpenSessionRequest } | { unavailable: true } {
-  const { choice, changingSharing, signedOut, disabled } = settledQuickChoice(parentConsole, project, state, now);
-  if (disabled || signedOut || changingSharing) return { unavailable: true };
+): { request: OpenSessionRequest } | { refusal: QuickCreateRefusal } {
+  const settled = quickChoice(parentConsole, project, state, now);
+  if ("refusal" in settled) return settled;
+  const { choice } = settled;
   return {
     request: openSessionRequest(t, {
       console: parentConsole,

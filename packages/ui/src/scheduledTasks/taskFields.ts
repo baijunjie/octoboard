@@ -1,8 +1,7 @@
 import { applyCompatibility } from "../agents/launchCompatibility";
 import type { LaunchOverrides } from "../agents/agentLaunchSettings";
-import type { AccountChoice } from "../accounts/choiceEntries";
 import type { LaunchPreset } from "../dialogs/useLaunchChoice";
-import type { Schedule, ScheduledTask, ScheduledTaskLaunch, ScheduledTaskScript, Weekday } from "../protocol";
+import type { Account, Agent, Schedule, ScheduledTask, ScheduledTaskLaunch, ScheduledTaskScript, Weekday } from "../protocol";
 import { display, expandHome, type HostPaths, isHomeRelative } from "../format/hostPath";
 import { sameValue } from "../values/sameValue";
 import { isKnownScheduleKind, type ScheduleKind } from "../values/scheduleKind";
@@ -218,7 +217,7 @@ export function scheduleOf(fields: TaskFields, zone?: string): Schedule | undefi
  * while the user has picked none, which may leave either to the target at each run), the model, effort and
  * compatibility switches the user set (absent ones follow the target at each run), and for a project task the console
  * session it reports to. */
-export function launchOf(fields: Pick<TaskFields, "name" | "boundTo">, choice: AccountChoice | Pick<ScheduledTaskLaunch, "agent" | "account">, overrides: LaunchOverrides | undefined, projectTask: boolean): ScheduledTaskLaunch {
+export function launchOf(fields: Pick<TaskFields, "name" | "boundTo">, choice: Pick<ScheduledTaskLaunch, "agent" | "account">, overrides: LaunchOverrides | undefined, projectTask: boolean): ScheduledTaskLaunch {
   const title = fields.name.trim();
   return {
     ...(title && { title }),
@@ -253,14 +252,26 @@ export function sameLaunchSettings(left: ScheduledTaskLaunch | undefined, right:
   return sameLaunch(launchSettings(left), launchSettings(right));
 }
 
+/** Whether each run of a task with `launch` picks the agent itself, the form's Automatic: the launch names neither an
+ * agent nor an account. One that names an account alone keeps to that account's agent. */
+export function isAutomaticLaunch(launch: Pick<ScheduledTaskLaunch, "agent" | "account">): boolean {
+  return launch.agent === undefined && launch.account === undefined;
+}
+
+/** The agent of the account `launch` names, for a launch that names no agent; undefined where the launch names an
+ * agent, leaves the agent to each run, names the default account (every agent has one) or an account that is gone. */
+export function accountsAgent(launch: Pick<ScheduledTaskLaunch, "agent" | "account">, accounts: readonly Account[]): Agent | undefined {
+  return launch.agent === undefined ? accounts.find((account) => account.id === launch.account)?.agent : undefined;
+}
+
 /** Where the launch choice of a saved launch starts: the agent and account it names, and the model, effort and switches
- * it holds. A launch that names no agent (one saved by another client) starts from what its target resolves to. An agent
- * with no account named shows its default account, which the saved launch still leaves to the target until an account
- * is picked (`useTaskLaunch`). */
-export function launchPresetOf(launch: ScheduledTaskLaunch | undefined): LaunchPreset | undefined {
-  if (!launch?.agent) return undefined;
+ * it holds; none for one that leaves the agent to each run (`isAutomaticLaunch`). One that names an account alone
+ * starts on that account's agent, the default account being that of `targetAgent`, the agent its target resolves to.
+ * One that names an agent with no account picks none: its account is the form's Automatic (`useTaskLaunch`). */
+export function launchPresetOf(launch: ScheduledTaskLaunch | undefined, accounts: readonly Account[], targetAgent: Agent): LaunchPreset | undefined {
+  if (!launch || isAutomaticLaunch(launch)) return undefined;
   return {
-    choice: { agent: launch.agent, account: launch.account ?? null },
+    choice: { agent: launch.agent ?? accountsAgent(launch, accounts) ?? targetAgent, account: launch.account },
     ...(launch.model !== undefined && { model: launch.model }),
     ...(launch.effort !== undefined && { effort: launch.effort }),
     compatibility: launch.compatibility,

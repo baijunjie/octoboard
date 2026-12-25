@@ -953,8 +953,9 @@ END;
 -- `bound_to` is the console session a project task's session reports to, NULL for none; no
 -- `REFERENCES`, as a session that is gone by run time leaves the session independent. No
 -- `REFERENCES` on `account_id` either: `Store::delete_account` clears it from the tasks that name
--- it (`account_set` back to 0, so the task inherits again), in the same locked step as the
--- account's removal, and an insert or edit refuses an account that is no longer there. `schedule`
+-- it (`account_set` back to 0, so the task inherits again, and `agent` set to the account's where
+-- it was NULL, so its runs do not begin to pick one), in the same locked step as the account's
+-- removal, and an insert or edit refuses an account that is no longer there. `schedule`
 -- is the `Schedule` as its wire JSON. `next_run_at` and `last_run_at` are instants in
 -- milliseconds, NULL for none. `auto_archive` says the session a run starts is archived once its
 -- first turn ends. `catch_up_hours` is how old a missed run may be and still be made up, 0 for

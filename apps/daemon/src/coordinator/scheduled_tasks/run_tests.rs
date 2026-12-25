@@ -164,7 +164,12 @@ async fn disabled_and_manual_tasks_do_not_run() {
         None
     );
     assert_eq!(
-        pass(&state, due + 1000, Pass::Start, &stand_ins.launcher()),
+        pass(
+            &state,
+            due + 1000,
+            Pass::Start { since: i64::MAX },
+            &stand_ins.launcher()
+        ),
         None
     );
 
@@ -212,7 +217,12 @@ async fn catch_up_at_start_runs_the_latest_missed_occurrence_once() {
     let mut events = state.subscribe();
     let stand_ins = StandIns::new();
 
-    pass(&state, now, Pass::Start, &stand_ins.launcher());
+    pass(
+        &state,
+        now,
+        Pass::Start { since: i64::MAX },
+        &stand_ins.launcher(),
+    );
     let run = next_run_added(&mut events).await;
 
     assert_eq!(run.trigger, ScheduledRunTrigger::CatchUp);
@@ -261,7 +271,12 @@ async fn a_missed_occurrence_older_than_a_day_is_skipped() {
     let mut events = state.subscribe();
     let stand_ins = StandIns::new();
 
-    pass(&state, now, Pass::Start, &stand_ins.launcher());
+    pass(
+        &state,
+        now,
+        Pass::Start { since: i64::MAX },
+        &stand_ins.launcher(),
+    );
     let run = next_run_added(&mut events).await;
 
     assert_eq!(run.task_id, "in");
@@ -488,55 +503,6 @@ async fn a_task_whose_console_session_is_gone_starts_independent() {
     assert_eq!(state.session_record(&session).unwrap().bound_to, None);
 }
 
-/// A task's account that is turned off gives way to the automatic pick while automatic account
-/// selection is on; with it off, the run fails with that refusal.
-#[tokio::test]
-async fn a_turned_off_account_gives_way_only_with_automatic_selection() {
-    let (state, dir) = state_for_opening("scheduled-run-account");
-    state
-        .store
-        .insert_account(&Account {
-            id: "off".to_string(),
-            agent: crate::protocol::AgentId::CLAUDE,
-            name: "Off".to_string(),
-            config_dir: dir.join("off").to_string_lossy().into_owned(),
-            share_default_config: false,
-            share_default_config_incomplete: false,
-            disabled: true,
-            versions: Default::default(),
-        })
-        .unwrap();
-    let mut on_off = task("t", Schedule::Manual, None, true);
-    on_off.launch.account = Some(Some("off".to_string()));
-    state.store.insert_scheduled_task(&on_off).unwrap();
-    let mut events = state.subscribe();
-    let stand_ins = StandIns::new();
-
-    state.store.set_auto_select_account(false).unwrap();
-    run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
-    match next_run_added(&mut events).await.outcome {
-        ScheduledRunOutcome::Failed { code, .. } => {
-            assert_eq!(code, error_code::ACCOUNT_DISABLED.as_str())
-        }
-        other => panic!("not refused: {other:?}"),
-    }
-
-    state.store.set_auto_select_account(true).unwrap();
-    run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
-    let ScheduledRunOutcome::Started { session, .. } = next_run_added(&mut events).await.outcome
-    else {
-        panic!("not started");
-    };
-    assert_ne!(
-        state
-            .session_record(&session)
-            .unwrap()
-            .account_id
-            .as_deref(),
-        Some("off")
-    );
-}
-
 /// The store keeps the last runs of a task, most recent first, and drops them with the task.
 #[tokio::test]
 async fn the_last_runs_of_a_task_are_kept_and_go_with_it() {
@@ -610,6 +576,7 @@ async fn the_scheduler_catches_up_at_start_and_wakes_on_a_change() {
         &state,
         std::time::Duration::from_secs(24 * 60 * 60),
         stand_ins.launcher(),
+        async {},
     );
     let caught_up = next_run_added(&mut events).await;
     assert_eq!(
@@ -634,6 +601,79 @@ async fn the_scheduler_catches_up_at_start_and_wakes_on_a_change() {
         (scheduled.task_id.as_str(), scheduled.trigger),
         ("due", ScheduledRunTrigger::Scheduled)
     );
+}
+
+/// The first pass is held back until what it waits for is ready. What came due meanwhile was not
+/// missed: it runs as on schedule, a task that makes up nothing included.
+#[tokio::test]
+async fn the_first_pass_waits_and_counts_what_came_due_meanwhile_as_on_time() {
+    let (state, _dir) = state_for_opening("scheduled-loop-ready");
+    let mut events = state.subscribe();
+    let stand_ins = StandIns::new();
+    let (ready, until_ready) = tokio::sync::oneshot::channel::<()>();
+    let scheduler = super::scheduler::spawn_with(
+        &state,
+        std::time::Duration::from_secs(24 * 60 * 60),
+        stand_ins.launcher(),
+        async move { until_ready.await.unwrap() },
+    );
+    let due = crate::time::now_millis();
+    let no_catch_up = ScheduledTask {
+        catch_up_hours: 0,
+        ..task("t", Schedule::Once { run_at: due }, Some(due), true)
+    };
+    state.store.insert_scheduled_task(&no_catch_up).unwrap();
+    state.scheduler_wake.wake();
+    tokio::task::yield_now().await;
+    assert_eq!(stored(&state, "t"), no_catch_up);
+
+    ready.send(()).unwrap();
+    let run = next_run_added(&mut events).await;
+    scheduler.abort();
+    assert_eq!(run.trigger, ScheduledRunTrigger::Scheduled);
+}
+
+/// A stop asked for while the first pass is held back ends the scheduler once it is let go: what
+/// was due is not run and keeps its next run, for the daemon that starts next.
+#[tokio::test]
+async fn a_stop_asked_for_while_the_first_pass_waits_leaves_what_is_due() {
+    let (state, _dir) = state_for_opening("scheduled-loop-ready-stop");
+    let stand_ins = StandIns::new();
+    let (ready, until_ready) = tokio::sync::oneshot::channel::<()>();
+    let scheduler = super::scheduler::spawn_with(
+        &state,
+        std::time::Duration::from_secs(24 * 60 * 60),
+        stand_ins.launcher(),
+        async move { until_ready.await.unwrap() },
+    );
+    let due = crate::time::now_millis();
+    let waiting = task("t", daily_at_nine(), Some(due), true);
+    state.store.insert_scheduled_task(&waiting).unwrap();
+
+    state.request_planned_stop();
+    ready.send(()).unwrap();
+    tokio::time::timeout(PATIENCE, scheduler)
+        .await
+        .expect("the scheduler ended")
+        .unwrap();
+
+    assert!(stand_ins.launched().is_empty());
+    assert_eq!(stored(&state, "t"), waiting);
+}
+
+/// What the first pass waits for ends when it has come, and at its limit when it never does.
+#[tokio::test(start_paused = true)]
+async fn the_wait_for_the_accounts_ends_at_its_limit() {
+    let (state, _dir) = state_for_opening("scheduled-accounts-unknown");
+    state.set_agent_availability(vec![crate::protocol::AgentAvailability {
+        agent: AgentId::CLAUDE,
+        availability: crate::protocol::Availability::NotDetermined,
+        default_account_dir: None,
+    }]);
+    let limit = std::time::Duration::from_secs(60);
+    let started = tokio::time::Instant::now();
+    super::scheduler::accounts_known(Arc::downgrade(&state), limit).await;
+    assert!(started.elapsed() >= limit);
 }
 
 /// A run due while the session of the previous run is still working starts another session, and
@@ -721,7 +761,12 @@ async fn catch_up_judges_the_most_recent_occurrence_not_the_stored_one() {
     let mut events = state.subscribe();
     let stand_ins = StandIns::new();
 
-    let earliest = pass(&state, now, Pass::Start, &stand_ins.launcher());
+    let earliest = pass(
+        &state,
+        now,
+        Pass::Start { since: i64::MAX },
+        &stand_ins.launcher(),
+    );
     let run = next_run_added(&mut events).await;
 
     assert_eq!(run.task_id, "daily-recent");
@@ -796,10 +841,11 @@ async fn a_project_task_reports_to_its_console_session_unless_it_is_archived() {
     assert_eq!(state.session_record(&session).unwrap().bound_to, None);
 }
 
-/// An account whose quota is used up, or that is not logged in, gives way to the automatic pick
-/// only while automatic account selection is on; with it off the run fails with that refusal.
+/// An account the task names that is turned off, whose quota is used up or that is not logged in
+/// fails the run with that refusal, whichever way automatic account selection is set: no other
+/// account stands in for it.
 #[tokio::test]
-async fn a_used_up_or_signed_out_account_gives_way_only_with_automatic_selection() {
+async fn an_unusable_account_the_task_names_fails_the_run() {
     use crate::protocol::{
         quota_unavailable_code, AccountQuota, QuotaUnavailable, QuotaWindow, QuotaWindowKind,
     };
@@ -851,6 +897,18 @@ async fn a_used_up_or_signed_out_account_gives_way_only_with_automatic_selection
     let mut events = state.subscribe();
     let stand_ins = StandIns::new();
 
+    let refused_with = async |events: &mut _, refusal: crate::protocol::Code| {
+        for auto_select in [false, true] {
+            state.store.set_auto_select_account(auto_select).unwrap();
+            run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
+            match next_run_added(events).await.outcome {
+                ScheduledRunOutcome::Failed { code, .. } => {
+                    assert_eq!(code, refusal.as_str(), "{auto_select}")
+                }
+                other => panic!("not refused as {refusal:?} ({auto_select}): {other:?}"),
+            }
+        }
+    };
     for (signed_out, refusal) in [
         (false, error_code::ACCOUNT_QUOTA_EXHAUSTED),
         (true, error_code::ACCOUNT_NOT_SIGNED_IN),
@@ -858,32 +916,261 @@ async fn a_used_up_or_signed_out_account_gives_way_only_with_automatic_selection
         state
             .account_quotas
             .hold_in_dir_for_test(&reading(signed_out), &config_dir);
+        refused_with(&mut events, refusal).await;
+    }
+    state.store.set_account_disabled("acct", true).unwrap();
+    refused_with(&mut events, error_code::ACCOUNT_DISABLED).await;
+    assert!(stand_ins.launched().is_empty());
+}
 
-        state.store.set_auto_select_account(false).unwrap();
-        run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
-        match next_run_added(&mut events).await.outcome {
-            ScheduledRunOutcome::Failed { code, .. } => {
-                assert_eq!(code, refusal.as_str(), "signed out: {signed_out}")
+/// A task that names neither an agent nor an account goes on to another added agent when the
+/// default one has no account to run on, on what the session inherits for that agent rather than
+/// the task's own settings, which are for the agent it starts from. One that names its agent, or
+/// only an account, fails instead.
+#[tokio::test]
+async fn only_a_task_that_names_no_agent_or_account_runs_on_another_agent() {
+    use crate::protocol::AgentId;
+
+    for auto_select in [false, true] {
+        let (state, dir) = state_for_opening("scheduled-run-other-agent");
+        state.store.set_auto_select_account(auto_select).unwrap();
+        state
+            .store
+            .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::CODEX])
+            .unwrap();
+        state
+            .store
+            .insert_account(&Account {
+                id: "off".to_string(),
+                agent: AgentId::CLAUDE,
+                name: "Off".to_string(),
+                config_dir: dir.join("off").to_string_lossy().into_owned(),
+                share_default_config: false,
+                share_default_config_incomplete: false,
+                disabled: true,
+                versions: Default::default(),
+            })
+            .unwrap();
+        let mut automatic = task("automatic", Schedule::Manual, None, true);
+        automatic.launch.model = Some(Some("sonnet".to_string()));
+        let mut names_agent = task("names-agent", Schedule::Manual, None, true);
+        names_agent.launch.agent = Some(AgentId::CLAUDE);
+        let mut names_account = task("names-account", Schedule::Manual, None, true);
+        names_account.launch.account = Some(Some("off".to_string()));
+        for task in [&automatic, &names_agent, &names_account] {
+            state.store.insert_scheduled_task(task).unwrap();
+        }
+        let mut events = state.subscribe();
+        let stand_ins = StandIns::new();
+        let mut run = async |id: &str| {
+            run_scheduled_task_now(&state, id, stand_ins.launcher()).unwrap();
+            next_run_added(&mut events).await.outcome
+        };
+
+        let started = |outcome: ScheduledRunOutcome| match outcome {
+            ScheduledRunOutcome::Started { session, .. } => state.session_record(&session).unwrap(),
+            other => panic!("not started: {other:?}"),
+        };
+        let first = started(run("automatic").await);
+        assert_eq!(first.agent, AgentId::CLAUDE);
+        assert_eq!(first.model, Some(Some("sonnet".to_string())));
+
+        state
+            .store
+            .set_default_account_disabled(AgentId::CLAUDE, true)
+            .unwrap();
+        let moved = started(run("automatic").await);
+        assert_eq!(moved.agent, AgentId::CODEX, "{auto_select}");
+        assert_eq!(moved.model, None);
+        for (id, refusal) in [
+            ("names-agent", error_code::NO_USABLE_ACCOUNT),
+            ("names-account", error_code::ACCOUNT_DISABLED),
+        ] {
+            match run(id).await {
+                ScheduledRunOutcome::Failed { code, .. } => assert_eq!(code, refusal.as_str()),
+                other => panic!("{id} was not refused ({auto_select}): {other:?}"),
             }
-            other => panic!("not refused (signed out: {signed_out}): {other:?}"),
         }
 
-        state.store.set_auto_select_account(true).unwrap();
+        state
+            .store
+            .set_default_account_disabled(AgentId::CODEX, true)
+            .unwrap();
+        match run("automatic").await {
+            ScheduledRunOutcome::Failed { code, .. } => {
+                assert_eq!(code, error_code::NO_USABLE_ACCOUNT.as_str())
+            }
+            other => panic!("not refused ({auto_select}): {other:?}"),
+        }
+    }
+}
+
+/// A project task left to the run starts from its project's default agent, ahead of the console's,
+/// with the task's model, effort and switches; on another agent it takes none of them, so a switch
+/// only the first agent has does not fail the run.
+#[tokio::test]
+async fn a_run_on_another_agent_takes_none_of_the_tasks_launch_settings() {
+    use crate::protocol::AgentId;
+
+    let (state, dir) = state_for_opening("scheduled-run-other-agent-settings");
+    state
+        .store
+        .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::CODEX])
+        .unwrap();
+    let mut project = project_of("console-1", "project-1");
+    project.path = dir.to_string_lossy().into_owned();
+    project.default_agent = Some(AgentId::CODEX);
+    state.store.insert_project(&project).unwrap();
+    crate::test_support::offer_models(&state, AgentId::CODEX, &[("codex-model", &["high"])]);
+    let mut automatic = task("t", Schedule::Manual, None, true);
+    automatic.project_id = Some("project-1".to_string());
+    automatic.launch.model = Some(Some("codex-model".to_string()));
+    automatic.launch.effort = Some(Some("high".to_string()));
+    automatic.launch.compatibility = [("claude_compatibility".to_string(), false)].into();
+    state.store.insert_scheduled_task(&automatic).unwrap();
+    let mut events = state.subscribe();
+    let stand_ins = StandIns::new();
+
+    let mut run = async || {
         run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
-        let ScheduledRunOutcome::Started { session, .. } =
-            next_run_added(&mut events).await.outcome
-        else {
-            panic!("not started (signed out: {signed_out})");
-        };
-        assert_ne!(
-            state
-                .session_record(&session)
-                .unwrap()
-                .account_id
-                .as_deref(),
-            Some("acct"),
-            "signed out: {signed_out}"
-        );
+        match next_run_added(&mut events).await.outcome {
+            ScheduledRunOutcome::Started { session, .. } => state.session_record(&session).unwrap(),
+            other => panic!("not started: {other:?}"),
+        }
+    };
+    let first = run().await;
+    assert_eq!(first.agent, AgentId::CODEX);
+    assert_eq!(first.model, automatic.launch.model);
+    assert_eq!(first.effort, automatic.launch.effort);
+    assert_eq!(first.compatibility, automatic.launch.compatibility);
+
+    state
+        .store
+        .set_default_account_disabled(AgentId::CODEX, true)
+        .unwrap();
+    let moved = run().await;
+    assert_eq!(moved.agent, AgentId::CLAUDE);
+    assert_eq!(moved.model, None);
+    assert_eq!(moved.effort, None);
+    assert!(moved.compatibility.is_empty());
+}
+
+/// A run left to pick its agent goes to the next added agent that is installed, in the order they
+/// were added, whether it moves on because the default agent is missing or has no usable account.
+/// An agent that is not added is never taken.
+#[tokio::test]
+async fn an_automatic_run_takes_only_installed_added_agents() {
+    use crate::protocol::{AgentAvailability, AgentId, Availability};
+
+    let (state, _dir) = state_for_opening("scheduled-run-installed-agents");
+    state
+        .store
+        .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::GROK, AgentId::CODEX])
+        .unwrap();
+    state.set_agent_availability(
+        [AgentId::CLAUDE, AgentId::GROK]
+            .map(|agent| AgentAvailability {
+                agent,
+                availability: Availability::Unavailable,
+                default_account_dir: None,
+            })
+            .into(),
+    );
+    state
+        .store
+        .insert_scheduled_task(&task("t", Schedule::Manual, None, true))
+        .unwrap();
+    let mut events = state.subscribe();
+    let stand_ins = StandIns::new();
+
+    run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
+    match next_run_added(&mut events).await.outcome {
+        ScheduledRunOutcome::Started { session, .. } => {
+            assert_eq!(
+                state.session_record(&session).unwrap().agent,
+                AgentId::CODEX
+            );
+        }
+        other => panic!("not started: {other:?}"),
+    }
+
+    state
+        .store
+        .set_default_account_disabled(AgentId::CODEX, true)
+        .unwrap();
+    state.set_agent_availability(Vec::new());
+    state
+        .store
+        .set_default_account_disabled(AgentId::CLAUDE, true)
+        .unwrap();
+    state
+        .store
+        .set_default_account_disabled(AgentId::GROK, true)
+        .unwrap();
+    // Every account of every added agent is turned off; an agent left out of the list is not
+    // added, though it is installed and its account could be used.
+    assert!(AgentId::ALL.len() > 3, "no agent is left out of the list");
+    run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
+    match next_run_added(&mut events).await.outcome {
+        ScheduledRunOutcome::Failed { code, .. } => {
+            assert_eq!(code, error_code::NO_USABLE_ACCOUNT.as_str())
+        }
+        other => panic!("not refused: {other:?}"),
+    }
+    assert_eq!(stand_ins.launched().len(), 1);
+}
+
+/// A task that names an account alone is of that account's agent, whatever the default agent is,
+/// and one that names the default account keeps to the default agent's: neither is left to the run
+/// to move.
+#[tokio::test]
+async fn a_task_that_names_an_account_alone_runs_on_that_accounts_agent() {
+    use crate::protocol::AgentId;
+
+    let (state, dir) = state_for_opening("scheduled-run-account-alone");
+    state
+        .store
+        .insert_account(&Account {
+            id: "work".to_string(),
+            agent: AgentId::CODEX,
+            name: "Work".to_string(),
+            config_dir: dir.join("work").to_string_lossy().into_owned(),
+            share_default_config: false,
+            share_default_config_incomplete: false,
+            disabled: false,
+            versions: Default::default(),
+        })
+        .unwrap();
+    let mut stored_account = task("stored", Schedule::Manual, None, true);
+    stored_account.launch.account = Some(Some("work".to_string()));
+    let mut default_account = task("default", Schedule::Manual, None, true);
+    default_account.launch.account = Some(None);
+    for task in [&stored_account, &default_account] {
+        state.store.insert_scheduled_task(task).unwrap();
+    }
+    let mut events = state.subscribe();
+    let stand_ins = StandIns::new();
+
+    run_scheduled_task_now(&state, "stored", stand_ins.launcher()).unwrap();
+    match next_run_added(&mut events).await.outcome {
+        ScheduledRunOutcome::Started { session, .. } => {
+            let session = state.session_record(&session).unwrap();
+            assert_eq!(session.agent, AgentId::CODEX);
+            assert_eq!(session.account_id.as_deref(), Some("work"));
+        }
+        other => panic!("not started: {other:?}"),
+    }
+
+    state
+        .store
+        .set_default_account_disabled(AgentId::CLAUDE, true)
+        .unwrap();
+    run_scheduled_task_now(&state, "default", stand_ins.launcher()).unwrap();
+    match next_run_added(&mut events).await.outcome {
+        ScheduledRunOutcome::Failed { code, .. } => {
+            assert_eq!(code, error_code::ACCOUNT_DISABLED.as_str())
+        }
+        other => panic!("not refused: {other:?}"),
     }
 }
 
@@ -899,7 +1186,12 @@ async fn nothing_is_run_once_the_daemon_is_asked_to_stop() {
 
     state.request_planned_stop();
     pass(&state, due + 1000, Pass::Running, &stand_ins.launcher());
-    pass(&state, due + 1000, Pass::Start, &stand_ins.launcher());
+    pass(
+        &state,
+        due + 1000,
+        Pass::Start { since: i64::MAX },
+        &stand_ins.launcher(),
+    );
     assert!(stand_ins.launched().is_empty());
     assert_eq!(stored(&state, "t"), waiting);
 
@@ -907,6 +1199,7 @@ async fn nothing_is_run_once_the_daemon_is_asked_to_stop() {
         &state,
         std::time::Duration::from_secs(24 * 60 * 60),
         stand_ins.launcher(),
+        async {},
     );
     state.scheduler_wake.wake();
     tokio::time::timeout(PATIENCE, scheduler)
@@ -1144,8 +1437,8 @@ async fn an_edit_does_not_drop_a_run_that_is_due() {
         .all(|launched| launched.2.as_deref() == Some("Edited")));
 }
 
-/// Deleting an account that tasks named gives those tasks their target's account again, announced
-/// once per changed task; a task pinned to the default account and one that inherits are left
+/// Deleting an account that a task named without an agent leaves the task naming the account's agent
+/// and no account, announced once per changed task, so its runs take an account of that agent; a task pinned to the default account and one that inherits are left
 /// alone, and a later run of a changed task starts rather than failing with `unknown_account`.
 #[tokio::test]
 async fn a_task_whose_account_was_deleted_runs_on_its_targets_account() {
@@ -1202,6 +1495,7 @@ async fn a_task_whose_account_was_deleted_runs_on_its_targets_account() {
     }
     let mut cleared = tasks[0].clone();
     cleared.launch.account = None;
+    cleared.launch.agent = Some(AgentId::CLAUDE);
     let [announced] = announced.as_slice() else {
         panic!("one task is announced, not {announced:?}");
     };
@@ -1297,7 +1591,12 @@ fn window_edges(made_up: ScheduledRunTrigger) -> Vec<(u32, i64, Option<Scheduled
 async fn a_missed_occurrence_is_made_up_at_start_only_within_the_tasks_window() {
     let mut cases = window_edges(ScheduledRunTrigger::CatchUp);
     cases.extend([(0, 60_000, None), (0, HOUR, None), (0, 7 * 24 * HOUR, None)]);
-    assert_made_up_only_within_the_window("scheduled-window-start", Pass::Start, &cases).await;
+    assert_made_up_only_within_the_window(
+        "scheduled-window-start",
+        Pass::Start { since: i64::MAX },
+        &cases,
+    )
+    .await;
 }
 
 /// An occurrence a running daemon reaches more than the on-time allowance late (the machine slept
@@ -1348,7 +1647,12 @@ async fn a_missed_task_moves_its_next_run_past_now_whatever_its_window() {
         .insert_scheduled_task(&missed_hourly("six", 2, 6))
         .unwrap();
 
-    let earliest = pass(&state, now, Pass::Start, &refusing_launcher());
+    let earliest = pass(
+        &state,
+        now,
+        Pass::Start { since: i64::MAX },
+        &refusing_launcher(),
+    );
     crate::test_support::runtime_settled().await;
 
     let next = Some(at("2026-11-19T10:00:00Z"));
@@ -1409,7 +1713,12 @@ async fn a_run_the_stop_refuses_is_made_up_by_the_next_start_within_the_window()
     assert_eq!(stored(&state, "off").next_run_at, Some(due));
     assert_eq!(stored(&state, "day").next_run_at, Some(due));
 
-    pass(&state, due + HOUR, Pass::Start, &refusing_launcher());
+    pass(
+        &state,
+        due + HOUR,
+        Pass::Start { since: i64::MAX },
+        &refusing_launcher(),
+    );
     crate::test_support::runtime_settled().await;
 
     let runs = state.store.list_scheduled_task_runs("day").unwrap();

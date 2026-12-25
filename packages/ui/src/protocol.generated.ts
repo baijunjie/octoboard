@@ -9636,12 +9636,15 @@ export type ScheduledTaskLaunch = {
    */
   title?: string,
   /**
-   * Absent takes the project's default agent, else the console's, at each run.
+   * Absent, with no `account` either, leaves it to each run: the project's default agent, else
+   * the console's, or the next added agent when none of its accounts can be used. Absent beside
+   * an account, it is that account's agent.
    */
   agent?: Agent,
   /**
    * The account, by id. Absent leaves the choice to the project's reference, else the
-   * console's, at each run; an explicit `null` chooses the default account.
+   * console's, at each run, or another account of the agent when that one cannot be used; an
+   * explicit `null` chooses the default account. A run keeps to the account named here.
    */
   account?: string | null,
   /**
@@ -10354,10 +10357,9 @@ export type Settings = {
   /**
    * Whether a new session whose account was left out runs on the account of its agent whose
    * weekly quota resets soonest and still has some left. Off unless the user turned it on.
-   * Without a weekly pick, try the inherited account, then the first usable in saved order.
-   * A new session with no named agent or account also tries other installed, added agents in
-   * added order when the preferred agent has no usable account. A resume, switch or handoff
-   * keeps its target agent.
+   * Off, and without a weekly pick, the choice starts from the inherited account; when that one
+   * cannot be used, the first usable one in saved order is taken either way. It never moves a
+   * session to another agent.
    */
   auto_select_account: boolean,
   /**

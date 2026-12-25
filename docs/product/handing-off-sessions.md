@@ -69,15 +69,12 @@ The model and reasoning effort follow the rules for opening a session (see "Whic
 uses" in `docs/product/opening-sessions.md`): left out, they come from the project or console as for any new session of
 that agent. So do the compatibility switches: the receiving session holds only those the handoff names, each of its
 agent's other switches following its project or console, then the agent-level value (see "A session's own switches"
-in `docs/product/compatibility-switches-in-launch-settings.md`). The account follows **Automatically select an account** as for any new session (see "Which account a session
-uses" in `docs/product/opening-sessions.md`). While that switch is on, the handoff dialog opens on the receiving agent's
-account whose weekly quota resets soonest, or, when no account of that agent can be used, the one that becomes usable
-soonest (see "Handing off from the window" below); an owner's `handoff_session` that leaves the account out takes the
-account automatic selection picks for a session the owner starts, limited to the receiving agent (see "Handing off from
-an owner's tool" below). When the switch is off, the handoff dialog opens on the account the project or console
-resolves, and `handoff_session` takes the owner's own account when the receiving agent is the owner's own and that
-account can still open a session, otherwise the project's or console's. A `handoff_session` request that leaves the
-account out does not apply the pick: the account comes from the project, else the console.
+in `docs/product/compatibility-switches-in-launch-settings.md`). The account, where none is named, is chosen as for any
+new session of the receiving agent, and never makes the session another agent's (see "Which account a session uses" in
+`docs/product/opening-sessions.md`): **Automatically select an account** decides which account comes first, and another
+usable account of that agent is taken when that one cannot be used. The handoff dialog opens on that account (see
+"Handing off from the window" below); a `handoff_session` request that leaves the account out takes it; and an owner's
+`handoff_session` tool also weighs the owner's own account (see "Handing off from an owner's tool" below).
 
 From the moment a handoff is accepted until it ends, the original cannot be resumed, switched to another account or
 deleted.
@@ -130,10 +127,8 @@ Then come the fields:
   the order of the added agents. The session dialog's rule leaving out an agent whose accounts are all turned off,
   including its fallback when the selected agent's last enabled account is turned off, applies here too.
   The account it opens on for that agent — and for any other agent the user switches to without having picked one of its
-  accounts — is the one the new-session dialog would open on: while **Automatically select an account** is on, the
-  agent's account ranked as in "Which account a session uses" in `docs/product/opening-sessions.md`, or, when none of
-  its accounts can be used, the one that becomes usable soonest; otherwise, or when none ranks, the account the project
-  or console resolves (see "Which account a session uses" in `docs/product/opening-sessions.md`). The account the field
+  accounts — is the one the new-session dialog would open on (see "Which account a session uses" in
+  `docs/product/opening-sessions.md`). The account the field
   shows is sent as the receiving session's own account choice. An account at its limit can be chosen and shows its quota
   status (see "A used-up account" in `docs/product/account-quotas.md`). Accounts with a sharing change in progress and
   accounts that are not logged in follow the **Agent** field rules in "The session dialog" in
@@ -173,7 +168,7 @@ owner's handoff" below), unless **Automatically approve handoffs** is on, in whi
 |---|---|---|
 | `session` | yes | The session to hand off: one of the caller's (`yours: true`). |
 | `agent` | yes | The receiving agent, `claude`, `codex` or `grok`; not the session's own. |
-| `account` | no | The receiving session's account: an account's id or name, or `default` for the agent's default account. It must belong to `agent`. `default` chooses that account outright and does not fall through to a project pin. Left out or blank, while **Automatically select an account** is on, it is chosen as for a session of `agent` the caller starts in the session's project (or, for a console session, its console), among `agent`'s accounts only, as "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md` describes. When the switch is off, it is the caller's own account when `agent` is the caller's own agent and that account can still open a session; otherwise the project's account for that agent, else the console's. A left-out account is settled when the call is made; where the user is asked, that is the account their form starts on. |
+| `account` | no | The receiving session's account: an account's id or name, or `default` for the agent's default account. It must belong to `agent`. `default` chooses that account outright and does not fall through to a project pin. Left out or blank, it is chosen among `agent`'s accounts only, as for a session of `agent` the caller starts in the session's project (or, for a console session, its console); see "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md`. A left-out account is settled when the call is made; where the user is asked, that is the account their form starts on. |
 | `title` | no | The receiving session's custom name, stored trimmed. See "What the receiving session takes over" below for the default when omitted or blank. It is to be written in the user's language (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
 | `model`, `effort` | no | The receiving session's model and reasoning effort. Left out, each comes from the project or console, as for any handoff; blank, it is the agent's own default; any other must be one the agent offers. |
 | `compatibility` | no | The receiving session's own compatibility switches, an object of `agent`'s switches by setting id, each `true` or `false` to hold that value or `null` to follow (see "Accounts and launch settings in arguments and results" in `docs/product/agent-settings-tools.md`). A switch left out follows the project or console, then the agent-level value; one `agent` does not declare is refused. |

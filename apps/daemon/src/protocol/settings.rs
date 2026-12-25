@@ -119,10 +119,9 @@ pub struct Settings {
     pub keep_awake_when: KeepAwakeWhen,
     /// Whether a new session whose account was left out runs on the account of its agent whose
     /// weekly quota resets soonest and still has some left. Off unless the user turned it on.
-    /// Without a weekly pick, try the inherited account, then the first usable in saved order.
-    /// A new session with no named agent or account also tries other installed, added agents in
-    /// added order when the preferred agent has no usable account. A resume, switch or handoff
-    /// keeps its target agent.
+    /// Off, and without a weekly pick, the choice starts from the inherited account; when that one
+    /// cannot be used, the first usable one in saved order is taken either way. It never moves a
+    /// session to another agent.
     pub auto_select_account: bool,
     /// Whether Octoboard itself moves a session to another account when its turn stopped on the
     /// account's usage limit (see `crate::coordinator::auto_switch`). Off unless the user turned it

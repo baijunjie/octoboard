@@ -109,6 +109,16 @@ export function sharingCause(raw: string | undefined): SharingCause {
   return SHARING_CAUSES.find((cause) => cause === raw) ?? "other";
 }
 
+const UNUSABLE_ACCOUNT_CAUSES = ["disabled", "not_signed_in", "quota_exhausted", "sharing_in_progress", "agent_not_installed", "other"] as const;
+
+/** The `cause` of an entry of a `no_usable_account`'s `accounts`: why the account, or the whole agent, was passed over. */
+export type UnusableAccountCause = (typeof UNUSABLE_ACCOUNT_CAUSES)[number];
+
+/** `raw` as such a cause: one this client does not know, or none, is `other`, an account that cannot be used. */
+export function unusableAccountCause(raw: unknown): UnusableAccountCause {
+  return UNUSABLE_ACCOUNT_CAUSES.find((cause) => cause === raw) ?? "other";
+}
+
 const INVALID_SEARCH_PATTERN_CAUSES = ["unclosed_group", "unopened_group", "unclosed_class", "invalid_repetition", "invalid_escape", "unsupported", "line_break", "other"] as const;
 
 /** The `cause` of an `invalid_search_pattern`: why a content search's query, read as a regular expression, does not

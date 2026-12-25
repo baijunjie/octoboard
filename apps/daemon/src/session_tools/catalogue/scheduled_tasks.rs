@@ -40,10 +40,10 @@ macro_rules! task_fields {
          `effort`, `compatibility` and `bound_to`; one left out follows the project's, else the \
          console's, setting at each run, and `null` for `account`, `model` or `effort` is the \
          default account, the default model and the agent's own effort), `prompt`, `schedule`, \
-         `enabled`, `auto_archive`, `catch_up_hours`, `script` (the script step as `create_scheduled_task` takes it; \
-         null for a task without one), `script_running` (whether a run's script is executing \
-         now), `next_run_at` (epoch milliseconds; null for a manual-only task, a one-off whose \
-         time has passed or a task that is off), `last_run_at` (null until it first runs), \
+         `enabled`, `auto_archive`, `catch_up_hours`, `script` (the script step as \
+         `create_scheduled_task` takes it; null for a task without one), `script_running` \
+         (whether a run's script is executing now), `next_run_at` (epoch milliseconds; \
+         null for a manual-only task, a one-off whose time has passed or a task that is off), `last_run_at` (null until it first runs), \
          `created_at`, `updated_at` and `run_sessions` (the sessions its kept runs started, most \
          recent run first, leaving out archived ones)"
     };
@@ -70,18 +70,26 @@ fn launch_schema() -> Value {
             "agent": {
                 "type": ["string", "null"],
                 "enum": agent_enum_or_null(),
-                "description": "The agent the session runs. Left out or null, it is the \
-                                project's default agent, else the console's, at each run. Pass \
-                                one only when the user asked for it.",
+                "description": "The agent the session runs. Left out or null with no \
+                                `account` either, it is automatic: each run picks the \
+                                project's default agent, else the console's, or the next added \
+                                agent when none of its accounts can be used, with the model, \
+                                effort and switches that agent inherits. Named, every run \
+                                keeps to it. Pass one only when the user asked for it.",
             },
             "account": {
                 "type": ["string", "null"],
                 "description": "The account the session runs on: an account's id or name (see \
                                 `get_settings`), or `default` or null for the agent's default \
                                 account. It must belong to `agent`; without an `agent`, a name \
-                                that fits accounts of several agents is refused. Left out, the \
-                                project's reference decides, else the console's, at each run. \
-                                Pass one only when the user asked for it.",
+                                that fits accounts of several agents is refused. Left out, it \
+                                is automatic: each run starts from the project's account for \
+                                the agent, else the console's, or with automatic account \
+                                selection on the one whose weekly quota resets soonest, and \
+                                takes another account of the same agent when that one cannot \
+                                be used. Named, the default account included, every run \
+                                keeps to it and fails when it cannot be used. Pass one only \
+                                when the user asked for it.",
             },
             "model": {
                 "type": ["string", "null"],

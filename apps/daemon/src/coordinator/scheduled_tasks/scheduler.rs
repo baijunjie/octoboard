@@ -1,11 +1,13 @@
 //! The scheduler: one daemon task that runs each enabled scheduled task when it comes due. Its
 //! first pass, at the daemon's start, catches up what was missed while the daemon was not running;
-//! every later pass runs what has come due since. It waits until the earliest next run, at most
-//! [`CHECK_EVERY`] at a time, since the clock that counts is the wall clock and a timer does not
-//! advance while the machine sleeps, and it is woken early when a task is created, changed, turned
-//! on or off or deleted ([`wake`]).
+//! every later pass runs what has come due since. The first is held back for a moment, until the
+//! accounts a run chooses among are known ([`accounts_known`]). Between passes it waits until the
+//! earliest next run, at most [`CHECK_EVERY`] at a time, since the clock that counts is the wall
+//! clock and a timer does not advance while the machine sleeps, and it is woken early when a task
+//! is created, changed, turned on or off or deleted ([`wake`]).
 
-use std::sync::Arc;
+use std::future::Future;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
@@ -21,6 +23,11 @@ use super::{local_zone, next_run};
 
 /// The longest the scheduler waits between two looks at the wall clock.
 const CHECK_EVERY: Duration = Duration::from_secs(60);
+
+/// The longest the first pass waits for what it chooses accounts by (see [`accounts_known`]). A
+/// reading that hangs is given up at about this too, and what comes due meanwhile is still well
+/// within [`ON_TIME_MILLIS`].
+const START_WAIT: Duration = Duration::from_secs(60);
 
 /// How late past its occurrence a run still counts as on schedule rather than as a catch-up: a pass
 /// that wakes somewhat late (a busy machine, the wait's own granularity) is still the schedule;
@@ -47,8 +54,9 @@ impl SchedulerWake {
 /// Which pass the scheduler is making.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Pass {
-    /// The first, at the daemon's start: every occurrence that has passed was missed.
-    Start,
+    /// The first: every occurrence that had passed at `since`, when the scheduler started, was
+    /// missed; one that came due while the pass was held back was not.
+    Start { since: i64 },
     /// A later one.
     Running,
 }
@@ -57,18 +65,34 @@ pub(super) enum Pass {
 /// catch-up launch does not race the start-up. It holds the state weakly and ends once the daemon
 /// is asked to stop, of either kind: a run due then is left for the daemon that starts next.
 pub fn spawn(state: &Arc<AppState>) {
-    spawn_with(state, CHECK_EVERY, agent_launcher());
+    let accounts_known = accounts_known(Arc::downgrade(state), START_WAIT);
+    spawn_with(state, CHECK_EVERY, agent_launcher(), accounts_known);
 }
 
+/// Waits until a run can choose its account by more than the lack of a reading: the installed
+/// agents are determined and every account has been read once. At most `limit`, so that an agent
+/// that does not answer holds no task back for good.
+pub(super) async fn accounts_known(state: Weak<AppState>, limit: Duration) {
+    let known = crate::accounts::quotas::first_readings_taken(state);
+    if tokio::time::timeout(limit, known).await.is_err() {
+        tracing::info!("not every account was read in time; the scheduled tasks start without");
+    }
+}
+
+/// [`spawn`] with the first pass made once `ready` ends.
 pub(super) fn spawn_with(
     state: &Arc<AppState>,
     check_every: Duration,
     launch: Launcher,
+    ready: impl Future<Output = ()> + Send + 'static,
 ) -> JoinHandle<()> {
     let weak = Arc::downgrade(state);
     let wake = state.scheduler_wake.0.clone();
+    let mut pass = Pass::Start {
+        since: now_millis(),
+    };
     tokio::spawn(async move {
-        let mut pass = Pass::Start;
+        ready.await;
         loop {
             let wait = {
                 let Some(state) = weak.upgrade() else { return };
@@ -95,9 +119,9 @@ pub(super) fn spawn_with(
 /// it is too old to make up. Returns the earliest next run among the enabled tasks.
 ///
 /// Several missed occurrences of a task make one run, of the most recent no older than the task's
-/// catch-up window (`catch_up_hours`; with 0 none is made up). It counts as on schedule only on a
-/// later pass, for the occurrence the task was waiting for, at most [`ON_TIME_MILLIS`] late, which
-/// the window does not hold; otherwise it is a catch-up.
+/// catch-up window (`catch_up_hours`; with 0 none is made up). It counts as on schedule only for
+/// the occurrence the task was waiting for, come due since the scheduler started and at most
+/// [`ON_TIME_MILLIS`] late, which the window does not hold; otherwise it is a catch-up.
 pub(super) fn run_due(
     state: &Arc<AppState>,
     now: i64,
@@ -130,7 +154,8 @@ pub(super) fn run_due(
             break;
         };
         let next = next_run(&task.schedule, now, zone);
-        let on_time_wait = pass == Pass::Running && now - stored <= ON_TIME_MILLIS;
+        let missed = matches!(pass, Pass::Start { since } if stored < since);
+        let on_time_wait = !missed && now - stored <= ON_TIME_MILLIS;
         // The occurrence the task was waiting for, on time, is never held to the catch-up window.
         let latest = latest_occurrence(&task.schedule, stored, now, catch_up_millis(&task), zone)
             .or(on_time_wait.then_some(stored));

@@ -5,10 +5,11 @@ use crate::coordinator::account_switch::switch_session_account;
 use crate::coordinator::accounts::{set_account_disabled, AccountGate};
 use crate::coordinator::open::{
     check_handoff_open_asking, check_open, open_session, open_session_detached, resolve_open,
-    resolve_open_with, OpenRequest,
+    resolve_open_trying, resolve_open_with, OpenRequest,
 };
 use crate::coordinator::test_support::{
-    console, console_workdir_in, open_request, pins, project_of, shell_env, state_for_opening,
+    console, console_workdir_in, hold_used_up, hold_used_up_at, open_request, pins, project_of,
+    shell_env, state_for_opening,
 };
 use crate::protocol::{
     error_code, Account, AgentId, Availability, CodedError, Origin, Project, ProjectAccount,
@@ -271,8 +272,15 @@ async fn a_disabled_account_is_skipped_and_refused_for_new_sessions_but_not_for_
         assert_eq!(code, error_code::ACCOUNT_DISABLED);
         assert_eq!(params["agent"], AgentId::CLAUDE.label());
     }
-    // Inherited from the console as well as named.
-    assert_eq!(refused(None).unwrap().0, error_code::ACCOUNT_DISABLED);
+    // One that names none is refused for every account it could have taken.
+    let (code, params) = refused(None).unwrap();
+    assert_eq!(code, error_code::NO_USABLE_ACCOUNT);
+    let tried: serde_json::Value = serde_json::from_str(&params["accounts"]).unwrap();
+    assert_eq!(tried.as_array().unwrap().len(), 2);
+    for account in tried.as_array().unwrap() {
+        assert_eq!(account["agent"], AgentId::CLAUDE.label());
+        assert_eq!(account["cause"], "disabled");
+    }
     assert!(!account_can_open(&state, AgentId::CLAUDE, Some("claude-a")).unwrap());
     assert!(!account_can_open(&state, AgentId::CLAUDE, None).unwrap());
     // Another agent's default account is unaffected.
@@ -495,64 +503,227 @@ async fn an_account_not_read_yet_opens_and_is_refused_once_read_as_not_logged_in
     }
 }
 
+/// Another agent is tried only for an opening that asks for it (a scheduled task that leaves its
+/// agent to the run), and only once every account of the preferred agent is passed over, whichever
+/// way automatic account selection is set. Every other opening is refused instead.
 #[test]
-fn automatic_open_choice_uses_another_agent_only_after_all_preferred_accounts() {
-    let (state, _dir) = state_for_opening("automatic-open-agent-fallback");
-    state.store.set_auto_select_account(true).unwrap();
+fn only_an_opening_that_asks_for_it_goes_on_to_another_agent() {
+    for auto_select in [false, true] {
+        let (state, _dir) = state_for_opening("open-other-agents");
+        state.store.set_auto_select_account(auto_select).unwrap();
+        state
+            .store
+            .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::GROK, AgentId::CODEX])
+            .unwrap();
+        let trying =
+            || resolve_open_trying(&state, &open_request(), AccountGate::Full, true).unwrap();
+        assert_eq!(trying().agent, AgentId::CLAUDE, "{auto_select}");
+
+        set_account_disabled(&state, AgentId::CLAUDE, None, true).unwrap();
+        let moved = trying();
+        assert_eq!(moved.agent, AgentId::GROK, "{auto_select}");
+        assert_eq!(moved.preferred, AgentId::CLAUDE);
+        assert_eq!(moved.account_id, None);
+        for request in [
+            open_request(),
+            OpenRequest {
+                agent: Some(AgentId::CLAUDE),
+                ..open_request()
+            },
+            OpenRequest {
+                account: Some(None),
+                ..open_request()
+            },
+        ] {
+            assert_eq!(
+                code_of(&resolve_open(&state, &request).err().unwrap()),
+                error_code::ACCOUNT_DISABLED,
+                "{auto_select}"
+            );
+        }
+
+        // An account of the preferred agent comes before any other agent, until it cannot be used.
+        insert_claude_account(&state, "claude-unread", false);
+        assert_eq!(trying().account_id.as_deref(), Some("claude-unread"));
+        let account = state.store.get_account("claude-unread").unwrap().unwrap();
+        let (_, lock) = state.lock_account_sharing(&account, |_, _| Ok(())).unwrap();
+        assert_eq!(trying().agent, AgentId::GROK, "{auto_select}");
+        drop(lock);
+
+        // One whose quota is used up comes after another agent's usable one.
+        hold_used_up(&state, Some("claude-unread"), Some(60_000), false);
+        assert_eq!(trying().agent, AgentId::GROK, "{auto_select}");
+    }
+}
+
+/// With no account of any agent usable, the refusal names each account tried and why, in order, and
+/// each agent passed over because it is not installed.
+#[test]
+fn an_opening_with_no_usable_account_of_any_agent_says_why_for_each() {
+    let (state, _dir) = state_for_opening("open-none-usable");
     state
         .store
-        .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::GROK, AgentId::CODEX])
+        .set_added_agents_if_undecided(&[AgentId::GROK, AgentId::CODEX, AgentId::CLAUDE])
         .unwrap();
+    crate::coordinator::test_support::set_availability(
+        &state,
+        AgentId::GROK,
+        Availability::Unavailable,
+    );
+    for id in ["spent", "out"] {
+        insert_claude_account(&state, id, false);
+    }
     set_account_disabled(&state, AgentId::CLAUDE, None, true).unwrap();
-    let resolved = resolve_open(&state, &open_request()).unwrap();
-    assert_eq!(resolved.agent, AgentId::GROK);
-    assert_eq!(resolved.account_id, None);
+    set_account_disabled(&state, AgentId::CODEX, None, true).unwrap();
+    hold_used_up(&state, Some("spent"), Some(60_000), false);
+    hold_used_up(&state, Some("out"), Some(60_000), true);
 
-    let explicit = OpenRequest {
-        agent: Some(AgentId::CLAUDE),
-        ..open_request()
-    };
-    assert_eq!(
-        code_of(&resolve_open(&state, &explicit).err().unwrap()),
-        error_code::ACCOUNT_DISABLED
-    );
-    let explicit = OpenRequest {
-        account: Some(None),
-        ..open_request()
-    };
-    assert_eq!(
-        code_of(&resolve_open(&state, &explicit).err().unwrap()),
-        error_code::ACCOUNT_DISABLED
-    );
-
-    state
-        .store
-        .insert_account(&Account {
-            id: "claude-unread".to_string(),
-            agent: AgentId::CLAUDE,
-            name: "Unread".to_string(),
-            config_dir: "/tmp/claude-unread".to_string(),
-            share_default_config: false,
-            share_default_config_incomplete: false,
-            disabled: false,
-            versions: Default::default(),
-        })
+    let err = resolve_open_trying(&state, &open_request(), AccountGate::Full, true)
+        .err()
         .unwrap();
-    let resolved = resolve_open(&state, &open_request()).unwrap();
-    assert_eq!(resolved.agent, AgentId::CLAUDE);
-    assert_eq!(resolved.account_id.as_deref(), Some("claude-unread"));
-    let account = state.store.get_account("claude-unread").unwrap().unwrap();
-    let (_, lock) = state.lock_account_sharing(&account, |_, _| Ok(())).unwrap();
+    let coded = err.downcast_ref::<CodedError>().unwrap();
+    assert_eq!(coded.code, error_code::NO_USABLE_ACCOUNT);
+    let tried: Vec<serde_json::Value> = serde_json::from_str(&coded.params["accounts"]).unwrap();
+    let told: Vec<_> = tried
+        .iter()
+        .map(|account| {
+            (
+                account["agent"].as_str().unwrap(),
+                account["cause"].as_str().unwrap(),
+            )
+        })
+        .collect();
     assert_eq!(
-        resolve_open(&state, &open_request()).unwrap().agent,
-        AgentId::GROK
+        told,
+        [
+            (AgentId::CLAUDE.label(), "disabled"),
+            (AgentId::CLAUDE.label(), "quota_exhausted"),
+            (AgentId::CLAUDE.label(), "not_signed_in"),
+            (AgentId::GROK.label(), "agent_not_installed"),
+            (AgentId::CODEX.label(), "disabled"),
+        ]
     );
-    drop(lock);
-    state.store.set_auto_select_account(false).unwrap();
-    assert_eq!(
-        code_of(&resolve_open(&state, &open_request()).err().unwrap()),
-        error_code::ACCOUNT_DISABLED
+    assert!(tried[3].get("account").is_none());
+    assert!(
+        coded
+            .message
+            .contains(&format!("{}: not installed", AgentId::GROK.label())),
+        "{}",
+        coded.message
     );
+}
+
+/// The account an opening that names none takes, by the cases of
+/// `apps/daemon/testdata/opening_account_cases.json`, which the desktop UI
+/// (`packages/ui/src/accounts/openingAccountCases.test.ts`) runs too.
+#[test]
+fn an_opening_takes_the_account_the_shared_cases_expect() {
+    use crate::protocol::{
+        quota_unavailable_code, AccountQuota, QuotaUnavailable, QuotaWindow, QuotaWindowKind,
+    };
+    #[derive(serde::Deserialize)]
+    struct Window {
+        kind: String,
+        used_percent: f64,
+        resets_in_minutes: i64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Held {
+        id: Option<String>,
+        windows: Vec<Window>,
+        #[serde(default)]
+        disabled: bool,
+        #[serde(default)]
+        signed_out: bool,
+        #[serde(default)]
+        changing_sharing: bool,
+    }
+    #[derive(serde::Deserialize)]
+    struct Case {
+        name: String,
+        auto_select: bool,
+        inherited: Option<String>,
+        accounts: Vec<Held>,
+        expected: Option<String>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Cases {
+        cases: Vec<Case>,
+    }
+    let cases: Cases =
+        serde_json::from_str(include_str!("../../testdata/opening_account_cases.json")).unwrap();
+    assert!(!cases.cases.is_empty());
+    for case in cases.cases {
+        let (state, _dir) = state_for_opening("opening-account-cases");
+        state
+            .store
+            .set_auto_select_account(case.auto_select)
+            .unwrap();
+        let now = now_millis();
+        for account in &case.accounts {
+            match &account.id {
+                Some(id) => insert_claude_account(&state, id, account.disabled),
+                None => {
+                    set_account_disabled(&state, AgentId::CLAUDE, None, account.disabled).unwrap();
+                }
+            }
+            let reading = AccountQuota {
+                reset_credits: None,
+                agent: AgentId::CLAUDE,
+                account: account.id.clone(),
+                fetched_at: 1,
+                plan: None,
+                email: None,
+                windows: account
+                    .windows
+                    .iter()
+                    .map(|window| QuotaWindow {
+                        kind: match window.kind.as_str() {
+                            "weekly" => QuotaWindowKind::Weekly,
+                            "session" => QuotaWindowKind::Session,
+                            other => panic!("a window kind no case uses: {other}"),
+                        },
+                        label: None,
+                        used_percent: window.used_percent,
+                        resets_at: Some(now + window.resets_in_minutes * 60_000),
+                        window_minutes: None,
+                    })
+                    .collect(),
+                unavailable: account.signed_out.then(|| {
+                    QuotaUnavailable::new(quota_unavailable_code::NOT_SIGNED_IN, "x", &[])
+                }),
+            };
+            match &account.id {
+                Some(id) => state
+                    .account_quotas
+                    .hold_in_dir_for_test(&reading, &format!("/tmp/{id}")),
+                None => state.account_quotas.hold_for_test(&reading),
+            }
+        }
+        let order: Vec<_> = case.accounts.iter().map(|held| held.id.clone()).collect();
+        state
+            .store
+            .reorder_accounts(AgentId::CLAUDE, &order)
+            .unwrap();
+        let mut console = state.store.require_console("console-1").unwrap();
+        console.accounts[AgentId::CLAUDE] = case.inherited.clone();
+
+        let _changing: Vec<_> = case
+            .accounts
+            .iter()
+            .filter(|held| held.changing_sharing)
+            .map(|held| {
+                let id = held.id.as_deref().expect("an account of its own");
+                let account = state.store.get_account(id).unwrap().unwrap();
+                state.lock_account_sharing(&account, |_, _| Ok(())).unwrap()
+            })
+            .collect();
+
+        let (agent, chosen) =
+            opening_choice(&state, AgentId::CLAUDE, &console, None, None, false).unwrap();
+        let (account, _) = session_account(&state, agent, &console, None, chosen).unwrap();
+        assert_eq!(account, case.expected, "{}", case.name);
+    }
 }
 
 #[test]
@@ -707,60 +878,6 @@ fn automatic_open_choice_keeps_a_weekly_preference_within_its_agent() {
     );
 }
 
-/// Holds a reading of a Claude account whose session window is used up, resetting in
-/// `resets_in` milliseconds (`None` no reset time), as `signed_out` or not.
-fn hold_used_up(
-    state: &Arc<AppState>,
-    account: Option<&str>,
-    resets_in: Option<i64>,
-    signed_out: bool,
-) {
-    hold_used_up_at(
-        state,
-        account,
-        resets_in.map(|span| now_millis() + span),
-        signed_out,
-    );
-}
-
-/// `hold_used_up` with an absolute reset time `resets_at` (`None` no reset time).
-fn hold_used_up_at(
-    state: &Arc<AppState>,
-    account: Option<&str>,
-    resets_at: Option<i64>,
-    signed_out: bool,
-) {
-    use crate::protocol::{AccountQuota, QuotaUnavailable, QuotaWindow, QuotaWindowKind};
-    let quota = AccountQuota {
-        reset_credits: None,
-        agent: AgentId::CLAUDE,
-        account: account.map(str::to_string),
-        fetched_at: 1,
-        plan: None,
-        email: None,
-        unavailable: signed_out.then(|| {
-            QuotaUnavailable::new(
-                crate::protocol::quota_unavailable_code::NOT_SIGNED_IN,
-                "not signed in",
-                &[],
-            )
-        }),
-        windows: vec![QuotaWindow {
-            kind: QuotaWindowKind::Session,
-            label: None,
-            used_percent: 100.0,
-            resets_at,
-            window_minutes: None,
-        }],
-    };
-    match account {
-        None => state.account_quotas.hold_for_test(&quota),
-        Some(id) => state
-            .account_quotas
-            .hold_in_dir_for_test(&quota, &format!("/tmp/{id}")),
-    }
-}
-
 fn insert_claude_account(state: &Arc<AppState>, id: &str, disabled: bool) {
     state
         .store
@@ -778,9 +895,9 @@ fn insert_claude_account(state: &Arc<AppState>, id: &str, disabled: bool) {
 }
 
 /// With automatic selection on and no usable account, a new session opens on the account of the
-/// preferred agent that becomes usable soonest, which the full gate (a handoff) refuses naming it;
-/// an account that is turned off or logged out is not chosen, a missing reset time counts as never,
-/// and an equal time keeps the default account.
+/// preferred agent that becomes usable soonest, which the full gate (a scheduled task) refuses,
+/// naming every account; an account that is turned off or logged out is not chosen, a missing reset
+/// time counts as never, and an equal time keeps the default account.
 #[test]
 fn automatic_open_without_a_usable_account_opens_on_the_soonest_one() {
     let (state, _dir) = state_for_opening("automatic-open-soonest");
@@ -815,8 +932,14 @@ fn automatic_open_without_a_usable_account_opens_on_the_soonest_one() {
         .err()
         .unwrap();
     let coded = refused.downcast_ref::<CodedError>().expect("a coded error");
-    assert_eq!(coded.code, error_code::ACCOUNT_QUOTA_EXHAUSTED);
-    assert!(coded.message.starts_with("soonest "), "{}", coded.message);
+    assert_eq!(coded.code, error_code::NO_USABLE_ACCOUNT);
+    assert!(
+        coded
+            .message
+            .contains("soonest (Claude Code): quota used up"),
+        "{}",
+        coded.message
+    );
     assert_eq!(
         soonest_available_account(&state, AgentId::CLAUDE).unwrap(),
         Some(Some("soonest".to_string()))
@@ -871,7 +994,7 @@ fn automatic_open_without_a_usable_account_opens_on_the_soonest_one() {
             .downcast_ref::<CodedError>()
             .unwrap()
             .message
-            .starts_with("Default "),
+            .contains("Default (Claude Code): quota used up"),
         "{refused}"
     );
 }

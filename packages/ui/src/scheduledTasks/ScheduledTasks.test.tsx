@@ -20,10 +20,11 @@ import { applyDaemonEvent, type Daemon } from "../store";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { daemonError } from "../test/daemonError";
 import { fakeTimers } from "../test/clock";
-import { clearSegment, optionElements, pickerNamed, segmentOf, type, typeSegment, withoutIsolates } from "../test/dom";
+import { buttons, clearSegment, optionElements, pickerNamed, segmentOf, type, typeSegment, withoutIsolates } from "../test/dom";
 import { partSelector } from "../primitives";
 import { mountHost } from "../test/mountHost";
 import { defaultDaemonReply, testDaemon } from "../test/testDaemon";
+import { registerSettingsLauncher } from "../settings/settingsLauncher";
 import { ScheduledTaskPage } from "./ScheduledTaskPage";
 import { formatMonthDay } from "./scheduleText";
 import { scheduledTaskPreference } from "./scheduledTaskPreference";
@@ -341,7 +342,8 @@ it("creates a task from the form and then shows it", async () => {
   await press(buttonNamed(page(container)!, "Save"));
   const created = lastSent("create_scheduled_task") as Extract<ClientRequestBody, { type: "create_scheduled_task" }>;
   expect(created).toMatchObject({ console_id: main.id, project_id: site.id, prompt: "Tidy the backlog", schedule: { kind: "hourly", minute: 0 } });
-  expect(created.launch?.agent).toBeDefined();
+  // Left on Automatic, it leaves the agent to each run.
+  expect(created.launch).toEqual({ compatibility: {} });
   expect(created.launch?.bound_to).toBeUndefined();
   expect(heading(container)).toBe("Tidy the backlog");
   expect(rows(container)).toHaveLength(2);
@@ -813,6 +815,7 @@ it("creates a task that is off with it off from the start", async () => {
 
 it("shows the automatic-archiving switch before Advanced in the task form", async () => {
   const { container } = await mount();
+  await choose("Agent", "Codex");
   const form = page(container)!;
   const archive = named(form, "Archive sessions automatically")!;
   const advanced = buttonNamed(form, "Advanced")!;
@@ -1205,6 +1208,19 @@ it.each([
   expect(lastSent("update_scheduled_task")).toMatchObject({ task: ACCOUNT_TASK.id, launch: { title: "Renamed", agent: "codex", account: "work" } });
 });
 
+it("drops the turned-off account's block once the task is moved to Automatic", async () => {
+  held = [ACCOUNT_TASK];
+  heldAccounts = [{ ...WORK, disabled: true }];
+  const { container } = await mount();
+  type(nameField(container), "Renamed");
+  await act(async () => {});
+  expect(withoutIsolates(page(container)!.textContent)).toContain("Account Work is disabled, so a session cannot use it.");
+  await choose("Agent", "Automatic");
+  expect(page(container)!.textContent).not.toContain("so a session cannot use it");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: ACCOUNT_TASK.id, launch: { title: "Renamed", compatibility: {} } });
+});
+
 it("never blocks a task that leaves the account to its target, whatever accounts are turned off", async () => {
   heldAccounts = [{ ...WORK, disabled: true }];
   const { container } = await mount();
@@ -1411,12 +1427,14 @@ it("follows a change made elsewhere to a field the user edited back to its saved
 });
 
 it("follows the launch another client changes when the user built it back to what the task held", async () => {
-  held = [AGENT_TASK];
+  // Without an account, which a change of agent leaves on Automatic.
+  const task = taskOf("t-agent", { launch: { title: "Morning report", agent: "claude", compatibility: {} } });
+  held = [task];
   const { container, daemon } = await mount();
   await choose("Agent", "Codex");
   await choose("Agent", "Claude");
   expect(isDisabled(saveButton(container))).toBe(true);
-  await act(async () => applyDaemonEvent(daemon.store, { type: "scheduled_task_upserted", task: { ...AGENT_TASK, launch: { ...AGENT_TASK.launch, agent: "codex" } } }));
+  await act(async () => applyDaemonEvent(daemon.store, { type: "scheduled_task_upserted", task: { ...task, launch: { ...task.launch, agent: "codex" } } }));
   expect(withoutIsolates(pickerNamed("Agent").textContent)).toContain("Codex");
   expect(isDisabled(saveButton(container))).toBe(true);
 });
@@ -1440,6 +1458,46 @@ it("opens clean a one-off whose time is not on a whole minute, and one whose con
   expect(update.project_id).toBeUndefined();
 });
 
+it("starts a new task on Automatic, which shows no account or launch setting, and saves the agent picked instead", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  expect(withoutIsolates(pickerNamed("Agent").textContent)).toContain("Automatic");
+  expect(page(container)!.textContent).toContain(t("scheduledTasks.form.agent.automaticDescription"));
+  expect(page(container)!.textContent).not.toContain("Advanced");
+  await press(pickerNamed("Agent"));
+  expect(withoutIsolates(optionElements()[0]!.textContent)).toBe("Automatic");
+  await press(optionElements().find((one) => withoutIsolates(one.textContent)?.includes("Codex")));
+  expect(page(container)!.textContent).not.toContain(t("scheduledTasks.form.agent.automaticDescription"));
+  expect(page(container)!.textContent).toContain("Advanced");
+  type(prompt(container), "Tidy the backlog");
+  await press(saveButton(container));
+  expect((lastSent("create_scheduled_task") as Extract<ClientRequestBody, { type: "create_scheduled_task" }>).launch).toEqual({ agent: "codex", compatibility: {} });
+});
+
+it("saves a task moved to Automatic without its agent, account and settings, and finds them again when the agent is picked back", async () => {
+  held = [taskOf("t-auto", { launch: { title: "Report", agent: "claude", account: null, model: "sonnet", compatibility: {} } })];
+  const { container } = await mount();
+  await choose("Agent", "Automatic");
+  expect(isDisabled(saveButton(container))).toBe(false);
+  await choose("Agent", "Claude");
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await choose("Agent", "Automatic");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: "t-auto", launch: { title: "Report", compatibility: {} } });
+});
+
+it("keeps the model a task on Automatic holds, and Revert goes back to Automatic from an agent", async () => {
+  held = [taskOf("t-auto", { launch: { title: "Report", model: "sonnet", compatibility: {} } })];
+  const { container } = await mount();
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await choose("Agent", "Codex");
+  await press(buttonNamed(page(container)!, "Revert"));
+  expect(withoutIsolates(pickerNamed("Agent").textContent)).toContain("Automatic");
+  type(nameField(container), "Renamed");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toMatchObject({ launch: { title: "Renamed", model: "sonnet", compatibility: {} } });
+});
+
 it("shows both pickers empty for a task whose account can no longer be picked, and saves it as it is until one is picked", async () => {
   held = [taskOf("t-gone", { launch: { title: "Gone", agent: "claude", account: "a-deleted", compatibility: {} } })];
   const { container } = await mount();
@@ -1453,6 +1511,32 @@ it("shows both pickers empty for a task whose account can no longer be picked, a
   await choose("Agent", "Codex");
   expect(withoutIsolates(pickerNamed("Agent").textContent)).toContain("Codex");
   expect(isDisabled(saveButton(container))).toBe(false);
+});
+
+it("drops the notice of an account that is gone once the task is moved to Automatic, which it can then be saved on", async () => {
+  held = [taskOf("t-gone", { launch: { title: "Gone", agent: "claude", account: "a-deleted", compatibility: {} } })];
+  const { container } = await mount();
+  expect(page(container)!.textContent).toContain(t("scheduledTasks.form.agent.gone"));
+  await choose("Agent", "Automatic");
+  expect(page(container)!.textContent).not.toContain(t("scheduledTasks.form.agent.gone"));
+  expect(page(container)!.textContent).not.toContain("Choose an account");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: "t-gone", launch: { title: "Gone", compatibility: {} } });
+});
+
+it("follows a task given an agent, or left to each run, elsewhere while its form holds no edit", async () => {
+  const automatic = taskOf("t-auto", { launch: { title: "Report", compatibility: {} } });
+  held = [automatic];
+  const { container, daemon } = await mount();
+  const shown = () => withoutIsolates(pickerNamed("Agent").textContent);
+  const change = (launch: ScheduledTask["launch"]) => act(async () => applyDaemonEvent(daemon.store, { type: "scheduled_task_upserted", task: { ...automatic, launch } }));
+  expect(shown()).toContain("Automatic");
+  await change({ title: "Report", agent: "codex", compatibility: {} });
+  expect(shown()).toContain("Codex");
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await change({ title: "Report", compatibility: {} });
+  expect(shown()).toContain("Automatic");
+  expect(isDisabled(saveButton(container))).toBe(true);
 });
 
 it("keeps a task that leaves its account to its target leaving it when another launch setting is changed", async () => {
@@ -2271,4 +2355,149 @@ it("has a placeholder for a file script's empty arguments", async () => {
   // The path's direction follows whether it holds a value (`ltrValue`, held by the primitive's test), so its
   // placeholder carries no fixed direction.
   expect(fieldNamed(container, "File path").getAttribute("dir")).toBeNull();
+});
+
+/** The account picker, named after whichever agent is chosen. */
+const accountPicker = () => buttons().find((button) => [button.getAttribute("aria-label"), ...(button.getAttribute("aria-labelledby")?.split(" ") ?? []).map((id) => document.getElementById(id)?.textContent ?? "")].some((name) => withoutIsolates(name)?.endsWith(" account")))!;
+const accountShown = () => withoutIsolates(accountPicker().textContent);
+const pickAccount = async (option: string) => {
+  await press(accountPicker());
+  await press(optionElements().find((one) => withoutIsolates(one.textContent)?.includes(option)));
+};
+const launchSent = () => (lastSent("update_scheduled_task") as Extract<ClientRequestBody, { type: "update_scheduled_task" }>).launch;
+const agentOnlyTask = (extra: Partial<ScheduledTask["launch"]> = {}) => taskOf("t-agent", { launch: { title: "Morning report", agent: "codex", compatibility: {}, ...extra } });
+
+it("shows Automatic first and by default for a task that names an agent alone, also with one account", async () => {
+  held = [agentOnlyTask()];
+  const { container } = await mount();
+  expect(accountShown()).toContain("Automatic");
+  expect(page(container)!.textContent).toContain(t("scheduledTasks.form.account.automaticDescription"));
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await press(accountPicker());
+  expect(optionElements().map((one) => withoutIsolates(one.textContent))).toEqual([expect.stringContaining("Automatic"), expect.stringContaining("Default")]);
+  // The description is for assistive technology alone, as the option's own.
+  const description = document.getElementById(optionElements()[0]!.getAttribute("aria-describedby")!)!;
+  expect(description.textContent).toBe(t("scheduledTasks.form.account.automaticDescription"));
+  expect(description.classList.contains("sr-only")).toBe(true);
+  await press(optionElements()[0]);
+  type(nameField(container), "Renamed");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Renamed", agent: "codex", compatibility: {} });
+});
+
+it.each([["the default account", null], ["an account", "work"]])("shows %s a task names, sends no launch for an edit of the prompt, and saves it unchanged with a new name", async (_, account) => {
+  held = [agentOnlyTask({ account })];
+  heldAccounts = [WORK];
+  const { container } = await mount();
+  expect(accountShown()).toContain(account === null ? "Default" : "Work");
+  expect(page(container)!.textContent).not.toContain(t("scheduledTasks.form.account.automaticDescription"));
+  type(prompt(container), "Another prompt");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: "t-agent", prompt: "Another prompt" });
+  type(nameField(container), "Renamed");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Renamed", agent: "codex", account, compatibility: {} });
+});
+
+it("saves the account picked over Automatic, the default one included, and none once Automatic is picked again", async () => {
+  held = [agentOnlyTask()];
+  const { container } = await mount();
+  await pickAccount("Default");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Morning report", agent: "codex", account: null, compatibility: {} });
+  await pickAccount("Automatic");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Morning report", agent: "codex", compatibility: {} });
+});
+
+it("restores the saved account after the agent goes to Automatic and back, and starts another agent on Automatic", async () => {
+  held = [agentOnlyTask({ account: "work" })];
+  heldAccounts = [WORK];
+  const { container } = await mount();
+  await choose("Agent", "Automatic");
+  await choose("Agent", "Codex");
+  expect(accountShown()).toContain("Work");
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await choose("Agent", "Claude");
+  expect(accountShown()).toContain("Automatic");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Morning report", agent: "claude", compatibility: {} });
+});
+
+it("keeps the model editable on the account Automatic, without naming an account with it", async () => {
+  held = [agentOnlyTask({ agent: "claude" })];
+  const { container } = await mount();
+  await press(buttonNamed(page(container)!, "Advanced"));
+  await choose("Model", "Sonnet");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Morning report", agent: "claude", model: "sonnet", compatibility: {} });
+});
+
+it("writes nothing stale back when Automatic is picked again after a save that named an agent", async () => {
+  held = [taskOf("t-auto", { launch: { title: "Report", model: "sonnet", compatibility: {} } })];
+  const { container } = await mount();
+  await choose("Agent", "Codex");
+  await press(saveButton(container));
+  const saved = launchSent()!;
+  expect(saved).toMatchObject({ agent: "codex" });
+  await choose("Agent", "Automatic");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Report", compatibility: {} });
+});
+
+it("hands focus to the agent picker when picking Automatic removes the Advanced section holding it", async () => {
+  held = [agentOnlyTask()];
+  const { container } = await mount();
+  const advanced = buttonNamed(page(container)!, "Advanced")!;
+  act(() => advanced.focus());
+  expect(document.activeElement).toBe(advanced);
+  held = [];
+  await act(async () => pickerNamed("Agent").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await press(optionElements().find((one) => withoutIsolates(one.textContent) === "Automatic"));
+  expect(advanced.isConnected).toBe(false);
+  expect(document.activeElement).toBe(pickerNamed("Agent"));
+});
+
+it("gives a failed run's Details the recovery and the way to manage accounts", async () => {
+  heldRuns = { [REPORT.id]: [runOf("r-1", { kind: "failed", code: "no_usable_account", params: { accounts: JSON.stringify([{ agent: "Codex", account: "Work", cause: "disabled" }]) }, message: "raw" })] };
+  const open = vi.fn();
+  onTestFinished(registerSettingsLauncher(open));
+  const { container } = await mount();
+  await showRuns(container);
+  await press(buttonNamed(runEntries(container)[0], "Details"));
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Details"]')!;
+  expect(dialog.querySelector("[role=listitem]")!.textContent).toContain("Work");
+  await press(buttonNamed(dialog, "Manage accounts"));
+  expect(open).toHaveBeenCalledWith("accounts", { addAgent: undefined });
+});
+
+it("goes back to the account Automatic when the account picked and not saved is removed", async () => {
+  held = [agentOnlyTask({ account: null })];
+  heldAccounts = [WORK];
+  const { container, daemon } = await mount();
+  await pickAccount("Work");
+  await act(async () => daemon.store.setState((state) => ({ settings: { ...state.settings, accounts: [] } })));
+  expect(accountShown()).toContain("Automatic");
+  await press(saveButton(container));
+  expect(launchSent()).toEqual({ title: "Morning report", agent: "codex", compatibility: {} });
+});
+
+it("marks the agent Automatic with the robot and the account Automatic with the accounts' key", async () => {
+  held = [agentOnlyTask()];
+  await mount();
+  expect(accountPicker().querySelector(".lucide-key-round")).not.toBeNull();
+  await press(accountPicker());
+  expect(optionElements()[0]!.querySelector(".lucide-key-round")).not.toBeNull();
+  await press(optionElements()[0]!);
+  await press(pickerNamed("Agent"));
+  expect(optionElements()[0]!.querySelector(".lucide-bot")).not.toBeNull();
+});
+
+it("keeps the room of an icon in the list alone where the agent's accounts draw no usage bar", async () => {
+  held = [agentOnlyTask({ account: null })];
+  const { daemon } = await mount();
+  await act(async () => daemon.store.setState((state) => ({ providers: state.providers.map((one) => (one.id === "codex" ? { ...one, quota_windows: { ...one.quota_windows, kinds: [] } } : one)) })));
+  expect(accountPicker().querySelector("[data-icon-room]")).toBeNull();
+  await press(accountPicker());
+  expect(optionElements()[1]!.querySelector("[data-icon-room]")).not.toBeNull();
 });

@@ -754,8 +754,7 @@ mod tests {
     }
 
     /// A handoff can be approved on the soonest-resetting account when automatic selection has
-    /// only used-up accounts available. With automatic selection off, the turned-off inherited
-    /// account is refused.
+    /// only used-up accounts available.
     #[tokio::test]
     async fn a_handoff_can_be_approved_on_the_soonest_resetting_account() {
         let (state, _dir) = shared_console_state("handoff-soonest-available");
@@ -808,18 +807,6 @@ mod tests {
         let caller = state.session_record("a").unwrap();
         let input = arguments(json!({ "session": "of-a", "agent": "codex" }));
 
-        state.store.set_auto_select_account(false).unwrap();
-        let err = handoff_session(
-            &state,
-            &caller,
-            &input,
-            stand_in_launch(&started, &launches, || {}),
-        )
-        .await
-        .expect_err("refused");
-        assert!(err.to_string().starts_with("Default "), "{err}");
-
-        state.store.set_auto_select_account(true).unwrap();
         state.store.set_auto_approve_handoffs(false).unwrap();
         let call = {
             let (state, caller, input) = (state.clone(), caller.clone(), input.clone());

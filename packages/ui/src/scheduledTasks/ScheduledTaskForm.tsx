@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { Bot } from "lucide-react";
 
+import { AccountsIcon } from "../accounts/AccountsIcon";
 import { FormCard } from "../components/card/FormCard";
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
@@ -15,9 +17,10 @@ import { HelpTip } from "../components/hint/HelpTip";
 import { BindingBadge } from "../components/status/BindingBadge";
 import { AgentAccountField } from "../dialogs/AgentAccountField";
 import { LaunchSettingsFields } from "../dialogs/LaunchSettingsFields";
+import type { PlainMessageKey } from "../i18n/catalog";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import type { Console, Project, ScriptCondition } from "../protocol";
-import { Button, Checkbox, NumberField, Switch } from "../primitives";
+import { Button, Checkbox, NumberField, partSelector, Switch } from "../primitives";
 import { liveConsoleSessions } from "../sessions/order";
 import { sessionChoiceTitle, sessionDisplayTitle } from "../sessions/sessionLabel";
 import { SettingRow } from "../settings/SettingRow";
@@ -32,6 +35,21 @@ import type { useTaskDraft } from "./useTaskDraft";
 
 type TaskDraft = ReturnType<typeof useTaskDraft>;
 
+/** The agent and account pickers' value for Automatic, which no provider's or account's id is. */
+const AUTOMATIC = "automatic";
+
+/** An agent's account options behind Automatic, which is told from an account of that name by its place and its icon,
+ * the accounts' own, and is described by `detail`. The icon takes the width of the accounts' usage bars, and where they
+ * draw none they keep the icon's room in the list, so the names stay in line. */
+function withAutomaticAccount(label: string, detail: string, accounts: Option<string>[]): Option<string>[] {
+  const bars = accounts.some((option) => option.icon);
+  const icon = <AccountsIcon className="size-4 shrink-0" />;
+  return [
+    { value: AUTOMATIC, label, detail, icon: bars ? <span className="flex w-8 justify-center">{icon}</span> : icon },
+    ...accounts.map((option) => (bars ? option : { ...option, iconRoom: true })),
+  ];
+}
+
 /** A row of fields in equal columns that stacks where the card is narrow, its fields at the top whatever their
  * descriptions and errors. */
 const ROW = "grid grid-cols-1 gap-5 @md:grid-cols-2 @md:items-start";
@@ -41,6 +59,8 @@ const ROW = "grid grid-cols-1 gap-5 @md:grid-cols-2 @md:items-start";
  * a draft (`useTaskDraft`), which the page holds above its tabs so that unsaved edits survive a look at Run history.
  * A saved task whose agent or account can no longer be picked shows both pickers empty with the reason, as the session
  * dialog's handoff does, and is saved as it is until one is picked.
+ * The agent picker offers Automatic ahead of the agents, which leaves the agent to each run and shows neither the
+ * account nor the launch settings, all of them being inherited then.
  * The Script card holds the optional script step each run executes first: its source (none, script text in a monospace
  * field, or a file path with its arguments one to a line), when it starts the session (the condition), and the timeout as
  * a number and a unit, bounded so that it stays within a day. The Prompt is optional while the condition is Never.
@@ -82,6 +102,8 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
   // What the daemon turns out not to have (its settings arrive after the form opened) leaves the form: focus inside it
   // goes to the Name field, which always stays.
   const handoffFrom = useHandoffAfterRemoval(() => nameRef.current);
+  // Automatic takes the launch settings away: focus inside them goes to the agent picker, which says why.
+  const handoffToAgent = useHandoffAfterRemoval(() => formRef.current?.querySelector<HTMLElement>(`[data-task-agent] ${partSelector.selectTrigger}`));
 
   const consoleOptions = consoles.map((one) => ({ value: one.id, label: one.name }));
   const projectOptions = [
@@ -109,6 +131,10 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
     { value: "minutes", label: t("scheduledTasks.form.script.unit.minutes") },
     { value: "hours", label: t("scheduledTasks.form.script.unit.hours") },
   ];
+
+  let automaticDescription: PlainMessageKey | undefined;
+  if (launchPickers.automatic) automaticDescription = "scheduledTasks.form.agent.automaticDescription";
+  else if (launchPickers.accountAutomatic && !launchPickers.gone) automaticDescription = "scheduledTasks.form.account.automaticDescription";
 
   return (
     <form
@@ -148,15 +174,21 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
             />
           </div>
         </div>
-        <AgentAccountField
+        <div data-task-agent="" className="min-w-0"><AgentAccountField
           label={t("dialog.session.agent")}
-          options={launchPickers.agentOptions}
-          value={launchPickers.agent}
-          onChange={launchPickers.pickAgent}
-          account={launchPickers.account}
+          options={[{ value: AUTOMATIC, label: t("scheduledTasks.agent.automatic"), icon: <Bot className="size-4 shrink-0" /> }, ...launchPickers.agentOptions]}
+          value={launchPickers.automatic ? AUTOMATIC : launchPickers.agent}
+          onChange={(agent) => (agent === AUTOMATIC ? launchPickers.pickAutomatic() : launchPickers.pickAgent(agent))}
+          account={launchPickers.automatic ? undefined : {
+            ...launchPickers.account,
+            options: withAutomaticAccount(t("scheduledTasks.account.automatic"), t("scheduledTasks.form.account.automaticDescription"), launchPickers.account.options),
+            value: launchPickers.accountAutomatic ? AUTOMATIC : launchPickers.account.value,
+            onChange: (key) => (key === AUTOMATIC ? launchPickers.pickAutomaticAccount() : launchPickers.account.onChange(key)),
+          }}
+          description={automaticDescription && t(automaticDescription)}
           placeholders={launchPickers.gone ? { agent: t("scheduledTasks.form.agent.placeholder"), account: t("scheduledTasks.form.account.placeholder") } : undefined}
           errorMessage={launchPickers.gone ? t("scheduledTasks.form.agent.gone") : draft.accountError}
-        />
+        /></div>
         {projectTask && <ReportToField consoleId={target.console.id} value={fields.boundTo} onChange={(boundTo) => change({ boundTo })} />}
         <TextAreaInput
           label={t("scheduledTasks.form.prompt")}
@@ -179,7 +211,9 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
             <Switch label={t("scheduledTasks.form.autoArchive")} selected={fields.autoArchive} onSelectedChange={(autoArchive) => change({ autoArchive })} />
           </SettingRow>
         </div></>}
-        <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
+        {!launchPickers.automatic && <>{handoffToAgent("[data-task-launch]")}<div data-task-launch="">
+          <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
+        </div></>}
       </FormCard>
       {/* Kept in a box of no layout of its own, so that focus inside it is handed on when it leaves. */}
       {draft.scriptStepOffered && <>{handoffFrom("[data-task-offered=script]")}<div className="contents" data-task-offered="script"><FormCard title={t("scheduledTasks.form.section.script")}>

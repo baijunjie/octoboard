@@ -141,12 +141,15 @@ pub struct ScheduledTaskLaunch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub title: Option<String>,
-    /// Absent takes the project's default agent, else the console's, at each run.
+    /// Absent, with no `account` either, leaves it to each run: the project's default agent, else
+    /// the console's, or the next added agent when none of its accounts can be used. Absent beside
+    /// an account, it is that account's agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub agent: Option<AgentId>,
     /// The account, by id. Absent leaves the choice to the project's reference, else the
-    /// console's, at each run; an explicit `null` chooses the default account.
+    /// console's, at each run, or another account of the agent when that one cannot be used; an
+    /// explicit `null` chooses the default account. A run keeps to the account named here.
     #[serde(
         default,
         deserialize_with = "present_option",

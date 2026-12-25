@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
-use super::standing::{agent_is_available, used_up_quota};
+use super::automatic::{passed_over, PassedOver};
+use super::standing::{agent_is_available, used_up_quota, CannotOpen};
 use crate::protocol::{error_code, notice_code, AgentId, CodedError, Notice, Session};
 use crate::state::AppState;
 use crate::time::now_millis;
@@ -87,9 +88,9 @@ pub(crate) fn refuse_if_account_quota_exhausted(
 }
 
 /// Refuses an account the held quota reading found not signed in (see
-/// [`crate::accounts::quotas::AccountQuotas::signed_out`]); a reading that failed for another reason, or
-/// none yet, never refuses. `config_dir` is the account's directory as [`Store::account_dir`]
-/// resolves it, so a reading taken under another directory is ignored.
+/// [`crate::accounts::quotas::AccountQuotas::signed_out`]); a reading that failed for another
+/// reason, or none yet, never refuses. `config_dir` is the account's directory as
+/// [`Store::account_dir`] resolves it, so a reading taken under another directory is ignored.
 ///
 /// [`Store::account_dir`]: crate::store::Store::account_dir
 pub(crate) fn refuse_if_account_not_signed_in(
@@ -111,6 +112,66 @@ pub(crate) fn refuse_if_account_not_signed_in(
         ),
         &signed_out.params(agent),
     ))
+}
+
+/// The refusal of an opening that names no account and found none it can use, from `preferred` (and
+/// the other added agents, with `other_agents`): each account passed over with why, and each agent
+/// passed over as not installed. `None` when all there was is one account of `preferred`, whose own
+/// refusal says more (when its quota resets, how to log in), or no account of any agent at all.
+pub(crate) fn no_usable_account(
+    state: &Arc<AppState>,
+    preferred: AgentId,
+    other_agents: bool,
+) -> Result<Option<anyhow::Error>> {
+    let passed = passed_over(state, preferred, other_agents)?;
+    let says_more = match passed.as_slice() {
+        [PassedOver::Account(agent, ..)] => *agent != preferred,
+        passed => passed
+            .iter()
+            .any(|passed| matches!(passed, PassedOver::Account(..))),
+    };
+    if !says_more {
+        return Ok(None);
+    }
+    let mut listed = Vec::new();
+    let mut named = Vec::new();
+    for passed in passed {
+        let (agent, account_id, why) = match passed {
+            PassedOver::Agent(agent) => {
+                named.push(format!("{}: not installed", agent.label()));
+                listed.push(serde_json::json!({
+                    "agent": agent.label(),
+                    "cause": "agent_not_installed",
+                }));
+                continue;
+            }
+            PassedOver::Account(agent, account_id, why) => (agent, account_id, why),
+        };
+        let account = state
+            .store
+            .account_display_name(agent, account_id.as_deref())?;
+        let (cause, words) = match why {
+            CannotOpen::Unusable => ("disabled", "turned off"),
+            CannotOpen::SignedOut => ("not_signed_in", "not logged in"),
+            CannotOpen::QuotaUsedUp(_) => ("quota_exhausted", "quota used up"),
+            CannotOpen::SharingInProgress => ("sharing_in_progress", "sharing being changed"),
+        };
+        named.push(format!("{account} ({}): {words}", agent.label()));
+        listed.push(serde_json::json!({
+            "agent": agent.label(),
+            "account": account,
+            "cause": cause,
+        }));
+    }
+    Ok(Some(CodedError::raised(
+        error_code::NO_USABLE_ACCOUNT,
+        format!(
+            "No account can run a session now. {}. Log in to one of them or turn it on in Settings \
+             → Agent accounts, or wait for a quota to reset.",
+            named.join("; ")
+        ),
+        &[("accounts", &serde_json::Value::from(listed).to_string())],
+    )))
 }
 
 /// The standing notice for a session the user opens on an account the held quota reading found

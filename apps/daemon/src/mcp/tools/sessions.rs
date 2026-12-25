@@ -162,9 +162,7 @@ fn session_in(
         console_id: console.id.clone(),
         project_id: project.map(|project| project.id),
         agent,
-        // Without one, the session takes the project's account for its agent, else the
-        // console's; a blank model or effort is unset (the default model, the agent's own
-        // effort).
+        // A blank model or effort is unset (the default model, the agent's own effort).
         account,
         model: present_text(arguments, "model")?,
         effort: present_text(arguments, "effort")?,

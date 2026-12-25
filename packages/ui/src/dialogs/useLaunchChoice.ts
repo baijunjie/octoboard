@@ -2,9 +2,9 @@ import { useState } from "react";
 
 import type { CompatibilityChanges } from "../agents/launchCompatibility";
 import type { LaunchOverrides } from "../agents/agentLaunchSettings";
-import { agentOpeningChoice, currentChoice, openingChoice } from "../accounts/openingChoice";
+import { agentOpeningChoice, currentChoice } from "../accounts/openingChoice";
 import { choiceChangingSharing, choiceDisabled, choiceGroups, choiceSignedOut, choiceKey, findEntry, type AccountChoice, type ChoiceGroup } from "../accounts/choiceEntries";
-import { agentsInListingOrder, defaultAccountName, inheritedSessionLaunch, launchWithOverrides, pickableAgents, projectSessionAgent, servedAgents } from "../agents/agents";
+import { agentsInListingOrder, defaultAccountName, defaultSessionAgent, inheritedSessionLaunch, launchWithOverrides, pickableAgents, servedAgents } from "../agents/agents";
 import { providerLabel, providerModelDisplay } from "../agents/providers";
 import { agentIconPickerOptions } from "../components/icons/AgentIcon";
 import { isolate } from "../i18n/isolate";
@@ -34,11 +34,12 @@ export function useChoiceGroups(): ChoiceGroup[] {
 }
 
 /** Where a launch choice's pickers start: an agent and account, and the model, effort and compatibility switches, each
- * absent to follow the parent. */
-export type LaunchPreset = { choice: AccountChoice } & LaunchOverrides;
+ * absent to follow the parent. With the account absent too, the one a new session would open on is shown, and none
+ * counts as picked (`accountPicked`). */
+export type LaunchPreset = { choice: { agent: Agent; account?: string | null } } & LaunchOverrides;
 
 function presetAccounts(preset: LaunchPreset | undefined): Partial<Record<Agent, string | null>> {
-  return preset ? { [preset.choice.agent]: preset.choice.account } : {};
+  return preset && preset.choice.account !== undefined ? { [preset.choice.agent]: preset.choice.account } : {};
 }
 
 function presetLaunchSettings(preset: LaunchPreset | undefined): Partial<Record<Agent, LaunchOverrides>> {
@@ -67,8 +68,8 @@ function presetLaunchSettings(preset: LaunchPreset | undefined): Partial<Record<
  *
  * With automatic account selection on, the account a new session (a handoff's included) opens on is
  * the one whose quota is to be spent first (mostly the soonest weekly reset) rather than the one the project or
- * console resolves to. With no usable account of that agent, the initial choice tries other agents in added order,
- * and when no agent has one, opens on the agent's account that becomes usable soonest.
+ * console resolves to. With no usable account of that agent, the initial choice
+ * stays on the agent, on its account that becomes usable soonest.
  * A forced choice that can still be picked wins over that. Switching to an agent whose remembered
  * account is no longer an entry falls back the same way.
  *
@@ -99,7 +100,7 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
   }));
   const presetGroup = preset && groups.find((group) => group.agent === preset.choice.agent);
   const presetGone = preset !== undefined && !touched
-    && (!presetGroup?.selectable || !presetGroup.entries.some((entry) => entry.account === preset.choice.account));
+    && (!presetGroup?.selectable || (preset.choice.account !== undefined && !presetGroup.entries.some((entry) => entry.account === preset.choice.account)));
   const setPickedAgent = (agent: Agent) => {
     setTouched(true);
     setPickedAgentValue(agent);
@@ -113,11 +114,11 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
     : undefined;
 
   const selectable = pickableAgents(agentAvailability, addedAgents, providers).filter((agent) => groups.some((group) => group.agent === agent && group.selectable));
-  const wanted = project?.default_agent ?? (isProjectSession ? projectSessionAgent(parentConsole) : parentConsole.default_agent);
+  const wanted = defaultSessionAgent(parentConsole, project, isProjectSession);
   // Keep a value for the refusal when no agent can be chosen, without returning the excluded agent.
   const initialAgent = selectable.includes(wanted) ? wanted : selectable[0]
     ?? agentsInListingOrder(addedAgents, servedAgents(providers)).find((agent) => agent !== exclude)!;
-  const initial = openingChoice(parentConsole, project, initialAgent, accounts, groups, addedAgents, autoSelect ? { now } : undefined);
+  const initial = agentOpeningChoice(parentConsole, project, initialAgent, accounts, groups, autoSelect ? { now } : undefined);
   const forcedEntry = forced && findEntry(allGroups, choiceKey(forced));
   const choice = forced && forcedEntry?.selectable ? forced : currentChoice(picked, initial, groups);
   // A fixed conversation can still name a turned-off account; keep its value so the refusal names it.
@@ -131,6 +132,11 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
   const signedOut = choiceSignedOut(choice, groups);
   const disabled = choiceDisabled(choice, groups);
 
+  /** Picks `agent` with `account`, or with `undefined` with no account of its own picked. */
+  const pickAccount = (agent: Agent, account: string | null | undefined) => {
+    setPickedAgent(agent);
+    setPickedAccounts((current) => ({ ...current, [agent]: account }));
+  };
   const changeLaunchSetting = (field: "model" | "effort") => (value: string | null) =>
     setLaunchSettings((current) => ({ ...current, [choice.agent]: { ...current[choice.agent], [field]: value } }));
 
@@ -162,6 +168,10 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
     overrides,
     agentOptions: agentIconPickerOptions(t, agentAvailability, addedAgents, providers, choice.agent).filter((option) => option.value !== exclude && groups.some((group) => group.agent === option.value && group.entries.some((entry) => !entry.disabled))),
     setPickedAgent,
+    pickAccount,
+    /** Whether the chosen agent's account was picked, or is the preset's, and is still one of the agent's, rather than
+     * the one a new session would open on. */
+    accountPicked: (groups.find((group) => group.agent === choice.agent)?.entries ?? []).some((entry) => entry.account === pickedAccounts[choice.agent]),
     /** The account half of the joined agent and account field, shown even for one account: every agent
      * has its default account. */
     account: {
@@ -170,10 +180,7 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
       value: choiceKey(choice),
       onChange: (key: string) => {
         const entry = findEntry(groups, key);
-        if (entry) {
-          setPickedAgent(entry.agent);
-          setPickedAccounts((current) => ({ ...current, [entry.agent]: entry.account }));
-        }
+        if (entry) pickAccount(entry.agent, entry.account);
       },
     },
     /** The props `LaunchSettingsFields` takes from the choice. */

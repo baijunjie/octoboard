@@ -1463,3 +1463,12 @@ it("words a refused sign-in to a connector in the user's language, with the Auth
   const references = Array.from(body.querySelectorAll("[data-inline-reference]"), (reference) => reference.textContent);
   expect(references).toEqual(["Authorization"]);
 });
+
+it("sets each account a run could not use apart by its name, and says what to do", () => {
+  const accounts = JSON.stringify([{ agent: "Claude Code", account: "Default", cause: "not_signed_in" }, { agent: "Codex", account: "Work", cause: "disabled" }, { agent: "Grok", cause: "agent_not_installed" }]);
+  const { body } = mountApart(new CodedError("raw", "no_usable_account", { accounts }));
+  const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, "");
+  expect(plain(body.textContent!)).toContain("No account can run a session.");
+  expect([...body.querySelectorAll("[role=listitem]")].map((item) => plain(item.textContent!))).toEqual(["Default (Claude Code) is not logged in", "Work (Codex) is disabled", "Grok is not installed"]);
+  expect([...body.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual(["Default", "Work"]);
+});

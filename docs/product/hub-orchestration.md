@@ -362,63 +362,55 @@ not check the name's language.
 
 ## The agent and account of a session a session starts
 
-A session started with `open_session` or `request_session` begins with an agent preference based on its destination
-and caller. An explicit agent or account wins; automatic selection can change an unnamed choice as described below.
+A session started with `open_session` or `request_session` takes the agent and account the call names, or the ones
+settled below from its destination and caller. It never moves to another agent for want of a usable account.
 
-- **The initial agent.** Left out, `agent` is settled by who calls and where the session is:
+- **The agent.** Left out, `agent` is settled by who calls and where the session is:
 
-  - A project session's `open_session`, and its `request_session` in its own console, prefer the caller's own agent.
-  - A console session's `open_session`, and its `request_session` for a project session, prefer the project's default
+  - A project session's `open_session`, and its `request_session` in its own console, use the caller's own agent.
+  - A console session's `open_session`, and its `request_session` for a project session, use the project's default
     agent — the project's own, else the console's project-session default — as in "Which agent a session uses" in
     `docs/product/opening-sessions.md`.
-  - A console session's `request_session` for a console session in its own console prefers the caller's own agent.
-  - In another console, the initial agent comes from that console and its project; the caller's agent is not inherited.
+  - A console session's `request_session` for a console session in its own console uses the caller's own agent.
+  - In another console, the agent comes from that console and its project; the caller's agent is not inherited.
 
-  With automatic selection off, an inherited caller's agent that is unavailable or not added falls back to the
-  destination's default. With automatic selection on, the usable-account search below also skips unavailable or
-  unadded agents.
-- **Automatic selection.** While **Automatically select an account** is on and `account` is left out or blank, each
-  candidate agent uses this account preference, stopping at the first usable choice:
+  A caller's agent that is unavailable or not added falls back to the destination's default. When the agent settled this
+  way cannot run a session, the call is refused with the reason (see "When the agent or the account cannot open a
+  session" in `docs/product/opening-sessions.md`).
+- **The account.** Left out or blank, it is the first usable account of that agent, in this order:
 
-  1. Its usable account whose weekly quota resets soonest, ranked as in "Which account a session uses" in
-     `docs/product/opening-sessions.md`.
+  1. While **Automatically select an account** is on, the account whose weekly quota resets soonest, ranked as in "Which
+     account a session uses" in `docs/product/opening-sessions.md`.
   2. The caller's own account, including the agent's default account, only in the caller's own console and only when
-     this candidate is the caller's agent.
+     the session is of the caller's agent.
   3. The project's inherited account for this agent, else the console's, else the agent's default account.
   4. The first usable account in this agent's saved display order.
 
   Removed accounts, turned-off accounts, accounts found not logged in, used-up accounts and accounts whose sharing of
   the default configuration is being changed are passed over. An unknown or unavailable quota reading alone does not
-  exclude an account. If no account of the initial agent is usable and `agent` was not named, the other added,
-  installed agents are tried in added-agent order, each with the same preferences. A fallback to the caller's agent
-  within the same console still considers the caller's account; in another console it never does. The resulting
-  agent and account are fixed when the call is made, including for a request that waits for approval. If no added agent
-  has a usable account, the session is opened (or, for a request, put to the user) on the initial agent's account that
-  becomes usable soonest, a used-up one, as set out in "Which account a session uses" in
-  `docs/product/opening-sessions.md`; when no such account qualifies, the ordinary caller or project/console
-  inheritance rules apply.
-- **With automatic selection off**, a left-out or blank account is the caller's own account when the destination is
-  in the same console, uses the same agent and that account is usable. A removed, turned-off, used-up or
-  not-logged-in caller account is passed over. Otherwise the account comes from the project, else the console,
-  else the agent's default account. No search of other accounts or agents is added for unavailable accounts.
-- **Named ones win.** A named `agent` restricts automatic selection to that agent. A named `account` is used as given,
-  including `default`, which selects the agent's default account outright. A console session's `open_session`, and
-  every session's `request_session`, tell the caller to name another account or agent only when the user asked for it.
+  exclude an account. When none is usable, the session is opened (or, for a request, put to the user) on an account that
+  only its used-up quota keeps off: the one that becomes usable soonest while the setting is on, else the first in the
+  order of 2 to 4 (see "Which account a session uses" in `docs/product/opening-sessions.md`). With none of those either,
+  the call is refused, naming why each account was passed over. The resulting agent and account are fixed when the call
+  is made, including for a request that waits for approval.
+- **Named ones are kept.** A named `account` is used as given, including `default`, which selects the agent's default
+  account outright, and is never replaced by another: one that is turned off or not logged in refuses the call, and a
+  used-up one is opened on all the same, the session stopping on its usage limit. A console session's `open_session`,
+  and every session's `request_session`, tell the caller to name another account or agent only when the user asked for
+  it.
   A project session's `open_session`, which starts a worker, tells it to choose the worker's agent by capability,
   weighing the agents' tags (see `docs/product/listing-agents-from-a-session.md`), unless the user named one; and to
   name another account only when the user asked for it or when that is the way to reach that agent (see "Choosing the
   session a task goes to" below).
 - **The model, reasoning effort and compatibility switches** are not the caller's. Left out, they are inherited for the
-  final selected agent from the destination project or console (see "Which model and reasoning effort a session uses"
-  in `docs/product/opening-sessions.md`). Explicit values are checked against that agent's offered choices, and
+  session's agent from the destination project or console (see "Which model and reasoning effort a session uses" in
+  `docs/product/opening-sessions.md`). Explicit values are checked against that agent's offered choices, and
   switches against the switches it declares.
 
-`handoff_session` always names its receiving agent and keeps it. With automatic selection on, its left-out account is
-chosen as above for a session of that agent the caller starts where the handed-off session is, and is never another
-agent's: the receiving session is always in the caller's own console, so the caller's own account takes its place in
-that order when the receiving agent is the caller's. With automatic selection off, its left-out account follows
-"Handing off from an owner's tool" in `docs/product/handing-off-sessions.md`. Resuming a conversation and switching a
-session's account likewise keep their specified agent.
+`handoff_session` always names its receiving agent and keeps it. Its left-out account is chosen as above for a session
+of that agent the caller starts where the handed-off session is: the receiving session is always in the caller's own
+console, so the caller's own account takes its place in that order when the receiving agent is the caller's. Resuming a
+conversation and switching a session's account likewise keep their specified agent.
 
 ## Which sessions an owner drives
 

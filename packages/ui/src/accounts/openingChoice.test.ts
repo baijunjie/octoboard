@@ -82,11 +82,11 @@ describe("settledInitialChoice when no account can be used", () => {
     expect(settledInitialChoice(owner, undefined, stored, availability({}), ["claude"], BASELINE_PROVIDERS, groups).choice.account).toBe("w");
   });
 
-  it("prefers a usable account of another agent over the account that becomes usable soonest", () => {
+  it("stays on its agent though another agent has a usable account", () => {
     const quotas = [used(null, "weekly", NOW + 6 * DAY), used("w", "weekly", NOW + 5 * DAY), used("b", "weekly", NOW + DAY)];
     const both = [...stored, account("c", "codex", "Codex work")];
     const groups = choiceGroups(both, availability({}), null, BASELINE_PROVIDERS, () => "Default", { quotas, now: NOW });
-    expect(settledInitialChoice(owner, undefined, both, availability({}), null, BASELINE_PROVIDERS, groups, { now: NOW }).choice.agent).toBe("codex");
+    expect(settledInitialChoice(owner, undefined, both, availability({}), null, BASELINE_PROVIDERS, groups, { now: NOW }).choice).toEqual({ agent: "claude", account: "b" });
   });
 
   it("opens a re-picked agent on the account that becomes usable soonest, as the dialog's first choice does", () => {

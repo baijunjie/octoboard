@@ -31,13 +31,13 @@ A dialog without tabs, and the **New conversation** tab, offer these fields in t
   named account are turned off is left out altogether, even while selected, whether automatic account selection is
   on or off. Quota exhaustion, being logged out or a sharing change alone does not hide an agent. The field opens on
   the default resolved in "Which agent a session uses" below when that agent can be picked, otherwise on the first
-  agent that can, including automatic fallback to another agent with a usable account when enabled. If the selected
+  agent that can. An agent that can be picked is kept even when none of its accounts is usable. If the selected
   agent's last enabled account is turned off while the dialog is open, the field falls back by that same rule. The
   account picker offers only that agent's accounts, in the saved display order (see "Reordering accounts" in
   `docs/product/agent-accounts.md`), and is shown even when the default account is the agent's only one,
   offering that account alone. It opens on the account "Which account a session uses" below describes. There is no
   inheritance entry: both pickers settle concrete choices for this session. An agent the user picks stays selected
-  while it can be picked; automatic fallback for unavailable accounts applies only to the initial choice. An account
+  while it can be picked; passing over unavailable accounts applies only to the initial choice. An account
   the user picks is retained even if a later reading makes it unavailable, and then prevents submission.
   Each account in the picker carries a compact usage bar (see "In an account picker" in
   `docs/product/account-quotas.md`). A used-up account (see "A used-up account" in `docs/product/account-quotas.md`) is
@@ -256,8 +256,21 @@ restarting it is never refused for this.
 turned-off account above, including a handoff's receiving session — a new session whose account, once resolved, is used
 up by the reading the daemon holds at that moment (see "A used-up account" in `docs/product/account-quotas.md`) opens on
 it as on any other account, whether the account was named or chosen automatically, and stops on its usage limit until
-that limit resets. Automatic choices still prefer a usable account (see "Which account a session uses" below), and the
-window still marks a used-up account where it lists one (see the **Agent** field in "The session dialog" above).
+that limit resets. A session that names no account still prefers a usable one of its agent (see "Which account a session
+uses" below), and the window still marks a used-up account where it lists one (see the **Agent** field in "The session
+dialog" above).
+
+**A session that names no account is refused only once no account of its agent will do**, since another account of the
+agent is taken first (see "Which account a session uses" below). Where the agent has several accounts, the refusal is
+then `no_usable_account` in place of the ones above, and nothing is recorded. Its `accounts` lists every account passed
+over, in the saved display order, each with its agent, its name and why: `disabled` (turned off), `not_signed_in`,
+`quota_exhausted` (used up) or `sharing_in_progress` (its sharing is being changed). An agent with one account is
+refused with that account's own code instead. In the window it is shown in an error alert, in the UI's language, listing
+each account with its reason under its sentence; the next step is to enable or log in to one of them, or to try again
+once a usage limit resets, and the alert has a **Manage accounts** button (see "Recovery and unexpected errors" in
+`docs/product/error-alerts.md`). An agent's tool call is refused with the same list in English. A scheduled task's run
+can be refused this way too, with the accounts of several agents (see "The agent and account of a run" in
+`docs/product/scheduled-tasks.md`).
 
 **Nothing is opened while the daemon shuts down.** Once it has begun to, every opening above, and every resume, is
 refused with `daemon_shutting_down` (see "Quitting" in `docs/product/application-lifecycle.md`).
@@ -291,11 +304,13 @@ follows "Creating sessions from the keyboard" in `docs/product/sidebar.md`. The 
 when the window loses focus and when the page is hidden; a modifier already down while the window was in the background
 is picked up once the pointer moves or a key is pressed.
 
-The session opened is the one the dialog would open if submitted untouched:
+The session opened is the one the dialog would open if submitted untouched, except that it never changes agent:
 
 - the localized default name (see **Name prefix** above);
-- the agent and account the dialog opens on (see "Which agent a session uses" and "Which account a session uses" below),
-  sent as the session's own choice;
+- the default agent (see "Which agent a session uses" below), never another one, although the dialog opens on another
+  agent where the default one cannot be picked;
+- the account the dialog would open on for that agent (see "Which account a session uses" below), sent with the agent as
+  the session's own choice;
 - no model, reasoning effort or compatibility switch of its own, so all follow the parent;
 - a new conversation, never a resumed one;
 - **an independent project coordinator** that reports directly to the user. In a console session's focus mode, the
@@ -314,26 +329,32 @@ still opened but not selected.
 When no agent is both added and installed, no **+** shows its quick form, and every one of them is disabled (see "When
 no agent can open a session" above).
 
-The agent and account follow the dialog's initial choice, including fallback to another agent while **Automatically
-select an account** is on (see "Which agent a session uses" and "Which account a session uses" below). An account whose
-last change of sharing is incomplete still asks the user first; cancelling opens nothing (see "Starting a session on an
-account whose last change is incomplete" in `docs/product/sharing-the-default-configuration.md`).
+An account whose last change of sharing is incomplete still asks the user first; cancelling opens nothing (see "Starting
+a session on an account whose last change is incomplete" in `docs/product/sharing-the-default-configuration.md`).
 
 A used-up account does not make it unavailable: when the choice settles on one, the session opens on it (see "When the
-agent or the account cannot open a session" above). When the resolved choice ends, after the applicable fallbacks, on an
-account that is not logged in, turned off or changing its sharing of the default configuration — no account of its
-agent is usable or kept from being usable only by a used-up quota, and, with automatic selection on, no other agent has
-a usable account — nothing can be opened with defaults:
+agent or the account cannot open a session" above). Nothing can be opened with defaults, for one of these reasons, the
+first that holds:
+
+- the default agent has been determined not to be installed (`agent_not_installed`);
+- the default agent is not added (`agent_not_added`);
+- the choice ends on an account that is not logged in, turned off or changing its sharing of the default configuration:
+  no account of the agent is usable or kept from being usable only by a used-up quota (`quick_create_unavailable`).
+
+Then:
 
 - the **+** in its quick form is unavailable (see "How such a control behaves" in
   `docs/product/controls-unavailable-for-a-reason.md`): its accessible name stays its action, while its tooltip and its
-  description for assistive technology briefly say that no account is available, and pressing it does nothing;
+  description for assistive technology briefly say why — that the agent, by name, is not installed or not added, or that
+  no account is available — and pressing it does nothing;
 - pressing a **+** with the modifier before the hold was noticed, or **New session with defaults** from the keyboard
-  (see "Creating sessions from the keyboard" in `docs/product/sidebar.md`), sends nothing and shows a known failure
-  (`quick_create_unavailable`) saying only that no account is currently available to open a session. It has an
-  acknowledgement button, with no recovery instructions, account-management button or request to report an issue;
+  (see "Creating sessions from the keyboard" in `docs/product/sidebar.md`), sends nothing and shows a known failure with
+  that reason's code. For an account it says only that no account is currently available to open a session, and has an
+  acknowledgement button, with no recovery instructions, account-management button or request to report an issue. For
+  the agent it says that the agent is not installed or not added, with what to do about it: to install its CLI, or to
+  add it, with **Add agent** (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`);
 - in the **+** menu of projects in a console session's focus mode, opened in its quick form, each such project is
-  disabled, with a short note under its name saying no account is available; it stays reachable with the arrow keys,
+  disabled, with the same short reason as a note under its name; it stays reachable with the arrow keys,
   and its accessible name ends with that note.
 
 Without the modifier, the same **+** opens the dialog as usual.
@@ -355,22 +376,22 @@ all read the same instruction file, described in "The console session's instruct
 
 This order supplies the initial agent for the session dialog, a session opened with defaults, and a session of a
 project associated with "Detect from files" whose directory named no agent (see "The project's default agent" in
-`docs/product/projects.md`). The dialog and quick creation first move to an added, installed agent if that initial
-agent cannot be picked. MCP calls have their own initial preference for the caller's agent or the destination's
-default, described in "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md`.
+`docs/product/projects.md`). When that initial agent cannot be picked, the dialog opens on another agent that can, where
+the user sees it (see the **Agent** field in "The session dialog" above), while opening a session with defaults is
+refused with the reason (see "Opening a session with defaults" above). MCP calls have their own initial preference for
+the caller's agent or the destination's default, described in "The agent and account of a session a session starts" in
+`docs/product/hub-orchestration.md`.
 
-While **Automatically select an account** is on, a new conversation without an explicit account tries all usable
-accounts of its initial agent before considering another agent. If none can open a session, it tries the other added,
-installed agents in added-agent order, applying the same account rules to each (see "Which account a session uses"
-below). Accounts of different agents are never ranked against each other. This applies to the dialog's untouched initial
-choice, quick creation, `open_session` (the request or the tool) and `request_session`. An explicitly named agent
-restricts automatic selection to that agent; an explicitly named account is used as given. A manual choice in the dialog
-also stays with that agent or account while its agent can still be picked and its account still exists. An agent with
-every account turned off is excluded from the launch pickers regardless of this setting. Turning automatic selection off
-adds no fallback to another agent for quota exhaustion, being logged out or a running sharing change.
+**A session is never moved to another agent for want of an account.** Whether it is opened from the dialog, with
+defaults, by the `open_session` request, or by the `open_session`, `request_session` or `handoff_session` tool, and
+whether **Automatically select an account** is on or off, a session that cannot run on one account of its agent takes
+another account of the same agent (see "Which account a session uses" below), and is refused when none will do (see
+"When the agent or the account cannot open a session" above). Only a scheduled task whose agent is on **Automatic** goes
+on to other agents (see "The agent and account of a run" in `docs/product/scheduled-tasks.md`). Resuming a conversation
+and switching a session's account keep the session's agent as well.
 
-Resuming a conversation, handing a session off to a specified agent and switching its account keep their specified
-agent; none silently changes it under automatic account selection.
+A manual choice in the dialog stays with its agent and account while the agent can still be picked and the account still
+exists. An agent with every account turned off is excluded from the launch pickers whatever that setting is.
 
 A session's agent is fixed for its lifetime. Resuming or reopening a session always relaunches the same agent — session
 records belong to a specific agent and cannot be moved across agents.
@@ -387,23 +408,38 @@ The account of the session's agent, in descending priority:
 
 A console session carries no project, so after its own account choice its chain goes straight to the console's
 reference. A project leaves the account to the console for every agent it inherits for, which is how every project
-starts (see "The project's account, model and reasoning effort" in `docs/product/projects.md`). While **Automatically
-select an account** is off (see "Automatically select an account" below), a session opened without changing the
-account picker runs under the project's account for its agent, or the console's, or the agent's default account when
-neither pins anything. The session's account is named in its agent icon's tooltip and its accessible session name (see
-"Session rows" in `docs/product/sidebar-session-rows.md`), and on the line beside the agent icon of its focus mode card
-(see "What both views show" in `docs/product/focus-mode.md`) and of its row in the archive view (see "The archive view"
-in `docs/product/archive-view.md`); wherever the agent's name is shown, it carries no account suffix.
+starts (see "The project's account, model and reasoning effort" in `docs/product/projects.md`). What 2 to 4 settle is
+the session's **inherited account**. The session's account is named in its agent icon's tooltip and its accessible
+session name (see "Session rows" in `docs/product/sidebar-session-rows.md`), and on the line beside the agent icon of
+its focus mode card (see "What both views show" in `docs/product/focus-mode.md`) and of its row in the archive view (see
+"The archive view" in `docs/product/archive-view.md`); wherever the agent's name is shown, it carries no account suffix.
 
-While the switch is on, a new session whose account was not named first prefers the usable account of its initial agent
-whose quota is to be spent first, ranked as set out below: mostly the soonest weekly reset, with a running five-hour
-window deciding between weekly resets that are close together. If none ranks, it tries the usable account inherited from
-the project or console, then the first usable account in that agent's saved display order. Only when that agent has no
-usable account does selection try another agent as described in "Which agent a session uses" above. An unread quota or a
-reading that cannot report a quota does not by itself make an account unusable. An account the session names still wins,
-including an explicit choice of the agent's default account, which does not fall through to a project pin. On
-`open_session`, `null` is that explicit choice of the default account, not the absence of a choice. Where an agent's
-tool names an account, `default` is the same choice; leaving `account` out, or sending it blank, is not.
+**An account the session names is kept.** It is never replaced by another one: when it cannot be used the session is
+refused or, on a used-up account, or for the user's own session on one not logged in, opens on it all the same (see
+"When the agent or the account cannot open a session" above). An explicit choice of the agent's default account is a
+named account too, and does not fall through to a project pin. On `open_session`, `null` is that explicit choice of the
+default account, not the absence of a choice. Where an agent's tool names an account, `default` is the same choice;
+leaving `account` out, or sending it blank, is not.
+
+**A new session that names no account takes the first usable account** of its agent, in this order:
+
+1. while **Automatically select an account** is on (see that section below), the account whose quota is to be spent
+   first, ranked as set out below: mostly the soonest weekly reset, with a running five-hour window deciding between
+   weekly resets that are close together;
+2. the inherited account;
+3. the agent's accounts in their saved display order.
+
+The setting decides only which account comes first: with it off, an inherited account that cannot be used gives way to
+another account of the agent all the same. An unread quota or a reading that cannot report a quota does not by itself
+make an account unusable.
+
+**When none is usable, the session opens on an account that only its used-up quota keeps off**, not one that is turned
+off, not logged in or having its sharing changed. While the setting is on, it is the one that becomes usable soonest:
+the one whose blocking window resets first. Where several windows of an account are used up, that is the one that resets
+last, and a blocking window with no reset time counts as never; equal times keep the saved display order. With the
+setting off, it is the first in the order of 2 and 3 above. With none of those either, the choice stays on the inherited
+account, which the user's own session can still open on when it is only read as not logged in, and any other session is
+refused.
 
 Who makes the pick:
 
@@ -411,11 +447,11 @@ Who makes the pick:
   can still pick another agent or account. Until the user does, the choice shown follows the dialog's clock (see
   "A used-up account" in `docs/product/account-quotas.md`). The handoff dialog does the same for the receiving session (see
   "Handing off from the window" in `docs/product/handing-off-sessions.md`).
-- Opening a session with defaults uses the same account the dialog would open on, and sends it the same way (see
-  "Opening a session with defaults" above).
-- `open_session` and `request_session`, when `account` is left out or blank, have the daemon make the same pick, in the
-  caller's own console and in another console (see "The agent and account of a session a session starts" in
-  `docs/product/hub-orchestration.md`).
+- Opening a session with defaults uses the account the dialog would open on for the default agent, and sends it the same
+  way (see "Opening a session with defaults" above).
+- `open_session` and `request_session`, when `account` is left out or blank, and an `open_session` request that names no
+  account, have the daemon make the same pick, in the caller's own console and in another console (see "The agent and
+  account of a session a session starts" in `docs/product/hub-orchestration.md`).
 - The **Resume conversation** tab does not follow the pick. It sends the agent and account that hold the conversation,
   shown locked, when that account can still be selected (see
   `docs/product/resuming-a-conversation-by-its-session-id.md`).
@@ -424,16 +460,10 @@ Who makes the pick:
 
 For `open_session`, `request_session` and `handoff_session`, the caller's usable account can take the place of the
 inherited account when both sessions are in the same console and use the same agent; see "The agent and account of a
-session a session starts" in `docs/product/hub-orchestration.md`. Their automatically chosen agent and account are
-settled when the call is made, so a session request keeps that pair while waiting for approval. A handoff's account
+session a session starts" in `docs/product/hub-orchestration.md`. Their agent and account are settled when the call is
+made, so a session request keeps that pair while waiting for approval. A handoff's account
 selection stays within its receiving agent and follows "Handing off from an owner's tool" or "Handing off from the
 window" in `docs/product/handing-off-sessions.md`.
-
-With automatic selection off, the new-session and handoff dialogs, and quick creation, still pass over an inherited
-account that is used up, not logged in, turned off or changing its sharing, choosing the first usable account of the
-same agent in saved display order; with none, an inherited account that is not logged in, turned off or changing its
-sharing gives way to the first account of the agent kept from being usable only by a used-up quota. MCP calls retain
-their caller, project and console inheritance rules in `docs/product/hub-orchestration.md`.
 
 The dialog and the daemon rank the same way:
 
@@ -471,24 +501,13 @@ The dialog and the daemon rank the same way:
 - The reading used is the one held for that account under the directory it points at now. A reading taken under another
   directory does not count (see "Which accounts have a quota" in `docs/product/account-quotas.md`).
 
-When no account of the initial agent can be used and no other agent has one either, the dialog opens on the account of
-the initial agent that becomes usable soonest: of the accounts kept off only by a used-up quota (not turned off, not
-logged out, with no sharing change running), the one whose blocking window resets first. Where several windows of an
-account are used up, that is the one that resets last, and a blocking window with no reset time counts as never. Equal
-times keep the candidate order above. With none of those the dialog keeps the inherited account, and with automatic
-selection off it follows the fallback above. The daemon settles the account the same way for a session that leaves it out (the tools
-`open_session`, `request_session`, `handoff_session`): the first two open the session on that account, as the dialog
-does. An automatically approved handoff is refused naming it; a handoff that asks the user starts its approval form on
-it. With no
-qualifying account, or with automatic selection off, the daemon falls back to the caller or project/console inheritance
-rules above.
-
 ### Automatically select an account
 
 The switch is a row of Settings' Agent accounts section (where it sits is in `docs/product/agent-accounts.md`). A
-switch, **off to begin with**: whether a new session whose account was not named automatically chooses a usable
-account, preferring the account of its initial agent whose weekly quota resets soonest and trying another added agent
-only when that agent has no usable account. While the switch is off the row's description says what turning it on will
+switch, **off to begin with**: whether a new session whose account was not named starts from the account of its agent
+whose weekly quota resets soonest, rather than from the account it inherits. Either way another usable account of the
+same agent is taken when that one cannot be used, and the setting never moves a session to another agent. While the
+switch is off the row's description says what turning it on will
 do, and while it is on it says what is happening now: a new session uses the account whose weekly limit resets soonest,
 so usage left before a reset is not wasted. The daemon stores it as `auto_select_account` and keeps it, so every window
 shows the same; how it saves is in "How switches save" in `docs/product/settings.md`. A console session may read it but
@@ -496,7 +515,7 @@ not change it, as with every setting of Agent accounts, and a configuration expo
 it (see "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md` and "The
 agent account settings an export carries" in `docs/product/settings-in-a-configuration.md`). Which account is chosen,
 and who applies the choice, are above in "Which account a session uses". Turning it on or off changes no session
-already open. It governs the initial agent and account of new sessions; explicit choices still win, and it does not
+already open. It governs only the account a new session starts from; explicit choices still win, and it does not
 move a session that is already running (see "Automatically switch accounts at the usage limit" in
 `docs/product/automatic-account-switch.md`).
 

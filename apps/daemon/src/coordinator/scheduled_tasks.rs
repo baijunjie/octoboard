@@ -33,7 +33,7 @@ use anyhow::Result;
 use uuid::Uuid;
 
 use crate::protocol::{
-    error_code, CodedError, Event, Origin, Schedule, ScheduledTask, ScheduledTaskLaunch,
+    error_code, AgentId, CodedError, Event, Origin, Schedule, ScheduledTask, ScheduledTaskLaunch,
     ScheduledTaskScript, ScriptCondition, ScriptSource, SessionKind, CATCH_UP_HOURS,
     SCRIPT_TIMEOUT_MAX_SECONDS, SCRIPT_TIMEOUT_MIN_SECONDS,
 };
@@ -442,13 +442,14 @@ async fn checked_definition(
             return Err(CodedError::unknown_session(owner));
         }
     }
+    let agent = launch_agent(state, &launch)?;
     let checked = check_saved_open(
         state,
         &OpenRequest {
             default_title: None,
             console_id: console_id.clone(),
             project_id: project_id.clone(),
-            agent: launch.agent,
+            agent,
             account: launch.account.clone(),
             model: launch.model.clone(),
             effort: launch.effort.clone(),
@@ -465,6 +466,7 @@ async fn checked_definition(
             session_id: None,
             terminal_appearance: None,
         },
+        leaves_agent_to_run(&launch),
     )
     .await?;
     launch.model = checked.model;
@@ -478,6 +480,27 @@ async fn checked_definition(
         catch_up_hours,
         script,
     })
+}
+
+/// The agent `launch` settles: the one it names, else the agent of the account it names, an account
+/// being one agent's. `None` leaves it to the project's default agent, else the console's, at
+/// each run.
+fn launch_agent(state: &Arc<AppState>, launch: &ScheduledTaskLaunch) -> Result<Option<AgentId>> {
+    if launch.agent.is_some() {
+        return Ok(launch.agent);
+    }
+    Ok(match &launch.account {
+        Some(Some(id)) => state.store.get_account(id)?.map(|account| account.agent),
+        _ => None,
+    })
+}
+
+/// Whether each run of a task with `launch` picks the agent itself, going on from the target's
+/// default agent to the other added ones when it has no account to run on: a task that names
+/// neither an agent nor an account. One that names either keeps to it, and its run fails when that
+/// cannot be used.
+fn leaves_agent_to_run(launch: &ScheduledTaskLaunch) -> bool {
+    launch.agent.is_none() && launch.account.is_none()
 }
 
 /// `script` as stored, or the refusal: script text or a file path that is blank (`field_required`,

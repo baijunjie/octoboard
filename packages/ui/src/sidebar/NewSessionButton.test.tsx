@@ -160,3 +160,11 @@ it("keeps the quick form focusable, named for the action and described by why it
   expect(button().getAttribute("aria-disabled")).toBeNull();
   expect(document.activeElement).toBe(button());
 });
+
+it("says in the quick form that the default agent is not installed, though another is", () => {
+  const agentAvailability = new Map(TEST_AGENTS.map((value) => [value, { agent: value, availability: value === "claude" ? ("unavailable" as const) : ("available" as const), default_account_dir: null }]));
+  const { button, key } = mount({ agentAvailability });
+  key("keydown", true);
+  const reason = document.getElementById(button().getAttribute("aria-describedby")!);
+  expect(reason?.textContent?.replace(/[\u2066-\u2069]/g, "")).toBe("Claude Code is not installed");
+});

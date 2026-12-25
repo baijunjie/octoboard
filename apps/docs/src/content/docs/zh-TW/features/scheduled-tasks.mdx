@@ -32,7 +32,8 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - 指令碼會在執行背景服務的電腦上，以你的使用者權限執行。請像撰寫自己要執行的程式一樣撰寫指令碼。在 Windows 上，指令碼文字會交給 PowerShell（<code dir="ltr">pwsh</code>，找不到則使用 Windows PowerShell）。兩者都找不到時，會交給 Git for Windows 的 <code dir="ltr">bash</code> 或 <code dir="ltr">cmd</code>。選擇檔案時會直接執行，因此 <code dir="ltr">.ps1</code> 必須透過指令碼文字啟動。
 - 只有背景服務執行時，工作才會執行。電腦關機或睡眠時不會執行，但之後可依前述規則補跑。請參閱[防止睡眠](../keep-awake/)。
 - 排程時間到時，若先前一次啟動的工作階段仍在工作，仍會啟動另一個工作階段。時間重疊的執行不會略過。
-- 若工作使用的帳號在執行時已停用、用量已用完或未登入，只有開啟<strong>自動選擇帳號</strong>才會改用另一個帳號，否則執行會失敗並顯示帳號無法使用的原因。
+- <strong>代理程式</strong>為<strong>自動</strong>時（新工作的初始設定），執行會使用預設代理程式，需要時先改用它的其他帳號，再改用其他已加入的代理程式，只有沒有任何帳號可用時才會失敗。
+- 選擇代理程式後，它的帳號一開始也是<strong>自動</strong>：每次執行時使用該代理程式的可用帳號，不會改用其他代理程式，只有它的帳號都不可用時才會失敗。若你也選擇了帳號（包括預設帳號），每次執行都固定使用它；該帳號已停用、用量已用完或未登入時，執行會失敗並顯示帳號無法使用的原因。
 - 若預定回報的主控台工作階段在執行當下已封存、已刪除或仍在啟動，工作仍會啟動工作階段，改為直接向你彙報，執行記錄也會註明。
 - 電腦時區改變時，已算出的下一次執行維持舊時區的時間，之後才按照新時區執行。
 - 批准工作階段要求的變更時，系統會再次檢查。若工作在這段時間被刪除或移出工作階段可存取的範圍、專案已移除、單次執行的時間已過，或指定帳號自提出請求後已停用，批准都會失敗，也不會進行變更。應用程式本來就會在頁面上拒絕的請求，例如空白提示詞，會在詢問你之前拒絕。每個請求最多等待 8 分鐘。
@@ -51,7 +52,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 <Steps>
 
 1. 點選左側欄的<strong>排程工作</strong>（時鐘圖示），再選擇<strong>新增排程工作</strong>。
-2. 在<strong>工作階段</strong>中選擇<strong>主控台</strong>和<strong>專案</strong>，確認代理程式與帳號。你可以將任務命名為「專案週報」。
+2. 在<strong>工作階段</strong>中選擇<strong>主控台</strong>和<strong>專案</strong>。<strong>代理程式</strong>可以維持<strong>自動</strong>，也可以選擇一個代理程式；若要固定使用某個帳號，再選擇帳號。你可以將任務命名為「專案週報」。
 3. 在<strong>提示詞</strong>中輸入「請根據上週一到週日的 Git 提交，依功能彙整變更，並列出相關的提交紀錄。僅讀取檔案。」
 4. <strong>指令碼</strong>的<strong>來源</strong>維持<strong>無</strong>。
 5. 在<strong>排程</strong>將<strong>執行</strong>設為<strong>每週</strong>，選取週一並設定上午的執行時間。
@@ -73,7 +74,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 </details>
 
-若要查看工作做了什麼，請開啟其<strong>執行記錄</strong>分頁。若這次執行啟動了工作階段，記錄會附上工作階段的連結，失敗的執行會顯示<strong>無法啟動工作階段</strong>，可按<strong>詳細資訊</strong>查看原因。對於含有指令碼的工作，<strong>指令碼輸出</strong>會顯示它的標準輸出和標準錯誤。
+若要查看工作做了什麼，請開啟其<strong>執行記錄</strong>分頁。若這次執行啟動了工作階段，記錄會附上工作階段的連結，失敗的執行會顯示<strong>無法啟動工作階段</strong>，可按<strong>詳細資訊</strong>查看原因與處理方式，例如<strong>管理帳號</strong>。對於含有指令碼的工作，<strong>指令碼輸出</strong>會顯示它的標準輸出和標準錯誤。
 
 <Screenshot id="scheduled-task-runs" alt="某項工作的「執行記錄」，列出每次執行的時間、觸發原因和所啟動的工作階段。" />
 

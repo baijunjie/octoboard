@@ -32,7 +32,8 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - 脚本以你的用户权限在运行守护进程的那台电脑上运行，写它时要像对待你自己运行的任何东西一样。在 Windows 上，脚本文本交给 PowerShell（<code dir="ltr">pwsh</code>，没有则用 Windows PowerShell），两者都找不到时交给 Git for Windows 的 <code dir="ltr">bash</code> 或 <code dir="ltr">cmd</code>；文件是直接运行的，所以 <code dir="ltr">.ps1</code> 要改用脚本文本来启动。
 - 任务只在守护进程运行时才会运行，所以电脑关机或睡眠时什么都不会运行，不过错过的运行之后会按上文所述补跑；参见[阻止睡眠](../keep-awake/)。
 - 如果一次运行到点时，前一次运行启动的会话还在工作，就会再启动一个会话：重叠的运行不会被跳过。
-- 任务运行时，如果它使用的账户已停用、额度用完或没有登录，只有在<strong>自动选择账户</strong>开启时才会改用另一个账户；否则这次运行会因该账户的原因而失败。
+- <strong>智能体</strong>为<strong>自动</strong>时（新任务的初始设置），运行使用默认智能体，需要时先改用它的其他账户，再改用其他已添加的智能体，只有没有任何账户可用时才会失败。
+- 选择了智能体后，它的账户一开始也是<strong>自动</strong>：每次运行时使用该智能体的可用账户，不会改用其他智能体，只有它的账户都不可用时才会失败。如果还选择了账户（包括默认账户），每次运行都固定使用它；该账户已停用、额度用完或没有登录时，这次运行会因该账户的原因而失败。
 - 如果任务要汇报的控制台会话在那一刻已归档、已删除或仍在启动，会话仍会启动，改为直接向你汇报，运行记录里会写明。
 - 电脑的时区改变后，已经算好的下一次运行仍按旧时区的时间；之后的运行按新时区。
 - 会话请求的变更会在你批准时再检查一遍。如果这期间任务已被删除或已超出该会话的范围、项目已被移除，或一次性任务的时间已过，批准就会失败，什么都不会改变。任务指定的账户在请求发出之后被停用，也是如此。应用在页面上本来就会拒绝的请求，例如提示词为空，会在询问你之前就被拒绝。请求最多等你 8 分钟。
@@ -51,7 +52,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 <Steps>
 
 1. 点击左侧栏的<strong>定时任务</strong>（时钟图标），选择<strong>新建定时任务</strong>。
-2. 在<strong>会话</strong>中选择<strong>控制台</strong>和<strong>项目</strong>，确认智能体和账户。可以把任务命名为“项目周报”。
+2. 在<strong>会话</strong>中选择<strong>控制台</strong>和<strong>项目</strong>。<strong>智能体</strong>可以保持<strong>自动</strong>，也可以选择一个智能体；想固定使用某个账户时，再选择账户。可以把任务命名为“项目周报”。
 3. 在<strong>提示词</strong>中输入“请根据上周一到周日的 Git 提交，按功能汇总改动，列出对应的提交记录。只读文件。”
 4. <strong>脚本</strong>的<strong>来源</strong>保留<strong>无</strong>。
 5. 在<strong>计划</strong>中把<strong>运行</strong>设为<strong>每周</strong>，勾选周一，设置上午的运行时间。
@@ -73,7 +74,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 </details>
 
-想看任务做了什么，打开它的<strong>运行记录</strong>标签页。已启动的运行会链接到它的会话；失败的运行显示<strong>无法启动会话</strong>，以及带有原因的<strong>详情</strong>按钮。有脚本的任务，<strong>脚本输出</strong>会显示它的标准输出和标准错误。
+想看任务做了什么，打开它的<strong>运行记录</strong>标签页。已启动的运行会链接到它的会话；失败的运行显示<strong>无法启动会话</strong>，以及<strong>详情</strong>按钮，里面有原因和处理办法，例如<strong>管理账户</strong>。有脚本的任务，<strong>脚本输出</strong>会显示它的标准输出和标准错误。
 
 <Screenshot id="scheduled-task-runs" alt="任务的“运行记录”，列出各次运行的时间、由什么触发，以及各自启动的会话。" />
 

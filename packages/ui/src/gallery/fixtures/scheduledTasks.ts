@@ -1,6 +1,8 @@
-import { SAMPLE, minutesAgo, sessionOf, snapshotState } from "../../fixtures/builders";
+import { SAMPLE, accountOf, minutesAgo, sessionOf, snapshotState } from "../../fixtures/builders";
 import { describing, type Matcher, type Ui } from "../../fixtures/interact";
+import { quotaOf, quotaWindow } from "../../fixtures/quotas";
 import { lastOccurrence, scheduledRunOf, scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
+import type { UnusableAccount } from "../../errors/unusableAccounts";
 import type { Schedule, ScheduledTask, ScheduledTaskRun, ScheduledTaskScript, ScriptOutcome } from "../../protocol";
 import { weekdayName } from "../../scheduledTasks/scheduleText";
 import { taskName } from "../../scheduledTasks/taskName";
@@ -13,6 +15,21 @@ const { console: console_, web, api, consoleSession, sessions } = SAMPLE;
 
 /** A console with two projects and its console session, which a project task reports to. */
 const state = snapshotState({ consoles: [console_], projects: [web, api], sessions });
+
+/** The same window where Claude Code has two accounts beside its default one, for a task's account picker: Work, whose
+ * session window is used up, and Personal, each with a reading as the default account has. */
+const claudeAccountsState: typeof state = {
+  ...state,
+  settings: {
+    ...state.settings!,
+    accounts: [accountOf("a-work", "claude", "Work", "/Users/dev/.claude-work"), accountOf("a-personal", "claude", "Personal", "/Users/dev/.claude-personal")],
+  },
+  accountQuotas: [
+    quotaOf("claude", null, "max", [quotaWindow("session", 22, 190), quotaWindow("weekly", 41, 3 * 24 * 60 + 4 * 60)]),
+    quotaOf("claude", "a-work", "pro", [quotaWindow("session", 100, 125), quotaWindow("weekly", 63, 2 * 24 * 60 + 5 * 60)]),
+    quotaOf("claude", "a-personal", "pro", [quotaWindow("session", 58, 80), quotaWindow("weekly", 12, 5 * 24 * 60)]),
+  ],
+};
 
 /** A window with no console at all, which a task could not start a session in. */
 const noConsoleState = snapshotState({ consoles: [], projects: [], sessions: [] });
@@ -165,6 +182,54 @@ const SANDBOX_RUN = scheduledRunOf(
   { trigger: "scheduled", due_at: minutesAgo(60 * 76) },
 );
 
+/** What a run of a task on Automatic passed over, agent by agent in the order the daemon tried them: accounts, and an
+ * agent that is not installed, which names none. */
+const PASSED_OVER: UnusableAccount[] = [
+  { agent: "Claude Code", account: "Default", cause: "quota_exhausted" },
+  { agent: "Claude Code", account: "Work", cause: "not_signed_in" },
+  { agent: "Codex", account: "Team", cause: "sharing_in_progress" },
+  { agent: "Grok Build", cause: "agent_not_installed" },
+];
+
+/** So many accounts passed over that their list is taller than a short window: eight of Claude Code and six of Codex,
+ * one name too long for a line, and Grok Build not installed. */
+const MANY_PASSED_OVER: UnusableAccount[] = [
+  ...(["Default", "Work", "Personal", "Client", "Research", "Backup", "Night shift", "Shared workstation account for the platform on-call rotation"] as const).map(
+    (account, index): UnusableAccount => ({ agent: "Claude Code", account, cause: (["quota_exhausted", "not_signed_in", "disabled"] as const)[index % 3]! }),
+  ),
+  ...(["Default", "Team", "Staging", "Release", "Audit", "Sandbox"] as const).map(
+    (account, index): UnusableAccount => ({ agent: "Codex", account, cause: (["sharing_in_progress", "disabled", "quota_exhausted"] as const)[index % 3]! }),
+  ),
+  { agent: "Grok Build", cause: "agent_not_installed" },
+];
+
+/** The daemon's words for each cause, in the English text it sends beside the list. */
+const PASSED_OVER_WORDS = {
+  disabled: "turned off",
+  not_signed_in: "not logged in",
+  quota_exhausted: "quota used up",
+  sharing_in_progress: "sharing being changed",
+  agent_not_installed: "not installed",
+  other: "cannot be used",
+} as const;
+
+/** A run that found no account of any agent to start on, having passed over `accounts`. */
+function noAccountRun(accounts: UnusableAccount[]): ScheduledTaskRun {
+  const named = accounts.map(({ agent, account, cause }) => `${account === undefined ? agent : `${account} (${agent})`}: ${PASSED_OVER_WORDS[cause]}`);
+  return scheduledRunOf(
+    "r-no-account",
+    "t-report",
+    60 * 9,
+    {
+      kind: "failed",
+      code: "no_usable_account",
+      params: { accounts: JSON.stringify(accounts) },
+      message: `No account can run a session now. ${named.join("; ")}. Log in to one of them or turn it on in Settings → Agent accounts, or wait for a quota to reset.`,
+    },
+    { trigger: "scheduled", due_at: minutesAgo(60 * 9) },
+  );
+}
+
 /** `TASKS` with the first, whose runs the page shows, on Grok Build. */
 const GROK_TASKS: ScheduledTask[] = TASKS.map((task) => (task.id === "t-deps" ? { ...task, launch: { ...task.launch, agent: "grok" } } : task));
 /** The plain task's schedule is Monday, Wednesday and Friday at 9:30: when it last came due and the time before, so its
@@ -268,7 +333,7 @@ function exitedScript(code: number, held: boolean, stdout: string, stderr = "", 
  * archives its sessions as they finish, and its prompt is the session's opening task. */
 const DISK_TASK = scheduledTaskOf("t-disk", console_.id, {
   project_id: api.id,
-  launch: { title: "Disk space check", compatibility: {} },
+  launch: { title: "Disk space check", agent: "claude", compatibility: {} },
   prompt: "Find what filled the disk and list what is safe to delete.",
   schedule: { kind: "hourly", minute: 5 },
   auto_archive: true,
@@ -371,6 +436,14 @@ const showPage = (ui: Ui) => ui.press(describing("the rail's Scheduled tasks but
 /** Scrolls the task's page, a scroll region named by the task, to its end, where the Schedule card stands above Delete; the
  * offset is past the end, which the step clamps, so it holds whatever the window's height. */
 const scrollToSchedule = (id: string) => (ui: Ui) => ui.scrollRegion(titleOf(id), 100_000);
+
+/** Opens the blank form and picks Claude Code in place of Automatic. */
+const newTaskOnClaude = [
+  showPage,
+  (ui: Ui) => ui.press(ui.t("scheduledTasks.new")),
+  (ui: Ui) => ui.press(ui.t("dialog.session.agent")),
+  (ui: Ui) => ui.press("Claude Code"),
+];
 
 /** The name a task goes by, which its page is named by. */
 const titleOf = (id: string): string => taskName([...TASKS, ...STATE_TASKS, NEWER_KIND_TASK, DISK_TASK, NIGHTLY_TASK, WATCH_TASK].find((task) => task.id === id)!, "unix");
@@ -590,10 +663,47 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "New scheduled task form",
     description:
-      "New scheduled task in the sidebar's header opens the blank form under its own title, with no task selected in the sidebar: the Name field has focus, Console is the current console and Project is None (console session), the schedule is every day at 9:00 (the Time field is the application's own segmented field), the Catch up missed runs select below it reads Off and Enabled is on. Choosing Manual only for the schedule removes the Catch up select. Changing the schedule to a one-off shows the application's date and time field, whose calendar opens in a popover. Save and Cancel are pinned in a bar at the bottom, with no tabs, no run history and no Delete card; the Script card below Session holds Source set to None alone. Choosing a project in Project adds Report to; choosing another console puts Project back to None.",
+      "New scheduled task in the sidebar's header opens the blank form under its own title, with no task selected in the sidebar: the Name field has focus, Console is the current console and Project is None (console session), Agent reads Automatic, led by a robot glyph, with one line under it saying which agent a run uses and no account picker beside it, there is no Advanced disclosure, the schedule is every day at 9:00 (the Time field is the application's own segmented field), the Catch up missed runs select below it reads Off and Enabled is on. Choosing Manual only for the schedule removes the Catch up select. Changing the schedule to a one-off shows the application's date and time field, whose calendar opens in a popover. Save and Cancel are pinned in a bar at the bottom, with no tabs, no run history and no Delete card; the Script card below Session holds Source set to None alone. Choosing a project in Project adds Report to; choosing another console puts Project back to None.",
     state,
     scheduledTasks: { tasks: TASKS },
     steps: [showPage, (ui) => ui.press(ui.t("scheduledTasks.new"))],
+  },
+
+  {
+    id: "scheduled-tasks-new-agent-picker",
+    group: GROUP,
+    category: "normal",
+    title: "New scheduled task form with its agent picker open",
+    description:
+      "The Agent picker of the blank form, open: Automatic is first and selected, ahead of the added agents. Its robot glyph is the size of the agents' marks and stands in their column, so every name starts at the same place, in the list and in the closed picker.",
+    state,
+    scheduledTasks: { tasks: TASKS },
+    steps: [showPage, (ui) => ui.press(ui.t("scheduledTasks.new")), (ui) => ui.press(ui.t("dialog.session.agent"))],
+  },
+
+  {
+    id: "scheduled-tasks-new-agent",
+    group: GROUP,
+    category: "normal",
+    title: "New scheduled task form with an agent picked, its account Automatic",
+    description:
+      "Claude Code was picked in the blank form's Agent picker. The account picker joined to it is on Automatic, led by the key glyph of Settings' Accounts section, with one line under the field saying each run uses one of this agent's available accounts. Below, scrolled into view, the Advanced disclosure is opened and still offers the agent's Model, Reasoning effort and compatibility setting.",
+    state: claudeAccountsState,
+    scheduledTasks: { tasks: TASKS },
+    // The scroll brings the opened settings into view below the account field.
+    steps: [...newTaskOnClaude, (ui) => ui.press(ui.t("dialog.agentSettings.advanced")), (ui) => ui.scrollRegion(ui.t("scheduledTasks.new"), 300)],
+  },
+
+  {
+    id: "scheduled-tasks-new-account-picker",
+    group: GROUP,
+    category: "normal",
+    title: "New scheduled task form with a chosen agent's account picker open",
+    description:
+      "The account picker of a task on Claude Code, open: Automatic is first and selected, ahead of the Default account, Work (its session limit reached) and Personal. Automatic's key glyph, that of Settings' Accounts section, stands in the column of the accounts' usage bars, so every name starts at the same place, in the list and in the closed picker.",
+    state: claudeAccountsState,
+    scheduledTasks: { tasks: TASKS },
+    steps: [...newTaskOnClaude, (ui) => ui.press(ui.t("dialog.agentSettings.account", { agent: "Claude Code" }))],
   },
 
   {
@@ -695,9 +805,33 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "exceptional",
     title: "Failed run with its Details open",
     description:
-      "The Details button of a failed run in the Run history was pressed, and its popover opens by it: the reason in the application's own words, here that the account is not logged in, with the account and the agent as chips. The row itself carries only Could not start a session.",
+      "The Details button of a failed run in the Run history was pressed, and its popover opens by it: the reason in the application's own words, here that the account is not logged in, with the account as a chip, then the line saying what to do and, at the end, the Manage accounts button that remedy opens. The row itself carries only Could not start a session.",
     state,
     scheduledTasks: { tasks: TASKS, runs: { "t-deps": [runOf("r-started"), runOf("r-signed-out")] } },
+    steps: [showPage, closeDrawer, (ui) => ui.press(ui.t("scheduledTasks.view.runs")), (ui) => ui.press(ui.t("error.details"))],
+  },
+
+  {
+    id: "scheduled-tasks-run-details-accounts",
+    group: GROUP,
+    category: "exceptional",
+    title: "Failed run that no account could start, in its Details",
+    description:
+      "The Details button of a run of a task on Automatic was pressed. Its popover reads, from the top: the sentence that no account can run a session; a list, one item to each account passed over (usage limit reached, not logged in, sharing being changed) and one for Grok Build, which is not installed and so names no account; the line saying what to do; and a Manage accounts button at the end. Account names are chips and agent names plain text. Check that the bullets and the wrapped lines stay inside the popover.",
+    state,
+    scheduledTasks: { tasks: TASKS.filter((task) => task.id === "t-report"), runs: { "t-report": [noAccountRun(PASSED_OVER)] } },
+    steps: [showPage, closeDrawer, (ui) => ui.press(ui.t("scheduledTasks.view.runs")), (ui) => ui.press(ui.t("error.details"))],
+  },
+
+  {
+    id: "scheduled-tasks-run-details-accounts-long",
+    group: GROUP,
+    category: "exceptional",
+    title: "Failed run that passed over fifteen entries, in its Details",
+    description:
+      "The same popover with fifteen entries, one with a name that wraps: it is taller than the room it has, so the sentence, the list and the line saying what to do scroll together inside it, while Manage accounts stays in view below them. Choose a short window with the Height control (500, say) to see the same with less room.",
+    state,
+    scheduledTasks: { tasks: TASKS.filter((task) => task.id === "t-report"), runs: { "t-report": [noAccountRun(MANY_PASSED_OVER)] } },
     steps: [showPage, closeDrawer, (ui) => ui.press(ui.t("scheduledTasks.view.runs")), (ui) => ui.press(ui.t("error.details"))],
   },
 

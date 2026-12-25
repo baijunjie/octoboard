@@ -448,3 +448,57 @@ pub(super) fn found_in(
         .flat_map(|holder| holder.terminals)
         .collect()
 }
+
+/// Holds a reading of a Claude account whose session window is used up, resetting in
+/// `resets_in` milliseconds (`None` no reset time), as `signed_out` or not.
+pub(super) fn hold_used_up(
+    state: &Arc<AppState>,
+    account: Option<&str>,
+    resets_in: Option<i64>,
+    signed_out: bool,
+) {
+    hold_used_up_at(
+        state,
+        account,
+        resets_in.map(|span| crate::time::now_millis() + span),
+        signed_out,
+    );
+}
+
+/// `hold_used_up` with an absolute reset time `resets_at` (`None` no reset time).
+pub(super) fn hold_used_up_at(
+    state: &Arc<AppState>,
+    account: Option<&str>,
+    resets_at: Option<i64>,
+    signed_out: bool,
+) {
+    use crate::protocol::{AccountQuota, QuotaUnavailable, QuotaWindow, QuotaWindowKind};
+    let quota = AccountQuota {
+        reset_credits: None,
+        agent: AgentId::CLAUDE,
+        account: account.map(str::to_string),
+        fetched_at: 1,
+        plan: None,
+        email: None,
+        unavailable: signed_out.then(|| {
+            QuotaUnavailable::new(
+                crate::protocol::quota_unavailable_code::NOT_SIGNED_IN,
+                "not signed in",
+                &[],
+            )
+        }),
+        windows: vec![QuotaWindow {
+            kind: QuotaWindowKind::Session,
+            label: None,
+            used_percent: 100.0,
+            resets_at,
+            window_minutes: None,
+        }],
+    };
+    match account {
+        None => state.account_quotas.hold_for_test(&quota),
+        Some(id) => state
+            .account_quotas
+            .hold_in_dir_for_test(&quota, &format!("/tmp/{id}")),
+    }
+}

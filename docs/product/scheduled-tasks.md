@@ -16,7 +16,10 @@ user's approval, change them through Octoboard's tools (see "The scheduled task 
   open is decided at each run as it is for a session opened with defaults: no name gives the session its default name,
   and an agent, account, model or effort the task does not name comes from the project, else the console, at the time
   of the run (see "Which agent a session uses", "Which account a session uses" and "Which model and reasoning effort a
-  session uses" in `docs/product/opening-sessions.md`).
+  session uses" in `docs/product/opening-sessions.md`). A task that names neither an agent nor an account has its
+  **agent** on **Automatic**: each run can also move on to another added agent. A task that names an agent and no
+  account has its **account** on **Automatic**: each run takes a usable account of that agent (see "The agent and
+  account of a run" below).
 - **Report to**, for a project task only: by default, each session the task starts reports directly to the user. Choosing
   a console session of the task's console directs reports to that session (see "Coordinators with a parent session" in
   `docs/product/hub-orchestration.md`).
@@ -74,7 +77,8 @@ every kind of run, and starts the session only when the script's condition holds
 - **Due runs.** The daemon starts each enabled task's session when it comes due, and works out the task's next run at
   once; a one-off has none after it has run.
 - **Missed runs.** The occurrence a task is waiting for runs on schedule when the running daemon reaches it at most
-  two minutes late, whatever the task's catch-up window. Every other occurrence that passed without running is
+  two minutes late, whatever the task's catch-up window; one that comes due while a starting daemon still holds its
+  tasks back (below) counts as reached on time too. Every other occurrence that passed without running is
   missed: one that came due while the daemon was not running (looked at when the daemon starts), one the running daemon
   reaches more than two minutes late, as after the machine slept, and one whose run the daemon's own stop refused. Of a
   task's missed occurrences, the most recent runs once, as a catch-up, if it is no older than the task's **Catch up
@@ -83,6 +87,9 @@ every kind of run, and starts the session only when the script's condition holds
   window is read each time the daemon looks at the task, so a change applies to the next missed occurrence it finds. A
   scheduled or catch-up run that the daemon's own stop refuses, or ends while its script is executing, is not recorded,
   and the next daemon makes it up only within the window.
+- **When the daemon starts**, no due or missed run starts until the daemon knows which agents are installed and has read
+  every account once, or one minute has passed, so that a run does not pick an account that turns out to be used up or
+  logged out.
 - **Run now** runs a task once at once, whatever its schedule and whether it is enabled, and leaves its schedule as it
   is. A session's `run_scheduled_task` is a Run now too (see "Changing tasks from a session" below).
 - **A disabled task** does not run on its schedule and is not caught up; it has no next run. Turning it on works out
@@ -91,12 +98,6 @@ every kind of run, and starts the session only when the script's condition holds
   edited.
 - **Overlapping runs are not skipped**: a run that comes due while the session an earlier run started is still at work,
   or while an earlier run's script is still executing, runs as well.
-- **The account at run time.** An account that is turned off, has used up its quota or is not logged in when the task
-  runs — whether the task names it or inherits it — gives way, while **Automatically select an account** is on, to the
-  account a new session that names none would get (see "Automatically select an account" in
-  `docs/product/opening-sessions.md`). With the switch off, or when that account is not usable either, the run fails
-  with the account's refusal rather than starting a session that cannot work. Unlike a session the user opens from the
-  session dialog, a run is refused an account read as not logged in, since nobody is at its conversation view to log in.
 - **A task stored with a prompt that saving now refuses** — nothing but whitespace once its control and invisible
   characters are ignored, saved before that was checked — starts no session: the run fails for the missing prompt, as
   saving such a prompt is refused (see "Saving a task" below).
@@ -105,6 +106,43 @@ every kind of run, and starts the session only when the script's condition holds
 - **While the daemon is stopping**, nothing is started (see "Quitting" in `docs/product/application-lifecycle.md`): a
   Run now asked for then is refused, and one the stop overtakes once it was accepted — its script ended by the stop
   included — is recorded as a failed run.
+
+## The agent and account of a run
+
+A run settles its agent and account as a new session does (see "Which agent a session uses" and "Which account a session
+uses" in `docs/product/opening-sessions.md`), with two differences: a task whose agent is on Automatic can move to
+another agent, and an account that has used up its quota is never run on, since the session would only stop on its usage
+limit. An account not logged in is not run on either, unlike for a session the user opens from the session dialog, since
+nobody is at its conversation view to log in.
+
+- **Agent on Automatic** — the task names neither an agent nor an account: each run starts from the project's default
+  agent, else the console's, and takes a usable account of it. When none of that agent's accounts can be used, or the
+  agent is not installed or not added, the run goes on to the other added, installed agents in added-agent order, taking
+  a usable account of the first that has one. The next run starts from the default agent again.
+- **Account on Automatic** — the task names an agent and no account: every run keeps to that agent. It starts from the
+  project's account for the agent, else the console's, or, while **Automatically select an account** is on, from the one
+  whose weekly quota resets soonest; when that one cannot be used, it takes another account of the same agent. The next
+  run starts over in the same way. When none of the agent's accounts can be used, the run fails; it never goes on to
+  another agent.
+- **With an account named**, the agent's default account included, every run keeps to it. Where the task names no agent,
+  the agent is the account's; for the default account, which every agent has, it is the project's default agent, else
+  the console's. When the account cannot be used, the run fails with the account's refusal (`account_disabled`,
+  `account_quota_exhausted`, `account_not_signed_in` or `account_sharing_in_progress`), and no other account is tried.
+
+**Automatically select an account** decides only which account of an agent comes first, not whether another account or
+agent is tried.
+
+**The model, reasoning effort and compatibility switches of a task whose agent is on Automatic** are those the project
+or console sets for the agent the run picks. Where such a task holds any of its own, as one a session's tool made can,
+they apply only on the agent the run starts from: on another agent the session takes what it inherits for that one. A
+task that names an agent, whether or not its account is on Automatic, can hold its own, which are that agent's and apply
+on whichever of its accounts the run takes.
+
+**When no account can be used, the run fails with one reason** (`no_usable_account`) that lists, agent by agent in the
+order they were tried, each account passed over, in the saved display order, and why: turned off, not logged in, used
+up, or its sharing being changed. With the agent on Automatic, an added agent that is not installed is listed too, as
+not installed. Where all there was to try is one account of the agent the run starts from, the run fails with that
+account's own refusal instead.
 
 ## The script step
 
@@ -260,7 +298,7 @@ default only a failed run raises one (see "The Scheduled tasks group" in `docs/p
 
 | Outcome (see "Run records" above) | The notification's title says | Its text |
 |---|---|---|
-| failed | a scheduled task could not start a session | the task's name and the reason in the application's words |
+| failed | a scheduled task could not start a session | the task's name and the reason in the application's words; where no account could be used (`no_usable_account`), only that none can run a session, without the list of accounts |
 | condition not met | a scheduled task did not start a session | the task's name |
 | started | a scheduled task started a session | the task's name and the started session's title |
 
@@ -303,9 +341,17 @@ Creating or changing a task checks it as a whole, and a task that fails a check 
   that has run can still be edited otherwise;
 - Report to, where given, names a console session of the task's console that the daemon holds, whatever its status:
   whether it can take a session is decided when the task runs;
-- the launch settings are checked as opening a session with them would check them, except that an account that has used
-  up its quota or is not logged in is accepted (decided when the task runs); a turned-off or missing account is
-  refused.
+- the launch settings are checked as opening a session with them would check them, except for what the state of an
+  account decides, which is left to each run:
+  - **with no account named**, the state of the accounts never refuses the task: it is saved also while every account is
+    turned off, not logged in, used up or having its sharing changed;
+  - **a named account** is accepted while it is used up or not logged in, and refused when it is missing, is turned off
+    or is having its sharing changed;
+  - **a named agent** has to be installed and added. With the agent on Automatic, the default agent has to be, or
+    another added agent has to be installed;
+  - **the model, effort and compatibility switches** are checked against the agent. With the agent on Automatic, that is
+    the default agent; while that one is not installed or not added and another added agent is, only the switches are
+    checked, and the model and effort are saved as given.
 
 An edit changes only what it names, so two windows editing different parts of one task both land, and it never turns
 the task on or off, which is a change of its own. An edit that leaves the schedule as it is keeps the next run already
@@ -315,8 +361,9 @@ worked out; one that changes it works the next run out again from that moment.
 
 - **Deleting a console** deletes its tasks and their runs (see "Deleting a console" in `docs/product/consoles.md`), and
   **removing a project** deletes the project's tasks and their runs (see `docs/product/removing-projects.md`).
-- **Removing an account** clears it from every task that named it; those tasks inherit their target's account again
-  (see `docs/product/removing-accounts.md`).
+- **Removing an account** clears it from every task that named it (see `docs/product/removing-accounts.md`). The task
+  then has its account on Automatic and keeps to the agent it had: one that named the account alone names that account's
+  agent from then on.
 - **Deleting a task** stops it running; the sessions it already started stay as they are.
 
 Tasks and their runs are kept in the daemon's database (see `docs/product/files-octoboard-owns.md`) and are not
@@ -364,7 +411,7 @@ and `time_zone`, the IANA name of the zone schedules are read in (the daemon mac
 | `id` | The task's id, which the other tools take as `task`. |
 | `console` | Its console. |
 | `project` | Its project, or `null` for a console task. |
-| `launch` | Its launch settings as stored, `{title?, agent?, account?, model?, effort?, compatibility, bound_to?}`: `title` is the task's name, `account` an account's id, and `compatibility` the switches it holds, by setting id. A setting left out follows the project's, else the console's, at each run (see "What a task holds" above); `null` for `account`, `model` or `effort` is the agent's default account, its default model and its own reasoning effort. |
+| `launch` | Its launch settings as stored, `{title?, agent?, account?, model?, effort?, compatibility, bound_to?}`: `title` is the task's name, `account` an account's id, and `compatibility` the switches it holds, by setting id. A setting left out follows the project's, else the console's, at each run; with neither `agent` nor `account` the agent is on Automatic, with an `agent` alone its account is, and with an `account` alone the task runs that account's agent (see "The agent and account of a run" above); `null` for `account`, `model` or `effort` is the agent's default account, its default model and its own reasoning effort. |
 | `prompt` | The prompt each session it starts is handed; blank only for a task whose script step has the condition `never`. |
 | `schedule` | Its schedule, in the shape `create_scheduled_task` takes (below). |
 | `enabled` | Whether it is on. |
@@ -415,8 +462,8 @@ session's tools" in `docs/product/hub-orchestration.md`), each checked as saving
 | Field | Contents |
 |---|---|
 | `title` | The task's name, which is also the name of each session it starts (see "What a task holds" above). Left out or blank, the task has none. The description tells the agent to write it in the user's language (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
-| `agent` | The agent of the sessions it starts; left out or `null`, the project's, else the console's, at each run. |
-| `account` | An account's id or name among the accounts of `agent`; with no `agent`, among every account, where a name that fits accounts of several agents is refused. `default` or `null` is the agent's default account. Left out, the project's, else the console's, at each run. |
+| `agent` | The agent of the sessions it starts, which every run keeps to. Left out or `null` with no `account` either, the agent is on Automatic: each run starts from the project's default agent, else the console's, and goes on to another added agent when none of its accounts can be used. Left out beside an `account`, it is that account's agent (see "The agent and account of a run" above). |
+| `account` | An account's id or name among the accounts of `agent`; with no `agent`, among every account, where a name that fits accounts of several agents is refused. `default` or `null` is the agent's default account. Named, the default account included, every run keeps to it and fails when it cannot be used. Left out beside an `agent`, the account is on Automatic: each run starts from the project's account for the agent, else the console's, or with **Automatically select an account** on from the one whose weekly quota resets soonest, and takes another account of the same agent when that one cannot be used. |
 | `model`, `effort` | A model or reasoning effort the agent offers (`list_agent_models` lists them); blank or `null` is the default model, or the agent's own effort. Left out, the project's, else the console's, at each run. |
 | `compatibility` | The compatibility switches the task holds, by setting id, each `true` or `false`; a switch left out follows the project, else the console, else the application-wide value. |
 | `bound_to` | For a project task, the id of a console session of the task's console, its Report to; left out, the sessions report to the user. Not kept for a console task. |
@@ -543,13 +590,18 @@ A plain confirmation, with **Refuse** and a confirm button for what an approval 
   directory as `~` where those are written so (see "How paths are shown" in `docs/product/settings.md`), and, where it has any, **Arguments**, one to a line,
   each as code read left to right, then **Start a session**, the condition as the Scheduled tasks page words it, and
   **Timeout**, in words in the largest unit that holds it in whole numbers ("10 minutes"); and
-  the launch settings the task names — **Agent**,
-  **Account** (the default account by the name the account pickers give it where the task names the agent, else
-  "Default"), **Model**, **Reasoning effort** (an explicit default shown as the default), **Report to** (a project task
-  only, by the session's displayed name), and each compatibility switch the task holds, named as the session dialog
-  names it and valued On or Off, in the order the agent declares its switches, then any it does not declare, by id. A
-  setting the task leaves open is not listed. The launch settings are shown as the task would be saved with them,
-  after the daemon's checks. Every value is plain text; one the window cannot name is shown by its id, as code.
+  the launch settings the task names — **Agent**, which is **Automatic** for a task that names neither an agent nor an
+  account, and the account's own agent for one that names an account alone (not listed where that is the default
+  account, which every agent has),
+  **Account**, which is **Automatic** for a task that names an agent and no account (the default account by the name the
+  account pickers give it where the task names the agent, else "Default"), **Model**, **Reasoning effort** (an explicit
+  default shown as the default), **Report to** (a project task only, by the session's displayed name), and each
+  compatibility switch the task holds, named as the session dialog names it and valued On or Off, in the order the agent
+  declares its switches, then any it does not declare, by id. A setting the task leaves open is not listed, but for
+  those two **Automatic** values. Where the agent is Automatic and the task holds a model, a reasoning effort or a
+  compatibility switch, a note under the list says that these apply only to the default agent. The launch settings are
+  shown as the task would be saved with them, after the daemon's checks. Every value is plain text; one the window
+  cannot name is shown by its id, as code.
 - **The prompt the session wrote**, for a create and for an update that changes it as counted above, where it is not
   blank, is in a
   disclosure folded away under the list, titled "Prompt written by the session" (see "The confirmation dialog" in

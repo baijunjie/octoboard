@@ -16,8 +16,9 @@ and an optional `refresh` (below), and answers:
 ```
 
 - **`auto_select_account`** is the setting of that name (see "Automatically select an account" in
-  `docs/product/opening-sessions.md`), read-only, so that a session, which may not be able to read the settings, knows whether
-  an account it leaves out is chosen for it.
+  `docs/product/opening-sessions.md`), read-only, so that a session, which may not be able to read the settings, knows
+  which account a session that names none starts from: the one whose weekly quota resets soonest, or the one it
+  inherits. Either way another usable account of the same agent is taken when that one cannot be used.
 - **`agents`** has one entry per agent a session could be opened on: the added agents that are installed, in the order
   the user keeps the added agents in, or every installed agent while that list is undecided (see "Added agents" in
   `docs/product/agent-accounts.md`). A removed agent is not listed, so neither are its tags, and nor is an agent found
@@ -28,7 +29,7 @@ and an optional `refresh` (below), and answers:
   for — information to weigh, not a rule; what the sessions are told to do with them is in "The agent and account of a
   session a session starts" in `docs/product/hub-orchestration.md`.
 - **`accounts`** lists every account of that agent that the user has not turned off, whether or not a reading is held
-  for it (the default account's `account` is `default`), in the order automatic account selection takes them in: the
+  for it (the default account's `account` is `default`), in the order a session that names none takes them in: the
   user's order of that agent's accounts, then those that order does not name (see "Which account a session uses" in
   `docs/product/opening-sessions.md`). An account the user turned off is not listed, with no exception for the caller's
   own account (see "Turning an account off" in `docs/product/agent-accounts.md`); a session finds the account it runs on
@@ -47,17 +48,19 @@ window, the model, model group or plan named by `label`), `label`,
 `used_percent`, `remaining_percent` (100 less the used share, never below 0), `resets_at` and `window_minutes`. Values
 are percentages only; no absolute token or money amount is given, and no account's sign-in email.
 
-- **`can_open`** reports whether automatic account selection considers the account usable. When it is `false`,
+- **`can_open`** reports whether the account is usable now, so that a session that names no account may be given it.
+  When it is `false`,
   `cannot_open_reason`
   says why in prose: the account is used up (see "A used-up account" in `docs/product/account-quotas.md`), it is not
   logged in (see "An account that is not logged in" in `docs/product/account-quotas.md`), or a change of its sharing
-  of the default configuration is running — the reasons, besides being turned off, that automatic account selection
+  of the default configuration is running — the reasons, besides being turned off, that a session naming no account
   passes an account over for. It is `null` when `can_open` is `true`. If the only reason is quota, the account can still
-  be named when opening, switching or handing off a session.
+  be named when opening, switching or handing off a session, and a session that names none opens on it once no account
+  of the agent is usable.
 
 The accounts of an agent whose quota Octoboard does not read (see "Agents whose quota Octoboard does not read" in
 `docs/product/account-quotas.md`) are listed with `plan` `null`, `windows` empty and `exhausted` `false`: they have no
-quota to weigh in automatic selection. Their sign-in state comes from the sign-in reading. The tool's
+quota to rank them by. Their sign-in state comes from the sign-in reading. The tool's
 description tells the agent so.
 
 By default it answers from the readings already held and takes no new one, so an entry is as old as its `fetched_at`

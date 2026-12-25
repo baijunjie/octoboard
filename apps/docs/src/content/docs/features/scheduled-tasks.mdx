@@ -32,7 +32,8 @@ For example, ask the agent to summarize the previous week's project changes ever
 - A script runs with your user's rights on the computer that runs the daemon, so write it as you would anything you run yourself. On Windows, script text goes to PowerShell (<code dir="ltr">pwsh</code>, else Windows PowerShell), and to Git for Windows' <code dir="ltr">bash</code> or <code dir="ltr">cmd</code> where neither is found; a file runs directly, so a <code dir="ltr">.ps1</code> must be started through script text instead.
 - Tasks run only while the daemon runs, so a computer that is off or asleep runs nothing then, though what it missed is caught up afterwards as described above; see [Prevent sleep](../keep-awake/).
 - A run that comes due while the session an earlier run started is still working starts another session: overlapping runs are not skipped.
-- If the account a task uses is turned off, has used up its quota or is not logged in when it runs, the task falls back to another account only while <strong>Automatically select an account</strong> is on; otherwise the run fails with the account's reason.
+- With <strong>Agent</strong> on <strong>Automatic</strong>, as every new task starts, a run uses the default agent, moves on to another of its accounts and then to another added agent when needed, and fails only when no account can be used.
+- If you pick an agent, its account starts on <strong>Automatic</strong> too: each run uses one of that agent's available accounts, never another agent, and fails only when none of them can be used. If you also pick an account, the default one included, every run keeps to it and fails with the account's reason when it is turned off, has used up its quota or is not logged in.
 - If the console session a task reports to is archived, deleted or still starting at that moment, the session starts anyway, reporting directly to you, and the run's record says so.
 - When the computer's time zone changes, the next run already worked out keeps the old zone's time; the runs after it follow the new zone.
 - A change a session asks for is checked again when you approve it. If the task was deleted or moved out of the session's reach meanwhile, a project was removed, or a one-off time has passed, the approval fails and nothing changes. The same happens if the account the task names has been turned off since the request was made. A request the application would refuse on the page anyway, such as a blank prompt, is refused before you are asked. A request waits up to 8 minutes for your answer.
@@ -51,7 +52,7 @@ For your first task, try generating a weekly project report on Monday morning. K
 <Steps>
 
 1. Select <strong>Scheduled tasks</strong> (the clock in the left rail) and then <strong>New scheduled task</strong>.
-2. Under <strong>Session</strong>, choose a <strong>Console</strong> and <strong>Project</strong> and check the agent and account. You could name the task “Weekly project report”.
+2. Under <strong>Session</strong>, choose a <strong>Console</strong> and <strong>Project</strong>. Leave <strong>Agent</strong> on <strong>Automatic</strong>, or pick an agent and, if you want a particular one, an account. You could name the task “Weekly project report”.
 3. In <strong>Prompt</strong>, enter “Using Git commits from last Monday through Sunday, summarize the changes by feature and list the relevant commits. Read files only.”
 4. In <strong>Script</strong>, leave <strong>Source</strong> set to <strong>None</strong>.
 5. Under <strong>Schedule</strong>, set <strong>Runs</strong> to <strong>Every week</strong>, select Monday and set a time in the morning.
@@ -73,7 +74,7 @@ The sidebar shows how long until the next run. Select <strong>Run now</strong> t
 
 </details>
 
-To see what a task has done, open its <strong>Run history</strong> tab. A started run links to its session; a failed one shows <strong>Could not start a session</strong> and a <strong>Details</strong> button with the reason. For a task with a script, <strong>Script output</strong> shows its standard output and standard error.
+To see what a task has done, open its <strong>Run history</strong> tab. A started run links to its session; a failed one shows <strong>Could not start a session</strong> and a <strong>Details</strong> button with the reason and what to do about it, such as <strong>Manage accounts</strong>. For a task with a script, <strong>Script output</strong> shows its standard output and standard error.
 
 <Screenshot id="scheduled-task-runs" alt="A task's “Run history”, listing runs with when they ran, what started them and the session each started." />
 

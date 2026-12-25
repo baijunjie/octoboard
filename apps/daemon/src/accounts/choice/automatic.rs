@@ -1,98 +1,198 @@
-//! Choosing a new session's agent and account while automatic selection is on, and the accounts
-//! of an agent in the order it weighs them.
+//! Choosing a new session's agent and account, and the accounts of an agent in the order the choice
+//! weighs them.
 
 use std::sync::Arc;
 
 use anyhow::Result;
 
 use super::session_account;
-use super::standing::{agent_can_open, blocked_by, candidate_dir, cannot_open, CannotOpen};
+use super::standing::{
+    agent_can_open, agent_is_available, blocked_by, candidate_dir, cannot_open, CannotOpen,
+};
 use crate::accounts::quotas;
 use crate::protocol::{AgentId, Console, Project};
 use crate::state::AppState;
 use crate::time::now_millis;
 
-/// Chooses a new session's agent and account while automatic selection is on. Each agent
-/// keeps its own account preference before another agent is tried. An explicit agent restricts
-/// the search to it; an explicit account never comes through this function.
+/// The agents an opening whose agent starts at `preferred` takes in turn: `preferred`, then, with
+/// `other_agents`, the other added agents in the order they were added, whether or not each can
+/// open a session.
+fn agents_in_order(
+    state: &Arc<AppState>,
+    preferred: AgentId,
+    other_agents: bool,
+) -> Result<Vec<AgentId>> {
+    let mut agents = vec![preferred];
+    if other_agents {
+        let added = state
+            .store
+            .added_agents()?
+            .unwrap_or_else(|| AgentId::ALL.to_vec());
+        agents.extend(added.into_iter().filter(|agent| *agent != preferred));
+    }
+    Ok(agents)
+}
+
+/// [`agents_in_order`] without one that is not added or is known to be missing.
+fn agents_to_try(
+    state: &Arc<AppState>,
+    preferred: AgentId,
+    other_agents: bool,
+) -> Result<Vec<AgentId>> {
+    let mut openable = Vec::new();
+    for agent in agents_in_order(state, preferred, other_agents)? {
+        if agent_can_open(state, agent)? {
+            openable.push(agent);
+        }
+    }
+    Ok(openable)
+}
+
+/// The agent an opening that starts at `preferred` and may go on to the other added agents runs on
+/// as far as the agents alone decide it, whatever their accounts: `preferred` unless it is missing
+/// or not added and another one is not.
+pub(crate) fn first_openable_agent(state: &Arc<AppState>, preferred: AgentId) -> Result<AgentId> {
+    Ok(agents_to_try(state, preferred, true)?
+        .first()
+        .copied()
+        .unwrap_or(preferred))
+}
+
+/// Chooses the agent and account of a new session that names no account. Every usable account of
+/// an agent comes before the next agent ([`agents_to_try`]; `other_agents` is set only for a
+/// scheduled task that leaves its agent to the run, every other opening keeping to its agent). An
+/// agent's account is, first, while `auto_select_account` is on, the one whose weekly quota is to
+/// be spent first ([`preferred_weekly_account`]); then the one it inherits: `inherited`, for its
+/// agent, else the project's or console's ([`session_account`]); then the first in the saved order
+/// ([`account_candidates`]). The setting decides only where the choice starts, never whether it
+/// moves on to another account.
+///
+/// With no usable account anywhere, one kept off by a used-up quota alone is taken, as a session
+/// may open on it, agent by agent in the same order: while the setting is on the one that becomes
+/// usable soonest ([`soonest_available_account`]), else the inherited one, then the saved order.
+/// `None` when there is none of those either.
+///
+/// The clients settle a dialog's first account by the same rule (`agentOpeningChoice` in
+/// `packages/ui/src/accounts/openingChoice.ts`). The cases in
+/// `apps/daemon/testdata/opening_account_cases.json` pin the two together.
 pub(crate) fn automatic_open_choice(
     state: &Arc<AppState>,
     preferred: AgentId,
     console: &Console,
     project: Option<&Project>,
     inherited: Option<(AgentId, Option<String>)>,
-    allow_other_agents: bool,
+    other_agents: bool,
 ) -> Result<Option<(AgentId, Option<String>)>> {
-    let usable = |agent, account: Option<&str>| -> Result<bool> {
-        Ok(cannot_open(state, agent, account)?.is_none())
+    let by_reset = state.store.auto_select_account()?;
+    let agents = agents_to_try(state, preferred, other_agents)?;
+    let in_order = |agent: AgentId| -> Result<Vec<Option<String>>> {
+        let mut accounts = Vec::new();
+        if let Some((_, account)) = inherited.as_ref().filter(|(of, _)| *of == agent) {
+            accounts.push(account.clone());
+        }
+        accounts.push(session_account(state, agent, console, project, None)?.0);
+        accounts.extend(account_candidates(state, agent)?);
+        Ok(accounts)
     };
-    let mut agents = vec![preferred];
-    if allow_other_agents {
-        for agent in state
-            .store
-            .added_agents()?
-            .unwrap_or_else(|| AgentId::ALL.to_vec())
-        {
-            if agent != preferred {
-                agents.push(agent);
+    for &agent in &agents {
+        if by_reset {
+            if let Some(account) = preferred_weekly_account(state, agent)? {
+                return Ok(Some((agent, account)));
             }
         }
-    }
-    for agent in agents {
-        if !agent_can_open(state, agent)? {
-            continue;
-        }
-        if let Some(account) = preferred_weekly_account(state, agent)? {
-            return Ok(Some((agent, account)));
-        }
-        let inherited = match inherited.as_ref() {
-            Some((inherited_agent, account))
-                if *inherited_agent == agent && usable(agent, account.as_deref())? =>
-            {
-                Some(account.clone())
-            }
-            _ => None,
-        };
-        let (account, _) = session_account(state, agent, console, project, inherited)?;
-        if usable(agent, account.as_deref())? {
-            return Ok(Some((agent, account)));
-        }
-        for account in account_candidates(state, agent)? {
-            if usable(agent, account.as_deref())? {
+        for account in in_order(agent)? {
+            if cannot_open(state, agent, account.as_deref())?.is_none() {
                 return Ok(Some((agent, account)));
             }
         }
     }
-    // No agent has a usable account: the preferred agent decides, as in the session dialog.
-    if agent_can_open(state, preferred)? {
-        if let Some(account) = soonest_available_account(state, preferred)? {
-            return Ok(Some((preferred, account)));
+    for &agent in &agents {
+        if by_reset {
+            if let Some(account) = soonest_available_account(state, agent)? {
+                return Ok(Some((agent, account)));
+            }
+            continue;
+        }
+        for account in in_order(agent)? {
+            if used_up_alone(state, agent, account.as_deref())?.is_some() {
+                return Ok(Some((agent, account)));
+            }
         }
     }
     Ok(None)
 }
 
 /// The agent and the account an opening of `preferred` takes, before its account is resolved
-/// against the project and console ([`session_account`]): what [`automatic_open_choice`] picks
-/// when `automatic` (of `preferred` alone unless `other_agents`), else `preferred` and the account
-/// the opening asked for (`requested`, `Some(None)` the default account, `None` none).
+/// against the project and console ([`session_account`]): `preferred` and the account the opening
+/// names (`named`, `Some(None)` the default account), or what [`automatic_open_choice`] picks for
+/// one that names none (`None`), of `preferred` alone unless `other_agents`. The account is `None`
+/// when nothing could be picked.
 pub(crate) fn opening_choice(
     state: &Arc<AppState>,
     preferred: AgentId,
     console: &Console,
     project: Option<&Project>,
-    requested: Option<Option<String>>,
-    automatic: bool,
+    named: Option<Option<String>>,
     other_agents: bool,
 ) -> Result<(AgentId, Option<Option<String>>)> {
-    let picked = if automatic {
-        automatic_open_choice(state, preferred, console, project, None, other_agents)?
-    } else {
-        None
-    };
-    Ok(match picked {
-        Some((agent, account)) => (agent, Some(account)),
-        None => (preferred, requested),
+    if named.is_some() {
+        return Ok((preferred, named));
+    }
+    Ok(
+        match automatic_open_choice(state, preferred, console, project, None, other_agents)? {
+            Some((agent, account)) => (agent, Some(account)),
+            None => (preferred, None),
+        },
+    )
+}
+
+/// What an opening that names no account passed over.
+pub(super) enum PassedOver {
+    /// An agent that is not installed.
+    Agent(AgentId),
+    /// An account (`None` the default account) that cannot be used, and why.
+    Account(AgentId, Option<String>, CannotOpen),
+}
+
+/// What [`automatic_open_choice`] passes over from `preferred`, agent by agent: each account that
+/// cannot be used, and each agent that is not installed. For the refusal of an opening that found
+/// no account.
+pub(super) fn passed_over(
+    state: &Arc<AppState>,
+    preferred: AgentId,
+    other_agents: bool,
+) -> Result<Vec<PassedOver>> {
+    let mut passed = Vec::new();
+    for agent in agents_in_order(state, preferred, other_agents)? {
+        if !agent_is_available(state, agent) {
+            passed.push(PassedOver::Agent(agent));
+            continue;
+        }
+        if !state.store.agent_is_added(agent)? {
+            continue;
+        }
+        for account in account_candidates(state, agent)? {
+            if let Some(why) = cannot_open(state, agent, account.as_deref())? {
+                passed.push(PassedOver::Account(agent, account, why));
+            }
+        }
+    }
+    Ok(passed)
+}
+
+/// The used-up window of an account that nothing else keeps off: it is not turned off or logged
+/// out, and no sharing change runs on it.
+fn used_up_alone(
+    state: &Arc<AppState>,
+    agent: AgentId,
+    account_id: Option<&str>,
+) -> Result<Option<quotas::Exhausted>> {
+    if account_id.is_some_and(|id| state.sharing_locked(id).is_some()) {
+        return Ok(None);
+    }
+    Ok(match blocked_by(state, agent, account_id)? {
+        Some(CannotOpen::QuotaUsedUp(exhausted)) => Some(exhausted),
+        _ => None,
     })
 }
 
@@ -101,8 +201,7 @@ pub(crate) fn opening_choice(
 /// finds candidates alike, the earlier one wins. Accounts the saved order does not name follow, the
 /// default account first and then the stored accounts as they are kept. The window's dialogs rank
 /// in the same order to preselect what this would pick
-/// (`packages/ui/src/accounts/accountRanking.ts` and `openingChoice.ts`), so a change to the
-/// ranking or its order is made on both sides.
+/// (`packages/ui/src/accounts/accountRanking.ts` and `openingChoice.ts`).
 fn account_candidates(state: &Arc<AppState>, agent: AgentId) -> Result<Vec<Option<String>>> {
     let mut candidates = vec![None];
     for account in state.store.list_accounts()? {
@@ -163,7 +262,7 @@ pub(crate) fn candidate_accounts(state: &Arc<AppState>, agent: AgentId) -> Resul
 }
 
 /// The account of `agent` that becomes usable soonest, for a new session that leaves its account
-/// out while automatic selection is on and no account of the agent can be used. `Some(None)` is
+/// out while `auto_select_account` is on and no account of the agent can be used. `Some(None)` is
 /// the default account. Only an account kept off by a used-up quota alone qualifies (not one turned
 /// off, logged out or with a sharing change running); it is usable when the window that blocks it
 /// resets, and a blocking window with no reset time counts as never. The earlier candidate in
@@ -178,15 +277,7 @@ pub(crate) fn soonest_available_account(
         if cannot_open(state, agent, account_id.as_deref())?.is_none() {
             return Ok(None);
         }
-        if account_id
-            .as_deref()
-            .is_some_and(|id| state.sharing_locked(id).is_some())
-        {
-            continue;
-        }
-        let Some(CannotOpen::QuotaUsedUp(exhausted)) =
-            blocked_by(state, agent, account_id.as_deref())?
-        else {
+        let Some(exhausted) = used_up_alone(state, agent, account_id.as_deref())? else {
             continue;
         };
         let at = exhausted.resets_at.unwrap_or(i64::MAX);

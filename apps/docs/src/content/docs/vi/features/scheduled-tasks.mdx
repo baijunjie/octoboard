@@ -32,7 +32,8 @@ Ví dụ, bạn có thể yêu cầu tác tử tổng hợp thay đổi của d�
 - Tập lệnh chạy với quyền của tài khoản người dùng trên máy chạy daemon. Hãy viết như khi tự chạy. Trên Windows, nội dung tập lệnh chạy bằng PowerShell (<code dir="ltr">pwsh</code>, nếu không có thì dùng Windows PowerShell), hoặc bằng <code dir="ltr">bash</code> của Git for Windows hay <code dir="ltr">cmd</code> nếu không tìm thấy cả hai loại PowerShell. Tệp được chạy trực tiếp, nên phải khởi chạy <code dir="ltr">.ps1</code> qua nội dung tập lệnh.
 - Tác vụ chỉ chạy khi daemon đang chạy, nên máy đang tắt hoặc ngủ không chạy tác vụ trong khoảng đó. Các lần bỏ lỡ có thể được chạy bù theo cách nêu trên. Xem [Ngăn chế độ ngủ](../keep-awake/).
 - Nếu đến giờ chạy khi phiên của lần trước vẫn đang làm việc, tác vụ khởi động một phiên khác. Các lần chạy chồng lấp không bị bỏ qua.
-- Nếu tài khoản của tác vụ bị tắt, hết hạn mức hoặc chưa đăng nhập lúc chạy, tác vụ chỉ chuyển sang tài khoản khác khi <strong>Tự động chọn tài khoản</strong> đang bật. Nếu không, lần chạy thất bại và hiển thị lý do liên quan đến tài khoản.
+- Khi <strong>Tác tử</strong> ở <strong>Tự động</strong>, thiết lập ban đầu của tác vụ mới, lần chạy dùng tác tử mặc định, chuyển sang tài khoản khác của tác tử đó rồi sang tác tử khác đã thêm khi cần, và chỉ thất bại khi không dùng được tài khoản nào.
+- Nếu chọn một tác tử, tài khoản của tác tử đó ban đầu cũng ở <strong>Tự động</strong>: mỗi lần chạy dùng một trong các tài khoản khả dụng của tác tử này, không bao giờ chuyển sang tác tử khác, và chỉ thất bại khi không dùng được tài khoản nào. Nếu chọn cả tài khoản, kể cả tài khoản mặc định, mọi lần chạy chỉ dùng tài khoản đó, và thất bại kèm lý do liên quan đến tài khoản nếu tài khoản bị tắt, hết hạn mức hoặc chưa đăng nhập.
 - Nếu phiên bảng điều khiển nhận báo cáo đã lưu trữ, bị xóa hoặc vẫn khởi động vào thời điểm đó, phiên vẫn khởi động và báo cáo trực tiếp cho bạn. Bản ghi của lần chạy cho biết điều này.
 - Khi múi giờ của máy đổi, lần chạy kế tiếp đã được tính vẫn dùng giờ theo múi giờ cũ. Những lần sau dùng múi giờ mới.
 - Thay đổi do phiên yêu cầu được kiểm tra lại khi bạn chấp thuận. Nếu trong lúc chờ tác vụ đã bị xóa hoặc ra ngoài phạm vi của phiên, dự án đã bị gỡ hoặc giờ chạy một lần đã qua, việc chấp thuận thất bại và không có thay đổi. Điều này cũng xảy ra nếu tài khoản của tác vụ bị tắt sau khi gửi yêu cầu. Yêu cầu mà ứng dụng vốn sẽ từ chối ngay trên trang, chẳng hạn prompt trống, bị từ chối trước khi hỏi bạn. Yêu cầu chờ bạn trả lời tối đa 8 phút.
@@ -51,7 +52,7 @@ Hãy thử tạo báo cáo dự án hằng tuần vào sáng thứ Hai. Đến g
 <Steps>
 
 1. Chọn <strong>Tác vụ đã lên lịch</strong> (biểu tượng đồng hồ) ở thanh trái rồi chọn <strong>Tác vụ đã lên lịch mới</strong>.
-2. Trong <strong>Phiên</strong>, chọn <strong>Bảng điều khiển</strong> và <strong>Dự án</strong> rồi kiểm tra tác tử và tài khoản. Có thể đặt tên là “Báo cáo dự án hằng tuần”.
+2. Trong <strong>Phiên</strong>, chọn <strong>Bảng điều khiển</strong> và <strong>Dự án</strong>. Để <strong>Tác tử</strong> ở <strong>Tự động</strong> hoặc chọn một tác tử và, nếu muốn dùng một tài khoản cụ thể, chọn cả tài khoản. Có thể đặt tên là “Báo cáo dự án hằng tuần”.
 3. Trong <strong>Prompt</strong>, nhập “Dựa vào các commit Git từ thứ Hai đến Chủ nhật tuần trước, tóm tắt thay đổi theo tính năng và liệt kê các commit liên quan. Chỉ đọc tệp.”
 4. Trong <strong>Tập lệnh</strong>, giữ <strong>Nguồn</strong> ở <strong>Không có</strong>.
 5. Trong <strong>Lịch</strong>, đặt <strong>Chạy</strong> thành <strong>Mỗi tuần</strong>, chọn thứ Hai và đặt giờ buổi sáng.
@@ -73,7 +74,7 @@ Thanh bên hiện thời gian còn lại đến lần chạy tiếp theo. Chọn
 
 </details>
 
-Để xem tác vụ đã làm gì, mở tab <strong>Lịch sử chạy</strong>. Lần đã khởi động phiên có liên kết đến phiên. Lần thất bại hiển thị <strong>Không khởi động được phiên</strong> và nút <strong>Chi tiết</strong> cho biết lý do. Với tác vụ có tập lệnh, <strong>Đầu ra của tập lệnh</strong> hiển thị đầu ra chuẩn và lỗi chuẩn.
+Để xem tác vụ đã làm gì, mở tab <strong>Lịch sử chạy</strong>. Lần đã khởi động phiên có liên kết đến phiên. Lần thất bại hiển thị <strong>Không khởi động được phiên</strong> và nút <strong>Chi tiết</strong> cho biết lý do và cách xử lý, chẳng hạn <strong>Quản lý tài khoản</strong>. Với tác vụ có tập lệnh, <strong>Đầu ra của tập lệnh</strong> hiển thị đầu ra chuẩn và lỗi chuẩn.
 
 <Screenshot id="scheduled-task-runs" alt="“Lịch sử chạy” của một tác vụ, liệt kê thời điểm, nguyên nhân khởi chạy và phiên được khởi động trong mỗi lần." />
 

@@ -312,10 +312,10 @@ another agent, is refused. Accounts of one agent can offer different models (a p
 `account` left out the account listed is the one a session of `agent` would run on if the caller opened it, or
 requested it in its own console, now without naming an account — chosen exactly as for such a session (see "The agent
 and account of a session a session starts" in `docs/product/hub-orchestration.md`, `agent` counting as named), so
-automatic account selection where it is on, the caller's own account for a session of its own agent, and the project's
-or console's account for the agent all take part as they would there. Where automatic selection is on, the account
-listed can change from one call to the next as quotas move. `project` (an id or a name) says where that
-session would open, and is not read when `account` is given:
+automatic account selection where it is on, the caller's own account for a session of its own agent, the project's or
+console's account for the agent, and another account of the agent where that one cannot be used, all take part as they
+would there. The account listed can therefore change from one call to the next as quotas move. `project` (an id or a
+name) says where that session would open, and is not read when `account` is given:
 
 - from a console session, a project of the caller's own console, any other being refused; left out, a console session
   of that console;

@@ -4,16 +4,20 @@ import React, { useRef } from "react";
 import { DaemonErrorMessage } from "../components/alerts/DaemonErrorMessage";
 import { DetailsButton } from "../components/alerts/DetailsButton";
 import { errorDetails, errorRemedy } from "../components/alerts/errorParts";
+import { RecoveryGuidance, RecoveryLink, recoveryAction, useSignInHintOf } from "../components/alerts/ErrorGuidance";
 import { FormCard } from "../components/card/FormCard";
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { useHasPainted } from "../components/motion/useHasPainted";
 import { EmptyPanel } from "../components/panel/EmptyPanel";
 import { InlineSessionLink } from "../components/text/InlineSessionLink";
-import { useFailureNode } from "../components/alerts/failureNode";
-import { retryCanHelp } from "../errors/errorRecovery";
+import { useFailureNode, useFailureText } from "../components/alerts/failureNode";
+import { CodedError } from "../errors/codedError";
+import { classifyError, retryCanHelp } from "../errors/errorRecovery";
 import type { PlainMessageKey } from "../i18n/catalog";
 import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import type { ScheduledRunTrigger, ScheduledTaskRun, Session } from "../protocol";
+import { Button } from "../primitives";
+import { openSettingsFromAnywhere } from "../settings/settingsLauncher";
 import { useSession } from "../store";
 import { knownValues } from "../values/knownValue";
 import { RunScriptResult } from "./RunScriptResult";
@@ -167,16 +171,35 @@ function StartedOutcome({ sessionId, independent, onOpenSession }: { sessionId: 
 
 /** A run that started no session: the failure mark's words, in plain text (the row's mark carries the colour), as the row's outcome, and a Details button whose popover holds
  * the reason in the application's own words, the one main thing to do about it, and what more there is (further
- * explanation, the raw text). No reason is written into the row. */
+ * explanation, the raw text), with the control that remedy opens where it has one (Manage accounts) under them. No
+ * reason is written into the row. */
 function FailedOutcome({ failure }: { failure: Extract<ScheduledTaskRun["outcome"], { kind: "failed" }> }): React.ReactElement {
   const t = useT();
   const failureNode = useFailureNode();
-  const remedy = failureNode(failure, "remedy");
+  const failureText = useFailureText();
+  const error = new CodedError(failureText(failure), failure.code, failure.params);
+  const classification = classifyError(error);
+  const recovery = classification.kind === "actionable" && classification.recovery !== "none" ? classification.recovery : undefined;
+  const signInHint = useSignInHintOf(error);
+  // As in the error alert: a remedy the failure's own words carry, else its recovery's, and no Manage accounts where
+  // that says how to log in itself. Change model has no session here to open it for.
+  const remedy = errorRemedy(error) ?? (recovery && <RecoveryGuidance recovery={recovery} error={error} />);
+  const found = recovery && !(recovery === "accountNotSignedIn" && signInHint) ? recoveryAction(t, recovery) : undefined;
+  const action = found?.kind === "sessionModel" ? undefined : found;
   const details = failureNode(failure, "details");
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{t("scheduledTasks.runs.failed")}</p>
-      <DetailsButton>
+      <DetailsButton
+        actions={action && ((close) => action.kind === "settings" ? (
+          <Button size="sm" variant="secondary" focusOnPress={false} onPress={() => {
+            close();
+            openSettingsFromAnywhere("accounts", { addAgent: action.addAgent });
+          }}>
+            {action.label}
+          </Button>
+        ) : <RecoveryLink action={action} size="sm" />)}
+      >
         <p className="min-w-0 text-foreground [overflow-wrap:anywhere]" dir="auto">{failureNode(failure, "summary")}</p>
         {remedy && <p className="min-w-0 [overflow-wrap:anywhere]" dir="auto">{remedy}</p>}
         {details}

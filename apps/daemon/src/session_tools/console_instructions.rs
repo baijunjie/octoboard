@@ -73,18 +73,16 @@ const MEMORY_TOOLS_BULLET: &str =
      memory; see \"Memory\" below.\n";
 
 /// The rest of the console session's own guidance, after the memory tools' place in the tool list.
-const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
+const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str = concat!(
     "- `open_session` — start a session in a project and hand it a `brief`. Fill in `goal`, \
            and `context`, `acceptance` and `constraints` wherever you actually have something to \
            say; an empty field is omitted from the session's opening prompt rather than sent \
            blank. Name it with `title`, in the user's language, not that of the project, its docs \
-           and code. It runs on the project's default agent. A left-out account is selected by the \
-           server according to the configured policy. Name another account or agent only when \
-           the user asked for it. The result gives the session's id and the agent, account, \
-           model and effort it actually started with; a refusal explains why it could not start. \
-           Automatic selection may choose another agent \
-           when neither agent nor account is named; a named agent limits selection to it, and a \
-           named account preserves both. Unspecified model and effort follow the final agent.\n\
+           and code. It runs on the project's default agent. Name another account or agent only \
+           when the user asked for it. The result gives the session's id and the agent, account, \
+           model and effort it actually started with; a refusal explains why it could not start. ",
+    started_session_account_rule!(),
+    "\n\
          - `instruct_session` — the next instruction for a session already running. It \
            arrives headed \"Instruction from your parent session\", naming you, so the session \
            tells it from the user's own typing; `resume_session` heads its `text` the same way.\n\
@@ -215,7 +213,8 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
          ## Reporting to the user\n\
          \n\
          Summarize in your own words what the sessions came back with, and say plainly what is \
-         unfinished, what failed, and what needs them. Do not relay a session's report verbatim.";
+         unfinished, what failed, and what needs them. Do not relay a session's report verbatim."
+);
 
 /// The heading of the user's own section, which stays last in the file so that whatever headings
 /// the user's text has need no escaping. Its opening puts the user's text above the built-in rules

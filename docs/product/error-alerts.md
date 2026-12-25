@@ -219,7 +219,8 @@ two sentences in Octoboard's own words: why, where that is known, rather than th
 thing to do about it. Everything else is the failure's **details**, holding, in this order, any further explanation in
 Octoboard's words (a reason per cause, each cause's own fix, further guidance), then the text that was not written for
 the reader: a message passed through from the system, Git or an agent, a diagnostic block, raw entries. A compact alert
-keeps its details behind **Details**, a button that opens a popover; an empty-state failure shows them on the page,
+keeps its details behind **Details**, a button that opens a popover, whose content scrolls within itself, and is then a
+stop for the keyboard, where the window is too short for it; an empty-state failure shows them on the page,
 under its sentences (both shapes are below). Such text is never shown anywhere else on the screen, and the two
 sentences are never among the details. A failure with nothing beyond its two sentences has no details: no Details
 button, and nothing under its sentences. Nothing about the failure stands beside it as loose text.
@@ -773,12 +774,16 @@ acknowledgement button, instead of the step naming where to go:
 | An account problem (`unknown_account`, `provider.grok.home_not_initialized`) | **Manage accounts** | Settings on Agent accounts |
 | An account that is turned off (`account_disabled`) | **Manage accounts** | Settings on Agent accounts, where it can be turned back on (see "Turning an account off" in `docs/product/agent-accounts.md`) |
 | An account that is not logged in (`account_not_signed_in`), of an agent Octoboard can log in (for any other the alert says how to log in instead and has no button; see "Agents Octoboard cannot log in" in `docs/product/logging-accounts-in.md`) | **Manage accounts** | Settings on Agent accounts, where it can be logged in to (see "An account that is not logged in" in `docs/product/account-quotas.md`) |
+| No account that can run a session (`no_usable_account`), the alert listing under its sentence each account tried and why | **Manage accounts** | Settings on Agent accounts, where one can be turned back on or logged in to (see "When the agent or the account cannot open a session" in `docs/product/opening-sessions.md`) |
+| An account that has reached its usage limit (`account_quota_exhausted`) | **Manage accounts** | Settings on Agent accounts, where the usage and resets of the other accounts are shown |
 | A usage limit reset refused because the account is not logged in (`reset_credit_not_signed_in`) | **Manage accounts** | Settings on Agent accounts, where it can be logged in to before the reset is redeemed again (see "How a redeem ends" in `docs/product/usage-limit-resets.md`) |
 | The added agents not being as the change expected (`agent_already_added`, `agent_order_invalid`) | **Manage accounts** | Settings on Agent accounts |
 
 Pressing the button acknowledges the alert and opens Settings there, above whatever dialog was open; when Settings is
 already open, it moves to that section instead (see "Opening and closing Settings" in `docs/product/settings.md`). The
-step in the alert's body then says only what to do, such as adding the agent and trying again.
+step in the alert's body then says only what to do, such as adding the agent and trying again. The details of a
+scheduled task's failed run show the same remedy and button (see "Run history" in
+`docs/product/scheduled-tasks-page.md`).
 
 **A remedy that needs a tool installed has a link to get it**: the Git that cannot be found (above) has **Download
 Git** in the footer, a link in the shape of a secondary button with the external-link glyph, before the acknowledgement

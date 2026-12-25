@@ -655,11 +655,11 @@ mod tests {
         }
     }
 
-    /// While automatic selection is on, a left-out account is the one the automatic choice picks:
-    /// a stored account in place of a default account that cannot open a session, which the
-    /// references would otherwise name. With it off, the same caller reads the referenced one.
+    /// A left-out account whose reference cannot open a session is the one the opening would move
+    /// on to, a stored account in place of the default one, whichever way automatic selection is
+    /// set.
     #[tokio::test]
-    async fn the_automatic_choice_is_listed_while_automatic_selection_is_on() {
+    async fn an_unusable_reference_is_listed_as_the_account_an_opening_moves_on_to() {
         let (state, _dir) = codex_state("list-agent-models-automatic");
         state
             .store
@@ -667,17 +667,15 @@ mod tests {
             .unwrap();
         reference_project_account(&state, ProjectAccount::Default);
         reference_console_account(&state, None);
-        for caller in ["a", "starter", "mine"] {
-            assert_default(&state, caller).await;
-        }
-
-        state.store.set_auto_select_account(true).unwrap();
-        for caller in ["a", "starter", "mine"] {
-            assert_eq!(
-                listed_from(&state, caller, json!({ "agent": "codex" })).await,
-                work(),
-                "{caller}"
-            );
+        for automatic in [false, true] {
+            state.store.set_auto_select_account(automatic).unwrap();
+            for caller in ["a", "starter", "mine"] {
+                assert_eq!(
+                    listed_from(&state, caller, json!({ "agent": "codex" })).await,
+                    work(),
+                    "{caller}, {automatic}"
+                );
+            }
         }
     }
 

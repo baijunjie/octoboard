@@ -32,7 +32,8 @@ Sebagai contoh, minta agen merangkum perubahan proyek minggu lalu setiap Senin p
 - Skrip berjalan dengan hak pengguna Anda di komputer yang menjalankan daemon. Tulis skrip seperti saat Anda menyiapkan sesuatu untuk dijalankan sendiri. Di Windows, teks skrip dijalankan oleh PowerShell (<code dir="ltr">pwsh</code>, atau Windows PowerShell jika tidak tersedia). Jika keduanya tidak ditemukan, teks dijalankan oleh <code dir="ltr">bash</code> dari Git for Windows atau <code dir="ltr">cmd</code>. File dijalankan langsung, sehingga skrip <code dir="ltr">.ps1</code> harus dimulai melalui teks skrip.
 - Tugas hanya berjalan selama daemon berjalan. Komputer yang mati atau tidur tidak menjalankan tugas saat itu, tetapi eksekusi yang terlewat dapat disusulkan seperti dijelaskan di atas. Lihat [Cegah tidur](../keep-awake/).
 - Jika waktu eksekusi tiba saat sesi dari eksekusi sebelumnya masih bekerja, sesi baru tetap dimulai. Eksekusi yang tumpang tindih tidak dilewati.
-- Jika akun tugas dinonaktifkan, kuotanya habis, atau belum login saat tugas berjalan, tugas hanya beralih ke akun lain jika <strong>Pilih akun secara otomatis</strong> aktif. Jika tidak, eksekusi gagal dengan alasan terkait akun tersebut.
+- Jika <strong>Agen</strong> diatur ke <strong>Otomatis</strong>, seperti pada setiap tugas baru, eksekusi memakai agen default, beralih ke akun lainnya lalu ke agen lain yang sudah ditambahkan bila perlu, dan hanya gagal jika tidak ada akun yang dapat digunakan.
+- Jika Anda memilih agen, akunnya juga diatur ke <strong>Otomatis</strong> pada awalnya: setiap eksekusi memakai salah satu akun agen itu yang tersedia, tidak pernah agen lain, dan hanya gagal jika tidak ada satu pun yang dapat digunakan. Jika Anda juga memilih akun, termasuk akun default, setiap eksekusi tetap memakai akun itu dan gagal dengan alasan terkait akun tersebut jika akun dinonaktifkan, kuotanya habis, atau belum login.
 - Jika sesi konsol penerima laporan diarsipkan, dihapus, atau masih dimulai saat itu, sesi tetap dimulai dan melapor langsung kepada Anda. Hal itu dicatat dalam riwayat eksekusi.
 - Jika zona waktu komputer berubah, eksekusi berikutnya yang sudah ditentukan tetap menggunakan waktu zona lama. Eksekusi setelahnya mengikuti zona baru.
 - Perubahan yang diminta sesi diperiksa kembali saat Anda menyetujuinya. Jika tugas telah dihapus atau dipindahkan ke luar jangkauan sesi, proyek telah dilepas, atau waktu tugas sekali jalan telah lewat, persetujuan gagal dan tidak ada perubahan. Hal yang sama berlaku jika akun yang ditentukan tugas dinonaktifkan sejak permintaan dibuat. Permintaan yang juga akan ditolak saat diisi di halaman, misalnya prompt kosong, langsung ditolak sebelum ditanyakan. Permintaan menunggu jawaban Anda hingga 8 menit.
@@ -51,7 +52,7 @@ Coba buat laporan proyek mingguan untuk Senin pagi. Pastikan komputer yang menja
 <Steps>
 
 1. Pilih <strong>Tugas terjadwal</strong> (ikon jam di bilah kiri), lalu <strong>Tugas terjadwal baru</strong>.
-2. Di <strong>Sesi</strong>, pilih <strong>Konsol</strong> dan <strong>Proyek</strong>, lalu periksa agen dan akun. Tugas ini bisa dinamai “Laporan proyek mingguan”.
+2. Di <strong>Sesi</strong>, pilih <strong>Konsol</strong> dan <strong>Proyek</strong>. Biarkan <strong>Agen</strong> pada <strong>Otomatis</strong>, atau pilih agen dan, jika ingin akun tertentu, akunnya. Tugas ini bisa dinamai “Laporan proyek mingguan”.
 3. Di <strong>Prompt</strong>, masukkan “Dari commit Git Senin sampai Minggu lalu, rangkum perubahan per fitur dan cantumkan commit terkait. Hanya baca berkas.”
 4. Di <strong>Skrip</strong>, biarkan <strong>Sumber</strong> pada <strong>Tidak ada</strong>.
 5. Di <strong>Jadwal</strong>, ubah <strong>Berjalan</strong> menjadi <strong>Setiap minggu</strong>, centang Senin dan atur jam di pagi hari.
@@ -73,7 +74,7 @@ Bilah samping menampilkan waktu hingga tugas berjalan berikutnya. Pilih <strong>
 
 </details>
 
-Untuk melihat apa yang sudah dilakukan tugas, buka tab <strong>Riwayat eksekusi</strong>. Eksekusi yang memulai sesi menautkan sesi itu. Eksekusi yang gagal menampilkan <strong>Sesi tidak dapat dimulai</strong> dan tombol <strong>Detail</strong> berisi alasannya. Untuk tugas dengan skrip, <strong>Output skrip</strong> menampilkan output standar dan error standar.
+Untuk melihat apa yang sudah dilakukan tugas, buka tab <strong>Riwayat eksekusi</strong>. Eksekusi yang memulai sesi menautkan sesi itu. Eksekusi yang gagal menampilkan <strong>Sesi tidak dapat dimulai</strong> dan tombol <strong>Detail</strong> berisi alasannya dan yang dapat dilakukan, misalnya <strong>Kelola akun</strong>. Untuk tugas dengan skrip, <strong>Output skrip</strong> menampilkan output standar dan error standar.
 
 <Screenshot id="scheduled-task-runs" alt="“Riwayat eksekusi” tugas menampilkan daftar eksekusi beserta waktu, pemicu, dan sesi yang dimulai." />
 

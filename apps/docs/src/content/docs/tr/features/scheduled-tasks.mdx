@@ -32,7 +32,8 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - Betik, arka plan hizmetinin çalıştığı bilgisayarda sizin kullanıcı yetkilerinizle çalışır. Kendiniz çalıştıracağınız bir betiği nasıl yazarsanız bunu da öyle yazın. Windows’ta betik metni PowerShell’e (<code dir="ltr">pwsh</code>, bulunamazsa Windows PowerShell) verilir. İkisi de yoksa Git for Windows’un <code dir="ltr">bash</code> kabuğu veya <code dir="ltr">cmd</code> kullanılır. Dosyalar doğrudan çalıştırılır. Bu nedenle bir <code dir="ltr">.ps1</code> dosyasını betik metni üzerinden başlatmanız gerekir.
 - Görevler yalnızca arka plan hizmeti çalışırken yürütülür. Bilgisayar kapalı veya uykudayken hiçbir görev çalışmaz. Kaçan çalıştırmalar daha sonra yukarıda açıklanan şekilde telafi edilebilir. Bkz. [Uykuyu engelle](../keep-awake/).
 - Önceki çalıştırmanın başlattığı oturum hâlâ çalışırken sıradaki çalıştırmanın zamanı gelirse yeni bir oturum başlatılır. Çakışan çalıştırmalar atlanmaz.
-- Görev çalıştığında kullandığı hesap devre dışıysa, kotasını tüketmişse veya hesapta giriş yapılmamışsa, görev ancak <strong>Hesabı otomatik seç</strong> açıkken başka bir hesaba geçer. Aksi halde çalıştırma başarısız olur ve hesapla ilgili neden belirtilir.
+- <strong>Ajan</strong>, yeni görevlerde olduğu gibi <strong>Otomatik</strong> ise çalıştırma saptanmış ajanı kullanır, gerektiğinde onun başka bir hesabına, ardından eklenmiş başka bir ajana geçer ve yalnızca hiçbir hesap kullanılamıyorsa başarısız olur.
+- Bir ajan seçerseniz hesabı da başlangıçta <strong>Otomatik</strong> olur: Her çalıştırma bu ajanın kullanılabilir hesaplarından birini kullanır, hiçbir zaman başka bir ajana geçmez ve yalnızca hesapların hiçbiri kullanılamıyorsa başarısız olur. Saptanmış hesap dahil bir hesap da seçerseniz her çalıştırma yalnızca o hesabı kullanır; hesap devre dışıysa, kotasını tüketmişse veya hesapta giriş yapılmamışsa çalıştırma başarısız olur ve hesapla ilgili neden belirtilir.
 - Görevin rapor verdiği konsol oturumu o anda arşivlenmiş, silinmiş veya hâlâ başlatılıyor durumundaysa oturum yine açılır ve doğrudan size rapor verir. Çalıştırma kaydında bu durum belirtilir.
 - Bilgisayarın saat dilimi değişirse zamanı daha önce hesaplanmış bir sonraki çalıştırma eski saat dilimindeki zamanını korur. Sonrakiler yeni saat dilimine uyar.
 - Oturumun istediği değişiklik, siz onay verdiğinizde yeniden denetlenir. Bu sırada görev silindiyse veya oturumun erişimi dışına taşındıysa, proje kaldırıldıysa, tek seferlik çalıştırmanın zamanı geçtiyse veya görevde belirtilen hesap istekten sonra devre dışı bırakıldıysa onay başarısız olur ve hiçbir şey değişmez. Boş istem gibi, uygulamanın sayfada da reddedeceği bir istek size sorulmadan reddedilir. İstek, yanıtınızı en fazla 8 dakika bekler.
@@ -51,7 +52,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 <Steps>
 
 1. Sol çubuktaki saat simgesi <strong>Zamanlanmış görevler</strong> öğesini, ardından <strong>Yeni zamanlanmış görev</strong> öğesini seçin.
-2. <strong>Oturum</strong> bölümünde <strong>Konsol</strong> ve <strong>Proje</strong> seçip aracı ve hesabı kontrol edin. Göreve “Haftalık proje raporu” adını verebilirsiniz.
+2. <strong>Oturum</strong> bölümünde <strong>Konsol</strong> ve <strong>Proje</strong> seçin. <strong>Ajan</strong> alanını <strong>Otomatik</strong> olarak bırakın veya bir ajan, belirli bir hesap istiyorsanız hesabı da seçin. Göreve “Haftalık proje raporu” adını verebilirsiniz.
 3. <strong>İstem</strong> alanına “Geçen pazartesi ile pazar arasındaki Git commit’lerini kullanarak değişiklikleri özelliklerine göre özetle ve ilgili commit’leri listele. Dosyaları yalnızca oku.” yazın.
 4. <strong>Betik</strong> bölümünde <strong>Kaynak</strong> ayarını <strong>Yok</strong> olarak bırakın.
 5. <strong>Zamanlama</strong> bölümünde <strong>Çalışma</strong> seçeneğini <strong>Her hafta</strong> yapın, pazartesiyi ve sabah bir saat seçin.
@@ -73,7 +74,7 @@ Kenar çubuğu bir sonraki çalıştırmaya ne kadar kaldığını gösterir. De
 
 </details>
 
-Görevin neler yaptığını görmek için <strong>Çalıştırma geçmişi</strong> sekmesini açın. Oturum başlatan çalıştırma, o oturuma bağlantı verir. Başarısız çalıştırma <strong>Oturum başlatılamadı</strong> mesajını ve nedeni gösteren <strong>Ayrıntılar</strong> düğmesini sunar. Betikli bir görevde <strong>Betik çıktısı</strong>, standart çıktıyı ve standart hata çıktısını gösterir.
+Görevin neler yaptığını görmek için <strong>Çalıştırma geçmişi</strong> sekmesini açın. Oturum başlatan çalıştırma, o oturuma bağlantı verir. Başarısız çalıştırma <strong>Oturum başlatılamadı</strong> mesajını ve nedeni ve <strong>Hesapları yönet</strong> gibi yapabileceklerinizi gösteren <strong>Ayrıntılar</strong> düğmesini sunar. Betikli bir görevde <strong>Betik çıktısı</strong>, standart çıktıyı ve standart hata çıktısını gösterir.
 
 <Screenshot id="scheduled-task-runs" alt="Bir görevin “Çalıştırma geçmişi” sekmesinde çalıştırmalar, zamanları, neyin başlattığı ve açtıkları oturumlarla listeleniyor." />
 

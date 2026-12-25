@@ -1,5 +1,6 @@
 import { CodedError, type MessageParams } from "./codedError";
 import { lacksSummary, hasTrustDiagnostic, referenceNameParams, runningSessionIds, hasWordedParams, messageCode, withUiParams } from "./daemonMessage";
+import { unusableAccounts } from "./unusableAccounts";
 import { leftBranchItems } from "./branchCleanupItems";
 import { droppedFileEntries } from "./droppedFileEntries";
 import { classifyError, namedSystemCause, type ErrorRecovery } from "./errorRecovery";
@@ -68,6 +69,7 @@ export function isWordedFailure(error: { code: string; params: MessageParams }):
   if (lacksSummary(error.code)) return true;
   if (error.code === CODE.shell_environment_timeout) return !hasShellTimeoutDetails(error) && !!error.params.detail;
   if (error.code === CODE.session_has_running_sessions) return !!runningSessionIds(error.params);
+  if (error.code === CODE.no_usable_account) return !!unusableAccounts(error.params);
   if (leftBranchItems(error.code, error.params) || droppedFileEntries(error.code, error.params)) return true;
   const params = withUiParams(error.code, error.params);
   const code = messageCode(error.code, params);

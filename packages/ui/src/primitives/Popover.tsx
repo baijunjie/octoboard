@@ -21,7 +21,9 @@ export function Popover({ open, onOpenChange, children }: {
 /** The floating part of a `Popover`: HeroUI's popover content holding its dialog, named `label`, which holds
  * `children`. Give `anchor` when the content is positioned against a different element from its trigger.
  * `className` styles the floating element, `dialogClassName` the dialog inside it. */
-export function PopoverContent({ anchor, placement, label, className, dialogClassName, children, ...data }: DataAttributes & {
+export function PopoverContent({ anchor, placement, id, label, className, dialogClassName, children, ...data }: DataAttributes & {
+  /** The dialog's id, for what inside it is named like it. */
+  id?: string;
   anchor?: React.RefObject<Element | null>;
   placement?: OverlayPlacement;
   label: string;
@@ -31,7 +33,7 @@ export function PopoverContent({ anchor, placement, label, className, dialogClas
 }): React.ReactElement {
   return (
     <HeroPopover.Content {...data} {...definedProps({ triggerRef: anchor, placement, className })}>
-      <HeroPopover.Dialog aria-label={label} {...definedProps({ className: dialogClassName })}>
+      <HeroPopover.Dialog aria-label={label} {...definedProps({ id, className: dialogClassName })}>
         {children as React.ReactElement}
       </HeroPopover.Dialog>
     </HeroPopover.Content>

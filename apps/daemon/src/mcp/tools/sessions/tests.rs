@@ -752,7 +752,7 @@ fn a_started_session_defaults_to_the_callers_agent_and_account() {
     let other_agent = json!({ "agent": "claude" });
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", other_agent),
-        (Some(AgentId::CLAUDE), None)
+        (Some(AgentId::CLAUDE), Some(None))
     );
     let named = json!({ "account": "default" });
     assert_eq!(
@@ -777,10 +777,10 @@ fn a_console_session_starts_sessions_on_the_projects_default_agent() {
     let expected = choice::session_agent(None, Some(&project), &console);
     assert_ne!(expected, AgentId::CODEX);
 
-    // An omitted agent resolves later, from the project: the request names none.
+    // An omitted agent is the project's.
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (None, None)
+        (Some(expected), Some(None))
     );
     // An explicit agent wins, and the caller's account goes with its own agent only.
     let codex = json!({ "agent": "codex" });
@@ -791,7 +791,7 @@ fn a_console_session_starts_sessions_on_the_projects_default_agent() {
     let claude = json!({ "agent": "claude" });
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", claude),
-        (Some(AgentId::CLAUDE), None)
+        (Some(AgentId::CLAUDE), Some(None))
     );
     // A project session keeps following its own agent.
     assert_eq!(
@@ -808,7 +808,7 @@ fn a_console_session_starts_sessions_on_the_projects_default_agent() {
         .unwrap();
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (None, Some(Some("codex-work".to_string())))
+        (Some(AgentId::CODEX), Some(Some("codex-work".to_string())))
     );
 }
 
@@ -841,7 +841,7 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
     );
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (Some(AgentId::CODEX), None)
+        (Some(AgentId::CODEX), Some(None))
     );
 
     let (state, _dir, caller) = codex_caller_state("defaults-account-disabled");
@@ -851,7 +851,7 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
         .unwrap();
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (Some(AgentId::CODEX), None)
+        (Some(AgentId::CODEX), Some(None))
     );
     state
         .store
@@ -866,7 +866,7 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
     state.store.delete_account("codex-work").unwrap();
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (Some(AgentId::CODEX), None)
+        (Some(AgentId::CODEX), Some(None))
     );
 
     let (state, _dir, caller) = codex_caller_state("defaults-agent-not-added");
@@ -876,7 +876,7 @@ fn the_callers_account_or_agent_is_passed_over_when_it_could_not_open_a_session(
         .unwrap();
     assert_eq!(
         agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (None, None)
+        (Some(AgentId::CLAUDE), Some(None))
     );
 }
 
@@ -887,7 +887,7 @@ fn a_session_in_another_console_does_not_follow_the_caller() {
     let (state, _dir, caller) = codex_caller_state("defaults-other-console");
     assert_eq!(
         agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
-        (None, None)
+        (Some(AgentId::CLAUDE), Some(None))
     );
 }
 
@@ -907,20 +907,18 @@ fn own_console_account(
 }
 
 #[test]
-fn auto_select_account_skips_a_sharing_caller_only_when_enabled() {
+fn a_left_out_account_passes_over_the_callers_while_its_sharing_changes() {
     let (state, _dir, caller) = codex_caller_state("auto-select-sharing-caller-scope");
     let account = state.store.get_account("codex-work").unwrap().unwrap();
     let (_, _lock) = state.lock_account_sharing(&account, |_, _| Ok(())).unwrap();
-    assert_eq!(
-        own_console_account(&state, &caller, json!({})),
-        Some(Some("codex-work".to_string())),
-    );
-    state.store.set_auto_select_account(true).unwrap();
-    assert_eq!(own_console_account(&state, &caller, json!({})), Some(None));
+    for automatic in [false, true] {
+        state.store.set_auto_select_account(automatic).unwrap();
+        assert_eq!(own_console_account(&state, &caller, json!({})), Some(None));
+    }
 }
 
 #[test]
-fn auto_select_account_uses_the_project_pin_when_the_callers_sharing_change_runs() {
+fn a_left_out_account_is_the_project_pin_while_the_callers_sharing_changes() {
     let (state, _dir, caller) = codex_caller_state("auto-select-sharing-caller-project-pin");
     insert_codex(&state, "project-pin", "/tmp/codex-project-pin");
     let mut project = state.store.get_project("project-1").unwrap().unwrap();
@@ -930,91 +928,60 @@ fn auto_select_account_uses_the_project_pin_when_the_callers_sharing_change_runs
     state.store.update_project(&project).unwrap();
     let account = state.store.get_account("codex-work").unwrap().unwrap();
     let (_, _lock) = state.lock_account_sharing(&account, |_, _| Ok(())).unwrap();
-    assert_eq!(
-        own_console_account(&state, &caller, json!({})),
-        Some(Some("codex-work".to_string())),
-    );
-    state.store.set_auto_select_account(true).unwrap();
-    assert_eq!(
-        own_console_account(&state, &caller, json!({})),
-        Some(Some("project-pin".to_string())),
-    );
+    for automatic in [false, true] {
+        state.store.set_auto_select_account(automatic).unwrap();
+        assert_eq!(
+            own_console_account(&state, &caller, json!({})),
+            Some(Some("project-pin".to_string())),
+        );
+    }
 }
 
+/// A session one session starts keeps to the agent it defaults to, whichever way automatic account
+/// selection is set: with no usable account of it, no account is settled for the opening, which is
+/// then refused.
 #[test]
-fn auto_select_account_falls_back_across_agents_only_for_unnamed_choices() {
-    let (state, _dir, caller) = codex_caller_state("auto-select-agent-fallback");
-    state.store.set_auto_select_account(true).unwrap();
-    state
-        .store
-        .set_added_agents_if_undecided(&[AgentId::CODEX, AgentId::GROK, AgentId::CLAUDE])
-        .unwrap();
-    state
-        .store
-        .set_default_account_disabled(AgentId::CODEX, true)
-        .unwrap();
-    state
-        .store
-        .set_account_disabled("codex-work", true)
-        .unwrap();
-    assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (Some(AgentId::GROK), Some(None)),
-    );
-    assert_eq!(
-        agent_and_account(
-            &state,
-            &caller,
-            "console-1",
-            "project-1",
-            json!({"agent": "codex"})
-        )
-        .0,
-        Some(AgentId::CODEX),
-    );
-    assert_eq!(
-        agent_and_account(
-            &state,
-            &caller,
-            "console-1",
-            "project-1",
-            json!({"account": "Work"})
-        ),
-        (Some(AgentId::CODEX), Some(Some("codex-work".to_string()))),
-    );
-    // The shared builder also resolves requests made in another console.
-    state
-        .store
-        .set_default_account_disabled(AgentId::CLAUDE, true)
-        .unwrap();
-    assert_eq!(
-        agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
-        (Some(AgentId::GROK), Some(None)),
-    );
-}
-
-#[test]
-fn auto_select_account_fallback_to_callers_agent_keeps_its_usable_account() {
-    let (state, _dir, mut caller) = codex_caller_state("auto-select-caller-fallback");
-    caller.kind = SessionKind::Console;
-    caller.project_id = None;
-    state.store.set_auto_select_account(true).unwrap();
-    state
-        .store
-        .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::CODEX])
-        .unwrap();
-    state
-        .store
-        .set_default_account_disabled(AgentId::CLAUDE, true)
-        .unwrap();
-    assert_eq!(
-        agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
-        (Some(AgentId::CODEX), Some(Some("codex-work".to_string()))),
-    );
-    assert_eq!(
-        agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
-        (Some(AgentId::CODEX), Some(None)),
-    );
+fn a_started_session_never_moves_to_another_agent() {
+    for automatic in [false, true] {
+        let (state, _dir, caller) = codex_caller_state("started-keeps-agent");
+        state.store.set_auto_select_account(automatic).unwrap();
+        state
+            .store
+            .set_added_agents_if_undecided(&[AgentId::CODEX, AgentId::GROK, AgentId::CLAUDE])
+            .unwrap();
+        for agent in [AgentId::CODEX, AgentId::CLAUDE] {
+            state
+                .store
+                .set_default_account_disabled(agent, true)
+                .unwrap();
+        }
+        state
+            .store
+            .set_account_disabled("codex-work", true)
+            .unwrap();
+        assert_eq!(
+            agent_and_account(&state, &caller, "console-1", "project-1", json!({})),
+            (Some(AgentId::CODEX), None),
+            "{automatic}"
+        );
+        // Another console's default agent, which the request leaves to it.
+        assert_eq!(
+            agent_and_account(&state, &caller, "console-2", "project-2", json!({})),
+            (None, None),
+            "{automatic}"
+        );
+        assert_eq!(
+            agent_and_account(
+                &state,
+                &caller,
+                "console-1",
+                "project-1",
+                json!({"account": "Work"})
+            ),
+            (Some(AgentId::CODEX), Some(Some("codex-work".to_string()))),
+            "{automatic}"
+        );
+    }
 }
 
 /// With the setting off, a left-out account stays the caller's even when another account's
@@ -1775,42 +1742,42 @@ async fn open_session_on_a_named_account_opens_when_its_quota_is_used_up_but_not
     assert_eq!(launches.lock().unwrap().len(), 1);
 }
 
+/// `open_session` and `request_session` without an agent run on the default one, and are refused
+/// with why, starting nothing, when that agent has no usable account, though another agent has one.
 #[tokio::test]
-async fn open_session_automatic_agent_fallback_inherits_the_final_agents_launch_settings() {
+async fn open_session_is_refused_when_the_default_agent_has_no_usable_account() {
     use crate::test_support::{stand_in_launch, Launched, StandIn};
     use std::sync::Mutex;
 
-    let (state, _dir) = shared_console_state("new-session-agent-fallback-launch");
-    state.store.set_auto_select_account(true).unwrap();
-    state
-        .store
-        .set_default_account_disabled(AgentId::CLAUDE, true)
-        .unwrap();
-    crate::test_support::offer_models(&state, AgentId::CODEX, &[("fallback-model", &["high"])]);
-    let mut project = state.store.get_project("project-1").unwrap().unwrap();
-    project.launch[AgentId::CLAUDE].model = Some("sonnet".to_string());
-    project.launch[AgentId::CODEX].model = Some("fallback-model".to_string());
-    project.launch[AgentId::CODEX].effort = Some("high".to_string());
-    state.store.update_project(&project).unwrap();
-    let caller = state.session_record("a").unwrap();
-    let launches = Arc::new(Mutex::new(Vec::<Launched>::new()));
-    let started = Arc::new(Mutex::new(Vec::<StandIn>::new()));
-    let answer = open_session(
-        &state,
-        &caller,
-        &arguments(json!({"project": "project-1", "brief": {"goal": "x"}})),
-        stand_in_launch(&started, &launches, || {}),
-    )
-    .await
-    .unwrap();
-    assert_eq!(answer["agent"], "codex");
-    assert_eq!(answer["account"], "default");
-    assert_eq!(answer["model"], "fallback-model");
-    assert_eq!(answer["effort"], "high");
-    let session = state
-        .session_record(answer["session"].as_str().unwrap())
-        .unwrap();
-    assert_eq!(session.agent, AgentId::CODEX);
+    for automatic in [false, true] {
+        let (state, _dir) = shared_console_state("new-session-default-agent-unusable");
+        state.store.set_auto_select_account(automatic).unwrap();
+        state
+            .store
+            .set_default_account_disabled(AgentId::CLAUDE, true)
+            .unwrap();
+        let caller = state.session_record("a").unwrap();
+        let launches = Arc::new(Mutex::new(Vec::<Launched>::new()));
+        let started = Arc::new(Mutex::new(Vec::<StandIn>::new()));
+        let refused = open_session(
+            &state,
+            &caller,
+            &arguments(json!({"project": "project-1", "brief": {"goal": "x"}})),
+            stand_in_launch(&started, &launches, || {}),
+        )
+        .await
+        .expect_err("refused");
+        assert!(refused.to_string().contains("is disabled"), "{refused}");
+        assert!(launches.lock().unwrap().is_empty());
+
+        // Asking the user for the same session is refused the same way, before they are asked.
+        let request = arguments(json!({"kind": "console", "brief": {"goal": "x"}}));
+        let refused = call(&state, "a", "request_session", &request)
+            .await
+            .expect_err("refused");
+        assert!(refused.to_string().contains("is disabled"), "{refused}");
+        assert!(!state.session_requests.is_waiting_for("a"));
+    }
 }
 
 fn quota(agent: AgentId, account: Option<&str>, windows: Vec<QuotaWindow>) -> AccountQuota {

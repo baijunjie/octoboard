@@ -31,6 +31,9 @@ export type Option<T extends string> = {
   endContent?: React.ReactNode;
   lang?: string;
   icon?: React.ReactNode;
+  /** Without an `icon`, keeps an icon's room before the name in the list, among options that have one, so that the names
+   * line up; the trigger shows no such blank. */
+  iconRoom?: boolean;
   /** A status badge after the label ("Not added"), which never shrinks: the label gives way first (unless `badgeInLabel`). */
   badge?: string;
   /** Draws `badge` inside the label's fade, so the two give way together: for a badge that completes
@@ -134,6 +137,7 @@ function optionItem<T extends string>(option: Option<T>): React.ReactElement {
           {option.icon}
         </span>
       )}
+      {!option.icon && option.iconRoom && <span aria-hidden="true" data-icon-room="" className="size-4 shrink-0" />}
       {option.detail ? (
         <span className="flex min-w-0 flex-1 flex-col">
           {/* The option's name is its label and badge alone: the `label` slot keeps the description

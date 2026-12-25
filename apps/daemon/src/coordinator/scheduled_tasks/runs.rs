@@ -22,7 +22,7 @@ use crate::state::AppState;
 use crate::time::now_millis;
 
 use super::super::accounts::AccountGate;
-use super::super::open::{open_session_with, resolve_open_with, OpenRequest};
+use super::super::open::{open_session_with, resolve_open_trying, OpenRequest};
 use super::super::validate::field_required;
 use super::script::{self, Executed};
 
@@ -234,10 +234,10 @@ fn record(
 /// to, and returns it once launched, with whether it was started independent
 /// although the task names a console session to report to. That console session unable to take
 /// sessions at that moment (archived, deleted or still starting) leaves the session independent.
-/// An account of the task's that is turned off, used up or not logged in gives way, while
-/// automatic account selection is on, to the pick a new session gets (`open_session`'s, the
-/// account left to the daemon); otherwise, or with no usable account to pick, the run fails with
-/// that refusal.
+/// The agent and account are settled as for any session, except that a task naming neither may go on
+/// to another agent ([`super::leaves_agent_to_run`]) and that a used-up account is refused too, since
+/// the run would only stop on it. The task's model, effort and switches are for the agent the run
+/// starts from: on another agent the session takes what it inherits for that one.
 async fn start_session(
     state: &Arc<AppState>,
     task: &ScheduledTask,
@@ -253,7 +253,7 @@ async fn start_session(
     if term::is_blank_once_stripped(&task.prompt) {
         return Err(field_required("prompt"));
     }
-    let mut request = open_request(task);
+    let mut request = open_request(state, task)?;
     if let Some(script) = script {
         request.task = Some(prompt_with_result(&task.prompt, script));
     }
@@ -264,16 +264,19 @@ async fn start_session(
             independent = true;
         }
     }
-    if let Err(err) = resolve_open_with(state, &request, AccountGate::Full) {
-        let gives_way = request.account.is_some()
-            && is_unusable_account(&err)
-            && state.store.auto_select_account()?;
-        if !gives_way {
-            return Err(err);
-        }
-        request.account = None;
-        resolve_open_with(state, &request, AccountGate::Full)?;
+    let settled = resolve_open_trying(
+        state,
+        &request,
+        AccountGate::Full,
+        super::leaves_agent_to_run(&task.launch),
+    )?;
+    if settled.agent != settled.preferred {
+        request.model = None;
+        request.effort = None;
+        request.compatibility.clear();
     }
+    request.agent = Some(settled.agent);
+    request.account = Some(settled.account_id);
     let opened = {
         let launch = launch.clone();
         open_session_with(state, request.clone(), move |asked| launch(asked)).await
@@ -298,13 +301,13 @@ async fn start_session(
 
 /// What opening `task`'s session asks for: its target and launch settings, its prompt as the
 /// opening task, and no window's request.
-fn open_request(task: &ScheduledTask) -> OpenRequest {
+fn open_request(state: &Arc<AppState>, task: &ScheduledTask) -> Result<OpenRequest> {
     let launch = &task.launch;
-    OpenRequest {
+    Ok(OpenRequest {
         default_title: None,
         console_id: task.console_id.clone(),
         project_id: task.project_id.clone(),
-        agent: launch.agent,
+        agent: super::launch_agent(state, launch)?,
         account: launch.account.clone(),
         model: launch.model.clone(),
         effort: launch.effort.clone(),
@@ -320,7 +323,7 @@ fn open_request(task: &ScheduledTask) -> OpenRequest {
         resume_agent_session_id: None,
         session_id: None,
         terminal_appearance: None,
-    }
+    })
 }
 
 /// Whether the console session `owner` can be reported to at this moment, by the filter of
@@ -335,18 +338,6 @@ fn owner_can_take_sessions(state: &Arc<AppState>, console_id: &str, owner: &str)
                 SessionStatus::Starting | SessionStatus::Archived
             )
     }))
-}
-
-/// Whether `err` refuses the account for a state it is in at the moment: turned off, used up or
-/// not logged in.
-fn is_unusable_account(err: &anyhow::Error) -> bool {
-    let code = CodedError::of(err).code;
-    [
-        error_code::ACCOUNT_DISABLED,
-        error_code::ACCOUNT_QUOTA_EXHAUSTED,
-        error_code::ACCOUNT_NOT_SIGNED_IN,
-    ]
-    .contains(&code)
 }
 
 /// `run_scheduled_task`: refuses an unknown task, and a run while the daemon is stopping;

@@ -122,15 +122,15 @@ session's own values, a switch left out keeping what the session has, and it is 
 the one finally selected, for a session not yet opened. A session's records report `compatibility`, the switches it
 holds its own value for, where it holds any (see "Session records" in `docs/product/what-every-session-reads.md`).
 
-**The default agent and account settings are initial preferences, not a guarantee of what a session's own sessions
-run on.** The tools describe a project's `default_agent` and `accounts`, a console's `default_agent`,
-`project_session_agent` and `accounts`, and what `get_console` and `get_project` return — `get_project`'s `effective`
-included — as applying to sessions opened without a choice. A project session's `open_session`, and its
-`request_session` in its own console, instead prefer the caller's agent; a console session starting a project session
-prefers the project's default, and its request for a console session in its own console prefers its own agent. The
-final agent and account, including automatic fallback when enabled, follow "The agent and account of a session a
-session starts" in `docs/product/hub-orchestration.md`, which also says when the tools tell a session to name an agent
-or an account itself.
+**The default agent and account settings are not a guarantee of what a session's own sessions run on.** The tools
+describe a project's `default_agent` and `accounts`, a console's `default_agent`, `project_session_agent` and
+`accounts`, and what `get_console` and `get_project` return — `get_project`'s `effective` included — as applying to
+sessions opened without a choice. A project session's `open_session`, and its `request_session` in its own console,
+instead use the caller's agent; a console session starting a project session uses the project's default, and its request
+for a console session in its own console uses its own agent. The account, which can be another of the agent's when the
+default one cannot be used, and the agent follow "The agent and account of a session a session starts" in
+`docs/product/hub-orchestration.md`, which also says when the tools tell a session to name an agent or an account
+itself.
 
 ## A project's settings
 
@@ -241,7 +241,7 @@ working directory. Neither the avatar itself nor the console's console session i
 | `notify_session_waiting` | Whether a session that starts waiting for the user raises a system notification in the user's windows, `true` unless changed; the raised hand and the Dock badge do not depend on it (see "The Sessions group" in `docs/product/notification-settings.md`). |
 | `notify_scheduled_task_failed`, `notify_scheduled_task_condition_not_met`, `notify_scheduled_task_started` | Whether a scheduled task's run that failed, whose script ended with its condition not met so that no session started, or that started its session raises a system notification in the user's windows; the first `true`, the other two `false`, unless changed (see "The Scheduled tasks group" in `docs/product/notification-settings.md`). |
 | `memory_enabled` | Whether Octoboard's memory is on, `false` unless the user or a session turned it on (see "Turning the memory on and off" in `docs/product/memory.md`). |
-| `auto_select_account` | Whether a new session whose account was not named chooses a usable account automatically, preferring the initial agent's soonest weekly reset and trying another added agent when needed (see "Which account a session uses" and "Automatically select an account" in `docs/product/opening-sessions.md`). Read-only. |
+| `auto_select_account` | Whether a new session whose account was not named starts from the account of its agent whose weekly quota resets soonest, rather than from the one it inherits; either way another usable account of the same agent is taken when that one cannot be used (see "Which account a session uses" and "Automatically select an account" in `docs/product/opening-sessions.md`). Read-only. |
 | `interface_language` | The language the daemon holds, which every window of that daemon shows and sessions are told to talk to the user in, as its tag, or `null` while it holds none (see "The language the daemon holds" in `docs/product/language.md`). |
 | `default_clone_dir` | The default clone directory (see "Default clone directory" in `docs/product/git-settings.md`). |
 | `git_workflow` | The application-wide git workflow settings, as `development`, `squash_before_delivery`, `rebase_before_delivery`, `delivery` and `revert_gate` (see "The five settings" in `docs/product/git-workflow-settings.md`); `squash_before_delivery`, `rebase_before_delivery` and `delivery` apply only while `development` is not `in_place`; `revert_gate` applies whatever `development` is. |

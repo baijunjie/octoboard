@@ -208,10 +208,11 @@ impl Store {
 
     /// Removes the account, after clearing it from every console, project and scheduled task that
     /// refers to it — which puts each console back on its agent's default account and each project
-    /// and task back to inheriting from its target — in the same locked transaction, so no reader
-    /// ever sees one still pointing at an id the `accounts` table no longer has. A project or task
-    /// that pins the default account refers to no id, so it is left alone. A provider row left
-    /// holding nothing is removed. Returns the scheduled tasks it changed, as they now are, each with
+    /// and task back to inheriting from its target, a task that named no agent then naming the
+    /// account's, so that its runs do not begin to pick one — in the same locked transaction, so
+    /// no reader ever sees one still pointing at an id the `accounts` table no longer has. A
+    /// project or task that pins the default account refers to no id, so it is left alone. A
+    /// provider row left holding nothing is removed. Returns the scheduled tasks it changed, as they now are, each with
     /// `updated_at` stamped past its previous value.
     pub fn delete_account(&self, id: &str) -> Result<Vec<ScheduledTask>> {
         let mut conn = self.lock();
@@ -241,7 +242,8 @@ impl Store {
         };
         tx.execute(
             "UPDATE scheduled_tasks
-             SET account_id = NULL, account_set = 0, updated_at = MAX(?2, updated_at + 1)
+             SET agent = COALESCE(agent, (SELECT agent FROM accounts WHERE id = ?1)),
+                 account_id = NULL, account_set = 0, updated_at = MAX(?2, updated_at + 1)
              WHERE account_set = 1 AND account_id = ?1",
             params![id, now_millis()],
         )?;
@@ -412,8 +414,9 @@ mod tests {
     }
 
     /// Removing an account puts the scheduled tasks that name it back to inheriting their
-    /// target's account, in the same step, and returns just those, as they now are; a task that
-    /// pins the default account, one that inherits and one naming another account are untouched.
+    /// target's account, in the same step, and returns just those, as they now are; one that named
+    /// no agent then names the account's. A task that pins the default account, one that inherits
+    /// and one naming another account are untouched.
     #[test]
     fn deleting_an_account_clears_it_from_the_scheduled_tasks_that_name_it() {
         use crate::protocol::{Schedule, ScheduledTaskLaunch};
@@ -451,9 +454,11 @@ mod tests {
             script_running: false,
             run_sessions: vec![],
         };
+        let mut names_no_agent = task("a-names", 2, Some(Some("claude-acct")));
+        names_no_agent.launch.agent = None;
         let tasks = [
             task("b-names", 2, Some(Some("claude-acct"))),
-            task("a-names", 2, Some(Some("claude-acct"))),
+            names_no_agent,
             task("pinned-default", 3, Some(None)),
             task("inherits", 4, None),
             task("names-other", 5, Some(Some("claude-other"))),
@@ -467,6 +472,7 @@ mod tests {
         let inheriting = |id: &str| {
             let mut cleared = tasks.iter().find(|task| task.id == id).unwrap().clone();
             cleared.launch.account = None;
+            cleared.launch.agent = Some(AgentId::CLAUDE);
             cleared
         };
         let stamped = |mut task: ScheduledTask, previous: i64| {

@@ -6,6 +6,19 @@
 //! Pure data and text, with no behavior of its own: whoever announces or runs the tools, or tells a
 //! session about them, reads it from here.
 
+/// Which account a session started by a tool runs on, for every text that says it: what
+/// [`crate::accounts::choice::choice_for_started_session`] does. A macro so that a `&'static str`
+/// can take it with `concat!`.
+macro_rules! started_session_account_rule {
+    () => {
+        "The session never moves to another agent. A left-out account is selected by the server, \
+         according to the configured policy, among the accounts of the session's agent. A named \
+         account is kept, so a turned-off or logged-out one refuses the call. A used-up account \
+         opens all the same, once no usable one is left. Unspecified model and effort follow the \
+         agent."
+    };
+}
+
 pub mod catalogue;
 pub mod console_instructions;
 pub(crate) mod extensions_guide;

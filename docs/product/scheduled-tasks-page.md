@@ -143,7 +143,13 @@ The task's kept runs, most recent first, in a card, each with a mark of what cam
   condition not holding; it is not a failure.
 - **Could not start a session**, with a **Details** button whose popover holds the reason in the application's words,
   the one thing to do about it and what more there is, such as the raw text (see "Failures shown on the screen" in
-  `docs/product/error-alerts.md`). No reason is written into the run's line itself.
+  `docs/product/error-alerts.md`). Where no account could be used, the reason is a sentence followed by a list, one item
+  for each account passed over, or added agent that is not installed, with why (see "The agent and account of a run" in
+  `docs/product/scheduled-tasks.md`). Where the thing to do has a control that opens it, the popover ends with that
+  control, which stays in view while a long reason scrolls above it: the button the error alert would have, **Manage
+  accounts** or **Add agent**, which closes the popover and opens Settings on Agent accounts, or the **Download Git**
+  link (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`). No reason is written into the run's
+  line itself.
 
 **A run whose script ran says what the script came to**, under its outcome (see "The script step" in
 `docs/product/scheduled-tasks.md`):
@@ -168,10 +174,10 @@ failure takes the card's place, with **Try again** where trying again can help.
 
 **New scheduled task** — the sidebar header's **+**, the empty row or the empty state's button — shows a blank form in
 the content area, headed **New scheduled task**, with focus in its Name field, and no tabs. It starts on the current
-console (else the first) as a console task, with an Every day schedule at 9:00, Catch up missed runs Off, enabled;
-switching to Once starts the date and time at the next full hour, to Every month starts on today's day, to Every year on
-today's month and day, and to Every week on Monday. Its **Save**
-creates the task and then shows it; **Cancel** returns to the task shown before, or to the empty state.
+console (else the first) as a console task with its agent on **Automatic**, with an Every day schedule at 9:00, Catch up
+missed runs Off, enabled; switching to Once starts the date and time at the next full hour, to Every month starts on
+today's day, to Every year on today's month and day, and to Every week on Monday. Its **Save** creates the task and then
+shows it; **Cancel** returns to the task shown before, or to the empty state.
 
 ### With no task, and with no console
 
@@ -198,19 +204,19 @@ they stay in view while the form scrolls.
 - **Session**: **Console** and **Project**, side by side where the card is wide enough; Project lists **None (console
   session)**, which makes a console task, then the chosen console's projects; changing the console sets Project back to
   None (console session) and resets the reporting choice to direct reporting to the user. Then **Name**, whose empty
-  field previews the session's default name, saying it names the task and the sessions it starts; **Agent** with its
-  account picker; **Report to**, for a project task only (see below); **Prompt**, whose placeholder asks what the agent
-  should do. A note says each session receives it as its opening task. The prompt is required unless the Script card
-  holds a script with Start a session set to Never. In that case the note adds that the prompt is optional. The prompt is followed by **Archive
-  sessions automatically**, a switch that is off for a new task. The switch and the Script card are shown only when
-  the daemon supports them (see "A version mismatch" in `docs/product/remote-daemons.md` and "Archiving the sessions
-  a run starts" in `docs/product/scheduled-tasks.md`).
-  While off, its description says that turning it on archives each session a run starts once its first turn ends.
-  While on, it says that each such session is archived once its first turn ends, a turn that stopped to wait for the
-  user and went on once answered included, that a session whose first turn is cancelled, fails, is declined or stops
-  at the usage limit is not archived, and that a session that reports to a session archives itself when it reports
-  done. The card ends with the session dialog's **Advanced** section and its note on what is inherited (see
-  "The session dialog" in `docs/product/opening-sessions.md`).
+  field previews the session's default name, saying it names the task and the sessions it starts; **Agent**, with its
+  account picker unless it is on Automatic (see "The agent picker" below); **Report to**, for a project task only (see
+  below); **Prompt**, whose placeholder asks what the agent should do. A note says each session receives it as its
+  opening task. The prompt is required unless the Script card holds a script with Start a session set to Never. In that
+  case the note adds that the prompt is optional. The prompt is followed by **Archive sessions automatically**, a switch
+  that is off for a new task. The switch and the Script card are shown only when the daemon supports them (see "A
+  version mismatch" in `docs/product/remote-daemons.md` and "Archiving the sessions a run starts" in
+  `docs/product/scheduled-tasks.md`). While off, its description says that turning it on archives each session a run
+  starts once its first turn ends. While on, it says that each such session is archived once its first turn ends, a turn
+  that stopped to wait for the user and went on once answered included, that a session whose first turn is cancelled,
+  fails, is declined or stops at the usage limit is not archived, and that a session that reports to a session archives
+  itself when it reports done. Unless the agent is on Automatic, the card ends with the session dialog's **Advanced**
+  section and its note on what is inherited (see "The session dialog" in `docs/product/opening-sessions.md`).
 - **Script**, the task's script step (see "The script step" in `docs/product/scheduled-tasks.md`), shown only to a daemon
   that has it ("A version mismatch" in `docs/product/remote-daemons.md`): **Source**, **None**
   for a task without one, the choice for a new task, **Script text** or **File**. Script text shows a multi-line
@@ -261,20 +267,50 @@ of the saved console session.
 - **Revert** drops what was changed; **Cancel** drops the new task. Neither asks.
 - **What is wrong with a field is said under it** once the field was edited and then left, and from a pressed Save on:
   a blank prompt where one is required, blank script text, a blank file path, a missing date and time or time, a one-off's time not in the future (checked only while the schedule
-  is being changed), no day chosen for Every week, and an agent's account that is turned off. Pressing Save while
-  anything is wrong saves nothing and moves focus to the first such field. An account that is not logged in or has used
-  up its quota is accepted, being decided when the task runs.
+  is being changed), no day chosen for Every week, and a chosen account that is turned off. Pressing Save while
+  anything is wrong saves nothing and moves focus to the first such field. A chosen account that is not logged in or has
+  used up its quota is accepted, being decided when the task runs, and so is whatever state the accounts are in while
+  the account is on Automatic.
 - **A part not changed follows the saved task** when that changes elsewhere — another window's edit, Enable or Disable
   from the row's menu, an account removed — and a changed part the saved task comes to match follows it again from then
-  on. A part being edited keeps the user's value, and what is changed while a save is under way is kept as a change
-  once the save lands; a save that fails leaves its values on the form as changes.
+  on. A part being edited keeps the user's value, except that an account picked but not yet saved that is then removed
+  puts the account picker back on Automatic (see "The agent picker" below) rather than on another account. What is
+  changed while a save is under way is kept as a change once the save lands; a save that fails leaves its values on the
+  form as changes.
 - **A task whose script step this window cannot read in full**, from a newer daemon: a source of a kind it does not
   know shows Source empty, with no Start a session or Timeout, and the script step is left as it is, nothing of it sent,
   until a known source is picked; a condition it does not know shows Start a session empty and is kept, sent as it is
   with any other change to the script step, until one is picked.
 - **A task whose agent or account can no longer be picked** shows both pickers empty, saying the agent or account it
   uses is no longer available and to choose another, with the Advanced section unavailable; it is saved as it is until
-  one is picked.
+  one is picked. Automatic can be picked there too.
+
+### The agent picker
+
+**Automatic** is the first choice of the Agent picker, ahead of the agents that can be picked, and the one a new task
+starts on. With it, each run picks the agent (see "The agent and account of a run" in
+`docs/product/scheduled-tasks.md`); the account picker and the **Advanced** section are not shown, and a description
+under the picker says that a run uses the default agent, or another added agent if none of its accounts can be used. The
+model, reasoning effort and compatibility switches follow the project or console.
+
+**With an agent picked, its account picker starts with an Automatic of its own**, ahead of the agent's accounts and
+selected to begin with, shown also when the agent has only one account. With it, each run takes a usable account of that
+agent and never another agent, and a description under the pickers says that each run uses one of the agent's available
+accounts. An account picked instead, the default one included, is the one every run keeps to. Automatic carries an icon,
+which tells it from an account of the same name. The session dialog's account picker has no such choice.
+
+- **Picking an agent** in place of Automatic, or in place of another agent, shows its account picker on Automatic, and
+  the Advanced section, whose model, reasoning effort and compatibility switches are that agent's and can be changed
+  whether or not an account is picked. Saved with the account on Automatic, the task names the agent alone.
+- **Switching the agent to Automatic and back** to the saved task's agent finds the account the task was saved with, or
+  Automatic where it was saved with none; back to any other agent, it finds the account picked for it on the form.
+  Either way it finds Automatic where that account has since been removed. The model, reasoning effort and compatibility
+  switches of each agent are as the form held them. Saved with the agent on Automatic, the task names none of these.
+- **A saved task that names only an account** shows that account and its agent.
+- **A saved task whose agent is on Automatic and that holds a model, reasoning effort or compatibility switches of its
+  own**, which only a session's tool makes, keeps them, unseen, until an agent is picked.
+- **A saved task that names an agent and no account** shows its account on Automatic; one that names the default account
+  shows that account.
 
 ## Values a newer daemon sends
 

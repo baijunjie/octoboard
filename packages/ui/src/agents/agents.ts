@@ -170,6 +170,13 @@ export function projectSessionAgent(owner: Pick<Console, "default_agent" | "proj
   return owner.project_session_agent ?? owner.default_agent;
 }
 
+/** The agent a new session is of when nothing picks one: a project session's is the project's default, else its
+ * console's project session agent, and a console session's the console's default. `projectSession` says which of the two
+ * it is where no project is chosen yet. */
+export function defaultSessionAgent(owner: Pick<Console, "default_agent" | "project_session_agent">, project: Pick<Project, "default_agent"> | undefined, projectSession = project !== undefined): Agent {
+  return project?.default_agent ?? (projectSession ? projectSessionAgent(owner) : owner.default_agent);
+}
+
 /** The agents Settings lists and an account may be set up for: the added ones in their order, or every served agent
  * while the daemon has not decided the list (`added_agents` is `null`), which must not be read as "none added". */
 export function listedAgents(added: Agent[] | null, served: readonly Agent[]): Agent[] {

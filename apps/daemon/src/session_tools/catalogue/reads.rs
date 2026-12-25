@@ -396,12 +396,13 @@ pub(super) fn list_agent_models() -> ToolDef {
                         "type": "string",
                         "description": "An account's id or name, or `default` for the agent's \
                                         default account. It must belong to `agent`. Left out, the \
-                                        account a session of `agent` that you opened, or requested \
-                                        in your own console, now without naming one would run on, \
-                                        chosen as such a \
-                                        session's is: automatic selection where it is on, your \
-                                        own account for your own agent, the project's or \
-                                        console's account for the agent.",
+                                        account a session of `agent` that you opened, or \
+                                        requested in your own console, now without naming one \
+                                        would run on, chosen as such a session's is: \
+                                        automatic selection where it is on, your own account for \
+                                        your own agent, the project's or console's account for \
+                                        the agent, or another account of the agent when that one \
+                                        cannot be used.",
                     },
                     "project": {
                         "type": "string",
@@ -615,14 +616,16 @@ const LIST_AGENTS_FROM_WEEKLY: &str =
     resets, and `exhausted_until` is when (milliseconds since the epoch; null when \
     it is not exhausted or the reset time is unknown). A session can open, switch \
     or hand off onto an exhausted account by naming it. The agent still enforces \
-    its usage limit. `can_open` says the account is usable now for automatic \
-    account selection. When it is false `cannot_open_reason` says why (used up, not logged \
+    its usage limit. `can_open` says the account is usable now, so that a \
+    session that names no account may be given it. When it is false `cannot_open_reason` says why (used up, \
+    not logged \
     in, or a change of its sharing settings is running). An agent whose usage \
     Octoboard does not read lists its accounts with `plan` null, `windows` empty \
     and `exhausted` false, and its `can_open` follows only whether the account is \
     logged in. `auto_select_account` \
-    says whether automatic account selection is enabled for sessions opened \
-    without naming an account. \
+    says whether a session opened without naming an account starts from the one whose \
+    weekly quota resets soonest, rather than from the inherited one; either way another \
+    usable account of the same agent is taken when that one cannot be used. \
     Naming an agent that is not listed returns `agents: []`. These are the \
     readings Octoboard last took, refreshed about every five minutes, and this \
     call takes a new one only when `refresh` is true: `fetched_at` says how old a \

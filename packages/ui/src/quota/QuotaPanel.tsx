@@ -1,6 +1,7 @@
-import { Bot, Gauge, KeyRound } from "lucide-react";
+import { Bot, Gauge } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 
+import { AccountsIcon } from "../accounts/AccountsIcon";
 import { listedAgents, noAgentState, pickableAgents, servedAgents } from "../agents/agents";
 import { hasPlanQuota } from "../agents/providers";
 import { useFocusHandoff } from "../components/focus/useFocusHandoff";
@@ -100,7 +101,7 @@ export function QuotaPanel({ shownAgent, shownAccount, inUse, focusSelectedTab, 
       {!(selected === undefined && !noReporting && (noAgents === "add" || noAgents === undefined)) && (
         <div className="groove-t flex justify-end p-2">
           <Button size="sm" variant="ghost" className="text-app-muted hover:text-foreground ui-keyboard-focus:text-foreground" focusOnPress={false} onPress={onOpenAccounts}>
-            <KeyRound className="size-4 shrink-0" />
+            <AccountsIcon className="size-4 shrink-0" />
             {t("rail.quota.manage")}
           </Button>
         </div>

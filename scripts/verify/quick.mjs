@@ -47,6 +47,7 @@ export const UI_DISK_TESTS = [
 // that a rule of `scope.mjs` names (a change to those runs what `UI_READERS` gives them, or the whole suite), or only a
 // scratch directory.
 export const UI_DISK_TESTS_COVERED = [
+  "src/accounts/openingAccountCases.test.ts",
   "src/appConfig.test.ts",
   "src/daemonCodes.test.ts",
   "src/fixtures/fixtureProviders.test.ts",
@@ -78,6 +79,7 @@ export const UI_READERS = [
   { match: "apps/daemon/testdata/blank_prompt_cases.json", tests: ["src/scheduledTasks/blankPrompt.test.ts"] },
   { match: "apps/daemon/testdata/connector_field_cases.json", tests: ["src/settings/extensions/connectorFieldCases.test.ts"] },
   { match: "apps/daemon/testdata/model_family_cases.json", tests: ["src/agents/modelFamilyCases.test.ts"] },
+  { match: "apps/daemon/testdata/opening_account_cases.json", tests: ["src/accounts/openingAccountCases.test.ts"] },
   { match: "apps/daemon/testdata/session_account_cases.json", tests: ["src/sessions/sessionLabel.test.ts"] },
   { match: "apps/daemon/testdata/session_title_cases.json", tests: ["src/sessions/sessionLabel.test.ts"] },
   { match: "apps/desktop/src-tauri/Info.template.plist", tests: ["src/i18n/bundleLocalizations.test.ts"] },

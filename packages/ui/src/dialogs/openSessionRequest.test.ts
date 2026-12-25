@@ -5,7 +5,7 @@ import { type Account, type AccountQuota, type Agent, type AgentAvailability, ty
 import { TEST_AGENTS, TEST_PROVIDERS } from "../test/testProviders";
 import { translatorFor, type Translate } from "../i18n/catalog";
 import type { NewSessionBinding } from "./dialogRequest";
-import { defaultOpenSessionRequest, openSessionRequest, quickCreateUnavailable } from "./openSessionRequest";
+import { defaultOpenSessionRequest, openSessionRequest, quickCreateRefusal } from "./openSessionRequest";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 
 
@@ -48,10 +48,13 @@ it("opens a project session on the console's project session agent and a console
   expect(opened(t, split, undefined, { kind: "unbound" }, accounts, available(), null)).toMatchObject({ agent: "codex", account: null });
 });
 
-it("moves to the first selectable agent when the default is missing, with that agent's account", () => {
-  const request = opened(t, parent, undefined, { kind: "unbound" }, accounts, available("codex"), null);
-  expect(request).toMatchObject({ agent: "claude", account: "w" });
-  expect(request).not.toHaveProperty("project_id");
+it("stays on the default agent and says why when it is not installed or not added, installation first", () => {
+  const open = (unavailable: Agent[], added: Agent[] | null) => quick(t, parent, undefined, { kind: "unbound" }, accounts, available(...unavailable), added);
+  expect(open(["codex"], null)).toEqual({ refusal: { code: "agent_not_installed", agent: "codex" } });
+  expect(open([], ["claude"])).toEqual({ refusal: { code: "agent_not_added", agent: "codex" } });
+  expect(open(["codex"], ["claude"])).toEqual({ refusal: { code: "agent_not_installed", agent: "codex" } });
+  // An agent whose availability is not yet known is not missing.
+  expect(quick(t, parent, undefined, { kind: "unbound" }, accounts, new Map(), null)).toMatchObject({ request: { agent: "codex" } });
 });
 
 it("binds to the console session only when the binding fixes one", () => {
@@ -99,7 +102,7 @@ it("opens on another account of the agent when the inherited one is used up, and
   expect(quick(t, onClaude, undefined, { kind: "unbound" }, accounts, available(), null, [usedUp("w")], 1)).toMatchObject({ request: { agent: "claude", account: null } });
   const allUsedUp = quick(t, onClaude, undefined, { kind: "unbound" }, accounts, available(), null, [usedUp("w"), usedUp(null)], 1);
   expect(allUsedUp).toMatchObject({ request: { type: "open_session", agent: "claude" } });
-  expect(allUsedUp).not.toHaveProperty("unavailable");
+  expect(allUsedUp).not.toHaveProperty("refusal");
 });
 
 it("opens on the used-up account when it is the inherited one and nothing else of the agent is added", () => {
@@ -116,7 +119,7 @@ it("opens on another account of the agent when the inherited one is changing its
   expect(defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, state([usedUp(null)]), 1, "light")).toMatchObject({ request: { agent: "claude", account: null } });
   // The default account is off, so the changing one is all that is left.
   const noDefault = { ...state([]), settings: { ...DEFAULT_SETTINGS, accounts, added_agents: null, disabled_default_accounts: ["claude" as Agent] } };
-  expect(defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, noDefault, 1, "light")).toEqual({ unavailable: true });
+  expect(defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, noDefault, 1, "light")).toEqual({ refusal: { code: "quick_create_unavailable" } });
 });
 
 it("opens on another account of the agent when the inherited one is disabled, and refuses when none is left", () => {
@@ -125,10 +128,10 @@ it("opens on another account of the agent when the inherited one is disabled, an
   const off = [{ ...accounts[0]!, disabled: true }];
   const open = (stored: Account[], disabledDefaults?: Agent[]) => defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, state(stored, disabledDefaults), 1, "light");
   expect(open(off)).toMatchObject({ request: { agent: "claude", account: null } });
-  expect(open(off, ["claude"])).toEqual({ unavailable: true });
+  expect(open(off, ["claude"])).toEqual({ refusal: { code: "quick_create_unavailable" } });
   // Every account is off with the default account inherited.
   const onDefault = consoleOf("c-2", "Main", { default_agent: "claude" });
-  expect(defaultOpenSessionRequest(t, onDefault, undefined, { kind: "unbound" }, state(off, ["claude"]), 1, "light")).toEqual({ unavailable: true });
+  expect(defaultOpenSessionRequest(t, onDefault, undefined, { kind: "unbound" }, state(off, ["claude"]), 1, "light")).toEqual({ refusal: { code: "quick_create_unavailable" } });
 });
 
 it("opens on another account of the agent when the inherited one is not logged in, and refuses when none is left", () => {
@@ -138,13 +141,13 @@ it("opens on another account of the agent when the inherited one is not logged i
   });
   const open = (accountQuotas: AccountQuota[]) => defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, { settings: { ...DEFAULT_SETTINGS, accounts, added_agents: null }, agentAvailability: available(), providers: TEST_PROVIDERS, accountQuotas }, 1, "light");
   expect(open([signedOut("w")])).toMatchObject({ request: { agent: "claude", account: null } });
-  expect(open([signedOut("w"), signedOut(null, "quota_config_dir_missing")])).toEqual({ unavailable: true });
+  expect(open([signedOut("w"), signedOut(null, "quota_config_dir_missing")])).toEqual({ refusal: { code: "quick_create_unavailable" } });
   // A reading that failed for a passing reason keeps the inherited account.
   expect(open([signedOut("w", "quota_command_failed")])).toMatchObject({ request: { agent: "claude", account: "w" } });
   const target = { kind: "new-console-session" as const, console: onClaude };
-  const unavailable = (accountQuotas: AccountQuota[]) => quickCreateUnavailable(target, { settings: { ...DEFAULT_SETTINGS, accounts, added_agents: null }, agentAvailability: available(), providers: TEST_PROVIDERS, accountQuotas }, 1);
-  expect(unavailable([signedOut("w"), signedOut(null)])).toBe(true);
-  expect(unavailable([signedOut("w")])).toBe(false);
+  const refusal = (accountQuotas: AccountQuota[]) => quickCreateRefusal(target, { settings: { ...DEFAULT_SETTINGS, accounts, added_agents: null }, agentAvailability: available(), providers: TEST_PROVIDERS, accountQuotas }, 1);
+  expect(refusal([signedOut("w"), signedOut(null)])).toEqual({ code: "quick_create_unavailable" });
+  expect(refusal([signedOut("w")])).toBeUndefined();
 });
 
 it("counts an agent whose every account is turned off as having nothing for a quick create, a used-up account not counting against it", () => {
@@ -152,17 +155,17 @@ it("counts an agent whose every account is turned off as having nothing for a qu
   const target = { kind: "new-console-session" as const, console: onClaude };
   const state = (stored: Account[], disabledDefaults: Agent[], accountQuotas: AccountQuota[]) => ({ settings: { ...DEFAULT_SETTINGS, accounts: stored, added_agents: null, disabled_default_accounts: disabledDefaults, default_account_names: undefined }, agentAvailability: available(), providers: TEST_PROVIDERS, accountQuotas });
   const off = { ...accounts[0]!, disabled: true };
-  expect(quickCreateUnavailable(target, state(accounts, [], []), 1)).toBe(false);
-  expect(quickCreateUnavailable(target, state([off], ["claude"], []), 1)).toBe(true);
+  expect(quickCreateRefusal(target, state(accounts, [], []), 1)).toBeUndefined();
+  expect(quickCreateRefusal(target, state([off], ["claude"], []), 1)).toEqual({ code: "quick_create_unavailable" });
   // The default account is used up and the stored one is off: a session may open on the used-up one.
-  expect(quickCreateUnavailable(target, state([off], [], [usedUp(null)]), 1)).toBe(false);
+  expect(quickCreateRefusal(target, state([off], [], [usedUp(null)]), 1)).toBeUndefined();
   // Every account is used up.
-  expect(quickCreateUnavailable(target, state(accounts, [], [usedUp(null), usedUp("w")]), 1)).toBe(false);
+  expect(quickCreateRefusal(target, state(accounts, [], [usedUp(null), usedUp("w")]), 1)).toBeUndefined();
   // One free account is enough.
-  expect(quickCreateUnavailable(target, state([off], [], []), 1)).toBe(false);
+  expect(quickCreateRefusal(target, state([off], [], []), 1)).toBeUndefined();
 });
 
-it("automatically tries other agents in added order only after the preferred agent has no usable account", () => {
+it("keeps to the default agent when its accounts are used up, though another added agent has a usable one", () => {
   const onClaude = consoleOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
   const state = {
     settings: { ...DEFAULT_SETTINGS, accounts, added_agents: ["claude", "grok", "codex"] as Agent[], auto_select_account: true },
@@ -170,28 +173,21 @@ it("automatically tries other agents in added order only after the preferred age
   };
   const target = { kind: "new-console-session" as const, console: onClaude };
   const open = () => defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, state, 1, "light");
-  expect(open()).toMatchObject({ request: { agent: "grok", account: null } });
-  expect(quickCreateUnavailable(target, state, 1)).toBe(false);
-  state.agentAvailability = available("grok");
-  expect(open()).toMatchObject({ request: { agent: "codex", account: null } });
-  // With no other agent, the preferred agent's used-up accounts are not refused: the soonest-resetting one opens.
-  state.settings.added_agents = ["claude"];
+  // Its used-up accounts are not refused.
   expect(open()).toMatchObject({ request: { type: "open_session", agent: "claude" } });
-  expect(quickCreateUnavailable(target, state, 1)).toBe(false);
-  state.settings.added_agents = ["claude", "codex"];
+  expect(quickCreateRefusal(target, state, 1)).toBeUndefined();
   state.settings.auto_select_account = false;
   expect(open()).toMatchObject({ request: { type: "open_session", agent: "claude" } });
 });
 
-it("skips disabled, signed-out and changing accounts across agents but keeps an unread usable account", () => {
+it("has nothing to create on when the default agent has no account to open on, though another added agent has one", () => {
   const onClaude = consoleOf("c-1", "Main", { default_agent: "claude", accounts: { claude: "w" } });
   const state = {
     settings: { ...DEFAULT_SETTINGS, accounts, added_agents: ["claude", "codex", "grok"] as Agent[], auto_select_account: true, disabled_default_accounts: ["claude"] as Agent[] },
     agentAvailability: available(), providers: TEST_PROVIDERS,
-    accountQuotas: [{ agent: "codex" as const, account: null, fetched_at: 0, plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: {}, message: "signed out" }, email: null }],
+    accountQuotas: [],
     accountSharing: new Map([["w", { account: "w", progress: { share: true, phase: "changing" as const, done: 0, total: 2 } }]]),
   };
-  expect(defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, state, 1, "light")).toMatchObject({ request: { agent: "grok", account: null } });
-  state.settings.disabled_default_accounts.push("grok");
-  expect(quickCreateUnavailable({ kind: "new-console-session", console: onClaude }, state, 1)).toBe(true);
+  expect(defaultOpenSessionRequest(t, onClaude, undefined, { kind: "unbound" }, state, 1, "light")).toEqual({ refusal: { code: "quick_create_unavailable" } });
+  expect(quickCreateRefusal({ kind: "new-console-session", console: onClaude }, state, 1)).toEqual({ code: "quick_create_unavailable" });
 });

@@ -6306,7 +6306,7 @@
           "description": "The started session's title; absent or blank names it as `open_session` does by default."
         },
         "agent": {
-          "description": "Absent takes the project's default agent, else the console's, at each run.",
+          "description": "Absent, with no `account` either, leaves it to each run: the project's default agent, else\nthe console's, or the next added agent when none of its accounts can be used. Absent beside\nan account, it is that account's agent.",
           "$ref": "#/$defs/Agent"
         },
         "account": {
@@ -6314,7 +6314,7 @@
             "string",
             "null"
           ],
-          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run; an explicit `null` chooses the default account."
+          "description": "The account, by id. Absent leaves the choice to the project's reference, else the\nconsole's, at each run, or another account of the agent when that one cannot be used; an\nexplicit `null` chooses the default account. A run keeps to the account named here."
         },
         "model": {
           "type": [

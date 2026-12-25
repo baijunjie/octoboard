@@ -1,7 +1,9 @@
 import { ActionableError } from "../errors/actionableError";
+import { CodedError } from "../errors/codedError";
 import { useRef } from "react";
 
 import { noAgentState } from "../agents/agents";
+import { providerLabel } from "../agents/providers";
 import { useLatest } from "../components/hooks/useLatest";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
@@ -15,14 +17,13 @@ import type { ConfirmLaunch } from "./useConfirmIncompleteLaunch";
 import { raiseError, alertFailure } from "../components/alerts/raiseError";
 
 /**
- * Opens the session `target` asks the session dialog for without the dialog, with the values the
- * dialog opens on untouched (`defaultOpenSessionRequest`), and hands the new session's id to
- * `onOpened`, unless the window moved to another console (`currentConsoleId`) while the daemon was
- * answering: there is no dialog holding the window still, and the session is not on that screen.
- * Automatic selection can fall back to another agent. With no usable account it opens nothing and shows a short
- * error alert. An account whose last sharing change did not finish is asked about first
- * (`confirmLaunch`), cancelling sending nothing. A press while the previous one is still being
- * answered is ignored, so one gesture cannot open two sessions.
+ * Opens the session `target` asks the session dialog for without the dialog, with the values the dialog opens on
+ * untouched (`defaultOpenSessionRequest`), and hands the new session's id to `onOpened`, unless the window moved to
+ * another console (`currentConsoleId`) while the daemon was answering: there is no dialog holding the window still, and
+ * the session is not on that screen. It never moves to another agent: where the default one is not installed or not
+ * added, or none of its accounts can be used, it opens nothing and shows a short error alert saying which. An account
+ * whose last sharing change did not finish is asked about first (`confirmLaunch`), cancelling sending nothing. A press
+ * while the previous one is still being answered is ignored, so one gesture cannot open two sessions.
  */
 export function useQuickCreateSession(
   onOpened: (sessionId: string) => void,
@@ -51,7 +52,15 @@ export function useQuickCreateSession(
     }
     const opening = defaultOpenSessionRequest(t, target.console, project, binding, state, Date.now(), appearance);
     if (!("request" in opening)) {
-      raiseError(new ActionableError(t("daemon.quick_create_unavailable"), "none", { code: "quick_create_unavailable" }), { title: t("dialog.session.blockedTitle") });
+      const { refusal } = opening;
+      const message = refusal.code === "quick_create_unavailable"
+        ? t("daemon.quick_create_unavailable")
+        : t(`daemon.${refusal.code}`, { agent: isolate(providerLabel(t, providers, refusal.agent)) });
+      // An agent's refusal carries its code's own remedy, as the daemon's would.
+      const error = refusal.code === "quick_create_unavailable"
+        ? new ActionableError(message, "none", { code: refusal.code })
+        : new CodedError(message, refusal.code, { agent: providerLabel(t, providers, refusal.agent), agent_id: refusal.agent });
+      raiseError(error, { title: t("dialog.session.blockedTitle") });
       return;
     }
     const startedIn = latestConsoleId.current;

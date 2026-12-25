@@ -414,6 +414,109 @@ async fn a_create_naming_a_turned_off_account_is_refused() {
     assert!(state.store.list_scheduled_tasks().unwrap().is_empty());
 }
 
+/// A task left to pick its agent is saved while the default agent is not installed, where another
+/// added agent is: its model and effort are for the default agent, so they are stored as
+/// given rather than checked against the agent an opening would take now. A task that names an
+/// account alone is checked as that account's agent, and stored without naming one.
+#[tokio::test]
+async fn a_task_without_an_agent_is_saved_by_the_agent_it_would_run_on() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-automatic-save");
+    state
+        .store
+        .set_added_agents_if_undecided(&[AgentId::CLAUDE, AgentId::CODEX])
+        .unwrap();
+    crate::test_support::offer_models(&state, AgentId::CODEX, &[("codex-model", &["high"])]);
+    crate::coordinator::test_support::set_availability(
+        &state,
+        AgentId::CLAUDE,
+        crate::protocol::Availability::Unavailable,
+    );
+
+    let launch = ScheduledTaskLaunch {
+        model: Some(Some("sonnet".to_string())),
+        effort: Some(Some("high".to_string())),
+        ..Default::default()
+    };
+    let automatic = NewScheduledTask {
+        launch: Some(launch.clone()),
+        ..new_task("Run", daily())
+    };
+    let saved = create(&state, automatic).await.expect("saved");
+    assert_eq!(saved.launch, launch);
+
+    // A switch Codex has and Claude Code, the default agent, does not.
+    let account_alone = NewScheduledTask {
+        launch: Some(ScheduledTaskLaunch {
+            account: Some(Some("codex-a".to_string())),
+            compatibility: [("claude_compatibility".to_string(), false)].into(),
+            ..Default::default()
+        }),
+        ..new_task("Run", daily())
+    };
+    let saved = create(&state, account_alone).await.expect("saved");
+    assert_eq!(saved.launch.agent, None);
+}
+
+/// A task that names no account is saved whatever state the accounts are in, since its run settles
+/// them: with all of its agent's turned off, found logged out, used up or having their sharing
+/// changed, on Automatic and with the agent named alike. What does not depend on an account is
+/// still refused.
+#[tokio::test]
+async fn a_task_without_an_account_is_saved_whatever_state_the_accounts_are_in() {
+    use crate::coordinator::test_support::hold_used_up;
+
+    let (state, _dir) = console_with_project_and_accounts("scheduled-no-account-save");
+    state
+        .store
+        .set_added_agents_if_undecided(&[AgentId::CLAUDE])
+        .unwrap();
+    crate::test_support::offer_models(&state, AgentId::CLAUDE, &[("claude-model", &["high"])]);
+    let new = |agent: Option<AgentId>, model: &str| NewScheduledTask {
+        launch: Some(ScheduledTaskLaunch {
+            agent,
+            model: Some(Some(model.to_string())),
+            ..Default::default()
+        }),
+        ..new_task("Run", daily())
+    };
+    let account = state.store.get_account("claude-a").unwrap().unwrap();
+    let saved = async |what: &str| {
+        for agent in [None, Some(AgentId::CLAUDE)] {
+            let task = create(&state, new(agent, "claude-model"))
+                .await
+                .unwrap_or_else(|err| panic!("{what}, {agent:?}: {err:#}"));
+            assert_eq!((task.launch.agent, task.launch.account), (agent, None));
+        }
+    };
+
+    hold_used_up(&state, None, Some(60_000), true);
+    let (_, changing) = state.lock_account_sharing(&account, |_, _| Ok(())).unwrap();
+    saved("logged out and sharing being changed").await;
+    drop(changing);
+    hold_used_up(&state, None, Some(60_000), false);
+    state
+        .store
+        .set_default_account_disabled(AgentId::CLAUDE, true)
+        .unwrap();
+    assert!(state.store.set_account_disabled("claude-a", true).unwrap());
+    saved("turned off").await;
+
+    for agent in [None, Some(AgentId::CLAUDE)] {
+        let err = create(&state, new(agent, "no-such-model"))
+            .await
+            .expect_err("a model Claude Code does not offer");
+        assert_eq!(
+            code_of(&err),
+            error_code::INVALID_LAUNCH_SETTING,
+            "{agent:?}"
+        );
+    }
+    let err = create(&state, new(Some(AgentId::CODEX), "codex-model"))
+        .await
+        .expect_err("an agent that is not added");
+    assert_eq!(code_of(&err), error_code::AGENT_NOT_ADDED);
+}
+
 /// An update changes what it names and keeps the rest; the result is announced.
 #[tokio::test]
 async fn an_update_changes_only_what_it_names() {

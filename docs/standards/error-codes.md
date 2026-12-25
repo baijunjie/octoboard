@@ -82,6 +82,9 @@ What `packages/ui/src/daemonCodes.test.ts` cannot check:
   `daemon.<code>` keys.
 - **A code whose plain message holds more than its one line can show, with no step to give, sets `detailsApart: true`**:
   `.summary` is the line, `.details` the rest, and `daemon.<code>` says both for speech and native notifications.
+- **A code whose plain message ends in a list of items sets `itemsApart: true`**: where there is room, `.summary` is
+  followed by the items as a real list, a system notification says `.summary` alone, and `daemon.<code>` says all of it
+  in one sentence.
 - **A word the sentence names that the daemon does not send is a fixed `uiParams` entry**; if it varies with where the
   code is shown (the agent), it is put into the params at every place that words the code (`daemonMessage` and the
   raised `CodedError`). Why: with it missing, `isWordedFailure` takes the error as unworded and no test fails.

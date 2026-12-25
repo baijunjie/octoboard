@@ -12,23 +12,38 @@ P4 in `docs/standards/principles.md`. The places, by file:
   signed-out accounts. New sessions opened by the user refuse disabled accounts. A handoff whose account the user
   still picks (`check_handoff_open_asking`) uses the disabled-only check before approval. A new reason decides which
   gates refuse it. If the refusal has a new error code, the UI classifies that code too.
-- Daemon choices made without asking: automatic account selection (`account_can_open` and `cannot_open` in
+  Saving a scheduled task (`check_saved_open`) uses the disabled-only check for an account the task names. A task that
+  names none is saved whatever state the accounts are in (`AccountGate::Unchecked`): a new reason never refuses there,
+  and one checked beside the gate, as a sharing change is in `settled_account`, skips that gate explicitly.
+- Daemon choices made without asking: the account of a session that names none (`automatic_open_choice` in
+  `apps/daemon/src/accounts/choice/automatic.rs`), which passes over an unusable account whether `auto_select_account`
+  is on or off, and also settles a session one session starts for another. It goes by `cannot_open` in
   `apps/daemon/src/accounts/choice/standing.rs`, where a new reason becomes a `CannotOpen` variant judged by
-  `blocked_by`; decide whether the choice may still fall back to it, as it does to the soonest-resetting used-up
-  account), the MCP fallback to the calling session's account (`choice_for_started_session` in
-  `apps/daemon/src/accounts/choice/started.rs`), and the descriptions of that fallback in the MCP tool
-  descriptions and schemas (`apps/daemon/src/session_tools/catalogue/`) and in `apps/daemon/PROTOCOL.md`.
+  `blocked_by` ahead of the quota. Decide whether the choice may still fall back to it when no account is usable, as it
+  does to a used-up one (`used_up_alone`). The MCP tool descriptions and schemas
+  (`apps/daemon/src/session_tools/catalogue/`) and `apps/daemon/PROTOCOL.md` describe the choice.
+- The refusal when that choice finds no account (`no_usable_account`), which gives a `cause` for each account passed
+  over: the variant's arm in `no_usable_account` (`apps/daemon/src/accounts/choice/refusals.rs`), and the causes listed
+  at `NO_USABLE_ACCOUNT` in `apps/daemon/src/protocol/codes.rs` and in `apps/daemon/PROTOCOL.md`; in the UI
+  `UNUSABLE_ACCOUNT_CAUSES` (`packages/ui/src/errors/causes.ts`), its phrase in
+  `packages/ui/src/errors/unusableAccounts.ts` and that `error.unusableAccount.*` message in every catalog of
+  `packages/ui/src/i18n/messages/`. Nothing fails when a client misses
+  the cause: it only says the account cannot be used.
 - What agents are told before they pick: `list_agents`'s `can_open` and `cannot_open_reason` (`agent_accounts` in
   `apps/daemon/src/mcp/tools/agents.rs`), which word each `CannotOpen` the choice module reports, except a turned-off or
   removed account, which it leaves out (a new variant is a new arm there), and the list of reasons in its
-  description (`apps/daemon/src/session_tools/catalogue/reads.rs`). Use `can_open` to judge automatic selection.
-  Explicit choices can still use an exhausted account.
+  description (`apps/daemon/src/session_tools/catalogue/reads.rs`). `can_open` judges the choice for a
+  session that names no account. Explicit choices can still use an exhausted account.
 - Daemon work that spends an account: starting usage windows automatically (`AccountQuotas::kick_allowed` in
   `apps/daemon/src/accounts/quotas/poll.rs`, which both the kick itself and the due mark an on-demand refresh leaves for
   the poller consult).
 - UI rules in `packages/ui/src/accounts/`: the choice groups, `isUsable` and `isOnlyUsedUp` (`choiceEntries.ts`),
   `avoidUnavailableAccount` and `settledInitialChoice` (`openingChoice.ts`) and the switch-menu entries
   (`switchEntries.ts`). `isUsable` is what a choice prefers, not what a new session may open on.
+  Add the reason to the cases that hold the
+  daemon's and the UI's choice of a first account together,
+  `apps/daemon/testdata/opening_account_cases.json`, as a new field on an account (like `changing_sharing`) that both
+  runners read and set up: `account_choice_tests.rs` and `openingAccountCases.test.ts`. A runner silently ignores a field it does not know.
 - UI pickers and flows that use those rules: the new-session and handoff dialogs (both use
   `useLaunchChoice` and `accountOption`), quick create (`packages/ui/src/dialogs/openSessionRequest.ts`), the
   switch-account dialog and menu, switch and handoff approvals (`SessionRequestForms.tsx`), and the default-account

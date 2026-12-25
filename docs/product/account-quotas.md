@@ -52,7 +52,7 @@ whose quota is not read" in `docs/product/account-quota-readings.md`), and nothi
   `docs/product/listing-agents-from-a-session.md`).
 
 Having no windows, its accounts are never used up (see "A used-up account" below), and nothing weighs one against
-another by quota. Automatic account selection finds no account that ranks, so it takes the usable account inherited
+another by quota. A new session that names no account finds none that ranks, so it takes the usable account inherited
 from the project or console, then the first usable account in the saved display order (see "Which account a session
 uses" in `docs/product/opening-sessions.md`); the automatic switch at a usage limit takes the first usable account in
 the saved display order (see "Which account it is switched to" in `docs/product/automatic-account-switch.md`); no usage
@@ -172,27 +172,31 @@ separately.
 
 ### In an account picker
 
-In the account picker of the session dialog and the handoff dialog (see the **Agent** field in "The session dialog" in
-`docs/product/opening-sessions.md`), each account carries a compact, wordless usage bar before its name, in the agent's
-colour (none for an agent whose quota Octoboard does not read; see "Agents whose quota Octoboard does not read" above): what remains of the five-hour window, with the account-wide weekly window's thin bar beneath it, or, for an
-account without a five-hour window, one bar for its account-wide weekly window or its credit pool. An account with
-nothing to draw — not read yet, with only model-specific windows, not logged in, unavailable, or whose latest reading
-failed so that its windows are out of date — shows an empty track. The tracks of a picker's or menu's bars have a
-hairline edge (a Settings table cell's have none), and the thin weekly bar is three quarters as tall as the main one, as everywhere a two-layer bar is drawn.
-The same bar fills the Usage cell of Settings' accounts table, wider, where out-of-date windows are drawn rather than
-the empty track (see "How an account's quota is shown" above). The bar is not read by assistive technology; the
-account's option states what remains of those windows in words instead, or, for a used-up account, that it is used up
-and when it resets, and for one that is not logged in, why it cannot be chosen (see "A used-up account" and "An account
-that is not logged in" below). A used-up account's bar is drawn in a neutral grey instead of the agent's colour, as in
-the rail's panel.
+Wherever the account a session runs on is chosen — in the session dialog (see the **Agent** field in "The session
+dialog" in `docs/product/opening-sessions.md`), the handoff dialog, a scheduled task's form and the forms in which the
+user approves a session's request to switch an account or hand a session off — each account in the picker carries a
+compact, wordless usage bar before its name, in the agent's colour (none for an agent whose quota Octoboard does not
+read; see "Agents whose quota Octoboard does not read" above): what remains of the five-hour window, with the
+account-wide weekly window's thin bar beneath it, or, for an account without a five-hour window, one bar for its
+account-wide weekly window or its credit pool. An account with nothing to draw — not read yet, with only model-specific
+windows, not logged in, unavailable, or whose latest reading failed so that its windows are out of date — shows an empty
+track. The tracks of a picker's or menu's bars have a hairline edge (a Settings table cell's have none), and the thin
+weekly bar is three quarters as tall as the main one, as everywhere a two-layer bar is drawn. In a right-to-left UI
+language the bars fill from the right. The same bar fills the Usage cell of Settings' accounts table, wider, where
+out-of-date windows are drawn rather than the empty track (see "How an account's quota is shown" above). The bar is not
+read by assistive technology; the account's option states what remains of those windows in words instead, or, for a
+used-up account, that it is used up and when it resets, and for one that is not logged in, why it cannot be chosen (see
+"A used-up account" and "An account that is not logged in" below). A used-up account's bar is drawn in a neutral grey
+instead of the agent's colour, as in the rail's panel.
 
 A session row's **Switch account** submenu shows its accounts the same way: the same bar before each account's name,
 and the same words for assistive technology as the item's description, while its name stays the account's name (see
-"Session rows" in `docs/product/sidebar-session-rows.md`).
+"Session rows" in `docs/product/sidebar-session-rows.md`). The account pickers of the console and project dialogs, which
+set a default account, show no usage bar.
 
-The two dialogs show the account picker even for an agent with only its default account (see the **Agent** field in "The
-session dialog" in `docs/product/opening-sessions.md`), so that account carries its usage bar, and its note when used
-up, in the picker like any other.
+The session and handoff dialogs show the account picker even for an agent with only its default account (see the
+**Agent** field in "The session dialog" in `docs/product/opening-sessions.md`), so that account carries its usage bar,
+and its note when used up, in the picker like any other.
 
 ## Quota states
 
@@ -246,22 +250,22 @@ same way:
 
 An account at its limit can be chosen when opening, switching or handing off a session, including when approving an
 owner's request. The agent still enforces its usage limit. The pickers and the **Switch account** submenu show the
-limit and any known reset time. Automatic account choices for a new session prefer an account with quota left and fall
-back to a used-up account when needed (see "Which account a session uses" in `docs/product/opening-sessions.md`).
-Automatic switches after a usage limit check the target account's quota (see "Which account it is switched to" in
-`docs/product/automatic-account-switch.md`). Scheduled runs check quota when they start (see "Running a task" in
-`docs/product/scheduled-tasks.md`).
+limit and any known reset time. A new session that names no account prefers an account of its agent with quota left and
+opens on a used-up one when there is no other (see "Which account a session uses" in
+`docs/product/opening-sessions.md`). Automatic switches after a usage limit check the target account's quota (see "Which
+account it is switched to" in `docs/product/automatic-account-switch.md`). A scheduled task's run never starts on a
+used-up account (see "The agent and account of a run" in `docs/product/scheduled-tasks.md`).
 
 Where it is said in short, under an account's name in a picker or a menu, it is shown on two lines: "Limit reached", and
 beneath it the countdown to the window's reset as in "How an account's quota is shown" above ("resets in 1h 57m"), with
-"Limit reached" alone when the agent gives no reset time. The short form is only drawn; assistive technology reads the
-full form, as the account's description. It names the limit reached and when it resets. In an open dialog the
-quota status updates within 30 seconds of the reset, using the held reading. The new-session
-dialog and the handoff dialog use that same clock when they show the account whose weekly quota resets soonest (see
-"Which account a session uses" in `docs/product/opening-sessions.md`): for up to one tick after a weekly reset, either
-can still show an account whose reset has passed, and a session opened or handed off from the dialog while it still
-shows that account runs on it. A session opened with defaults, and a session an agent starts, are judged at the moment
-they are opened.
+"Limit reached" alone when the agent gives no reset time. The short form is only
+drawn; assistive technology reads the full form, as the account's description. It names the limit reached and when it
+resets. In an open dialog the quota status updates within
+30 seconds of the reset, using the held reading. The new-session dialog and the handoff dialog use that same clock when
+they show the account whose weekly quota resets soonest (see "Which account a session uses" in
+`docs/product/opening-sessions.md`): for up to one tick after a weekly reset, either can still show an account whose
+reset has passed, and a session opened or handed off from the dialog while it still shows that account runs on it. A
+session opened with defaults, and a session an agent starts, are judged at the moment they are opened.
 
 In the rail's account quota panel (see "What the panel shows" in `docs/product/account-quota-panel.md`) a used-up
 account stays listed in its place and recedes, so that the accounts still usable stand out: its name is in the muted
@@ -280,8 +284,10 @@ cell's words say which limit the account has reached and, when known, when it re
 
 In the macOS menu bar icon's quota submenus a used-up account's bars are drawn in the same neutral grey (see "The
 icon's menu" in `docs/product/menu-bar-icon.md`), and so is a used-up account's compact bar in an account picker and
-in the Switch account submenu, other than the session's own account there (see "In an account picker" above); no other
-usage bar turns grey.
+in the Switch account submenu (see "In an account picker" above); no other usage bar turns grey. The account the session
+is on is the exception in the Switch account submenu and in the form in which the user approves a session's request to
+switch an account: its bar keeps the agent's colour and it is not said to be used up, and that form does not say it is
+turned off either.
 
 The panel and the table judge on the clock as an open dialog does, so the account returns to its usual look within 30
 seconds of its reset time passing, without waiting for a newer reading.
@@ -311,11 +317,12 @@ usable with a warning for a session the user opens:
 - **A session the user opens from a window opens on it all the same**, the banner over its conversation view saying that the account
   was last read as logged out (`account_sign_in_unconfirmed`), until a later reading finds it logged in (see the same
   section).
-- **Automatic account selection passes over it** (see "Which account a session uses" in
+- **A new session that names no account passes over it** (see "Which account a session uses" in
   `docs/product/opening-sessions.md`), and so does a session started by another session where it would otherwise run on
   its caller's own account (see "The agent and account of a session a session starts" in
-  `docs/product/hub-orchestration.md`), and so does the automatic account switch (see "Which account it is switched to"
-  in `docs/product/automatic-account-switch.md`).
+  `docs/product/hub-orchestration.md`). A scheduled task's run is refused on it where the task names it (see "The agent
+  and account of a run" in `docs/product/scheduled-tasks.md`). So does the automatic account switch (see "Which account
+  it is switched to" in `docs/product/automatic-account-switch.md`).
 - **The window lists it but does not let it be chosen**: in the account pickers of the handoff dialog and the forms in
   which the user approves a session's request, and in a session row's **Switch account** submenu, it is listed,
   disabled, with "Not logged in" under its name and, for assistive technology, the full reason as its description —

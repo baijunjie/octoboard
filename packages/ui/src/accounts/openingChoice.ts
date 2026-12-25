@@ -1,4 +1,4 @@
-import { agentsInListingOrder, projectSessionAgent, selectableAgent } from "../agents/agents";
+import { defaultSessionAgent, selectableAgent } from "../agents/agents";
 import type { Account, AgentAvailability, Agent, Console, Project, ProviderInfo } from "../protocol";
 import { inheritedAccount } from "./accountInheritance";
 import { preferExpiringWeekly, selectionEntries, soonestAvailable } from "./accountRanking";
@@ -45,9 +45,10 @@ export function avoidUnavailableAccount(choice: AccountChoice, groups: ChoiceGro
 }
 
 /** The account of `agent` a new session opens on (`accountOpenedOn`), moved to another account of the agent
- * when that one cannot be used (`avoidUnavailableAccount`). With `autoSelect` and no usable account of the
- * agent, the one that becomes usable soonest (`soonestAvailable`); otherwise, or when none is kept off by a
- * used-up quota alone, the inherited one stays. */
+ * when that one cannot be used (`avoidUnavailableAccount`), and never to another agent. With `autoSelect` and no
+ * usable account of the agent, the one that becomes usable soonest (`soonestAvailable`); otherwise, or when none is
+ * kept off by a used-up quota alone, the inherited one stays. The daemon settles the account of a session that names
+ * none by the same rule. The cases in `apps/daemon/testdata/opening_account_cases.json` pin the two together. */
 export function agentOpeningChoice(
   owner: Console,
   project: Project | undefined,
@@ -63,29 +64,6 @@ export function agentOpeningChoice(
   return soonest ? { agent, account: soonest.account } : choice;
 }
 
-/** The initial choice of a new session. Automatic selection tries other added agents in listing order only
- * when the preferred agent has no usable account; when no agent has one, it is the preferred agent's
- * `agentOpeningChoice`, which falls back to the account that becomes usable soonest. Explicit picks do not
- * pass through the agent fallback. */
-export function openingChoice(
-  owner: Console,
-  project: Project | undefined,
-  agent: Agent,
-  accounts: Account[],
-  groups: ChoiceGroup[],
-  added: Agent[] | null,
-  autoSelect?: { now: number },
-): AccountChoice {
-  const initial = agentOpeningChoice(owner, project, agent, accounts, groups, autoSelect);
-  if (!autoSelect) return initial;
-  for (const candidate of [agent, ...agentsInListingOrder(added, groups.map((group) => group.agent)).filter((other) => other !== agent)]) {
-    const choice = candidate === agent ? initial : avoidUnavailableAccount({ agent: candidate, account: accountOpenedOn(owner, project, candidate, accounts, groups, autoSelect) }, groups);
-    const entry = findEntry(groups, choiceKey(choice));
-    if (entry?.selectable && isUsable(entry)) return choice;
-  }
-  return initial;
-}
-
 /** Where the session dialog's control opens: the agent the dialog already resolves — a project
  * session's: the project's default, else the console's project session default; a console
  * session's: the console's default — moved to one that may be picked when that one is known
@@ -93,8 +71,7 @@ export function openingChoice(
  * setting for it, else the console `owner`'s, moved to another account of the agent when that one's quota is
  * used up, its sharing change runs, it is not logged in or it is turned off (`avoidUnavailableAccount`). With `autoSelect`, the account of that agent whose quota is to be spent first
  * (`preferExpiringWeekly`) replaces the inherited one before that move, when the group has one;
- * when none of its accounts can be used, another selectable agent is tried in added order, and when no agent has a usable account
- * the preferred agent's account that becomes usable soonest is chosen (`soonestAvailable`). With it
+ * when none of its accounts can be used, its account that becomes usable soonest is chosen (`soonestAvailable`). With it
  * omitted, the inherited account is used as before. The choice made in the dialog sits above this, as the
  * daemon's own chain puts a session's choice above both. `groups` are the agents' entries with their quotas
  * judged (`choiceGroups`). `changingSharing`, `signedOut` and `disabled` say what still keeps the chosen account from
@@ -110,8 +87,8 @@ export function settledInitialChoice(
   groups: ChoiceGroup[],
   autoSelect?: { now: number },
 ): { choice: AccountChoice; changingSharing: boolean; signedOut: boolean; disabled: boolean } {
-  const agent = selectableAgent(agentAvailability, added, providers, project ? project.default_agent ?? projectSessionAgent(owner) : owner.default_agent);
-  const choice = openingChoice(owner, project, agent, accounts, groups, added, autoSelect);
+  const agent = selectableAgent(agentAvailability, added, providers, defaultSessionAgent(owner, project));
+  const choice = agentOpeningChoice(owner, project, agent, accounts, groups, autoSelect);
   return { choice, changingSharing: choiceChangingSharing(choice, groups), signedOut: choiceSignedOut(choice, groups), disabled: choiceDisabled(choice, groups) };
 }
 

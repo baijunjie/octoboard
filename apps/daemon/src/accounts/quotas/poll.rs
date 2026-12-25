@@ -7,10 +7,11 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
+use tokio::sync::broadcast;
 use tokio::task::JoinSet;
 
 use super::diagnostics::{classify, log_stop, Outcome, ProbeTrace};
@@ -363,17 +364,70 @@ fn unkicked_windows(inner: &Inner, key: &Key) -> Option<Vec<WindowId>> {
     (!fresh.is_empty()).then_some(fresh)
 }
 
-/// Starts the poller. It holds the state weakly, so a test or a shutdown can release it.
+/// Starts the poller. It holds the state weakly, so a test or a shutdown can release it. Which
+/// agents are installed is found out after the poller's start, and is looked at as soon as it is
+/// known rather than at the next tick.
 pub fn spawn(state: &Arc<AppState>) {
     let weak = Arc::downgrade(state);
+    let mut events = state.subscribe();
     tokio::spawn(async move {
         loop {
             let Some(state) = weak.upgrade() else { return };
             refresh(&state, &Scope::default()).await;
             drop(state);
-            tokio::time::sleep(POLL_TICK).await;
+            tokio::select! {
+                _ = tokio::time::sleep(POLL_TICK) => {}
+                _ = availability_updated(&mut events) => {}
+            }
         }
     });
+}
+
+/// Ends once the availability of the agents is announced, or may have been among events that were
+/// missed.
+async fn availability_updated(events: &mut broadcast::Receiver<Event>) {
+    while !matches!(
+        events.recv().await,
+        Ok(Event::AgentAvailabilityUpdated { .. }) | Err(_)
+    ) {}
+}
+
+/// Waits until the poller has read every account once, or found that it cannot be read: which
+/// agents are installed is determined, and each account worth reading holds a reading. Ends early
+/// when the state is gone.
+pub(crate) async fn first_readings_taken(state: Weak<AppState>) {
+    let Some(mut events) = state.upgrade().map(|state| state.subscribe()) else {
+        return;
+    };
+    loop {
+        match state.upgrade() {
+            Some(state) if !every_account_read(&state) => {}
+            _ => return,
+        }
+        if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
+            return;
+        }
+    }
+}
+
+/// Whether the installed agents are determined and every account worth reading holds a reading.
+fn every_account_read(state: &AppState) -> bool {
+    let determined = AgentId::ALL.iter().all(|agent| {
+        state.agent_availability_of(*agent).availability != Availability::NotDetermined
+    });
+    if !determined {
+        return false;
+    }
+    match targets(state) {
+        Ok(accounts) => {
+            let inner = state.account_quotas.lock();
+            accounts.iter().all(|key| inner.entries.contains_key(key))
+        }
+        Err(err) => {
+            tracing::warn!(%err, "listing the accounts to read quotas for failed");
+            false
+        }
+    }
 }
 
 /// Where a probe or a kick gets the shell environment it runs in.

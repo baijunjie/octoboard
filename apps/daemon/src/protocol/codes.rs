@@ -532,6 +532,13 @@ pub mod error_code {
     /// reset yet. `params` names the `agent`, the `account` (by name) and the `window` (as the
     /// quota shows it), and `resets_at` (milliseconds since the epoch) when the agent said when.
     pub const ACCOUNT_QUOTA_EXHAUSTED: Code = Code("account_quota_exhausted");
+    /// A session that names no account found none it can run on: every account of every agent it
+    /// may take was passed over. `params` names `accounts`, a JSON array (encoded as a string) of
+    /// `{agent, account, cause}`, agent by agent as they were tried and each agent's accounts in the
+    /// saved order: the agent's label, the account's name, and `disabled`, `not_signed_in`,
+    /// `quota_exhausted` or `sharing_in_progress`. An agent passed over as not installed is listed
+    /// as `{agent, cause}` with `agent_not_installed`.
+    pub const NO_USABLE_ACCOUNT: Code = Code("no_usable_account");
     /// A session cannot be opened on, handed off to, or switched to an account the user turned off
     /// (`set_account_disabled`). `params` names the `agent` and the `account` (by name).
     pub const ACCOUNT_DISABLED: Code = Code("account_disabled");

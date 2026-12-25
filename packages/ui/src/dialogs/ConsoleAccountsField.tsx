@@ -1,6 +1,6 @@
-import { KeyRound } from "lucide-react";
 import React, { useId, useRef, useState } from "react";
 
+import { AccountsIcon } from "../accounts/AccountsIcon";
 import { choiceGroups, choiceKey, findEntry } from "../accounts/choiceEntries";
 import { storedAccount } from "../accounts/accountInheritance";
 import { agentChoiceBadge, defaultAccountName, isAgentPickable, listedPickerAgents } from "../agents/agents";
@@ -87,7 +87,7 @@ export function ConsoleAccountsField({
             if (manageRef.current) onManageAccounts(manageRef.current);
           }}
         >
-          <KeyRound className="size-3.5" />
+          <AccountsIcon className="size-3.5" />
         </Button>
       }
     >

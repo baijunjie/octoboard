@@ -28,8 +28,8 @@ use super::resume::{
 };
 use super::Followup;
 use crate::accounts::choice::{
-    opening_choice, refuse_if_agent_unavailable, refuse_unless_agent_added, session_account,
-    session_agent,
+    first_openable_agent, no_usable_account, opening_choice, refuse_if_agent_unavailable,
+    refuse_unless_agent_added, session_account, session_agent,
 };
 
 /// One session to open. A struct rather than a parameter list because the two callers differ in
@@ -40,9 +40,9 @@ pub struct OpenRequest {
     pub console_id: String,
     pub project_id: Option<String>,
     pub agent: Option<AgentId>,
-    /// The account chosen for this session: `None` leaves it to the project's reference for the
-    /// session's agent, else the console's; `Some(None)` chooses the default account outright. See
-    /// [`session_account`].
+    /// The account chosen for this session, kept whatever its state: `Some(None)` is the default
+    /// account. `None` has one of the agent's usable accounts taken (see
+    /// [`crate::accounts::choice::opening_choice`]).
     pub account: Option<Option<String>>,
     /// A model or effort override, preserving absent versus explicitly unset.
     pub model: Option<Option<String>>,
@@ -204,6 +204,9 @@ pub(super) struct ResolvedOpen {
     resume_agent_session_id: Option<String>,
     bound_to: Option<String>,
     role: Role,
+    /// The agent the opening starts from: the one it names, else its target's default.
+    pub(super) preferred: AgentId,
+    /// The agent it opens with: `preferred`, or another one [`resolve_open_trying`] went on to.
     pub(super) agent: AgentId,
     pub(super) account_id: Option<String>,
     config_dir: Option<String>,
@@ -223,6 +226,18 @@ pub(super) fn resolve_open_with(
     state: &Arc<AppState>,
     request: &OpenRequest,
     gate: AccountGate,
+) -> Result<ResolvedOpen> {
+    resolve_open_trying(state, request, gate, false)
+}
+
+/// [`resolve_open_with`], which with `other_agents` goes on to the other added agents when the
+/// agent `request` resolves to has no account that can be used. Only a scheduled task that leaves
+/// its agent to the run asks for that: every other opening is refused instead.
+pub(super) fn resolve_open_trying(
+    state: &Arc<AppState>,
+    request: &OpenRequest,
+    gate: AccountGate,
+    other_agents: bool,
 ) -> Result<ResolvedOpen> {
     let console = state.store.require_console(&request.console_id)?;
 
@@ -266,33 +281,35 @@ pub(super) fn resolve_open_with(
     let bound_to = owner.map(|owner| owner.id);
 
     let preferred = session_agent(request.agent, project.as_ref(), &console);
-    let automatic = request.account.is_none()
-        && request.resume_agent_session_id.is_none()
-        && state.store.auto_select_account()?;
-    let (agent, chosen) = opening_choice(
-        state,
-        preferred,
-        &console,
-        project.as_ref(),
-        request.account.clone(),
-        automatic,
-        request.agent.is_none(),
-    )?;
-    refuse_if_agent_unavailable(state, agent)?;
-    // After the availability check, as in the UI, where "not installed" wins over "not added".
-    refuse_unless_agent_added(state, agent)?;
-
+    // With the accounts unchecked, their state does not decide the agent either.
+    let (starts_on, other_agents) = if gate == AccountGate::Unchecked && other_agents {
+        (first_openable_agent(state, preferred)?, false)
+    } else {
+        (preferred, other_agents)
+    };
+    // A conversation to resume is in one account's records, so it is never looked for elsewhere.
+    let searches = request.account.is_none() && request.resume_agent_session_id.is_none();
+    let (agent, chosen) = if searches {
+        opening_choice(
+            state,
+            starts_on,
+            &console,
+            project.as_ref(),
+            None,
+            other_agents,
+        )?
+    } else {
+        (preferred, request.account.clone())
+    };
     let (account_id, config_dir) =
-        session_account(state, agent, &console, project.as_ref(), chosen)?;
-    refuse_unless_account_usable(
-        state,
-        agent,
-        account_id.as_deref(),
-        config_dir.as_deref(),
-        gate,
-    )?;
-    // Asked again by the launch under its claim; asked here so that nothing is recorded.
-    crate::accounts::shared_config::refuse_if_changing(state, account_id.as_deref())?;
+        match settled_account(state, agent, &console, project.as_ref(), chosen, gate) {
+            Ok(settled) => settled,
+            // The choice found nothing `gate` admits, which one account's refusal would not say.
+            Err(err) if searches => {
+                return Err(no_usable_account(state, preferred, other_agents)?.unwrap_or(err));
+            }
+            Err(err) => return Err(err),
+        };
     Ok(ResolvedOpen {
         kind,
         cwd,
@@ -302,10 +319,40 @@ pub(super) fn resolve_open_with(
         resume_agent_session_id,
         bound_to,
         role,
+        preferred,
         agent,
         account_id,
         config_dir,
     })
+}
+
+/// The account a session of `agent` launches with and its directory ([`session_account`]), or the
+/// refusal of the agent (missing or not added) or of the account's state that `gate` names.
+fn settled_account(
+    state: &Arc<AppState>,
+    agent: AgentId,
+    console: &Console,
+    project: Option<&Project>,
+    chosen: Option<Option<String>>,
+    gate: AccountGate,
+) -> Result<(Option<String>, Option<String>)> {
+    refuse_if_agent_unavailable(state, agent)?;
+    // After the availability check, as in the UI, where "not installed" wins over "not added".
+    refuse_unless_agent_added(state, agent)?;
+
+    let (account_id, config_dir) = session_account(state, agent, console, project, chosen)?;
+    refuse_unless_account_usable(
+        state,
+        agent,
+        account_id.as_deref(),
+        config_dir.as_deref(),
+        gate,
+    )?;
+    if gate != AccountGate::Unchecked {
+        // Asked again by the launch under its claim; asked here so that nothing is recorded.
+        crate::accounts::shared_config::refuse_if_changing(state, account_id.as_deref())?;
+    }
+    Ok((account_id, config_dir))
 }
 
 /// Everything of opening a session that precedes launching its agent: the refusals of the
@@ -326,6 +373,7 @@ async fn begin_open(
         resume_agent_session_id,
         bound_to,
         role,
+        preferred: _,
         agent,
         account_id,
         config_dir,
@@ -727,15 +775,35 @@ pub async fn check_handoff_open_asking(
         .account_id)
 }
 
-/// [`check_open`] for launch settings saved to be opened later (a scheduled task), which is not
-/// refused for an account whose quota is used up or that is not logged in: that is a matter of the
-/// moment it is opened. Returns the model and effort override as a session opened now would record
-/// them.
+/// [`check_open`] for launch settings saved to be opened later (a scheduled task). What the state
+/// of an account decides is a matter of the moment it is opened: settings that name no account are
+/// never refused for one, and an account they name only when it is turned off or its sharing is
+/// being changed. Returns the model and effort override as a session opened now would record them.
+/// `other_agents` as [`resolve_open_trying`] takes it: the saved settings are for the agent the
+/// opening starts from, so where that agent cannot be opened at all and another one can, they are
+/// returned as they are, with only the switches checked.
 pub(super) async fn check_saved_open(
     state: &Arc<AppState>,
     request: &OpenRequest,
+    other_agents: bool,
 ) -> Result<CheckedOpen> {
-    check_open_with(state, request, AccountGate::DisabledOnly).await
+    let gate = if request.account.is_some() {
+        AccountGate::DisabledOnly
+    } else {
+        AccountGate::Unchecked
+    };
+    let resolved = resolve_open_trying(state, request, gate, other_agents)?;
+    if resolved.agent != resolved.preferred {
+        check_compatibility(resolved.preferred, &request.compatibility)?;
+        return Ok(CheckedOpen {
+            agent: resolved.agent,
+            account_id: resolved.account_id,
+            model: request.model.clone(),
+            effort: request.effort.clone(),
+        });
+    }
+    // Boxed so that a request handler's future, which holds this one inline, stays small.
+    Box::pin(check_resolved_open(state, request, resolved)).await
 }
 
 /// What [`check_open_with`] settled for the session `request` would open.
@@ -753,13 +821,23 @@ async fn check_open_with(
     request: &OpenRequest,
     gate: AccountGate,
 ) -> Result<CheckedOpen> {
+    let resolved = resolve_open_with(state, request, gate)?;
+    Box::pin(check_resolved_open(state, request, resolved)).await
+}
+
+/// The checks of [`check_open`] that follow resolving `request`.
+async fn check_resolved_open(
+    state: &Arc<AppState>,
+    request: &OpenRequest,
+    resolved: ResolvedOpen,
+) -> Result<CheckedOpen> {
     let ResolvedOpen {
         project,
         console,
         agent,
         account_id,
         ..
-    } = resolve_open_with(state, request, gate)?;
+    } = resolved;
     check_compatibility(agent, &request.compatibility)?;
     let (model, effort) = check_launch_settings(
         state,

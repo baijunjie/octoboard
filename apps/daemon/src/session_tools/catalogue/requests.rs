@@ -11,33 +11,30 @@ use super::ToolDef;
 /// the same way before the user is asked.
 pub(super) const REQUEST_SESSION: ToolDef = ToolDef {
     name: "request_session",
-    description: "Ask the user to start a session that is nobody's — neither yours nor your \
-                  owner's: it reports to the user, and you and it can only exchange information \
-                  (`inform_session`). It can be a project session in any project of any console, \
-                  or a console session. A session you want to drive yourself is one `open_session` \
-                  starts, where you have it. The user is asked first, and the call waits for their \
-                  answer, for several minutes at most — unless the user has chosen to have such \
-                  requests approved automatically, in which case the result says so and the call \
-                  does not wait. On approval Octoboard starts it with your brief as its opening \
-                  prompt; follow the user's direction on whether your own work ends once the \
-                  work is passed on. Use this for a peer to continue your current work in the \
-                  next session. If the user only wants notes for the next session and an end, \
-                  leave the notes and end without starting a session. If their intent is \
-                  unclear, ask before acting. A refusal, or no answer in time, comes back as an \
-                  error and changes nothing. When \
-                  transferring work on a branch you are responsible for, pass it in `branches`: \
-                  the user is shown them, and on approval the new session becomes responsible for \
-                  them in your place. Leave `branches` out when you are only working on whatever \
-                  branch is checked out. `title` names the session in the user's language. In your \
-                  own console it runs on your own agent, or on the project's default agent when a \
-                  project is named from a console session. For a session in another console, the \
-                  default agent is the one that console (and its project) sets. A left-out account \
-                  is selected by the server according to the configured policy. Automatic \
-                  selection may choose another agent when neither agent nor account is named; a \
-                  named agent limits selection to it, and a named account preserves both. \
-                  Unspecified model and effort follow the final agent. Pass an account or an \
-                  agent only when the user asked for one. Read the result for the actual session \
-                  started; a refusal explains why nothing was started.",
+    description: concat!(
+        "Ask the user to start a session that is nobody's — neither yours nor your owner's: it \
+         reports to the user, and you and it can only exchange information (`inform_session`). It \
+         can be a project session in any project of any console, or a console session. A session \
+         you want to drive yourself is one `open_session` starts, where you have it. The user is \
+         asked first, and the call waits for their answer, for several minutes at most — unless \
+         the user has chosen to have such requests approved automatically, in which case the \
+         result says so and the call does not wait. On approval Octoboard starts it with your \
+         brief as its opening prompt; follow the user's direction on whether your own work ends \
+         once the work is passed on. Use this for a peer to continue your current work in the next \
+         session. If the user only wants notes for the next session and an end, leave the notes \
+         and end without starting a session. If their intent is unclear, ask before acting. A \
+         refusal, or no answer in time, comes back as an error and changes nothing. When \
+         transferring work on a branch you are responsible for, pass it in `branches`: the user is \
+         shown them, and on approval the new session becomes responsible for them in your place. \
+         Leave `branches` out when you are only working on whatever branch is checked out. `title` \
+         names the session in the user's language. In your own console it runs on your own agent, \
+         or on the project's default agent when a project is named from a console session. For a \
+         session in another console, the default agent is the one that console (and its project) \
+         sets. ",
+        started_session_account_rule!(),
+        " Pass an account or an agent only when the user asked for one. Read the result for the \
+         actual session started; a refusal explains why nothing was started."
+    ),
     schema: request_session_schema,
 };
 
@@ -152,9 +149,10 @@ pub(super) fn request_session_schema() -> Value {
     schema["properties"]["account"]["description"] = json!(
         "The account the session runs on: an account's id or name, or `default` for the agent's \
          default account. It must belong to the session's agent. Left out, the server selects it \
-         according to the configured policy. An explicit agent limits selection to it; an explicit \
-         account preserves both. A project session reads its own project's in `get_project`'s \
-         `effective.accounts`. Pass one only when the user asked for it."
+         according to the configured policy, among that agent's. One given here is kept: a \
+         turned-off or logged-out one refuses the call. A project session reads its own \
+         project's in `get_project`'s `effective.accounts`. Pass one only when the user asked \
+         for it."
     );
     schema["properties"]["model"]["description"] = json!(
         "Overrides the model for this one session; blank is the default model \

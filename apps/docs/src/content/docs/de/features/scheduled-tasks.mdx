@@ -32,7 +32,8 @@ Lass den Agenten zum Beispiel jeden Montagmorgen die Projektänderungen der Vorw
 - Ein Skript läuft mit den Rechten deines Benutzerkontos auf dem Computer mit dem Daemon. Schreibe es also so, als würdest du es selbst ausführen. Unter Windows wird Skripttext in PowerShell ausgeführt (<code dir="ltr">pwsh</code>, sonst Windows PowerShell). Wenn beides fehlt, wird <code dir="ltr">bash</code> aus Git für Windows oder <code dir="ltr">cmd</code> verwendet. Eine Datei wird direkt ausgeführt. Eine <code dir="ltr">.ps1</code>-Datei musst du deshalb über Skripttext starten.
 - Aufgaben laufen nur, solange der Daemon läuft. Ist der Computer ausgeschaltet oder im Ruhezustand, läuft in dieser Zeit keine Aufgabe. Verpasste Läufe können wie oben beschrieben nachgeholt werden. Siehe [Ruhezustand verhindern](../keep-awake/).
 - Ist ein Lauf fällig, während eine Sitzung aus einem früheren Lauf noch arbeitet, startet eine weitere Sitzung. Überschneidungen führen nicht dazu, dass Läufe übersprungen werden.
-- Wenn das gewählte Konto beim Ausführen deaktiviert, ausgeschöpft oder nicht angemeldet ist, weicht die Aufgabe nur bei eingeschaltetem <strong>Konto automatisch auswählen</strong> auf ein anderes Konto aus. Andernfalls schlägt der Lauf mit dem Grund zum Konto fehl.
+- Steht <strong>Agent</strong> auf <strong>Automatisch</strong>, wie bei jeder neuen Aufgabe, verwendet der Lauf den Standardagenten, weicht bei Bedarf auf ein anderes seiner Konten und dann auf einen anderen hinzugefügten Agenten aus und schlägt nur fehl, wenn kein Konto nutzbar ist.
+- Wählst du einen Agenten, steht auch sein Konto zunächst auf <strong>Automatisch</strong>: Jeder Lauf verwendet eines der verfügbaren Konten dieses Agenten, nie einen anderen Agenten, und schlägt nur fehl, wenn keines davon nutzbar ist. Wählst du zusätzlich ein Konto, auch das Standardkonto, bleibt jeder Lauf dabei und schlägt mit dem Grund zum Konto fehl, wenn es deaktiviert, ausgeschöpft oder nicht angemeldet ist.
 - Ist die Konsolensitzung, an die eine Aufgabe berichtet, zu diesem Zeitpunkt archiviert, gelöscht oder noch im Start, startet die Sitzung trotzdem und berichtet direkt an dich. Im Ausführungsverlauf steht ein entsprechender Hinweis.
 - Ändert sich die Zeitzone des Computers, gilt für den bereits berechneten nächsten Lauf die Uhrzeit in der alten Zone. Spätere Läufe richten sich nach der neuen Zeitzone.
 - Wenn du eine von einer Sitzung angefragte Änderung genehmigst, wird sie erneut geprüft. Wurde die Aufgabe inzwischen gelöscht oder dem Zugriff der Sitzung entzogen, wurde ein Projekt entfernt oder ist ein einmaliger Termin bereits verstrichen, schlägt die Genehmigung fehl und es ändert sich nichts. Das gilt auch, wenn das angegebene Konto seit der Anfrage deaktiviert wurde. Anfragen, die die App auch auf der Aufgabenseite zurückweisen würde, etwa wegen eines leer gelassenen Pflicht-Prompts, werden vor der Rückfrage abgelehnt. Eine Anfrage wartet bis zu 8 Minuten auf deine Antwort.
@@ -51,7 +52,7 @@ Versuche es zuerst mit einem wöchentlichen Projektbericht am Montagmorgen. Lass
 <Steps>
 
 1. Wähle die Uhr <strong>Geplante Aufgaben</strong> in der linken Leiste und dann <strong>Neue geplante Aufgabe</strong>.
-2. Wähle unter <strong>Sitzung</strong> die Felder <strong>Konsole</strong> und <strong>Projekt</strong>. Prüfe Agent und Konto. Nenne die Aufgabe zum Beispiel „Projektwochenbericht“.
+2. Wähle unter <strong>Sitzung</strong> die Felder <strong>Konsole</strong> und <strong>Projekt</strong>. Lass <strong>Agent</strong> auf <strong>Automatisch</strong> oder wähle einen Agenten und bei Bedarf ein bestimmtes Konto. Nenne die Aufgabe zum Beispiel „Projektwochenbericht“.
 3. Gib unter <strong>Prompt</strong> ein: „Fasse anhand der Git-Commits von letztem Montag bis Sonntag die Änderungen nach Funktion zusammen und liste die betreffenden Commits auf. Lies die Dateien nur.“
 4. Lass unter <strong>Skript</strong> die <strong>Quelle</strong> auf <strong>Keines</strong>.
 5. Setze unter <strong>Zeitplan</strong> die Option <strong>Läuft</strong> auf <strong>Wöchentlich</strong>, wähle Montag und eine Uhrzeit am Vormittag.
@@ -73,7 +74,7 @@ In der Seitenleiste siehst du die Zeit bis zum nächsten Lauf. Mit <strong>Jetzt
 
 </details>
 
-Im Tab <strong>Ausführungsverlauf</strong> siehst du, was eine Aufgabe getan hat. Bei einem erfolgreichen Start führt ein Link zur Sitzung. Bei einem Fehler erscheinen <strong>Sitzung konnte nicht gestartet werden</strong> sowie <strong>Details</strong> mit dem Grund. Bei einer Aufgabe mit Skript zeigt <strong>Skriptausgabe</strong> dessen Standardausgabe und Standardfehlerausgabe.
+Im Tab <strong>Ausführungsverlauf</strong> siehst du, was eine Aufgabe getan hat. Bei einem erfolgreichen Start führt ein Link zur Sitzung. Bei einem Fehler erscheinen <strong>Sitzung konnte nicht gestartet werden</strong> sowie <strong>Details</strong> mit dem Grund und dem, was du tun kannst, etwa <strong>Konten verwalten</strong>. Bei einer Aufgabe mit Skript zeigt <strong>Skriptausgabe</strong> dessen Standardausgabe und Standardfehlerausgabe.
 
 <Screenshot id="scheduled-task-runs" alt="Der „Ausführungsverlauf“ einer Aufgabe mit Zeitpunkt, Auslöser und der jeweils gestarteten Sitzung." />
 

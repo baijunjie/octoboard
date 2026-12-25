@@ -62,6 +62,10 @@ const chat = projectOf("p-chat", console_.id, "Chat Bot", { default_agent: "grok
 /** A project whose Claude Code sessions name Client to run under. */
 const onClient = projectWith(website, { accounts: { claude: { kind: "account", id: "a-client" } } });
 const onWork = projectWith(website, { accounts: { claude: { kind: "account", id: "a-work" } } });
+/** Projects whose default agent cannot be created on whatever its accounts: one the quick-create menu scenario has not
+ * installed, one it has not added. */
+const docsSite = projectOf("p-docs", console_.id, "Docs site", { default_agent: "antigravity" });
+const designSystem = projectOf("p-design", console_.id, "Design system", { default_agent: "copilot" });
 
 /** The console whose sessions run on Codex, for the buttons that create one. */
 const codexConsole: Console = { ...console_, default_agent: "codex" };
@@ -464,18 +468,9 @@ export const quotaGatingScenarios: Scenario[] = [
     id: "sidebar-quick-create-unavailable",
     group: GROUP,
     category: "exceptional",
-    title: "Quick create refused, no agent has an available account",
-    description: "Automatic account selection is on, but none of the added agents can open a session. Pressing New console session with the modifier opens a short error dialog: \"No account is currently available to open a session.\" It offers OK, with no recovery advice or account-management action.",
-    state: {
-      ...launchState([searchApi], [...codexSignedOut, ...grokSignedOut, { ...signedOutQuotas[1], account: "a-personal" }], codexConsole),
-      settings: {
-        ...settings,
-        auto_select_account: true,
-        disabled_default_accounts: ["claude"],
-        accounts: accounts.map((account) => account.agent === "claude" && account.id !== "a-client" && account.id !== "a-personal" ? { ...account, disabled: true } : account),
-      },
-      accountSharing: clientChangingSharing,
-    },
+    title: "Quick create refused, the default agent has no available account",
+    description: "Automatic account selection is on, the console's sessions run on Codex, and neither of its accounts is logged in, while other agents could open one: no session is opened on another agent. Pressing New console session with the modifier opens a short error dialog: \"No account is currently available to open a session.\" It offers OK, with no recovery advice or account-management action.",
+    state: { ...launchState([searchApi], codexSignedOut, codexConsole), settings: { ...settings, auto_select_account: true } },
     steps: [(ui) => ui.pressWithModifier(ui.t("sidebar.consoleSessions.new"))],
   },
   {
@@ -483,9 +478,13 @@ export const quotaGatingScenarios: Scenario[] = [
     group: FOCUS_GROUP,
     category: "exceptional",
     held: "from-start",
-    title: "Quick create menu with accounts at their limit and not logged in",
-    description: "With the modifier held, the project chooser opened from the focus header is in its quick form. Search API, whose default agent (Codex) has all its accounts at their limit, is offered like Website, since a session may be opened on an account at its limit. Chat Bot, whose default agent (Grok Build) has its only account not logged in, is greyed out and cannot be chosen, with the short reason \"No available account\" under its name.",
-    state: launchState([onWork, searchApi, chat], [...claudeQuotas, ...codexSpent, ...grokSignedOut]),
+    title: "Quick create menu with projects it cannot create in",
+    description: "With the modifier held, the project chooser opened from the focus header is in its quick form. Search API, whose default agent (Codex) has all its accounts at their limit, is offered like Website, since a session may be opened on an account at its limit. Three projects are greyed out and cannot be chosen, each with its reason under its name: Chat Bot, whose default agent (Grok Build) has its only account not logged in (\"No available account\"); Docs site, whose default agent (Antigravity CLI) is not installed; and Design system, whose default agent (GitHub Copilot CLI) is not added. Check that the longer reasons fit the menu.",
+    state: {
+      ...launchState([onWork, searchApi, chat, docsSite, designSystem], [...claudeQuotas, ...codexSpent, ...grokSignedOut]),
+      settings: { ...settings, added_agents: FIXTURE_AGENTS.filter((agent) => agent !== "copilot") },
+      agentAvailability: new Map(available).set("antigravity", { agent: "antigravity", availability: "unavailable", default_account_dir: null }),
+    },
     preferences: { sidebarConsole: console_.id, sidebarFocus: `consoleSession:${hub.id}` },
     // Named plain or quick: the viewer's Released choice leaves the modifier up, which names it plain.
     steps: [(ui) => ui.press(describing("The focus header's new-session button, plain or quick", (name) => name === ui.t("sidebar.focus.newSession") || name === ui.t("sidebar.focus.newSessionQuick")))],

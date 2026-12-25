@@ -22,7 +22,7 @@ export type ErrorRecovery =
   | "configuration" | "exportSelection" | "image" | "avatarSize" | "avatarImage" | "clipboardRetry" | "clipboardTerminalCopy" | "clipboardCopy" | "clipboardPaste" | "quoteInput" | "quoteProgram" | "contextInput" | "fileRead" | "fileWrite" | "gitFailure" | "gitSwitchFailure" | "gitRestoreFailure" | "gitHistory" | "noUpstream" | "mergeConflict" | "branch"
   | "refresh" | "refreshMessages" | "scope" | "limit" | "openExternal" | "openTerminal" | "openFileManager" | "openDefaultApplication" | "issueAddress"
   | "hostPathGone" | "readAccess" | "sourceGone" | "sourceLink" | "sourceNotFolder" | "sourceUnreadable" | "pathExists" | "uniqueName" | "launchSetting" | "changeModelSetting" | "modelChange" | "switchRelaunch" | "accountDirectory" | "repository" | "trash" | "noCommits" | "remote" | "stopProcess" | "stopProcessWait" | "existingProject"
-  | "sessionBranches" | "projectBranches" | "lostMessages" | "sharingLostMessages" | "unsentMessage" | "submitRetry" | "unresumable" | "resetCredit" | "resetCreditLogin" | "availability" | "addedAgents" | "agentNotAdded" | "quotaUsedUp" | "accountDisabled" | "accountNotSignedIn"
+  | "sessionBranches" | "projectBranches" | "lostMessages" | "sharingLostMessages" | "unsentMessage" | "submitRetry" | "unresumable" | "noUsableAccount" | "resetCredit" | "resetCreditLogin" | "availability" | "addedAgents" | "agentNotAdded" | "quotaUsedUp" | "accountDisabled" | "accountNotSignedIn"
   | "fileChanging" | "pathLinkAmbiguous" | "pathLinkLaunchable" | "pathLinkNotPrivate" | "forwardRefused"
   | "mcpSignIn" | "mcpSignInTimedOut" | "mcpSignOut"
   | "fileBusy" | "symlink" | "notRestored" | "notRestoredAutomatic"

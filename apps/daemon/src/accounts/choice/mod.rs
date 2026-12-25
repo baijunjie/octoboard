@@ -1,8 +1,8 @@
 //! Which agent and account a session opens with, and what keeps an agent or an account from
 //! opening one: resolving a session's agent and account (this file), the refusals (`refusals`),
-//! whether an agent or account can open a session now (`standing`), automatic selection and the
-//! order of an agent's accounts (`automatic`) and the choice for a session started by another
-//! (`started`).
+//! whether an agent or account can open a session now (`standing`), the choice for a session that
+//! names no account and the order of an agent's accounts (`automatic`) and the choice for a
+//! session started by another (`started`).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -19,11 +19,13 @@ mod refusals;
 mod standing;
 mod started;
 
-pub(crate) use automatic::{candidate_accounts, opening_choice, switch_target_except};
+pub(crate) use automatic::{
+    candidate_accounts, first_openable_agent, opening_choice, switch_target_except,
+};
 #[cfg(test)]
 pub(crate) use automatic::{preferred_weekly_account, soonest_available_account};
 pub(crate) use refusals::{
-    refuse_if_account_not_signed_in, refuse_if_account_quota_exhausted,
+    no_usable_account, refuse_if_account_not_signed_in, refuse_if_account_quota_exhausted,
     refuse_if_agent_unavailable, refuse_unless_agent_added, refuse_unless_agent_added_to,
     sign_in_unconfirmed_notice, withdraw_sign_in_unconfirmed,
 };

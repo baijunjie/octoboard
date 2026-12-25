@@ -313,9 +313,10 @@ The console, project, new-session and handoff dialogs, session request and accou
 account submenu, the rail's quota panel and the menu bar's quota submenus all use this display order. An inheritance
 choice, such as **Same as console**, stays ahead of the accounts. A removed account still recorded by a session is
 appended after its agent's current accounts. When a dialog passes over an unavailable account, it follows this display
-order. Automatic account selection takes the accounts in this order too: it breaks a tie between accounts ranked alike
-and settles which usable account is taken when none ranks (see "Which account a session uses" in
-`docs/product/opening-sessions.md` and "Which account it is switched to" in `docs/product/automatic-account-switch.md`).
+order. The account chosen for a session that names none, or that Octoboard switches, follows this order too: it breaks a
+tie between accounts ranked alike and settles which usable account is taken when none ranks (see "Which account a
+session uses" in `docs/product/opening-sessions.md` and "Which account it is switched to" in
+`docs/product/automatic-account-switch.md`).
 
 ## The account details dialog
 
@@ -388,7 +389,7 @@ While an account is turned off:
   with `account_disabled` (see "When the agent or the account cannot open a session" in
   `docs/product/opening-sessions.md`, "What can be handed off" in `docs/product/handing-off-sessions.md` and "When a
   switch fails" in `docs/product/switching-session-accounts.md`).
-- **Automatic account selection passes over it** (see "Which account a session uses" in
+- **A new session that names no account passes over it** (see "Which account a session uses" in
   `docs/product/opening-sessions.md`), and so does a session started by another session where it would otherwise run on
   its caller's own account (see "The agent and account of a session a session starts" in
   `docs/product/hub-orchestration.md`).

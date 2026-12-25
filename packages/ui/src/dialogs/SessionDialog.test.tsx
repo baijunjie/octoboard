@@ -424,7 +424,7 @@ it("updates the fixed owner's displayed name while the session dialog is open", 
   expect(document.body.textContent).not.toContain("First task");
 });
 
-it("opens on a usable agent automatically and retains an explicit agent pick on an account last read as logged out, warning of it and opening all the same", async () => {
+it("stays on the default agent when its account was last read as logged out, though another agent has a usable one, warning of it and opening all the same", async () => {
   const { container, root, daemon } = renderDialog([], {
     settings: { ...DEFAULT_SETTINGS,
       auto_pull_repositories: false, auto_delete_unresumable_archives: true, auto_select_account: true,
@@ -434,15 +434,19 @@ it("opens on a usable agent automatically and retains an explicit agent pick on 
     accountQuotas: [{ agent: "claude", account: null, fetched_at: Date.now(), plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: {}, message: "signed out" }, email: null }],
   }, { default_agent: "claude" });
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  expect(pickerNamed("Codex account")).toBeDefined();
-  await act(async () => pickerNamed("Agent").click());
-  await act(async () => optionElements().find((option) => option.textContent?.includes("Claude Code"))?.click());
   expect(pickerNamed("Claude Code account")).toBeDefined();
-  // The pick is the user's own open, which the daemon lets onto the account: a warning under the field, not a refusal.
+  // It is the user's own open, which the daemon lets onto the account: a warning under the field, not a refusal.
   expect(document.body.textContent).toContain("was last read as logged out");
   expect(document.body.textContent).toContain("If the agent asks, log in in the conversation view, or choose another account.");
   const open = buttons().find((button) => button.textContent === "Open")!;
   expect(open.disabled).toBe(false);
   await act(async () => open.click());
   expect(daemon.request).toHaveBeenCalledWith(expect.objectContaining({ type: "open_session", agent: "claude" }));
+});
+
+it("offers no Automatic account", async () => {
+  renderDialog([], { settings: { ...DEFAULT_SETTINGS, accounts: [accountOf("a-work", "claude", "Work", "/w")] } });
+  await act(async () => pickerNamed("Claude Code account").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(optionElements().length).toBeGreaterThan(1);
+  expect(optionElements().map((one) => one.textContent)).not.toContain("Automatic");
 });

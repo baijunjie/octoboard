@@ -6,14 +6,15 @@ Removing an account the user owns, with **Remove** in its actions menu in Settin
 Removing an account clears the reference of every console that refers to it, putting each back on the agent's default
 account, and puts every project that refers to it back to inheriting its console's reference (see "The project's
 account, model and reasoning effort" in `docs/product/projects.md`); a project on the agent's default account is left
-as it is. A scheduled task that names the account is put back to inheriting its target's account (see "When what a
-task names goes away" in `docs/product/scheduled-tasks.md`). Removing an account ends a login running for it, and any sign-in to or sign-out of one of its MCP servers
-(see "Signing an account in to and out of an MCP server" in `docs/product/account-mcp-servers-and-connectors.md`).
-For a Grok Build account, the directories of Octoboard's own its background runs are made against, with the copies of
-its configuration they hold, are removed, before the account's directory is moved where it is moved to the Trash (see
-"Where Grok Build's readings run" in `docs/product/account-quota-readings.md`). **The account's config directory
-and everything in it are left as they are**, unless the user chooses to move the directory to the Trash as well (see "Moving the account
-directory to the Trash" below).
+as it is. A scheduled task that names the account no longer names one and keeps to the account's agent, each run taking
+a usable account of it (see "When what a task names goes away" in `docs/product/scheduled-tasks.md`). Removing an
+account ends a login running for it, and any sign-in to or sign-out of one of its MCP servers (see "Signing an account
+in to and out of an MCP server" in `docs/product/account-mcp-servers-and-connectors.md`). For a Grok Build account, the
+directories of Octoboard's own its background runs are made against, with the copies of its configuration they hold, are
+removed, before the account's directory is moved where it is moved to the Trash (see "Where Grok Build's readings run"
+in `docs/product/account-quota-readings.md`). **The account's config directory and everything in it are left as they
+are**, unless the user chooses to move the directory to the Trash as well (see "Moving the account directory to the
+Trash" below).
 
 An account that shares the default configuration, or whose last change of it is incomplete, has its sharing turned off
 first, under the same rule as a change of the switch, its idle sessions ended and resumed around it: refused while

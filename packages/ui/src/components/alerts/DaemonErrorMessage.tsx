@@ -2,10 +2,11 @@ import React, { useId } from "react";
 
 import { CodedError, type MessageParams } from "../../errors/codedError";
 import { messageKey } from "../../errors/codes";
-import { daemonParams, NO_RECORDS, hasTrustDiagnostic, richMessageCode, lacksSummary, runningSessionIds, hasRefusedQuotaWindow, servedAgentLabels } from "../../errors/daemonMessage";
+import { accountNameText, daemonParams, NO_RECORDS, hasTrustDiagnostic, richMessageCode, lacksSummary, runningSessionIds, hasRefusedQuotaWindow, servedAgentLabels } from "../../errors/daemonMessage";
 import { leftBranchDetail, leftBranchGroups, leftBranchName, type LeftBranchItem } from "../../errors/branchCleanupItems";
 import { isWordedFailure, hasShellTimeoutDetails, systemCauseKey, uncataloguedSummaryKey, type ErrorPresentation } from "../../errors/errorPresentation";
 import { isUncataloguedFailure } from "../../errors/uncataloguedFailure";
+import { UNUSABLE_ACCOUNT_PHRASES, unusableAccounts, type UnusableAccount } from "../../errors/unusableAccounts";
 import { ActionableError } from "../../errors/actionableError";
 import { isOwnSentence, type DroppedFileEntry } from "../../errors/droppedFileEntries";
 import { errorText, unexpectedFailureDiagnostic } from "../../errors/errorText";
@@ -104,6 +105,21 @@ function RefusedFiles({ entries, part }: { entries: DroppedFileEntry[]; part?: D
   return <div className="flex min-w-0 flex-col gap-2"><span>{lead}</span>{list}</div>;
 }
 
+/** What a `no_usable_account` passed over, one item each, under its sentence. Spans with list roles, since the
+ * sentence they close may stand in a paragraph. */
+function UnusableAccountList({ accounts }: { accounts: UnusableAccount[] }): React.ReactElement {
+  const language = useCurrentLanguage();
+  return (
+    <span role="list" className="ms-4 mt-1 flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
+      {accounts.map(({ agent, account, cause }, at) => (
+        <span key={at} role="listitem" className="list-item list-disc">
+          <Message id={UNUSABLE_ACCOUNT_PHRASES[cause]} params={{ account: account === undefined ? "" : <InlineReference dir="auto" wrap>{accountNameText(language, account)}</InlineReference>, agent: <bdi dir="auto">{agent}</bdi> } as never} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Git's own message for one branch or worktree that could not be removed, under its name, which names the block. */
 function LeftBranchDetail({ name, detail }: { name: string; detail: string }): React.ReactElement {
   const id = useId();
@@ -168,6 +184,7 @@ function CodedDaemonMessage({ error, part, ownTextApart }: { error: CodedError; 
   if (running) {
     params.sessions = joinNodes(language, running, (id, key) => <InlineReference key={key} dir={sessions.has(id) ? "auto" : "ltr"} monospace={!sessions.has(id)} wrap>{sessions.get(id)?.title ?? id}</InlineReference>);
   }
+  const unusable = error.code === "no_usable_account" ? unusableAccounts(error.params) : undefined;
   const structuredNested = parts.nested && new CodedError(parts.nested.message, parts.nested.code, parts.nested.params);
   if (structuredNested) params.reason = <DaemonErrorMessage error={structuredNested} part="summary" nested />;
   const trustReasonId = `daemon.trust_reason.${error.params.reason_code}`;
@@ -222,7 +239,8 @@ function CodedDaemonMessage({ error, part, ownTextApart }: { error: CodedError; 
   // A code with no opening sentence (`noSummary`) has no sentence: the body starts with the remedy.
   // A failure that states only its cause says the cause the system's text names after its sentence.
   const systemCause = systemCauseKey(error);
-  const sentence = summaryless ? null : <span><Message id={id as MessageKey} params={params as never} />{systemCause && `${t("common.sentenceSeparator")}${t(systemCause)}`}</span>;
+  const opening = summaryless ? null : <span><Message id={id as MessageKey} params={params as never} />{systemCause && `${t("common.sentenceSeparator")}${t(systemCause)}`}</span>;
+  const sentence = unusable ? <span className="block">{opening}<UnusableAccountList accounts={unusable} /></span> : opening;
   // A failed automatic switch says what happened in its sentence and why on a line of its own, which is
   // the nested failure's summary (or the generic sentence of one the application has no words for).
   const reasonLine = error.code === "account_switch_automatically_failed" && params.reason !== undefined ? <span className="block">{params.reason}</span> : null;

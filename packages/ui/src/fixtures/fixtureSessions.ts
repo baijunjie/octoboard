@@ -2,7 +2,7 @@
 // switching its account or model, and the small changes to one (pin, lock, colour, title).
 import { applyCompatibility } from "../agents/launchCompatibility";
 import { sameValue } from "../values/sameValue";
-import { isAgentAdded, isAgentUnavailable, projectSessionAgent } from "../agents/agents";
+import { defaultSessionAgent, isAgentAdded, isAgentUnavailable } from "../agents/agents";
 import { servedLabel } from "./fixtureProviders";
 import { type Agent, type ConsoleSessionColour, type Session, type SessionRecordPresence, type StandingNotice } from "../protocol";
 import { CONSOLE_SESSION_COLOURS } from "../sessions/sessionColours";
@@ -375,7 +375,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       if (!owner) return fail({ code: "unknown_console", params: { console: body.console_id }, message: `unknown console ${body.console_id}` });
       const project = body.project_id ? current.projects.get(body.project_id) : undefined;
       if (body.project_id && !project) return fail({ code: "unknown_project", params: { project: body.project_id }, message: `unknown project ${body.project_id}` });
-      const agent = body.agent ?? (project ? project.default_agent ?? projectSessionAgent(owner) : owner.default_agent);
+      const agent = body.agent ?? defaultSessionAgent(owner, project);
       if (!isAgentAdded(current.settings.added_agents, agent)) return fail(agentNotAdded(agent));
       const account = launchAccount(owner, project, agent, body.account);
       refuseIfSharingChanges(account?.id);

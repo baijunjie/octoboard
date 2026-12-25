@@ -32,7 +32,8 @@ Puoi chiedere all’agente di riepilogare ogni lunedì mattina le modifiche dell
 - Uno script viene eseguito con i diritti del tuo utente sul computer che esegue il servizio in background, quindi scrivilo come faresti per qualunque comando che lanci in prima persona. Su Windows il testo dello script viene passato a PowerShell (<code dir="ltr">pwsh</code> o, in sua assenza, Windows PowerShell). Se mancano entrambi, si usa <code dir="ltr">bash</code> di Git per Windows oppure <code dir="ltr">cmd</code>. Un file viene eseguito direttamente, quindi per avviare un <code dir="ltr">.ps1</code> occorre passare dal testo dello script.
 - Le attività vengono eseguite solo mentre il servizio in background è attivo. Se il computer è spento o in sospensione le attività sono ferme. Le esecuzioni perse possono essere recuperate in seguito come descritto sopra. Vedi [Impedire la sospensione](../keep-awake/).
 - Se un’esecuzione arriva mentre la sessione avviata da un’esecuzione precedente è ancora al lavoro, parte un’altra sessione. Le esecuzioni sovrapposte sono ammesse.
-- Se al momento dell’esecuzione l’account dell’attività è disattivato, ha esaurito la quota o non ha effettuato l’accesso, l’attività ripiega su un altro account solo se <strong>Seleziona automaticamente un account</strong> è attivo. Altrimenti l’esecuzione fallisce e viene indicato il problema dell’account.
+- Con <strong>Agente</strong> su <strong>Automatico</strong>, come in ogni nuova attività, l’esecuzione usa l’agente predefinito, passa se serve a un altro dei suoi account e poi a un altro agente aggiunto, e fallisce solo se nessun account può essere usato.
+- Se scegli un agente, anche il suo account parte da <strong>Automatico</strong>: ogni esecuzione usa uno degli account disponibili di quell’agente, mai un altro agente, e fallisce solo se nessuno può essere usato. Se scegli anche un account, compreso quello predefinito, ogni esecuzione usa sempre quello e fallisce, indicando il problema dell’account, se è disattivato, ha esaurito la quota o non ha effettuato l’accesso.
 - Se la sessione di console a cui l’attività riferisce è archiviata, eliminata o ancora in avvio in quel momento, la sessione parte comunque, riferisce direttamente a te e lo segnala nel registro dell’esecuzione.
 - Se il computer cambia fuso orario, la prossima esecuzione già calcolata conserva l’ora del fuso precedente. Le esecuzioni seguenti usano il nuovo fuso.
 - Le modifiche richieste da una sessione vengono ricontrollate quando le approvi. Se nel frattempo l’attività è stata eliminata o è diventata inaccessibile alla sessione, un progetto è stato rimosso o l’ora prevista per un’esecuzione singola è passata, l’approvazione fallisce e la modifica non viene applicata. Lo stesso vale se l’account indicato nell’attività è stato disattivato dopo la richiesta. Una richiesta che l’applicazione rifiuterebbe comunque nella pagina, per esempio per un prompt vuoto, è respinta prima di arrivare a te. Una richiesta resta in attesa della tua risposta fino a 8 minuti.
@@ -51,7 +52,7 @@ Per iniziare, prova a generare un riepilogo del progetto ogni lunedì mattina. A
 <Steps>
 
 1. Seleziona <strong>Attività pianificate</strong> (l’orologio nella barra a sinistra), poi <strong>Nuova attività pianificata</strong>.
-2. In <strong>Sessione</strong> scegli <strong>Console</strong> e <strong>Progetto</strong> e controlla l’agente e l’account. Puoi chiamare l’attività «Resoconto settimanale».
+2. In <strong>Sessione</strong> scegli <strong>Console</strong> e <strong>Progetto</strong>. Lascia <strong>Agente</strong> su <strong>Automatico</strong> oppure scegli un agente e, se ne vuoi uno preciso, un account. Puoi chiamare l’attività «Resoconto settimanale».
 3. In <strong>Prompt</strong> scrivi «In base ai commit Git da lunedì a domenica scorsi, riepiloga le modifiche per funzione ed elenca i commit pertinenti. Leggi soltanto i file.».
 4. In <strong>Script</strong>, lascia <strong>Origine</strong> su <strong>Nessuno</strong>.
 5. In <strong>Pianificazione</strong>, imposta <strong>Si esegue</strong> su <strong>Ogni settimana</strong>, seleziona lunedì e scegli un orario del mattino.
@@ -73,7 +74,7 @@ Nella barra laterale vedi quanto manca al prossimo avvio. Scegli <strong>Esegui 
 
 </details>
 
-Per vedere che cosa ha fatto un’attività, apri la scheda <strong>Cronologia delle esecuzioni</strong>. Un’esecuzione che ha avviato una sessione rimanda alla sessione. Se è fallita, mostra <strong>Impossibile avviare una sessione</strong> e un pulsante <strong>Dettagli</strong> con il motivo. Per un’attività con uno script, <strong>Output dello script</strong> mostra lo standard output e lo standard error.
+Per vedere che cosa ha fatto un’attività, apri la scheda <strong>Cronologia delle esecuzioni</strong>. Un’esecuzione che ha avviato una sessione rimanda alla sessione. Se è fallita, mostra <strong>Impossibile avviare una sessione</strong> e un pulsante <strong>Dettagli</strong> con il motivo e che cosa puoi fare, per esempio <strong>Gestisci account</strong>. Per un’attività con uno script, <strong>Output dello script</strong> mostra lo standard output e lo standard error.
 
 <Screenshot id="scheduled-task-runs" alt="La “Cronologia delle esecuzioni” di un’attività, con l’orario di ogni esecuzione, che cosa l’ha avviata e quale sessione è partita." />
 

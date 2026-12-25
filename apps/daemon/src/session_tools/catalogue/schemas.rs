@@ -22,16 +22,16 @@ pub(super) const NAMING_LANGUAGE: &str =
 /// `concat!`.
 macro_rules! started_by_a_session {
     () => {
-        "A session a project session starts itself (`open_session`, or `request_session` in its \
-         own console) runs on that session's own agent unless it chooses another, and one a \
-         console session starts for a project (`open_session` or `request_session`) on the \
-         project's default agent; a console session's request for a console session runs on the \
-         requester's own agent. A left-out account is selected by the server according to the \
-         configured policy. Automatic selection may choose another agent when neither agent nor \
-         account is named; an explicit agent limits selection to it, and an explicit account \
-         preserves both. Unspecified model and effort follow the final agent. Another account or \
-         agent is named only when the user asked for it, except that a project session chooses \
-         a worker's agent by capability (`list_agents`)."
+        concat!(
+            "A session a project session starts itself (`open_session`, or `request_session` in \
+             its own console) runs on that session's own agent unless it chooses another, and one \
+             a console session starts for a project (`open_session` or `request_session`) on the \
+             project's default agent; a console session's request for a console session runs on \
+             the requester's own agent. ",
+            started_session_account_rule!(),
+            " Another account or agent is named only when the user asked for it, except that a \
+             project session chooses a worker's agent by capability (`list_agents`)."
+        )
     };
 }
 
@@ -92,9 +92,8 @@ pub(super) fn open_session_schema(with_project: bool) -> Value {
                 "The account the session runs on: an account's id or name{pick_from}, or \
                  `default` for the agent's default account. It must belong to the session's \
                  agent. Left out, the server selects it according to the configured policy \
-                 for the agent{pointer}. An explicit agent limits selection to it; an explicit \
-                 account preserves both. Unspecified model and effort follow the final agent. \
-                 Pass one only when the user asked for it{other_agent}.",
+                 for the agent{pointer}. One given here is kept: a turned-off or logged-out one \
+                 refuses the call. Pass one only when the user asked for it{other_agent}.",
                 pick_from = if with_project { " (see `get_settings`)" } else { "" },
                 pointer = if with_project {
                     ""

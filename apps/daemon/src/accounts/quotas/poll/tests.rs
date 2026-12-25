@@ -1592,3 +1592,39 @@ fn a_signed_in_reading_with_no_email_takes_the_one_the_providers_email_reader_fi
     std::fs::remove_file(account_dir.join(EMAIL_RECORD)).unwrap();
     assert_eq!(email_of("signed-in\n").email, None);
 }
+
+/// What waits for the first readings goes on once the installed agents are determined and every
+/// account worth reading has been read, a reading that failed included, and not before.
+#[tokio::test]
+async fn the_first_readings_are_taken_once_every_account_worth_reading_was_read() {
+    let (state, _dir) = crate::test_support::app_state("quota-first-readings");
+    let available = |availability: fn(AgentId) -> Availability| {
+        let agents = AgentId::ALL
+            .iter()
+            .map(|&agent| crate::protocol::AgentAvailability {
+                agent,
+                availability: availability(agent),
+                default_account_dir: None,
+            });
+        state.set_agent_availability(agents.collect());
+    };
+    available(|_| Availability::NotDetermined);
+    let taken = tokio::spawn(first_readings_taken(Arc::downgrade(&state)));
+    assert!(!every_account_read(&state));
+
+    available(|agent| match agent {
+        AgentId::CODEX | AgentId::CLAUDE => Availability::Available,
+        _ => Availability::Unavailable,
+    });
+    assert!(!every_account_read(&state));
+    for (agent, failed) in [(AgentId::CODEX, false), (AgentId::CLAUDE, true)] {
+        assert!(!every_account_read(&state));
+        let read = key(agent, None);
+        let quota = quota_of(&read, failed);
+        state.account_quotas.recorded(&state, read, quota);
+    }
+    tokio::time::timeout(crate::test_support::PATIENCE, taken)
+        .await
+        .expect("the wait ended")
+        .unwrap();
+}

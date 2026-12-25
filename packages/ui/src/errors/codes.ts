@@ -71,6 +71,9 @@ export interface CodeRecord extends MessageFacets {
   /** Its `daemon.<code>.details` hold part of what the plain message says, whatever params it carries:
    * `daemon.<code>.summary` is the sentence without that part, for a surface that offers the details beside it. */
   detailsApart?: true;
+  /** The plain message ends in a list, which a rich surface draws as a real one under `.summary`; a system notification
+   * says `.summary` alone. */
+  itemsApart?: true;
   /** Has a step of its own: `daemon.<code>.summary` says what happened and `.recovery` that step. */
   recoveryLine?: true;
   /** No `daemon.<code>.summary`: raised only by an action whose alert is titled for what failed, whose summary could
@@ -125,6 +128,8 @@ const CORE_CODES = {
   account_name_taken: { origin: "daemon", recovery: "uniqueName", defaultAccountParams: ["name"], nameParams: ["name"] },
   account_not_signed_in: { origin: "daemon", recovery: "accountNotSignedIn", defaultAccountParams: ["account"], nameParams: ["account"] },
   account_order_invalid: { origin: "daemon", recovery: "refresh" },
+  // `accounts` is a list the message is worded from (`unusableAccounts`).
+  no_usable_account: { origin: "daemon", recovery: "noUsableAccount", itemsApart: true },
   account_quota_exhausted: { origin: "daemon", recovery: "quotaUsedUp", defaultAccountParams: ["account"], nameParams: ["account"], variants: { resets: { nameParams: ["account"] } }, variantOf: (params) => /^\d+$/.test(params.resets_at ?? "") ? "resets" : undefined },
   account_sharing_failed: { origin: "daemon", recovery: "accountSharing", detailBlock: true, summaryForDetail: false, sharingItems: true, nameParams: ["name"] },
   account_sharing_in_progress: { origin: "daemon", recovery: "accountChanging", nameParams: ["name"] },

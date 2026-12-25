@@ -1048,3 +1048,34 @@ it("words an unconfirmed stash as the draft alone, whether or not a message wait
     expect(message).not.toContain("waiting");
   }
 });
+
+describe("no usable account", () => {
+  const accounts = JSON.stringify([
+    { agent: "Claude Code", account: "Default", cause: "disabled" },
+    { agent: "Codex", account: "Work", cause: "quota_exhausted" },
+    { agent: "Codex", account: "Spare", cause: "from_a_newer_daemon" },
+  ]);
+
+  it("names every account passed over with why, the default one by its localized name and an unknown cause plainly", () => {
+    expect(daemonMessage("en", "no_usable_account", { accounts }, "fallback", records).replace(/[\u2066-\u2069]/g, "")).toBe(
+      "No account can run a session: Default (Claude Code) is disabled, Work (Codex) has reached its usage limit, Spare (Codex) cannot be used.",
+    );
+    expect(daemonMessage("zh-CN", "no_usable_account", { accounts }, "fallback", records).replace(/[\u2066-\u2069]/g, "")).toContain("Work（Codex）已达到使用限制");
+  });
+
+  it("names an agent that is not installed, which has no account", () => {
+    const list = JSON.stringify([{ agent: "Grok", cause: "agent_not_installed" }]);
+    expect(daemonMessage("en", "no_usable_account", { accounts: list }, "fallback", records).replace(/[\u2066-\u2069]/g, "")).toBe("No account can run a session: Grok is not installed.");
+  });
+
+  it("says that sharing is being changed for an account passed over for it", () => {
+    const sharing = JSON.stringify([{ agent: "Codex", account: "Work", cause: "sharing_in_progress" }]);
+    expect(daemonMessage("en", "no_usable_account", { accounts: sharing }, "fallback", records).replace(/[\u2066-\u2069]/g, "")).toBe(
+      "No account can run a session: Work (Codex) is having its sharing changed.",
+    );
+  });
+
+  it.each([undefined, "", "not json", "[]", "{}", "[null]", JSON.stringify([{ agent: "Codex" }])])("keeps the daemon's text when the list is %s", (list) => {
+    expect(daemonMessage("en", "no_usable_account", list === undefined ? {} : { accounts: list }, "fallback", records)).toBe("fallback");
+  });
+});

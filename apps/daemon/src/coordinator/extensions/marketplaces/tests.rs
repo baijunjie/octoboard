@@ -35,7 +35,8 @@ fn plugin_json(name: &str, version: Option<&str>) -> String {
 }
 
 async fn ask(state: &Arc<AppState>, body: RequestBody) -> anyhow::Result<Option<Event>> {
-    handle(state, Some("r".to_string()), body).await
+    // Boxed: a test that asks many things would hold a whole request's future for each.
+    Box::pin(handle(state, Some("r".to_string()), body)).await
 }
 
 async fn add(

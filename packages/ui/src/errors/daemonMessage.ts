@@ -1,6 +1,7 @@
 import { format, isMessageKey, messageText, globalParam, placeholderNames, PROVIDER_PARAM_NAMES, translatorFor, type MessageKey } from "../i18n/catalog";
 import { joinPhrases } from "../i18n/joinPhrases";
 import { isolate } from "../i18n/isolate";
+import { UNUSABLE_ACCOUNT_PHRASES, unusableAccounts } from "./unusableAccounts";
 import { daemonOs, daemonOsName } from "../i18n/platformTerms";
 import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { countdown, quotaWindowPhrase, type QuotaNaming } from "../accounts/quotaFormat";
@@ -67,11 +68,12 @@ export function furtherKey(code: string, params: MessageParams): MessageKey | un
   return [`${messageKey(messageCode(code, params))}.details`, `${messageKey(code)}.details`].find(isMessageKey);
 }
 
-/** The rich sentence omits what is rendered separately: a raw diagnostic, a recovery line, or details kept apart.
+/** The rich sentence omits what is rendered separately: a raw diagnostic, a recovery line, details kept apart, or a list
+ * of items.
  * Plain messages keep the complete catalog sentence for native notifications and other text-only consumers. */
 export function richMessageCode(code: string, params: MessageParams): string {
   const record = codeRecord(code);
-  return record?.recoveryLine || record?.detailsApart || (record?.detailBlock && record.summaryForDetail !== false && params.detail) ? `${messageCode(code, params)}.summary` : messageCode(code, params);
+  return record?.recoveryLine || record?.detailsApart || record?.itemsApart || (record?.detailBlock && record.summaryForDetail !== false && params.detail) ? `${messageCode(code, params)}.summary` : messageCode(code, params);
 }
 
 /** Whether the failure is worded with no opening sentence of its own (`noSummary` in `codes.ts`), whatever its
@@ -221,6 +223,11 @@ export function daemonParams<V = never>(
   );
   const running = code === CODE.session_has_running_sessions ? runningSessionIds(all) : undefined;
   if (running) shown.sessions = joinPhrases(language, running.map((id) => paramText(records, "session", id, CODE.unknown_session, language)));
+  const unusable = code === CODE.no_usable_account ? unusableAccounts(all) : undefined;
+  if (unusable) {
+    shown.accounts = joinPhrases(language, unusable.map(({ agent, account, cause }) =>
+      format(language, UNUSABLE_ACCOUNT_PHRASES[cause], { account: account === undefined ? "" : isolate(accountNameText(language, account)), agent: isolate(agent) })));
+  }
   const left = leftBranchItems(code, all);
   if (left) shown.items = leftBranchesText(language, left, records.homeDir, hostPathsOf(records).style);
   // A count arrives as text; as a number it selects the singular or plural wording.
@@ -328,6 +335,7 @@ export function daemonMessage(
   const key = summary && isMessageKey(summaryKey) ? summaryKey : messageKey(messageCode(code, params));
   if (!isMessageKey(key)) return fallback;
   if (code === CODE.shell_environment_timeout && !["shell", "command", "timeout"].every((name) => !!params[name])) return fallback;
+  if (code === CODE.no_usable_account && !unusableAccounts(params)) return fallback;
   // A sentence with a placeholder the failure lacks would show it as it stands, `{name}`; the daemon's text stands.
   if (!placeholdersFilled(key, code, params)) return fallback;
   const shown = daemonParams(language, code, params, records, undefined, summary);

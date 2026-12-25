@@ -7,6 +7,7 @@ import { useT } from "../i18n/react";
 import type { Agent, ScheduledTaskLaunch } from "../protocol";
 import { sessionModelValues } from "../sessions/sessionModel";
 import { sessionDisplayTitle } from "../sessions/sessionLabel";
+import { accountsAgent, isAutomaticLaunch } from "../scheduledTasks/taskFields";
 import { settingText } from "../settings/accounts/providerSettingCopy";
 import { useDaemonStore, useProviders } from "../store";
 
@@ -15,16 +16,12 @@ function Id({ children }: { children: string }): React.ReactElement {
   return <span dir="ltr" className="font-mono">{children}</span>;
 }
 
-/** Whether `launch` has anything for `ScheduledTaskLaunchRows` to list. */
-export function hasLaunchRows(launch: ScheduledTaskLaunch, projectTask: boolean): boolean {
-  return launch.agent !== undefined || launch.account !== undefined || launch.model !== undefined || launch.effort !== undefined
-    || (launch.bound_to !== undefined && projectTask) || Object.keys(launch.compatibility).length > 0;
-}
-
 /** The launch settings a task names, as the rows of a list of labels and values, each as the session dialogs and the task
  * form show it: the agent, the account (the agent's default by its name where the task names the agent), the model as
  * a session's agent mark names it and the reasoning effort (`sessionModelValues`, the default for an explicit null),
- * the session a project task reports to, and each compatibility switch it holds. A setting left open is left out. A value
+ * the session a project task reports to, and each compatibility switch it holds. A setting left open is left out,
+ * but for the agent: it is Automatic where each run picks it (`isAutomaticLaunch`), and that of the account where the task
+ * names an account alone; and for the account of a named agent, which is Automatic where the task names none. A value
  * stands alone, so it takes no chip; an id the window cannot name is plain code. */
 export function ScheduledTaskLaunchRows({ launch, projectTask }: { launch: ScheduledTaskLaunch; projectTask: boolean }): React.ReactElement {
   const t = useT();
@@ -32,8 +29,9 @@ export function ScheduledTaskLaunchRows({ launch, projectTask }: { launch: Sched
   const accounts = useDaemonStore((s) => s.settings.accounts);
   const defaultNames = useDaemonStore((s) => s.settings.default_account_names);
   const boundTo = useDaemonStore((s) => (launch.bound_to ? s.sessions.get(launch.bound_to) : undefined));
-  const { agent } = launch;
+  const agent = launch.agent ?? accountsAgent(launch, accounts);
   const rows: { label: string; value: React.ReactNode }[] = [];
+  if (isAutomaticLaunch(launch)) rows.push({ label: t("dialog.session.agent"), value: t("scheduledTasks.agent.automatic") });
   if (agent !== undefined) rows.push({ label: t("dialog.session.agent"), value: <span dir="auto">{providerLabel(t, providers, agent)}</span> });
   if (launch.account !== undefined) {
     const account = launch.account === null ? undefined : accounts.find((item) => item.id === launch.account)?.name;
@@ -42,6 +40,8 @@ export function ScheduledTaskLaunchRows({ launch, projectTask }: { launch: Sched
     if (launch.account === null) value = <span dir="auto">{agent === undefined ? t("session.modelEffort.unknownItem") : defaultAccountName(t, defaultNames, agent)}</span>;
     else value = account === undefined ? <Id>{launch.account}</Id> : <span dir="auto">{account}</span>;
     rows.push({ label: t("session.agentTooltip.account"), value });
+  } else if (launch.agent !== undefined) {
+    rows.push({ label: t("session.agentTooltip.account"), value: t("scheduledTasks.account.automatic") });
   }
   const values = sessionModelValues(t, agent === undefined ? undefined : providerModelDisplay(providers, agent), { model: launch.model ?? null, effort: launch.effort ?? null, compatibility: {} });
   if (launch.model !== undefined) rows.push({ label: t("session.agentTooltip.model"), value: <span dir="auto">{values.model}</span> });

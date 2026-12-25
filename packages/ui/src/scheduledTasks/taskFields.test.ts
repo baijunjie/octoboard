@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 
-import type { ScheduledTask } from "../protocol";
-import { CATCH_UP_HOURS, fieldsOf, launchOf, launchPresetOf, NO_OWNER, NO_PROJECT, promptOptional, sameLaunch, scheduleOf, scheduleProblems, scriptOf, scriptProblems, type TaskFields, UNKNOWN_SCRIPT } from "./taskFields";
+import { accountOf } from "../fixtures/builders";
+import type { ScheduledTask, ScheduledTaskLaunch } from "../protocol";
+import { CATCH_UP_HOURS, fieldsOf, isAutomaticLaunch, launchOf, launchPresetOf, NO_OWNER, NO_PROJECT, promptOptional, sameLaunch, scheduleOf, scheduleProblems, scriptOf, scriptProblems, type TaskFields, UNKNOWN_SCRIPT } from "./taskFields";
 
 function taskOf(extra: Partial<ScheduledTask> = {}): ScheduledTask {
   return {
@@ -188,16 +189,32 @@ it("compares launches by what they save: a blank title is none and a field left 
 });
 
 it("starts the pickers from the agent and account a saved launch names, with what it holds of the rest", () => {
-  expect(launchPresetOf(undefined)).toBeUndefined();
-  // One that names no agent starts from what its target resolves to.
-  expect(launchPresetOf(taskOf().launch)).toBeUndefined();
-  expect(launchPresetOf({ agent: "claude", compatibility: {} })).toEqual({ choice: { agent: "claude", account: null }, compatibility: {} });
-  expect(launchPresetOf({ agent: "codex", account: "a-2", model: "gpt", effort: null, compatibility: { x: true } })).toEqual({
+  expect(launchPresetOf(undefined, [], "claude")).toBeUndefined();
+  // One that names neither leaves the agent to each run.
+  expect(launchPresetOf(taskOf().launch, [], "claude")).toBeUndefined();
+  // One that names an agent alone picks no account, not even the default one, which another names outright.
+  expect(launchPresetOf({ agent: "claude", compatibility: {} }, [], "codex")?.choice).toStrictEqual({ agent: "claude", account: undefined });
+  expect(launchPresetOf({ agent: "claude", account: null, compatibility: {} }, [], "codex")).toEqual({ choice: { agent: "claude", account: null }, compatibility: {} });
+  expect(launchPresetOf({ agent: "codex", account: "a-2", model: "gpt", effort: null, compatibility: { x: true } }, [], "claude")).toEqual({
     choice: { agent: "codex", account: "a-2" },
     model: "gpt",
     effort: null,
     compatibility: { x: true },
   });
+});
+
+it("starts the pickers of a launch that names an account alone on that account's agent", () => {
+  const accounts = [accountOf("a-2", "codex", "Work", "/a-2")];
+  expect(launchPresetOf({ account: "a-2", compatibility: {} }, accounts, "claude")?.choice).toEqual({ agent: "codex", account: "a-2" });
+  // The default account is that of the agent its target resolves to.
+  expect(launchPresetOf({ account: null, compatibility: {} }, accounts, "claude")?.choice).toEqual({ agent: "claude", account: null });
+});
+
+it("is Automatic only for a launch that names neither an agent nor an account, whatever else it holds", () => {
+  expect(isAutomaticLaunch({ title: "A", model: "m", compatibility: {} } as ScheduledTaskLaunch)).toBe(true);
+  expect(isAutomaticLaunch({ agent: "claude" })).toBe(false);
+  expect(isAutomaticLaunch({ account: null })).toBe(false);
+  expect(isAutomaticLaunch({ account: "a-2" })).toBe(false);
 });
 
 it("holds a saved task's inline script, its condition and its timeout as the form edits them", () => {

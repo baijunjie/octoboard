@@ -92,8 +92,8 @@ pub use judgement::{preferred_signal, AccountSignal, Exhausted};
 use poll::MAX_CONCURRENT_CLI_RUNS;
 #[cfg(test)]
 pub(crate) use poll::{finish_probe_for_test, refresh_for_test};
+pub(crate) use poll::{first_readings_taken, refresh_on_demand, ShellSource};
 pub use poll::{kick_held, refresh, refresh_in_background, refresh_requested, spawn, Scope};
-pub(crate) use poll::{refresh_on_demand, ShellSource};
 pub(crate) use reset_credit::CONSUME_TIMEOUT as RESET_CREDIT_TIMEOUT;
 pub(crate) use use_credit::use_reset_credit;
 

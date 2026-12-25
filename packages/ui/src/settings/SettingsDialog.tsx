@@ -1,6 +1,7 @@
-import { Bell, Blocks, Brain, BrushCleaning, Cable, CircleArrowUp, FileCog, FolderCheck, GitBranch, Info, Keyboard, KeyRound, Palette, SearchX, Settings2, ShieldCheck, ShieldUser, type LucideIcon } from "lucide-react";
+import { Bell, Blocks, Brain, BrushCleaning, Cable, CircleArrowUp, FileCog, FolderCheck, GitBranch, Info, Keyboard, Palette, SearchX, Settings2, ShieldCheck, ShieldUser, type LucideIcon } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { AccountsIcon } from "../accounts/AccountsIcon";
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { FieldClearButton } from "../components/controls/FieldClearButton";
 import { EmptyPanel } from "../components/panel/EmptyPanel";
@@ -61,7 +62,7 @@ const SECTIONS: Record<SettingsSectionId, Section> = {
   general: { label: "settings.section.general", Icon: Settings2, Content: GeneralSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   appearance: { label: "settings.section.appearance", Icon: Palette, Content: AppearanceSection },
   git: { label: "settings.section.git", Icon: GitBranch, Content: GitSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
-  accounts: { label: "settings.section.accounts", Icon: KeyRound, Content: AgentAccountsSection, stickyHeadingHeight: AGENT_STRIP_HEIGHT },
+  accounts: { label: "settings.section.accounts", Icon: AccountsIcon, Content: AgentAccountsSection, stickyHeadingHeight: AGENT_STRIP_HEIGHT },
   memory: { label: "settings.section.memory", Icon: Brain, Content: MemorySection },
   extensions: { label: "settings.section.extensions", Icon: Blocks, Content: ExtensionsSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   "agent-permissions": { label: "settings.section.agentPermissions", Icon: ShieldUser, Content: AgentBehaviorSection },

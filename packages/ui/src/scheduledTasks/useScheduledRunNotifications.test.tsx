@@ -207,3 +207,9 @@ it("notifies a failed run for a daemon that sends no such setting", async () => 
   await record(runOf({ kind: "failed", code: "some_future_failure", params: {}, message: "spawn failed" }));
   expect(notify).toHaveBeenCalledTimes(1);
 });
+
+it("says in a notification that no account can run a session, without listing them", async () => {
+  const { notify, record } = await mount();
+  await record(runOf({ kind: "failed", code: "no_usable_account", params: { accounts: JSON.stringify([{ agent: "Codex", account: "Work", cause: "disabled" }]) }, message: "raw" }));
+  expect(withoutIsolates(notify.mock.calls[0]![0].body)).toBe("Morning report: No account can run a session.");
+});

@@ -8,6 +8,7 @@ import { CodedError } from "../errors/codedError";
 import { setLanguage } from "../i18n/language";
 import { accountOf, consoleOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
 import { CODE } from "../errors/codes";
+import { t } from "../i18n/language";
 import type { AccountQuota, Agent, Session, SessionStatus } from "../protocol";
 import type { SessionRequest, TrustPrompt } from "../store";
 import { press } from "../components/alerts/detailsTestSupport";
@@ -889,10 +890,10 @@ it("a task request reads none of what a session request's sentence does, even wh
   expect(dialogText()).not.toContain("feat/a");
 });
 
-it("an update whose launch names nothing lists nothing", () => {
+it("an update whose launch names nothing lists the agent as Automatic", () => {
   mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", launch: { compatibility: {} } }));
   expect(dialogText()).toContain("It would change the launch settings.");
-  expect(document.body.querySelector("[role=alertdialog] dl")).toBeNull();
+  expect(document.body.querySelector("[role=alertdialog] dl")!.textContent).toBe("AgentAutomatic");
 });
 
 it("names nothing of the agent the event carries, which means nothing for a task request", () => {
@@ -1289,4 +1290,19 @@ it("a rules change names the kind the request carries", async () => {
   mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", name: "docs-writer", packageKind: "plugin", rules: [] }));
   await act(async () => {});
   expect(dialogText()).toContain("asks to replace the rules of the plugin docs-writer");
+});
+
+it.each<[string, object, boolean]>([
+  ["a model", { model: "claude-opus-5-5", compatibility: {} }, true],
+  ["a switch", { compatibility: { claude_compatibility: true } }, true],
+  ["nothing but a name", { title: "Report", compatibility: {} }, false],
+  ["a model beside an agent", { agent: "claude", model: "claude-opus-5-5", compatibility: {} }, false],
+])("says that settings are for the default agent only for an automatic launch that holds %s", (_, launch, said) => {
+  mountTask(taskRequest({ ...create, launch }));
+  expect(dialogText().includes(t("scheduledTasks.launch.defaultAgentOnly"))).toBe(said);
+});
+
+it("shows the account Automatic for a create that names an agent alone", () => {
+  mountTask(taskRequest({ ...create, launch: { agent: "claude", compatibility: {} } }));
+  expect(dialogText()).toContain("AccountAutomatic");
 });
