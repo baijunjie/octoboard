@@ -8,7 +8,9 @@
 ## Status
 
 E1 passed on Workers Free on 2026-12-26. All six probes received the expected APNs refusal.
-E2–E4 remain untested. Signing, cost and delivery are still open and remote delivery remains disabled.
+E2 passed on 2026-12-26 for signing, renewal, rotation and revocation. Its CPU figures are below the limit but cover
+the probe, not the final service. E3 delivered seven of seven alerts to a simulator. No physical phone was used: the
+owner moved that to E4, on a TestFlight build. E4 is untested, and remote delivery remains disabled.
 
 ## Verification stages
 
@@ -40,11 +42,11 @@ service address built in, so that a build of it contacts nothing.
   `MissingProviderToken` with an `apns-id`. Send at most 20 requests per host, because APNs may block a provider that
   reconnects repeatedly, and delete the Worker afterwards. Stop on a rejected fetch, protocol fallback, blocked
   egress or an answer that is not from APNs in any handler the design needs.
-- [ ] **E2.** Prove Apple key import and ES256 signing with P-256 and SHA-256 in the deployed runtime. Verify JWT
+- [x] **E2.** Prove Apple key import and ES256 signing with P-256 and SHA-256 in the deployed runtime. Verify JWT
   encoding, key ID, team issuer and clock against APNs: with the token still all zeros, the refusal must move from the
   provider token to the device token. Exercise concurrent isolates, cold starts and reused connections. Show how one
   coordinator keeps refresh within Apple's 20–60 minute window without relying on one isolate's memory.
-- [ ] **E2.** Rotate and revoke the key. APNs ties a connection to the team and key of its first request and asks
+- [x] **E2.** Rotate and revoke the key. APNs ties a connection to the team and key of its first request and asks
   providers to close connections after a revocation, while a Worker has no documented control over the outbound
   connection. Record whether a connection reused by the platform causes `UnrelatedKeyIdInToken`,
   `InvalidProviderToken` or `TooManyProviderTokenUpdates`. Stop if rotation cannot be made reliable.
@@ -61,7 +63,8 @@ service address built in, so that a build of it contacts nothing.
   with hard stops. Reject any dependency that can silently incur usage charges.
 - [ ] **E3.** With SSH down and the phone locked and suspended, submit one alert and observe it on the lock screen.
   Record APNs' acceptance and the on-device presentation separately. Repeat on cold and reused connections. Use a
-  probe build kept off the release branch.
+  probe build kept off the release branch. Done on a simulator only; the phone's own suspension, power saving and
+  network changes are left to E4.
 - [ ] Record each result in the form below, including failures and remaining uncertainty. On success, obtain
   confirmation and document the push trust boundary and operating cost in `docs/architecture.md` before enabling
   delivery. Keep SSH and local delivery available on every stop.
@@ -106,6 +109,52 @@ platform invocations reported `ok`. Integer `cpuTime` readings of 0–2 ms give 
 At 13:47 the retirement deployment cleared the trigger and reported `Deleted: ProbeGate`. The operator then
 deleted the Worker. The API returned 10007 (missing Worker) and the dashboard listed neither Worker nor
 Durable Object namespace.
+
+### E2 signing on 2026-12-26 (UTC)
+
+The Worker had no route, compatibility date `2026-09-28` and a one-minute Cron Trigger that a Durable Object allowed to
+act once per stage. All requests went to `api.sandbox.push.apple.com` with the all-zero device token. One coordinator
+issued each JWT and two Workers shared it. Two sandbox keys, A and B, were limited to the app's topic. Nine requests
+were sent in total, with no reset or retry.
+
+| Gate and stage | When and with what | Expected and observed | Correlation | Result |
+|---|---|---|---|---|
+| E2 baseline and signing | 15:03 · scheduled · key A | One 403 `MissingProviderToken`, then two 400 `BadDeviceToken` | Lost with the live log | Pass (n=3), from the stored state |
+| E2 renewal | 15:44 · JWT over 40 minutes old, key A | 400 `BadDeviceToken` as expected | `D399CD17`, `9CDC768F` | Pass (n=2) |
+| E2 rotation | 16:25 · from key A to key B | 400 `BadDeviceToken` as expected | `5980A36C`, `3BDAACD0` | Pass (n=2) |
+| E2 after revocation | 16:28–16:31 · key A revoked at Apple and deleted from the Worker, same JWT of key B | 400 `BadDeviceToken` as expected | `47262CFA`, `CB8F4AD7` | Pass (n=2) |
+
+- The live log dropped part of the first stage. The coordinator only advances after every answer matched, and it had
+  advanced with a count of three, so the stage passed although its `apns-id`s are gone. Later stages stored their
+  redacted outcomes, which also showed that state and secrets survive a redeployment.
+- No `UnrelatedKeyIdInToken`, `InvalidProviderToken` or `TooManyProviderTokenUpdates` appeared. Whether the platform
+  reused a connection across the rotation could not be observed. Requests signed with the revoked key were not tried.
+- CPU: the platform's P99 over the 168 invocations was 5.8 ms, against a limit of 10 ms. The largest reading in the
+  live log was 2 ms, but that log was incomplete. The slowest invocations included generating test keys, which the
+  service never does. Per-phase readings were whole milliseconds, nearly all 0, from three to six samples each.
+  Measure again with the final service.
+
+### E3 sandbox delivery on 2026-12-26 (UTC)
+
+The real Worker modules, with the switch opened by a wrapper and submissions capped at 30, ran on Workers Free for one
+admitted daemon key. An iOS 26.5 simulator used the development entitlement and a device token from Apple. A
+disposable daemon reached the Worker through a local HTTPS forwarder. APNs accepted all seven submissions, and all
+seven alerts appeared, with no duplicates. Times start when the forwarder sent the request.
+
+| Gate and stage | With what | Observed | Result |
+|---|---|---|---|
+| E3 background | App in the background | Banner within 1.2 s in the run that was timed; the tap opened the right session | Pass (n=2) |
+| E3 terminated | App terminated | Banner within 1.2 s in the run that was timed; the tap opened the right session | Pass (n=2) |
+| E3 locked | Simulator locked, SSH down | On the lock screen after 0.2 s | Pass (n=1) |
+| E3 burst | Locked, two events 0.9 s apart | Both shown, after 0.7 s and 0.6 s | Pass (n=2) |
+| E3 permission off | Notifications turned off in iOS | Binding revoked; no send for a new event or after a daemon restart | Pass (n=2) |
+
+Not tested: a physical phone, a long time offline, several phones, a restart with a live binding, Windows, a cold
+versus reused connection, and the later open admission and per-user limits. The P99 CPU time over both stages was
+6.2 ms.
+
+Afterwards both temporary Workers, their secrets and Durable Object namespaces were deleted. The API returned 10007 for
+each and the dashboard listed no namespace of theirs.
 
 ## Notes for the developer
 
