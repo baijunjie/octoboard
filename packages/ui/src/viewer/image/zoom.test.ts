@@ -21,7 +21,7 @@ describe("fitScale", () => {
 });
 
 describe("zoomBounds", () => {
-  it("uses the fitted scale as the smallest and 32x as the largest", () => {
+  it("calculates the fitted scale and caps enlargement at 32x", () => {
     const bounds = zoomBounds({ width: 2000, height: 1000 }, { width: 1000, height: 1000 });
     expect(bounds.fit).toBeCloseTo(0.5);
     expect(bounds.max).toBe(MAX_SCALE);
@@ -56,10 +56,10 @@ describe("zoomTo", () => {
     expect(zoomTo(2, bounds)).toEqual({ mode: "scale", scale: 2 });
   });
 
-  it("returns to fitted mode on landing on the fitted scale, and on anything below it", () => {
+  it("returns to fitted mode on landing on the fitted scale, and holds smaller scales at half fit", () => {
     expect(zoomTo(0.5, bounds)).toEqual(FIT);
     expect(zoomTo(0.5 * (1 + 1e-9), bounds)).toEqual(FIT);
-    expect(zoomTo(0.01, bounds)).toEqual(FIT);
+    expect(zoomTo(0.01, bounds)).toEqual({ mode: "scale", scale: 0.25 });
   });
 });
 
@@ -75,7 +75,8 @@ describe("stepScale and canStep", () => {
   it("includes the fitted scale as a stop, and returns to fitted mode on landing on it", () => {
     const bounds = { fit: 0.4, max: 32 };
     expect(stepScale(0.5, -1, bounds)).toEqual(FIT);
-    expect(landed(0.25, 1, bounds)).toBe(0.4);
+    expect(landed(0.25, 1, bounds)).toBe(0.33);
+    expect(stepScale(0.39, 1, bounds)).toEqual(FIT);
     expect(landed(0.4, 1, bounds)).toBe(0.5);
   });
 
@@ -109,13 +110,16 @@ describe("stepScale and canStep", () => {
   it("never goes past the bounds", () => {
     const bounds = { fit: 0.3, max: 4 };
     expect(landed(4, 1, bounds)).toBe(4);
-    expect(stepScale(0.3, -1, bounds)).toEqual(FIT);
-    expect(landed(0.5, 1, { fit: 1, max: 1 })).toBe(1);
+    expect(landed(0.3, -1, bounds)).toBe(0.25);
+    expect(landed(0.15, -1, bounds)).toBe(0.15);
+    expect(landed(0.5, -1, { fit: 0.97, max: 32 })).toBe(0.485);
+    expect(landed(0.5, 1, { fit: 1, max: 1 })).toBe(0.67);
   });
 
-  it("cannot step further out than the fitted scale, nor further in than the largest", () => {
+  it("cannot step further out than half the fitted scale, nor further in than the largest", () => {
     const bounds = { fit: 0.5, max: 8 };
-    expect(canStep(0.5, -1, bounds)).toBe(false);
+    expect(canStep(0.5, -1, bounds)).toBe(true);
+    expect(canStep(0.25, -1, bounds)).toBe(false);
     expect(canStep(0.5, 1, bounds)).toBe(true);
     expect(canStep(8, 1, bounds)).toBe(false);
     expect(canStep(8, -1, bounds)).toBe(true);
@@ -125,7 +129,7 @@ describe("stepScale and canStep", () => {
 
   it("treats a scale within rounding of a bound as on it", () => {
     const bounds = { fit: 0.5, max: 8 };
-    expect(canStep(0.5 * (1 + 1e-6), -1, bounds)).toBe(false);
+    expect(canStep(0.25 * (1 + 1e-6), -1, bounds)).toBe(false);
     expect(canStep(8 * (1 - 1e-6), 1, bounds)).toBe(false);
   });
 

@@ -101,7 +101,7 @@ it("tells the zoom in the leader's scale and draws each other member in proporti
   expect(group.scaleOf(after)).toBeCloseTo(0.5);
 });
 
-it("bounds the zoom from the leader's fitted scale to where the first member reaches its largest scale, in the leader's terms", () => {
+it("bounds the zoom from half the leader's fitted scale to where the first member reaches its largest scale, in the leader's terms", () => {
   const group = new ZoomGroup();
   const { before, after } = ids();
   group.update(before, member({ priority: 0, fit: 0.5, max: 32 }));
@@ -112,7 +112,7 @@ it("bounds the zoom from the leader's fitted scale to where the first member rea
   group.update(before, member({ priority: 0, fit: 0.5, max: 40 }));
   expect(group.bounds()!.max).toBeCloseTo(16.384);
 
-  // Only the leader's fitted scale is the smallest, and the largest is never below it.
+  // The largest is never below the leader's fitted scale.
   const lone = new ZoomGroup();
   lone.update(before, member({ priority: 0, fit: 0.5, max: 1 }));
   lone.update(after, member({ priority: 1, fit: 2, max: 1 }));
@@ -127,7 +127,8 @@ it("holds the zoom within the bounds, and fits again on landing on the fitted sc
   group.setZoom({ mode: "scale", scale: 500 });
   expect(group.current()).toEqual({ mode: "scale", scale: 16 });
   group.setZoom({ mode: "scale", scale: 0.01 });
-  expect(group.current()).toEqual(FIT);
+  expect(group.leadScale()).toBe(0.125);
+  expect(group.scaleOf(before)).toBe(0.25);
   group.setZoom({ mode: "scale", scale: 2 });
   group.setZoom({ mode: "scale", scale: 0.25 });
   expect(group.current()).toEqual(FIT);
@@ -478,4 +479,19 @@ it("forgets a removed member's echo and position, so a scroll event at the old e
   // Second is where the group left it, but that was before it left: this scroll event is the reader's now.
   group.scrolled(after);
   expect(first.scroller.scrollLeft).toBeCloseTo(400);
+});
+
+
+it("keeps each side at the same fraction below fit through resize and a change of leader", () => {
+  const group = new ZoomGroup();
+  const { before, after } = ids();
+  group.update(before, member({ priority: 0, fit: 0.5 }));
+  group.setZoom({ mode: "scale", scale: 0.3 });
+  group.update(after, member({ priority: 1, fit: 0.25 }));
+  expect(group.leadScale()).toBeCloseTo(0.15);
+  group.update(after, member({ priority: 1, fit: 1 }));
+  expect(group.leadScale()).toBeCloseTo(0.6);
+  expect(group.scaleOf(before)).toBeCloseTo(0.3);
+  group.update(after, null);
+  expect(group.leadScale()).toBeCloseTo(0.3);
 });

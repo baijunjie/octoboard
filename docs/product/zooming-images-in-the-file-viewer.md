@@ -18,13 +18,13 @@ a terminal included. How the two sides of an image change zoom together is in "A
 A small bar floats over the image area's top trailing corner — the top right, or the top left under a right-to-left
 language. Assistive technology is told it is a group named "Zoom". It holds, in order:
 
-- **Zoom out**, disabled at the fitted scale;
+- **Zoom out**, disabled at half the fitted scale;
 - **the current percentage**, in the format of the UI's language and without decimals; it is shown only, not spoken,
   since a change made with the bar or the keys is announced on its own (see "Announcements and keyboard focus" below);
 - **Zoom in**, disabled at the largest scale;
 - **the fit button**, whose name and icon say what pressing it does: **Actual size** while the image is fitted, which
-  draws it at 100%, and **Zoom to fit** once it is zoomed, which fits it again. While fitted it is disabled when the
-  image already fits at 100%, there being no other size to go to.
+  draws it at 100%, and **Zoom to fit** at any other scale, which fits it again. While fitted it is disabled when the
+  image already fits at 100%, since Actual size would leave it unchanged.
 
 Each of the three buttons is an icon button whose tooltip is its name (see "Tooltips on icon-only controls" in
 `docs/product/labels-and-tooltips.md`).
@@ -50,17 +50,18 @@ The buttons and the keys keep the centre of the view where it is.
 
 ## Zoom levels and bounds
 
-- **The smallest scale is the fitted one**: an image is never zoomed out past fitting the view.
+- **The smallest scale is half the fitted scale**. Zooming out from fit centres the image with space around
+  it so the corner behind the zoom bar comes into view. A small image that opens at 100% can shrink to 50%.
 - **The largest is 3200%**, or less for a large image, so its longest side is never drawn longer than 65,536 pixels,
   but never less than 100%: every image can be shown at its actual size.
 - **Zoom in and Zoom out step through fixed levels**: 10, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800,
-  1200, 1600, 2400 and 3200%, with the fitted scale and the largest scale as stops too, wherever they fall. A stop less
-  than 1.1 times away from the current scale is passed over, so every press visibly zooms: a fitted 31% steps in to 50%,
-  not to 33%. A step never goes past either bound.
+  1200, 1600, 2400 and 3200%, with stops at both bounds and the fitted scale. A step toward fit stops there
+  before crossing it, even from a nearby scale. Other fixed levels less than 1.1 times away are passed over
+  so a press visibly zooms. For example, a fitted 31% steps in to 50%, past 33%.
 - The wheel, a pinch and two fingers zoom to any scale between the bounds.
 
-While the image is fitted it keeps fitting as the view is resized. A zoom chosen by the user is kept as the view is
-resized, until the view grows so far that the fitted scale passes it; the image is then fitted again.
+A fitted image keeps fitting when the view is resized. Below fit, the image keeps the same fraction of its fitted
+scale. Above fit, it keeps its chosen scale until the view grows enough to fit it at that scale, then follows fit.
 
 ## Panning a zoomed image
 
@@ -88,8 +89,8 @@ checkerboard that shows its transparent areas, whatever the zoom.
   percentage ("Zoomed to 150%"). One that leaves the zoom where it was announces nothing. Zooming with the wheel, a
   pinch or two fingers is not announced.
 - **A zoom that takes away the control holding keyboard focus hands focus to the zoom bar**, to its first enabled
-  button, so the viewer's keys keep working: Zoom in disabled at the largest scale, Zoom out or the fit button disabled
-  back at the fitted scale, or an image area that stops being a tab stop because the image fits again. When focus moves
+  button, so the viewer's keys keep working: Zoom in disabled at the largest scale, Zoom out disabled at half fit, the fit
+  button disabled when fitting restores 100%, or an image area that stops being a tab stop because the image fits again. When focus moves
   this way, the announcement comes after the focus move has been announced.
 
 ## When the zoom is reset
@@ -98,7 +99,7 @@ checkerboard that shows its transparent areas, whatever the zoom.
   viewer again.
 - **A file whose content changes while it is shown** — read again after a change on disk (see "When the open file
   changes" in `docs/product/file-viewer.md`) — keeps its zoom where it can: the zoom is held within the bounds of the
-  new image, and the image is fitted again where its fitted scale passes the zoom.
+  new image, following the same rules as a resize.
 
 ## An image change's two sides
 
@@ -109,7 +110,7 @@ shows" in `docs/product/project-pane-git-change-viewer.md`). **The two sides zoo
   for a deleted file. Its percentage, the actual size its fit button goes to, and the steps of Zoom in and Zoom out are the
   After side's; Zoom in stops where either side reaches its own largest scale.
 - **Each side is drawn at the After side's scale times the ratio of its own fitted scale to the After side's**, so each
-  keeps the same proportion to its own view: fitted, both fit.
+  keeps the same proportion to its own view. At minimum both are drawn at half their own fitted scale.
 - **Scrolling or dragging either side scrolls the other** to the same fraction of its own scroll range, so two images
   of the same size line up pixel for pixel and images of different sizes reach their edges together. Only the
   direction that was scrolled follows. Along a direction the moved side cannot scroll, its image being centred there,

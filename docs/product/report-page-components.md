@@ -165,7 +165,7 @@ nothing on the page, so it works on a read-only page too.
 
 An embedded image opened from a page's Markdown — a `markdown` block, a `callout`'s text, or the description of a
 question or a field, or a question's images in the Questions card (see "Images" in `docs/product/questions-card.md`) — shows in the **image dialog**,
-titled with the image's description, or a generic name where it has none. The image starts fitted to the view; zoom and pan follow
+titled with the image's description, or a generic name where it has none. The image starts fitted to the view and can shrink to half that scale. Zoom and pan follow
 `docs/product/zooming-images-in-the-file-viewer.md`, and start over for each image shown.
 
 Below the title, the header shows the snapshot's format, original pixel dimensions and data size when available.

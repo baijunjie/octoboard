@@ -165,7 +165,7 @@ it("fits again when the view grows until the fitted scale passes a chosen zoom",
   activate(control(dialog, "Zoom in"));
   expect(readout(dialog)).toBe("33%");
   expect(control(dialog, "Zoom to fit")).not.toBeNull();
-  // The fitted scale is 50% in the larger view, above the 33% chosen: nothing can be smaller than fitted.
+  // The fitted scale is 50% in the larger view, above the 33% chosen while zooming in.
   layout.width = 1016;
   resizeScrollers();
   expect(readout(dialog)).toBe("50%");
@@ -187,16 +187,46 @@ it("fits the image to a view that has not been laid out yet at its actual size",
 // ---------------------------------------------------------------------------------------------------------------------
 // Buttons
 
+it("steps below fit to half fit, follows a resize proportionally and returns to fit", () => {
+  const { dialog, image, scroller } = mountLoaded(2000, 1000);
+  activate(control(dialog, "Zoom out"));
+  expect(readout(dialog)).toBe("33%");
+  expect(statuses(dialog)).toEqual([spoken("33%")]);
+  expect(scroller.hasAttribute("tabindex")).toBe(false);
+  layout.width = 516;
+  resizeScrollers();
+  expect(drawnWidth(image)).toBeCloseTo(330);
+  keydown(dialog, { key: "-", code: "Minus", ctrlKey: true });
+  expect(drawnWidth(image)).toBeCloseTo(250);
+  expect(control(dialog, "Zoom out").disabled).toBe(true);
+  activate(control(dialog, "Zoom to fit"));
+  expect(drawnWidth(image)).toBeCloseTo(500);
+});
+
+it("shrinks a small image to 50% and fits it again by double-click or shortcut", () => {
+  const { dialog, scroller } = mountLoaded(200, 100);
+  for (const percent of ["75%", "67%", "50%"]) {
+    activate(control(dialog, "Zoom out"));
+    expect(readout(dialog)).toBe(percent);
+  }
+  expect(control(dialog, "Zoom out").disabled).toBe(true);
+  act(() => void scroller.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+  expect(readout(dialog)).toBe("100%");
+  activate(control(dialog, "Zoom out"));
+  keydown(dialog, { key: "0", code: "Digit0", ctrlKey: true });
+  expect(readout(dialog)).toBe("100%");
+});
+
 it("steps Zoom in through the fixed levels up to 3200% and disables it there", () => {
   const { dialog } = mountLoaded(2000, 1000);
-  expect(control(dialog, "Zoom out").disabled).toBe(true);
+  expect(control(dialog, "Zoom out").disabled).toBe(false);
   expect(control(dialog, "Zoom in").disabled).toBe(false);
   expect(zoomInToTheEnd(dialog)).toEqual(["50%", "67%", "75%", "100%", "125%", "150%", "200%", "300%", "400%", "600%", "800%", "1,200%", "1,600%", "2,400%", "3,200%"]);
   expect(control(dialog, "Zoom in").disabled).toBe(true);
   expect(control(dialog, "Zoom out").disabled).toBe(false);
 });
 
-it("steps Zoom out back down to the fitted scale, where it is disabled again and the image fits once more", () => {
+it("steps Zoom out back down to the fitted scale, where the image fits once more", () => {
   const { dialog, image } = mountLoaded(2000, 1000);
   activate(control(dialog, "Zoom in"));
   activate(control(dialog, "Zoom in"));
@@ -205,7 +235,7 @@ it("steps Zoom out back down to the fitted scale, where it is disabled again and
   expect(readout(dialog)).toBe("67%");
   activate(control(dialog, "Zoom out"));
   expect(readout(dialog)).toBe("50%");
-  expect(control(dialog, "Zoom out").disabled).toBe(true);
+  expect(control(dialog, "Zoom out").disabled).toBe(false);
   // Back to fitted mode: the fit button offers actual size again, and the image follows the view.
   expect(control(dialog, "Actual size")).not.toBeNull();
   layout.width = 516;
@@ -226,7 +256,7 @@ it("makes the fitted scale a stop that Zoom in passes over when the next level i
   expect(readout(dialog)).toBe("33%");
   activate(control(dialog, "Zoom out"));
   expect(readout(dialog)).toBe("31%");
-  expect(control(dialog, "Zoom out").disabled).toBe(true);
+  expect(control(dialog, "Zoom out").disabled).toBe(false);
 });
 
 it("caps the largest scale so the longest drawn side stays within 65536 px, with the last step landing on it", () => {
@@ -424,11 +454,11 @@ it.each([
   expect(drawnWidth(image)).toBeCloseTo(2000 * factor);
 });
 
-it("does not zoom out past the fitted scale, nor in past the largest", () => {
+it("does not zoom out past half the fitted scale, nor in past the largest", () => {
   const { dialog, image, scroller } = mountLoaded(2000, 1000);
-  wheel(scroller, { deltaY: 20, ctrlKey: true, clientX: 0, clientY: 0 });
-  expect(readout(dialog)).toBe("50%");
-  expect(control(dialog, "Actual size")).not.toBeNull();
+  for (let index = 0; index < 5; index += 1) wheel(scroller, { deltaY: 20, ctrlKey: true, clientX: 0, clientY: 0 });
+  expect(readout(dialog)).toBe("25%");
+  expect(control(dialog, "Zoom to fit")).not.toBeNull();
   for (let index = 0; index < 100; index += 1) wheel(scroller, { deltaY: -20, ctrlKey: true, clientX: 0, clientY: 0 });
   expect(readout(dialog)).toBe("3,200%");
   expect(drawnWidth(image)).toBeCloseTo(64000);
@@ -451,6 +481,8 @@ it("zooms relative to the scale at the start of a Safari gesture", () => {
   expect(readout(dialog)).toBe("200%");
   change(1);
   expect(readout(dialog)).toBe("100%");
+  change(0.1);
+  expect(readout(dialog)).toBe("25%");
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -508,7 +540,9 @@ it("pinch-zooms with two touch pointers by the change in the distance between th
   // The distance between the fingers doubles: 200 to 400.
   pointer(scroller, "pointermove", { pointerId: 2, clientX: 800, clientY: 300 });
   expect(readout(dialog)).toBe("200%");
-  pointer(scroller, "pointerup", { pointerId: 2, clientX: 800, clientY: 300 });
+  pointer(scroller, "pointermove", { pointerId: 2, clientX: 420, clientY: 300 });
+  expect(readout(dialog)).toBe("25%");
+  pointer(scroller, "pointerup", { pointerId: 2, clientX: 420, clientY: 300 });
   pointer(scroller, "pointerup", { pointerId: 1, clientX: 400, clientY: 300 });
 });
 
@@ -861,6 +895,9 @@ it("announces nothing for a press or key that leaves the zoom where it was", () 
   const { dialog } = mountLoaded(2000, 1000);
   // Already fitted.
   keydown(dialog, { key: "0", code: "Digit0", ctrlKey: true });
+  expect(statuses(dialog)).toEqual([]);
+  for (let step = 0; step < 2; step += 1) keydown(dialog, { key: "-", code: "Minus", ctrlKey: true });
+  act(() => void vi.advanceTimersByTime(READ_TIME_MS));
   keydown(dialog, { key: "-", code: "Minus", ctrlKey: true });
   expect(statuses(dialog)).toEqual([]);
 
@@ -891,18 +928,18 @@ it("hands focus from Zoom in to Zoom out when a press leaves Zoom in disabled at
   expect(focused()).toBe(control(dialog, "Zoom out"));
 });
 
-it("hands focus from Zoom out to Zoom in when a press leaves Zoom out disabled at the fitted scale", () => {
+it("hands focus from Zoom out to Zoom in when a press leaves Zoom out disabled at half fit", () => {
   const { dialog } = mountLoaded(2000, 1000);
-  activate(control(dialog, "Zoom in"));
+  activate(control(dialog, "Zoom out"));
   const zoomOut = control(dialog, "Zoom out");
   act(() => zoomOut.focus());
   activate(zoomOut);
-  expect(readout(dialog)).toBe("50%");
+  expect(readout(dialog)).toBe("25%");
   expect(zoomOut.disabled).toBe(true);
   expect(focused()).toBe(control(dialog, "Zoom in"));
 });
 
-it("hands focus from the fit button to Zoom in when going back to fitted leaves it disabled, on an image that fits at actual size", () => {
+it("hands focus from the fit button to Zoom out when going back to fitted leaves it disabled, on an image that fits at actual size", () => {
   const { dialog } = mountLoaded(200, 100);
   activate(control(dialog, "Zoom in"));
   const fit = control(dialog, "Zoom to fit");
@@ -910,7 +947,7 @@ it("hands focus from the fit button to Zoom in when going back to fitted leaves 
   activate(fit);
   expect(readout(dialog)).toBe("100%");
   expect(control(dialog, "Actual size").disabled).toBe(true);
-  expect(focused()).toBe(control(dialog, "Zoom in"));
+  expect(focused()).toBe(control(dialog, "Zoom out"));
 });
 
 it("leaves focus where it is when a press does not disable the button that has it", () => {
@@ -970,18 +1007,17 @@ it("moves focus from the scroller to the bar when ⌘0 takes the image back to f
   expect(focused()).toBe(scroller);
   keydown(scroller, { key: "0", code: "Digit0", ctrlKey: true });
   expect(scroller.hasAttribute("tabindex")).toBe(false);
-  // Fitted: Zoom out has nowhere to go, so the first enabled button is Zoom in.
-  expect(focused()).toBe(control(dialog, "Zoom in"));
+  expect(focused()).toBe(control(dialog, "Zoom out"));
   expect(bodyHasFocus()).toBe(false);
 });
 
-it("moves focus from Zoom out to Zoom in as the key steps down to the fitted scale", () => {
+it("moves focus from Zoom out to Zoom in as the key steps down to half fit", () => {
   const { dialog } = mountLoaded(2000, 1000);
-  activate(control(dialog, "Zoom in"));
+  activate(control(dialog, "Zoom out"));
   const zoomOut = control(dialog, "Zoom out");
   act(() => zoomOut.focus());
   keydown(zoomOut, { key: "-", code: "Minus", ctrlKey: true });
-  expect(readout(dialog)).toBe("50%");
+  expect(readout(dialog)).toBe("25%");
   expect(zoomOut.disabled).toBe(true);
   expect(focused()).toBe(control(dialog, "Zoom in"));
 });
@@ -1002,7 +1038,7 @@ it("moves focus from the scroller to the bar on a double-click that fits the ima
   act(() => scroller.focus());
   act(() => void scroller.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: 100, clientY: 100 })));
   expect(readout(dialog)).toBe("50%");
-  expect(focused()).toBe(control(dialog, "Zoom in"));
+  expect(focused()).toBe(control(dialog, "Zoom out"));
 });
 
 it("leaves focus on the scroller while a zoom keeps it a tab stop", () => {
@@ -1020,14 +1056,14 @@ it("writes the announcement only after the focus move has been announced when a 
   act(() => void vi.advanceTimersByTime(READ_TIME_MS));
   act(() => scroller.focus());
   keydown(scroller, { key: "0", code: "Digit0", ctrlKey: true });
-  expect(focused()).toBe(control(dialog, "Zoom in"));
+  expect(focused()).toBe(control(dialog, "Zoom out"));
   expect(statuses(dialog)).toEqual([]);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   expect(statuses(dialog)).toEqual([spoken("50%")]);
   act(() => void vi.advanceTimersByTime(READ_TIME_MS));
   expect(statuses(dialog)).toEqual([]);
 
-  // Focus on Zoom in, which the press keeps enabled: spoken at once.
+  // The next step keeps the focused button enabled and is spoken at once.
   activate(control(dialog, "Zoom in"));
   expect(statuses(dialog)).toEqual([spoken("67%")]);
 });
@@ -1057,7 +1093,7 @@ it("hands focus from the Before side's scroller to the bar when ⌘0 takes the p
   keydown(before, { key: "0", code: "Digit0", ctrlKey: true });
   expect(readout(dialog)).toBe("50%");
   expect(before.hasAttribute("tabindex")).toBe(false);
-  expect(focused()).toBe(control(dialog, "Zoom in"));
+  expect(focused()).toBe(control(dialog, "Zoom out"));
   expect(bodyHasFocus()).toBe(false);
 });
 
@@ -1078,7 +1114,7 @@ it("hands focus from the Before side's scroller to the bar when ⌘− steps the
   keydown(before, { key: "-", code: "Minus", ctrlKey: true });
   expect(readout(dialog)).toBe("50%");
   expect(before.hasAttribute("tabindex")).toBe(false);
-  expect(focused()).toBe(control(dialog, "Zoom in"));
+  expect(focused()).toBe(control(dialog, "Zoom out"));
 });
 
 it("draws the focus ring on the button that takes focus from a key pressed after a pointer interaction", () => {
@@ -1090,9 +1126,9 @@ it("draws the focus ring on the button that takes focus from a key pressed after
   });
   expect(scroller.parentElement!.className).not.toContain("ring-focus");
   keydown(scroller, { key: "0", code: "Digit0", ctrlKey: true });
-  const zoomIn = control(dialog, "Zoom in");
-  expect(focused()).toBe(zoomIn);
-  expect(zoomIn.hasAttribute("data-focus-visible")).toBe(true);
+  const zoomOut = control(dialog, "Zoom out");
+  expect(focused()).toBe(zoomOut);
+  expect(zoomOut.hasAttribute("data-focus-visible")).toBe(true);
 });
 
 it("does not turn the focus ring on for a zoom key that changes nothing", () => {

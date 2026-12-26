@@ -55,9 +55,8 @@ export class ZoomGroup {
     for (const listener of this.listeners) listener();
   }
 
-  /** Adds, updates or (with `null`) removes a member, once it knows its image's size and its view's. A zoom the user
-   * chose keeps the leader's image at the scale it was drawn at, in the new leader's terms when the leader changes,
-   * and is held within the new bounds: a larger view can raise the fitted scale past it. */
+  /** Adds, updates or (with `null`) removes a member, once it knows its image's size and its view's. Keep the
+   * group within its new bounds as the view or the leading member changes. */
   update(id: symbol, member: ZoomMember | null): void {
     const before = this.members.get(id);
     const leadBefore = this.lead();
@@ -72,12 +71,14 @@ export class ZoomGroup {
       if (before && before.priority === member.priority && before.bounds.fit === member.bounds.fit && before.bounds.max === member.bounds.max) return;
     }
     const leadAfter = this.lead();
-    const leaderAfter = this.members.get(leadAfter as symbol);
     const bounds = this.bounds();
     if (this.zoom.mode === "scale" && bounds) {
-      // Only a change of leader converts the scale; the same leader with a new fitted scale keeps its drawn size.
-      const carried = leaderBefore && leaderAfter && leadBefore !== leadAfter ? (this.zoom.scale * leaderAfter.bounds.fit) / leaderBefore.bounds.fit : this.zoom.scale;
-      this.zoom = zoomTo(carried, bounds);
+      // Below fit the choice is relative to the view. Above fit it is absolute until the
+      // view catches up. A new leader always inherits the same proportion of its own fit.
+      const previousFit = leaderBefore?.bounds.fit;
+      const scale = this.zoom.scale;
+      const relative = previousFit !== undefined && (leadBefore !== leadAfter || scale < previousFit);
+      this.zoom = zoomTo(relative ? (scale / previousFit) * bounds.fit : Math.max(scale, bounds.fit), bounds);
     }
     this.changed();
   }
@@ -89,7 +90,7 @@ export class ZoomGroup {
     return found?.[0];
   }
 
-  /** The bounds of the zoom, in the leader's scale: from its fitted scale up to where the first member reaches its
+  /** The bounds of the zoom, in the leader's scale: from half its fitted scale up to where the first member reaches its
    * own largest scale. */
   bounds(): ZoomBounds | null {
     const id = this.lead();

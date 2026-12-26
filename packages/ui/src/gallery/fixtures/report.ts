@@ -175,12 +175,32 @@ const untrustedMarkdown: PageContent = {
 /** A picture that carries its own bytes, a flat colour with a circle: three of them tell apart in the image dialog. */
 const sketchOf = (fill: string, accent: string) =>
   `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 240 135"><rect width="240" height="135" rx="8" fill="${fill}"/><circle cx="120" cy="67" r="34" fill="${accent}"/></svg>`)}`;
+// The corner status sits under the floating controls at fit. Zooming out reveals it.
+const dashboard = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" fill="#edf2f7"/>
+  <rect width="1440" height="64" fill="#183047"/>
+  <g font-family="sans-serif" font-size="24" fill="white">
+    <text x="28" y="41">Dashboard</text>
+    <circle cx="1320" cy="24" r="7" fill="#61e2ad"/><text x="1338" y="32">Online</text>
+  </g>
+  <g font-family="sans-serif" fill="#183047">
+    ${["Requests", "Latency", "Uptime"].map((label, index) => `<g transform="translate(${36 + index * 464},100)">
+      <rect width="440" height="176" rx="16" fill="white"/>
+      <text x="28" y="52" font-size="25">${label}</text>
+      <text x="28" y="131" font-size="54">${["26,048", "124 ms", "99.98%"][index]}</text>
+    </g>`).join("")}
+    <rect x="36" y="312" width="1368" height="552" rx="16" fill="white"/>
+    <text x="64" y="375" font-size="32">Requests by hour</text>
+    ${[120, 230, 189, 142, 98, 244, 200, 172, 256, 330, 326, 222, 160, 137, 200, 180, 255, 374, 310, 285, 255, 162, 198, 124].map((height, index) =>
+      `<rect x="${72 + index * 54}" y="${810 - height}" width="38" height="${height}" rx="5" fill="#2a9d8f"/>`).join("")}
+  </g>
+</svg>`)}`;
 const gallery: PageContent = {
   title: "Dashboard before and after",
   body: [{
     type: "markdown",
     image_sources: { shot: { path: `${project.path}/screenshots/staging.svg`, launchable: false } },
-    text: `[shot]: ${sketchOf("#2a9d8f", "#e9c46a")}\n\n`
+    text: `[shot]: ${dashboard}\n\n`
       + "Three screenshots of the dashboard:\n\n"
       + `![Dashboard before](${sketchOf("#4f7cff", "#ffd166")})\n\n`
       + "![Dashboard in staging][shot]\n\n"
@@ -339,7 +359,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Stepping through a report page's pictures",
-    description: "A page with three pictures in its Markdown, the second opened in the image dialog: Previous and Next buttons sit beside its name (both enabled, one picture on each side), and Left and Right step through the pictures in the page's order as the file viewer steps through files; the dialog's name follows the picture's description, and the first and the last picture disable their end. The second picture shows its source path, format, dimensions and size above the canvas, with actions to copy the path, reveal the file and open it. The other two keep the image details without a path or file actions.",
+    description: "A page with three pictures in its Markdown, the second opened in the image dialog: Previous and Next buttons sit beside its name (both enabled, one picture on each side), and Left and Right step through the pictures in the page's order as the file viewer steps through files; the dialog's name follows the picture's description, and the first and the last picture disable their end. The second picture shows its source path, format, dimensions and size above the canvas, with actions to copy the path, reveal the file and open it. The other two keep the image details without a path or file actions. At 1492 × 1050 the bar covers the Online indicator. Zoom out to reveal it, down to half the fitted scale, then return with Zoom to fit.",
     hostActions: true,
     state: imagesPages,
     steps: [openForm(imagesHub.title), (ui) => ui.press("Dashboard in staging")],

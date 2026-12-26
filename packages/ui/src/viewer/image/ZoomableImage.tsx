@@ -344,8 +344,8 @@ export function ZoomableImage({ url, name, onError, onNaturalSize }: { url: stri
 
 /**
  * Hands keyboard focus on when a zoom took away the element holding it, which would otherwise fall to the page and
- * take the viewer's keys with it: a bar button the zoom disabled (Zoom in at the largest scale, Zoom out or the fit
- * button back at the fitted scale), or an image's scroller, a tab stop only while its image overflows. Focus goes to
+ * take the viewer's keys with it: a bar button the zoom disabled (Zoom in at the largest scale, Zoom out at half fit,
+ * the fit button back at actual size), or an image's scroller, a tab stop only while its image overflows. Focus goes to
  * an enabled step of the bar, which can always move from there. Returns whether it moved focus.
  */
 function handFocusOn(focused: HTMLElement, scroller: HTMLElement, fromKey: boolean): boolean {

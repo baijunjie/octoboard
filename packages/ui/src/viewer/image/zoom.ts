@@ -31,7 +31,7 @@ export function fitScale(natural: Size, box: Size): number {
   return Math.min(1, box.width / natural.width, box.height / natural.height);
 }
 
-/** The bounds of zooming one image in one view: the fitted scale, which is also the smallest, and the largest. */
+/** The fitted and largest scales. The lower bound follows the fitted scale. */
 export interface ZoomBounds {
   fit: number;
   max: number;
@@ -50,26 +50,32 @@ export function scaleOf(zoom: ImageZoom, fit: number): number {
   return zoom.mode === "fit" ? fit : zoom.scale;
 }
 
-/** `scale` held within `bounds`, the smallest being the fitted scale: zooming out further only leaves the image
- * smaller in an emptier view. Landing on the fitted scale (within rounding) is fitting, so the image keeps fitting as
- * the view is resized. */
+/** Zooming out leaves space around the image to see what the floating controls cover. */
+function minimum(fit: number): number {
+  return fit / 2;
+}
+
+/** Landing on the fitted scale within rounding restores automatic fitting. */
 export function zoomTo(scale: number, { fit, max }: ZoomBounds): ImageZoom {
-  const held = Math.min(max, Math.max(fit, scale));
+  const held = Math.min(max, Math.max(minimum(fit), scale));
   return Math.abs(held - fit) < 1e-6 * fit ? FIT : { mode: "scale", scale: held };
 }
 
 /** One step of Zoom in or Zoom out from `scale`: the next level of `LEVELS`, or the fitted scale, in that direction. */
 export function stepScale(scale: number, direction: 1 | -1, bounds: ZoomBounds): ImageZoom {
-  const stops = [...LEVELS, bounds.fit, bounds.max].sort((a, b) => a - b);
+  const { fit, max } = bounds;
   // A stop less than `MIN_STEP` away is passed over, so a press always visibly zooms: a fitted 31% steps to 50%, not
   // to the 33% beside it, and rounding never makes a step land where it started.
-  const next = direction > 0 ? stops.find((stop) => stop >= scale * MIN_STEP) : [...stops].reverse().find((stop) => stop <= scale / MIN_STEP);
-  return zoomTo(next ?? (direction > 0 ? bounds.max : bounds.fit), bounds);
+  const next = direction > 0 ? LEVELS.find((stop) => stop >= scale * MIN_STEP) : [...LEVELS].reverse().find((stop) => stop <= scale / MIN_STEP);
+  // A step toward fit always stops there before crossing to the other side.
+  const target = next ?? (direction > 0 ? max : minimum(fit));
+  if ((scale < fit && target >= fit) || (scale > fit && target <= fit)) return FIT;
+  return zoomTo(target, bounds);
 }
 
 /** Whether Zoom in or Zoom out has anywhere to go from `scale`. */
 export function canStep(scale: number, direction: 1 | -1, { fit, max }: ZoomBounds): boolean {
-  return direction > 0 ? scale < max / 1.001 : scale > fit * 1.001;
+  return direction > 0 ? scale < max / 1.001 : scale > minimum(fit) * 1.001;
 }
 
 /** How much one wheel event zooms by. A mouse wheel's notch arrives as one large delta and a trackpad pinch as a run

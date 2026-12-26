@@ -365,10 +365,10 @@ highlights what it finds, as described in `docs/product/finding-in-the-file-view
 
 ## Zooming an image
 
-An image shown as an image opens fitted to the view and is zoomed with the zoom bar over its top trailing corner, with
-⌘+, ⌘− and ⌘0 (Ctrl off macOS) anywhere in the viewer, with a pinch or ⌘ or Ctrl and the wheel, and with a
-double-click, and is panned once it is larger than the view, as described in
-`docs/product/zooming-images-in-the-file-viewer.md`.
+An image opens fitted to the view and can shrink to half that scale to reveal the corner under the zoom bar.
+Use the bar over the top trailing corner, ⌘+, ⌘− and ⌘0 (Ctrl off macOS) anywhere in the viewer, a pinch,
+⌘ or Ctrl with the wheel, or a double-click to zoom. Pan the image when it is larger than the view.
+See `docs/product/zooming-images-in-the-file-viewer.md`.
 
 ## Moving between files
 
