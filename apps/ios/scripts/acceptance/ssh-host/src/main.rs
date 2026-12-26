@@ -245,15 +245,14 @@ async fn main() {
     let text = std::fs::read_to_string(file).expect("read the settings file");
     let settings: Settings = serde_json::from_str(&text).expect("the settings");
     let key = load_secret_key(&settings.host_key_file, None).expect("the host key");
-    let config = Arc::new(server::Config {
-        methods: methods(),
-        auth_rejection_time: Duration::from_millis(200),
-        auth_rejection_time_initial: Some(Duration::ZERO),
-        keys: vec![key],
-        inactivity_timeout: None,
-        nodelay: true,
-        ..Default::default()
-    });
+    let mut config = server::Config::default();
+    config.methods = methods();
+    config.auth_rejection_time = Duration::from_millis(200);
+    config.auth_rejection_time_initial = Some(Duration::ZERO);
+    config.keys = vec![key];
+    config.inactivity_timeout = None;
+    config.nodelay = true;
+    let config = Arc::new(config);
     let settings = Arc::new(settings);
     let listener = TcpListener::bind(("127.0.0.1", 0))
         .await
