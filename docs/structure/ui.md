@@ -289,8 +289,11 @@ their cascade order does not depend on which screen opened first.
   the outline `selectionShape.ts` measures across the code renderer's shadow roots; `heldSelection.ts` tells whether
   taking an element away would lose a selection, the one `KeptSelection` draws included, which `markdown/useHighlightSwap.ts`
   asks before `FencedCode` swaps plain text for highlighted code.
-  Its `EmbeddedImagePreview.tsx` opens report images in a dialog using `image/ImageSurface.tsx`, the zoomable surface
-  shared with `BodyView.tsx` for image files, and steps between a document's embedded images (listed by `markdownPlugins.ts`'s `collectDataImages` rehype plugin) with `NavigationPager.tsx`, the previous and next buttons the file viewer's header shares. The viewer also holds `code/` (the
+  `ViewerDialog.tsx` supplies the shared dialog size, `NavigationPager.tsx`, wrapping details row, header control slots
+  and content area for `FileViewer.tsx` and `markdown/EmbeddedImagePreview.tsx`. The file viewer supplies search,
+  wrap, source and diff controls and file actions. The embedded preview steps through the snapshots in a report or
+  question (Markdown images are listed by the `collectDataImages` rehype plugin in `markdownPlugins.ts`). It renders
+  their embedded bytes through `image/ImageSurface.tsx`, shared with `BodyView.tsx`, even if the original file is gone. The viewer also holds `code/` (the
   code and diff renderer and its budgets, and `lineMarks.ts`, the marks a file opened at a line shows on that line's text), `find/` (the find bar) and `image/` (the zoomable image of an image file or an image change:
   `ZoomableImage`, `ZoomBar`, the zoom arithmetic in `zoom.ts`, and `ZoomGroup` in `zoomGroup.ts`, which makes the two sides of an image change zoom and scroll as one; and an SVG shown as a whole file: `SvgSurface` draws it as its image or its source, `svgView.tsx` holds the `svgView` preference and the header's `SvgViewToggle`, and `SvgTextFallback` is the notice over the source that `SvgSurface` and `BodyView`'s image view show for an SVG whose image cannot be decoded); `download/` (Download and open, in a remote window of the desktop shell: a live file the viewer
   cannot show is read from its daemon in parts and copied to this computer, `useFileDownload.ts`, `downloadFile.ts` (whose `bytesOf`, the bytes of a base64 part, the composer's dropped-image read also uses), and its

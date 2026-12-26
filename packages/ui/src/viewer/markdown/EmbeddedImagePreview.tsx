@@ -1,23 +1,20 @@
 import { Expand, FileImage } from "lucide-react";
 import React, { useMemo, useRef, useState } from "react";
 
-import { RowIconGroup } from "../../components/controls/RowControls";
 import { useHostPathsOrEmpty } from "../../components/hooks/useHostPaths";
 import { PlainMarkedPath } from "../../components/text/MarkedPath";
 import { basename, display } from "../../format/hostPath";
 import type { ImageOrigin } from "../../protocol";
 import { isLaunchableName } from "../../launchable";
-import { Dialog } from "../../components/dialog/Dialog";
-import { useIsNarrow } from "../../components/hooks/breakpoint";
 import { StatusBadge } from "../../components/status/StatusBadge";
 import { FadeOverflow } from "../../components/text/FadeOverflow";
 import { formatFileSize } from "../../format/fileSize";
 import { useCurrentLanguage, useT } from "../../i18n/react";
 import { Button, useFocusVisibleProps } from "../../primitives";
-import { CopyPathButton, DetailItem, HostPathButtons, useOpenInDefaultApplication, ViewerDetails } from "../headerParts";
+import { CopyPathButton, DetailItem, HostPathButtons, useOpenInDefaultApplication } from "../headerParts";
 import type { Size } from "../image/zoom";
 import { ImageSurface } from "../image/ImageSurface";
-import { NavigationPager } from "../NavigationPager";
+import { ViewerDialog } from "../ViewerDialog";
 import { useNavigationFocus } from "../useNavigationFocus";
 import { useMarkBesideLink } from "./linkMarks";
 
@@ -95,34 +92,54 @@ function ImageDialog({ url, name, images, index: start = 0, onClose }: {
   onClose: () => void;
 }): React.ReactElement {
   const t = useT();
-  const narrow = useIsNarrow();
   const [index, setIndex] = useState(start);
+  const [size, setSize] = useState<Size>();
   const current = images?.[index];
+  const source = current?.source;
+  const paths = useHostPathsOrEmpty();
+  const shownPath = source && display(source.path, paths);
+  const language = useCurrentLanguage();
   const shownUrl = current?.url ?? url;
   const shownName = current ? imageName(current.alt, t("composer.image")) : name;
+  const { format, bytes } = useMemo(() => snapshotDetails(shownUrl), [shownUrl]);
+  function move(to: number) {
+    setSize(undefined);
+    setIndex(to);
+  }
   // A missing end disables its button and its key, as in the file viewer; nothing wraps around.
   const navigation = images && images.length > 1
     ? {
-      onPrevious: index > 0 ? () => setIndex(index - 1) : undefined,
-      onNext: index < images.length - 1 ? () => setIndex(index + 1) : undefined,
+      onPrevious: index > 0 ? () => move(index - 1) : undefined,
+      onNext: index < images.length - 1 ? () => move(index + 1) : undefined,
     }
     : undefined;
-  const { previousRef, nextRef, headerRef, focusNavigation, blurNavigation } = useNavigationFocus({ navigation, subjectKey: String(index) });
+  const focus = useNavigationFocus({ navigation, subjectKey: String(index) });
   return (
-    <Dialog
-      title={<span ref={headerRef}>{shownName}</span>}
-      size="viewer"
+    <ViewerDialog
+      title={<span>{shownName}</span>}
       resetKey={String(index)}
-      fullScreen={narrow}
-      headerLeading={navigation && (
-        <NavigationPager navigation={navigation} previousLabel={t("viewer.image.previous")} nextLabel={t("viewer.image.next")} previousRef={previousRef} nextRef={nextRef} focusNavigation={focusNavigation} blurNavigation={blurNavigation} />
-      )}
-      footer={null}
+      focus={focus}
+      pager={navigation && { navigation, previousLabel: t("viewer.image.previous"), nextLabel: t("viewer.image.next") }}
       onClose={onClose}
+      leadingDetails={shownPath && (
+        <DetailItem className="my-1.5 min-w-0 max-tablet:basis-full">
+          <PlainMarkedPath path={shownPath} icon={FileImage} />
+        </DetailItem>
+      )}
+      details={
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+          <DetailItem>
+            {!source && <FileImage className="size-3.5 shrink-0" />}
+            <FadeOverflow as="span" dir="ltr" className="min-w-0" titleWhenClipped={format}>{format}</FadeOverflow>
+          </DetailItem>
+          {size && <DetailItem><bdi dir="ltr">{size.width} × {size.height}</bdi></DetailItem>}
+          {bytes !== undefined && <DetailItem><StatusBadge separated={false}>{formatFileSize(language, bytes)}</StatusBadge></DetailItem>}
+        </div>
+      }
+      actions={source && shownPath && <SourceActions key={index} source={source} shownPath={shownPath} />}
     >
-      {/* Keyed by the image, so zoom, pan and a decode failure start over as they do for each file in the file viewer. */}
-      <Snapshot key={index} url={shownUrl} name={shownName} source={current?.source} />
-    </Dialog>
+      <ImageSurface key={index} url={shownUrl} name={shownName} onNaturalSize={setSize} />
+    </ViewerDialog>
   );
 }
 
@@ -131,40 +148,9 @@ function SourceActions({ source, shownPath }: { source: ImageOrigin; shownPath: 
   const { style } = useHostPathsOrEmpty();
   const launchable = source.launchable || isLaunchableName(basename(source.path, style), style === "windows");
   return (
-    <RowIconGroup className="ms-auto -mt-0.5 h-8">
+    <>
       <CopyPathButton text={shownPath} />
       <HostPathButtons linkHost={source} launchable={launchable} openDefault={openDefault} />
-    </RowIconGroup>
-  );
-}
-
-function Snapshot({ url, name, source }: { url: string; name: string; source?: ImageOrigin }): React.ReactElement {
-  const paths = useHostPathsOrEmpty();
-  const shownPath = source && display(source.path, paths);
-  const language = useCurrentLanguage();
-  const [size, setSize] = useState<Size>();
-  const { format, bytes } = useMemo(() => snapshotDetails(url), [url]);
-  return (
-    <>
-      <ViewerDetails>
-        <div className="flex min-w-0 flex-wrap items-end gap-x-4">
-          {shownPath && (
-            <DetailItem className="my-1.5 min-w-0 max-tablet:basis-full">
-              <PlainMarkedPath path={shownPath} icon={FileImage} />
-            </DetailItem>
-          )}
-          <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-4 py-1.5">
-            <DetailItem>
-              {!source && <FileImage className="size-3.5 shrink-0" />}
-              <FadeOverflow as="span" dir="ltr" className="min-w-0" titleWhenClipped={format}>{format}</FadeOverflow>
-            </DetailItem>
-            {size && <DetailItem><bdi dir="ltr">{size.width} × {size.height}</bdi></DetailItem>}
-            {bytes !== undefined && <DetailItem><StatusBadge separated={false}>{formatFileSize(language, bytes)}</StatusBadge></DetailItem>}
-          </div>
-          {source && shownPath && <SourceActions source={source} shownPath={shownPath} />}
-        </div>
-      </ViewerDetails>
-      <ImageSurface url={url} name={name} onNaturalSize={setSize} />
     </>
   );
 }

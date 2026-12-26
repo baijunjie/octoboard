@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it } from "vitest";
 
+import { BROWSER_HOST } from "../../test/hosts";
 import { mountHost } from "../../test/mountHost";
 import { load, stubScrollerLayout } from "../image/zoomTestSupport";
 import { EmbeddedImagePreview } from "./EmbeddedImagePreview";
@@ -53,4 +54,25 @@ it("keeps the format and the decode failure visible without inventing a size for
   expect(details()).toContain("PNG");
   expect(details()).not.toContain("byte");
   expect(details()).not.toContain("×");
+});
+
+
+it("clears the previous image's copy feedback when stepping to another attachment", async () => {
+  setBreakpoints();
+  const images = ["one", "two"].map((name) => ({
+    url: "data:image/png;base64,AAE=",
+    alt: name,
+    source: { path: `/shots/${name}.png`, launchable: false },
+  }));
+  const host = mountHost(
+    <EmbeddedImagePreview url={images[0].url} images={images}><img src={images[0].url} alt="" /></EmbeddedImagePreview>,
+    { platform: { kind: "browser", host: BROWSER_HOST, clipboard: { writeText: async () => {} } } },
+  );
+  act(() => host.querySelector("button")!.click());
+  const copy = () => imageDialog()!.querySelector<HTMLButtonElement>('button[aria-label="Copy path"]');
+  await act(async () => copy()!.click());
+  expect(imageDialog()!.querySelector('button[aria-label="Path copied"]')).not.toBeNull();
+  pressKey("ArrowRight");
+  expect(details()).toContain("/shots/two.png");
+  expect(copy()).not.toBeNull();
 });

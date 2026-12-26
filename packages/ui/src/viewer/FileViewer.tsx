@@ -1,30 +1,25 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useRef } from "react";
 
 import { ChangeLineCounts } from "../components/status/ChangeLineCounts";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { FileTypeIcon } from "../components/icons/FileTypeIcon";
 import { PlainMarkedPath } from "../components/text/MarkedPath";
-import { RowIconGroup } from "../components/controls/RowControls";
 import { StatusBadge } from "../components/status/StatusBadge";
-import { Dialog } from "../components/dialog/Dialog";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { useHost } from "../platform/react";
 import type { RangeFile } from "../protocol";
 import { useDaemonHostIsThisMachine } from "../components/host/useDaemonHostIsThisMachine";
-import { useIsNarrow } from "../components/hooks/breakpoint";
 import { basename, display } from "../format/hostPath";
 import { displayWirePath, wireBaseName } from "../format/wirePath";
 import { useHostPathsOrEmpty } from "../components/hooks/useHostPaths";
 import { useRendererScope } from "./code/codeRenderer";
 import { changeStatus, type ViewerSubject } from "./content";
-import { ControlsSlot } from "./controlsSlot";
 import { diffLayout } from "./code/diffLayout";
 import type { LineRange } from "./code/lineMarks";
 import { FindBar, FindToggle } from "./find/FindBar";
 import {
   CopyPathButton,
   DetailItem,
-  ViewerDetails,
   HostPathButtons,
   renamedFromPath,
   useOpenInDefaultApplication,
@@ -39,7 +34,7 @@ import { MarkdownLocationProvider, type MarkdownLocation } from "./markdown/mark
 import { NoticeSlotBoxes, NoticeSlotsProvider } from "./notices";
 import { STATUS_LABELS, type StatusKey } from "./statusMarks";
 import { useFind } from "./find/useFind";
-import { NavigationPager } from "./NavigationPager";
+import { ViewerDialog } from "./ViewerDialog";
 import { useNavigationFocus } from "./useNavigationFocus";
 import { isWaiting, ViewerContentView } from "./ViewerContentView";
 import type { ViewerNavigation } from "./viewerNavigation";
@@ -74,17 +69,10 @@ export function FileViewer({
   location?: Omit<MarkdownLocation, "path">;
 }): React.ReactElement {
   const t = useT();
-  const fullScreen = useIsNarrow();
   const language = useCurrentLanguage();
   // The user's last choice, kept across files and restarts (`diffLayout`).
   const layout = diffLayout.useValue();
-  const [sourceViewSlot, setSourceViewSlot] = useState<HTMLElement | null>(null);
-  const [layoutSlot, setLayoutSlot] = useState<HTMLElement | null>(null);
   const { claimWrap, claimed: wrapClaimed } = useWrapClaims();
-  const controls = useMemo(
-    () => ({ sourceView: sourceViewSlot, layout: layoutSlot, claimWrap }),
-    [sourceViewSlot, layoutSlot, claimWrap],
-  );
   // A file a path link names is shown by the path as the daemon's host spells it, not a project-relative wire path.
   const hostPaths = useHostPathsOrEmpty();
   const shownPath = subject.linkHost ? display(subject.path, hostPaths) : displayWirePath(subject.path);
@@ -118,7 +106,7 @@ export function FileViewer({
 
   // Focus handling for the dialog (`useNavigationFocus`): a navigation button that turns disabled
   // under focus, the content replaced under the focused code region, and Left and Right.
-  const { previousRef, nextRef, headerRef, focusNavigation, blurNavigation } = useNavigationFocus({
+  const focus = useNavigationFocus({
     navigation,
     subjectKey: subject.key,
     content,
@@ -127,11 +115,7 @@ export function FileViewer({
 
   // Find in file (⌘F), over the text the content draws.
   const contentRef = useRef<HTMLDivElement>(null);
-  const find = useFind({ headerRef, contentRef, subjectKey: subject.key, waiting: isWaiting(content) });
-
-  const navigationControls = navigation ? (
-    <NavigationPager navigation={navigation} previousLabel={t("viewer.previous")} nextLabel={t("viewer.next")} previousRef={previousRef} nextRef={nextRef} focusNavigation={focusNavigation} blurNavigation={blurNavigation} />
-  ) : null;
+  const find = useFind({ headerRef: focus.headerRef, contentRef, subjectKey: subject.key, waiting: isWaiting(content) });
 
   // An untracked file is a change with an absent old side, which `changeStatus` calls added; the
   // list marks it untracked and says so in `subject.status`, which also holds while the content is
@@ -170,106 +154,77 @@ export function FileViewer({
   const tagged = tags.length > 0 ? `${name}${t("viewer.titleSeparator")}${tags.join(t("viewer.tagSeparator"))}` : name;
   const titleName = conflictKind !== undefined ? t("viewer.titleWithDetail", { title: tagged, detail: conflictKind }) : tagged;
   return (
-    <Dialog
-      size="viewer"
-      fullScreen={fullScreen}
-      headerLeading={navigationControls}
-      title={
-        <>
-          {/* WebKit puts a space around every flex item when it computes an accessible name
-              ("a.ts : Staged , Modified"), so the name is one string built here from the catalog and
-              the drawn boxes are hidden from it. select-none keeps a copied heading from holding the
-              text twice. */}
-          <span className="sr-only select-none">{titleName}</span>
-          <span aria-hidden="true" className="flex min-w-0 items-center gap-2.5">
-            <FadeOverflow as="span" dir="ltr" className="min-w-0" titleWhenClipped={name}>
-              {name}
-            </FadeOverflow>
-            {/* Where the change is from, neutral, then what it is, coloured, since a neutral qualifier goes
-                before the coloured status: both tags come after the name, whichever the subject has, and never
-                shrink, so the name is what the fade cuts. The tags sit closer to each other than the group
-                does to the name. */}
-            {tags.length > 0 && (
-              <span className="flex shrink-0 items-center gap-1">
-                {subject.stage !== undefined && (
-                  <StatusBadge separated={false}>
-                    {subject.stage}
-                  </StatusBadge>
-                )}
-                {status && <TitleStatusBadge status={status} label={statusLabel!} tooltip={conflictKind} />}
-              </span>
-            )}
-          </span>
-        </>
-      }
-      subtitle={
-        subject.source ? (
-          // Part of the subject's identity, so it comes straight after the title in the reading order.
-          // Rendered only while there is a source, so a subject without one loses no height. The muted
-          // colour is set here rather than inherited: the dialog's header carries none of its own, and
-          // this line is the subject's metadata, not a second title.
-          <div data-viewer-subtitle="" className="col-span-full flex min-w-0 items-center text-xs text-app-muted">
-            <FadeOverflow
-              as="span"
-              className="min-w-0 [&_code]:break-all"
-              titleWhenClipped={subject.source}
-            >
-              {subject.source}
-            </FadeOverflow>
-          </div>
-        ) : undefined
-      }
-      onClose={onClose}
-      keyboardDismissHeld={find.bar !== null}
-      footer={null}
-      resetKey={subject.key}
-    >
-      <NoticeSlotsProvider>
-        <ViewerDetails ref={headerRef}>
-          {/* Every details row but the last takes the whole width above. The last row shares a line with
-              the controls, which end it bottom-aligned; its basis is its content width, so the controls
-              wrap to a line of their own above the content only when that row does not fit beside them.
-              The last row's `pb-1.5` under a `leading-5` line puts the text's centre 16 px above the
-              bottom, as the controls' `h-8` does; their `-mt-0.5` lets a 30 px rename row hold them
-              without growing. */}
-          {renamedFrom !== undefined && <div className="pt-1.5">{fileSummary}</div>}
-          <div className="flex min-w-0 flex-wrap items-end gap-x-4">
-            <div data-viewer-last-details="" className={`min-w-0 flex-auto pb-1.5 ${renamedFrom !== undefined ? "pt-1" : "pt-1.5"}`}>
-              {renamedFrom !== undefined ? <RenamedFrom path={renamedFrom} /> : fileSummary}
+    <NoticeSlotsProvider>
+      <ViewerDialog
+        focus={focus}
+        pager={navigation && { navigation, previousLabel: t("viewer.previous"), nextLabel: t("viewer.next") }}
+        title={
+          <>
+            {/* WebKit puts a space around every flex item when it computes an accessible name
+                ("a.ts : Staged , Modified"), so the name is one string built here from the catalog and
+                the drawn boxes are hidden from it. select-none keeps a copied heading from holding the
+                text twice. */}
+            <span className="sr-only select-none">{titleName}</span>
+            <span aria-hidden="true" className="flex min-w-0 items-center gap-2.5">
+              <FadeOverflow as="span" dir="ltr" className="min-w-0" titleWhenClipped={name}>
+                {name}
+              </FadeOverflow>
+              {/* Where the change is from, neutral, then what it is, coloured, since a neutral qualifier goes
+                  before the coloured status: both tags come after the name, whichever the subject has, and never
+                  shrink, so the name is what the fade cuts. The tags sit closer to each other than the group
+                  does to the name. */}
+              {tags.length > 0 && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {subject.stage !== undefined && (
+                    <StatusBadge separated={false}>
+                      {subject.stage}
+                    </StatusBadge>
+                  )}
+                  {status && <TitleStatusBadge status={status} label={statusLabel!} tooltip={conflictKind} />}
+                </span>
+              )}
+            </span>
+          </>
+        }
+        subtitle={
+          subject.source ? (
+            // Part of the subject's identity, so it comes straight after the title in the reading order.
+            // Rendered only while there is a source, so a subject without one loses no height. The muted
+            // colour is set here rather than inherited: the dialog's header carries none of its own, and
+            // this line is the subject's metadata, not a second title.
+            <div data-viewer-subtitle="" className="col-span-full flex min-w-0 items-center text-xs text-app-muted">
+              <FadeOverflow
+                as="span"
+                className="min-w-0 [&_code]:break-all"
+                titleWhenClipped={subject.source}
+              >
+                {subject.source}
+              </FadeOverflow>
             </div>
-            {/* Slots preserve their order as the diff layout and source (Markdown or SVG) choices mount. The
-                group is aligned to the trailing edge, so the source choice comes after the find and wrap
-                toggles that its source view brings: they appear on its leading side, and it stays under the
-                pointer from one press to the next. */}
-            <RowIconGroup className="ms-auto -mt-0.5 h-8">
-              {find.toggle && <FindToggle {...find.toggle} />}
-              <CopyPathButton text={shownPath} />
-              <div ref={setLayoutSlot} className="contents" />
-              {wrapClaimed && <WrapToggleHost />}
-              <div ref={setSourceViewSlot} className="contents" />
-              {(subject.host || subject.linkHost) && <HostPathButtons host={subject.host} linkHost={subject.linkHost} launchable={launchable} download={download} openDefault={openDefault} />}
-            </RowIconGroup>
-          </div>
-        </ViewerDetails>
-        {/* The find bar floats over the content's top trailing corner; while it is open the scrolled text
-            starts below it (`data-find-open` in style.css), so it covers no line until the reader scrolls.
-            The content is in a box of its own so the bar's changes do not count as the drawn text changing. */}
-        <div className="relative flex min-h-0 flex-1 flex-col bg-overlay" data-find-open={find.bar ? "" : undefined}>
-          {find.bar && <FindBar {...find.bar} />}
-          <div ref={contentRef} data-find-content="" className="flex min-h-0 flex-1 flex-col gap-3">
-            <ControlsSlot value={controls}>
-              <MarkdownLocationProvider value={{ path: subject.path, ...location }}>
-                <StandInActionContext value={standInAction}>
-                  <SurfaceCloseContext value={onClose}>
-                    <ViewerContentView subject={subject} name={name} layout={layout} onLayoutChange={diffLayout.set} line={line} marks={marks} />
-                  </SurfaceCloseContext>
-                </StandInActionContext>
-              </MarkdownLocationProvider>
-            </ControlsSlot>
-          </div>
-        </div>
-      </NoticeSlotsProvider>
-    </Dialog>
+          ) : undefined
+        }
+        onClose={onClose}
+        resetKey={subject.key}
+        precedingDetails={renamedFrom !== undefined ? fileSummary : undefined}
+        details={renamedFrom !== undefined ? <RenamedFrom path={renamedFrom} /> : fileSummary}
+        actions={<>
+          {find.toggle && <FindToggle {...find.toggle} />}
+          <CopyPathButton text={shownPath} />
+        </>}
+        claimWrap={claimWrap}
+        wrap={wrapClaimed && <WrapToggleHost />}
+        trailingActions={(subject.host || subject.linkHost) && <HostPathButtons host={subject.host} linkHost={subject.linkHost} launchable={launchable} download={download} openDefault={openDefault} />}
+        contentRef={contentRef}
+        overlay={find.bar && <FindBar {...find.bar} />}
+      >
+        <MarkdownLocationProvider value={{ path: subject.path, ...location }}>
+          <StandInActionContext value={standInAction}>
+            <SurfaceCloseContext value={onClose}>
+              <ViewerContentView subject={subject} name={name} layout={layout} onLayoutChange={diffLayout.set} line={line} marks={marks} />
+            </SurfaceCloseContext>
+          </StandInActionContext>
+        </MarkdownLocationProvider>
+      </ViewerDialog>
+    </NoticeSlotsProvider>
   );
 }
-
