@@ -97,6 +97,7 @@ mod tests {
             version: "0.0.0".to_string(),
             build_id: "b".to_string(),
             exe: "x".to_string(),
+            login_session: None,
         }
     }
 

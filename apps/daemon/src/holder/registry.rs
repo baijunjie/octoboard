@@ -27,6 +27,11 @@ pub struct RegistryEntry {
     pub build_id: String,
     /// The executable the holder runs from.
     pub exe: String,
+    /// The graphical login session the holder was started in
+    /// ([`crate::platform::login_session::graphical`]). `None` where it was in none, and for a
+    /// holder of a build that recorded none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_session: Option<u32>,
 }
 
 /// The file of the holder `holder_id`.
@@ -108,6 +113,7 @@ mod tests {
             version: "1.2.3".to_string(),
             build_id: "b".to_string(),
             exe: "/x/octoboardd".to_string(),
+            login_session: None,
         }
     }
 
@@ -157,6 +163,36 @@ mod tests {
         later.port = 52000;
         write(&dir, &later).expect("replaced");
         assert_eq!(read(&dir, "h1"), Some(later));
+    }
+
+    #[test]
+    fn the_login_session_is_kept_in_the_file_and_left_out_when_there_is_none() {
+        let dir = ScratchDir::new("holder-registry-login");
+        let field = || {
+            let bytes = std::fs::read(path_of(&dir, "h1")).expect("the file");
+            let file: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON");
+            file.get("login_session").cloned()
+        };
+        let mut named = entry("h1");
+        named.login_session = Some(100012);
+        write(&dir, &named).expect("written");
+        assert_eq!(field(), Some(serde_json::json!(100012)));
+        assert_eq!(read(&dir, "h1"), Some(named));
+
+        write(&dir, &entry("h1")).expect("replaced");
+        assert_eq!(field(), None);
+        assert_eq!(read(&dir, "h1"), Some(entry("h1")));
+    }
+
+    #[test]
+    fn a_file_of_a_build_that_recorded_no_login_session_reads_with_none() {
+        let dir = ScratchDir::new("holder-registry-older");
+        std::fs::write(
+            path_of(&dir, "h1"),
+            br#"{"holder_id":"h1","pid":4242,"started":"4242:99","port":51000,"secret":"s3cret","version":"1.2.3","build_id":"b","exe":"/x/octoboardd"}"#,
+        )
+        .unwrap();
+        assert_eq!(read(&dir, "h1"), Some(entry("h1")));
     }
 
     #[test]

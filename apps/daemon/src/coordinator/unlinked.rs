@@ -14,8 +14,9 @@
 //!   daemon; a session claimed for it that it no longer runs is interrupted.
 //!   A holder linked to once a planned stop has begun is not taken over: it is left running, with
 //!   what it runs, for the next daemon ([`leave_for_successor`]).
-//! - Once it is known to be gone (its registry file or its process is), or was ended for its
-//!   version, the sessions claimed for it are interrupted and their launches ended in the ledger.
+//! - Once it is known to be gone (its registry file or its process is), or was ended rather
+//!   than adopted, the sessions claimed for it are interrupted and their launches ended in the
+//!   ledger.
 //! - The daemon's ordinary stop ends those holders by their process (`Holders::shutdown`) and
 //!   interrupts what is claimed for them ([`interrupt_at_stop`]).
 //!
@@ -176,7 +177,8 @@ pub(super) fn claim_at_start(
 /// holder `gone` says is gone as the session's saved output, which is the preview shown for an
 /// interrupted session; `kept` says which sessions are not interrupted anyway (adopted or
 /// claimed). A terminal whose tail is among `tails` (any refused holder gives them: one out of
-/// range at any start, one refused once linked, or one ended after the application's quit note)
+/// range or of a login session that is over at any start, one refused once linked, or one ended
+/// after the application's quit note)
 /// and still holds the mark of the handover its saved screen was saved at has the saved screen
 /// restored and the output since the mark replayed on it, as an adoption does; one whose tail
 /// does not has its screen rebuilt from the raw tail, as adopting a crashed daemon's terminal

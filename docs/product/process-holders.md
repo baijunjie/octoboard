@@ -61,6 +61,9 @@ the system ending the user's session — a sign-out or a shutdown — ends the h
 user's, so nothing is left running for the next start; the desktop application has its daemon make an ordinary stop
 first, as far as the time allows (see "When the system ends the session" in `docs/product/application-lifecycle.md`).
 
+**On macOS, a start in a later graphical login session ends what either of these left running** instead of taking it
+over (see "After the graphical login session has ended (macOS)" below).
+
 ## What a daemon start takes over
 
 At every start, before it marks any session interrupted, clears the per-session scratch space or stops anything a
@@ -107,7 +110,8 @@ them over:
 - **What becomes of them.** A holder the record names is never taken over, and no new terminal goes to it: it is ended
   with its programs as a holder outside the compatible range is, whatever its version, so the sessions it ran are
   interrupted once its programs are gone and, while Resume sessions on start is on, resumed (see "A holder that cannot
-  be connected to" below). Every other holder is taken over as usual. A named holder whose process the daemon can
+  be connected to" below). Every other holder is taken over as usual, unless its login session is over (see "After
+  the graphical login session has ended (macOS)" below). A named holder whose process the daemon can
   verify as its own but cannot connect to is ended by its process, at the start and at each later try; one whose
   process cannot be verified is never signalled and stays in the record. A holder counts as ended only when it confirms
   that each of its programs has ended; otherwise the daemon ends its process and goes by whether it is gone, its
@@ -125,6 +129,30 @@ was made to name holders is not among them, and is taken over. A record that can
 holders: that start ends the holders it found all the same, and the next start reads the record again and ends the
 holders running then, those started since included. A quit the application records while a starting daemon is writing
 the record back can be overwritten by it.
+
+### After the graphical login session has ended (macOS)
+
+The system can end the graphical login session without telling the application, as when its window server crashes or is
+killed for not responding. The daemon then finds the application gone with no word of a quit and hands its terminals
+over, so its holders keep running; but the programs in them, and any started in them later, no longer reach the system's
+services (preferences, the keychain, name resolution), and a new login does not give those back.
+
+So **a daemon that starts in a later graphical login session than a holder's ends that holder with its programs**, as it
+ends one the quit record names (see "After a quit of the application" above), the wait of up to about 4 seconds at the
+start included. The holder's sessions are interrupted once its programs are gone and, while Resume sessions on start is
+on, resumed in a new holder; its shell terminals end. A daemon started for a clean-up run (see
+`docs/product/clean-up-before-uninstalling.md`) ends such a holder too, and resumes nothing.
+
+The session is told from the holder's registry file and the daemon's own process, afresh at every start. A holder is
+taken over as usual where that does not show its session to be the earlier one:
+
+- the holder names none: it is of an earlier build that recorded none, or was started outside a graphical session (over
+  SSH or by a service);
+- the daemon runs in no graphical session itself;
+- the holder's session is the later one, as when the daemon is started from a shell left over from an ended login.
+
+A daemon started on its own that itself outlives the login session is not ended by this: it runs on, with its holders,
+in the session that is over.
 
 ## A holder that cannot be connected to
 
@@ -267,7 +295,8 @@ that a holder it could not connect to at the start is gone, keeps that screen as
 and the session is interrupted with it, as an ordinary stop would have frozen it (see "The saved terminal preview" in
 `docs/product/conversation-view-of-interrupted-and-archived-sessions.md`). The preview is restored from the saved screen as
 an adoption restores it; where it is of a size no screen can have, it is drawn at 24 rows by 80 columns. A holder the
-daemon ends itself (see "A holder that cannot be connected to" and "After a quit of the application" above) hands back
+daemon ends itself (see "A holder that cannot be connected to", "After a quit of the application" and "After the
+graphical login session has ended (macOS)" above) hands back
 the output it kept: where that output holds the whole of what was written since the handover the screen was saved at,
 the preview is the saved screen with that output on it; where it holds other output, the preview is rebuilt from that
 output, as for a terminal taken over; where it holds none, the preview is the saved screen alone. Nothing in it is

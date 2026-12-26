@@ -18,6 +18,7 @@ pub(crate) mod fs;
 pub(crate) mod ipc;
 pub(crate) mod listener_handover;
 pub(crate) mod local_socket;
+pub(crate) mod login_session;
 pub(crate) mod names;
 pub(crate) mod net;
 pub(crate) mod open;

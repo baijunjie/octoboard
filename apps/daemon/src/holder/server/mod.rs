@@ -231,6 +231,7 @@ pub async fn run_until(
         version: config.version.clone(),
         build_id: config.build_id.clone(),
         exe: config.exe.to_string_lossy().into_owned(),
+        login_session: crate::platform::login_session::graphical(),
     };
     let registry_dir = config.registry_dir.clone();
     let holder_id = config.holder_id.clone();

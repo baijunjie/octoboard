@@ -25,7 +25,8 @@ daemon's own; see [`../processes/ledger/README.md`](../processes/ledger/README.m
   talking (the file's module doc states the rule). It also holds the hook route's mark (`HookMark`, `hook_path`):
   the session and launch a holder identifies when relaying a hook report or a prompt context query.
 - `registry.rs` — the owner-only `<holder id>.json` a holder is found by (`paths::holders_dir`; the directory is passed
-  in, so tests use their own). It holds the port, the secret the link is opened with and the holder process's identity.
+  in, so tests use their own). It holds the port, the secret the link is opened with, the holder process's identity and
+  the graphical login session the holder was started in, where it was in one.
 - `compat.rs` — which holders a daemon adopts, by semantic version: `FLOOR` up to the daemon's own. The daemon
   compiles the floor from `config/holder-floor.txt`, which the release scripts use to validate and publish the new
   release. The floor starts at the first stable release of the previous published major.minor series, or `0.0.0`
@@ -217,9 +218,10 @@ daemon's own; see [`../processes/ledger/README.md`](../processes/ledger/README.m
   back atomically; one of an unknown version or unreadable reads as unscoped, logged as an error. The daemon gives the
   targets to `Holders::end_quit_targets`: a target is never adopted or made the current holder, so new terminals go to a
   fresh one, and it is refused as one outside the range is, its terminals ended and its sessions left interrupted; any
-  other holder found is adopted as usual. A target whose verified process runs but that cannot be linked to (at start,
-  or on any later try) is ended by that process rather than tried again; one whose process cannot be verified is never
-  signalled and stays in the record. `HeldTerminal::end` tells whether the program's end is confirmed (the holder
+  other holder found is adopted as usual, unless its login session is over (below). A target whose verified process runs
+  but that cannot be linked to (at start, or on any later try) is ended by that process rather than tried again; one
+  whose process cannot be verified is never signalled and stays in the record. `HeldTerminal::end` tells whether the
+  program's end is confirmed (the holder
   answered that it reaped it, or it was reaped already); a failed kill, a lost link, no answer or a leftovers sweep
   that could not be finished is not, nor is a terminal the holder's welcome listed that its adoption left out, and then
   the refusal ends the holder by its verified process and reports it gone only if it is, so that an unconfirmed end
@@ -235,6 +237,13 @@ daemon's own; see [`../processes/ledger/README.md`](../processes/ledger/README.m
   previews from them. Stated limits: a holder the previous daemon launched that had not yet written its registry file
   when the record was scoped is not a target, and a record that cannot be rewritten stays unscoped and is read again by
   the next start. `Holders::pending_holders` lists the holders that could not be linked to and are tried again.
+- **A login session that is over.** On macOS a process that outlives the graphical login session it was started in no
+  longer reaches the system's services, and neither does anything it starts (`platform::login_session`). A holder whose
+  registry file names an earlier session than the daemon's own (`ClientConfig::login_session`) is therefore left to end
+  (`LeftToEnd::LoginSessionOver` in `client/mod.rs`), handled as a quit target is: never adopted, ended by its verified
+  process if it cannot be linked to, and awaited by `Holders::wait_endings`. No record is kept for it; every start judges
+  it from its registry file again. Where either side names no session (an SSH session, a build that recorded none,
+  another OS), or the holder's is the later one, it is adopted as usual.
 - **Companions.** A launch can have its holder run a process for its terminal before the terminal: its companion (a
   private server the program attaches to). The holder knows nothing of what it serves. Under the terminal id the launch
   key was issued for, the daemon has it open an endpoint (`open_endpoint`: a socket named as asked in a new owner-only

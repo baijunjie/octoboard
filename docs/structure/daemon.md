@@ -47,9 +47,10 @@ ended, the holders already handed over or parted from included, and a planned st
 quit line is ordinary. Every start, with or without `--parent-pid`, reconciles the application's quit record
 (`holder::quit_targets`, the `application-quit` file, `paths::application_quit_record`, written by every quit that may
 have left holders) under the instance lock before it adopts anything, and follows an ordinary stop for the holders it
-names: it ends what they run instead of adopting it (`Holders::end_quit_targets`), the endings running off the start and
-awaited for up to `ENDINGS_WAIT`, 4 s, so that the startup line the application waits for still comes in time
-(`wait_for_quit_endings` in `main.rs`, `Holders::wait_endings`); the record's lifecycle is in
+names: it ends what they run instead of adopting it (`Holders::end_quit_targets`). A holder of a graphical login
+session earlier than the daemon's own is ended in the same way, with or without a record. The endings of both run off the
+start and are awaited for up to `ENDINGS_WAIT`, 4 s, so that the startup line the application waits for still comes in
+time (`wait_for_endings` in `main.rs`, `Holders::wait_endings`); the rules are in
 [`src/holder/`](../../apps/daemon/src/holder/README.md). A planned stop hands every terminal over to its holder with its
 screen saved and ends nothing (`coordinator::planned_stop`, behind the barrier of `state::handover_barrier`): the
 `planned_stop` control request and `POST /planned-stop`; a planned restart, `POST /restart` or the host's restart
@@ -901,7 +902,10 @@ and deadline in `adapter/copilot/models.rs`.
   inhibitor lock and the session bus's screen saver inhibition over `zbus`), whose answer is `HostFacts::keep_awake`;
   `proc_table/` the native reads of the system's process table (list, every pid, start time, parent and children, process group, a
   descriptor's path, sockets, also told by the process that holds them, working directory), one reader per OS, shared by the ledger's `table.rs`, `platform::proc`
-  and `terminal/shell/busy.rs`; `open/` the launcher commands `host_open` starts (file manager, default application,
+  and `terminal/shell/busy.rs`; `login_session/`
+  the number of the graphical login session the process runs in (`graphical`: on macOS the audit session id, higher for a
+  later session; none outside one and on other hosts), which a holder writes into its registry file and a daemon compares
+  with its own; `open/` the launcher commands `host_open` starts (file manager, default application,
   system terminal), chosen by an OS name so every OS's choice is tested anywhere (`terminal.rs`'s `host_launch` decides
   whether the host looks its terminal up on a shell snapshot, so business code compares no OS name), and
   the launchable file types read from `config/launchable-extensions.json` (`launchable_extensions`, shared with the desktop shell and the UI; `launched_file_extensions`, the part the host's shell launches when opened, Windows only), which `path_links`

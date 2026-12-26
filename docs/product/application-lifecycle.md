@@ -54,8 +54,9 @@ On every daemon start:
 
 - **What the process holders kept running is taken over first.** The sessions and shell terminals a holder still runs
   are adopted and keep running, and its other terminals are ended (see "What a daemon start takes over" in
-  `docs/product/process-holders.md`). The exception is the holders a quit of the application left running: every
-  start ends what they run instead (see "After a quit of the application" in the same doc).
+  `docs/product/process-holders.md`). The exceptions are the holders a quit of the application left running and, on
+  macOS, those of a graphical login session that is over: every start ends what they run instead (see "After a quit of
+  the application" and "After the graphical login session has ended (macOS)" in the same doc).
 - **Every other session a previous run left behind becomes *interrupted*.** No process from that run is adopted as a
   running session unless a holder runs it, whatever the stored status said. Archived sessions are left as they are.
 - **While Resume sessions on start is on, every interrupted session is then resumed**, the ones the previous run left
@@ -411,6 +412,9 @@ on (see "Resuming the interrupted sessions at start" in `docs/product/archiving-
   daemon's shutdown request go out at once, and a daemon still running is killed, all within about **5 seconds**. Octoboard tells such a
   quit by the reason the system gives with it; a quit request that gives none of those reasons asks as any quit does,
   and so does every quit the user makes — `Cmd+Q`, the menus' Quit, the Dock icon's Quit, closing the window.
+  A login session that ends without the system asking the application to quit, as when the window server crashes, gets
+  none of this: the sessions run on in their holders until the next start ends them (see "After the graphical login
+  session has ended (macOS)" in `docs/product/process-holders.md`).
 - **On Windows** the system signing the user out or shutting down sends the daemon no notice of its own (see "Crashes
   and forced termination" below); the application passes the system's end of the session on to it, with the same stop
   within about **4 seconds**, as far as the time the system allows. It installs no downloaded update, which is offered
@@ -588,7 +592,8 @@ meaning: a crash or kill still leaves the sessions running (see "Crashes and for
 note (see "The quit note" above), so the daemon, finding it gone, makes a planned stop (see "Planned restart and planned
 stop" in `docs/product/planned-restart-and-planned-stop.md`): every session and shell terminal is handed over to its
 process holder with its screen saved, and the next launch takes every one of them over, with its screen exactly as it
-was. Until then they run on in their holders.
+was. Until then they run on in their holders. On macOS, a next launch after a new login ends them instead (see "After
+the graphical login session has ended (macOS)" in `docs/product/process-holders.md`).
 
 - The daemon stops by itself once the application is gone, whether or not it was asked to: with its ordinary stop
   after the quit note, with a planned stop without it. That is a watch the application asks for when it starts the

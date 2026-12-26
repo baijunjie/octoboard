@@ -712,6 +712,7 @@ fn the_holders_of_the_data_directorys_registry_protect_what_they_run() {
             version: "1".to_string(),
             build_id: "b".to_string(),
             exe: "/bin/sh".to_string(),
+            login_session: None,
         },
     )
     .expect("the registry file is written");

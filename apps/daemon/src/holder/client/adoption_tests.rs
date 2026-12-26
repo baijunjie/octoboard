@@ -5,6 +5,7 @@
 
 use std::time::{Duration, Instant};
 
+use super::test_holders::in_process_config;
 use super::*;
 use crate::holder::protocol::SpawnSpec;
 use crate::test_support::{is_running, programs, KillOnDrop, ScratchDir, PATIENCE};
@@ -225,6 +226,7 @@ async fn a_holder_whose_welcome_cannot_be_read_is_ended_by_its_process() {
             version: "9.9.9".to_string(),
             build_id: "x".to_string(),
             exe: "/x".to_string(),
+            login_session: None,
         },
     )
     .unwrap();
@@ -375,6 +377,94 @@ fn waiting_for_endings_reports_one_that_failed_or_outlasts_the_bound() {
     drop(finish);
 }
 
+/// [`next_daemon`] of the range the tests below adopt from, run in the graphical login session
+/// `session`.
+fn next_daemon_in(dir: &ScratchDir, session: Option<u32>) -> Holders {
+    let config = in_process_config(
+        dir.join("holders"),
+        Arc::new(Unavailable),
+        "0.4.0",
+        range("0.2.0", "0.4.0"),
+        Placement::Detached,
+    )
+    .expect("the holders' configuration");
+    Holders::new(ClientConfig {
+        login_session: session,
+        ..config
+    })
+    .expect("holders")
+}
+
+/// Rewrites the registry file of the only holder in `dir` as one started in the graphical login
+/// session `session` leaves it, and returns the holder's id.
+fn recorded_in(dir: &ScratchDir, session: Option<u32>) -> String {
+    let registry_dir = dir.join("holders");
+    let mut entries = registry::list(&registry_dir);
+    assert_eq!(entries.len(), 1);
+    let mut entry = entries.remove(0);
+    entry.login_session = session;
+    registry::write(&registry_dir, &entry).expect("the registry file");
+    entry.holder_id
+}
+
+/// A holder started in a login session that is over is not adopted whatever its version: it is
+/// ended with what it runs, waited for, and resolves as gone with its terminals' tails.
+#[test]
+fn a_holder_of_an_earlier_login_session_is_ended_and_resolves_as_gone_with_its_tails() {
+    let dir = ScratchDir::new("range-login-over");
+    let pid = left_behind(&dir, "0.3.0");
+    let _guard = KillOnDrop(vec![pid]);
+    let holder_id = recorded_in(&dir, Some(1));
+    let next = next_daemon_in(&dir, Some(2));
+    let gone: GoneHolders = Arc::default();
+    let told = gone.clone();
+    let adoption = next.adopt_existing(Arc::new(move |resolved| {
+        if let Resolved::Gone { holder_id, tails } = resolved {
+            let terminals = tails.into_iter().map(|ended| ended.terminal_id).collect();
+            told.lock().unwrap().push((holder_id, terminals));
+        }
+    }));
+    assert!(adoption.found.is_empty(), "the holder is not adopted");
+    assert!(adoption.pending.is_empty());
+    assert_eq!(adoption.ending, vec![holder_id.clone()]);
+    assert_eq!(locked(&next.shared.endings).len(), 1);
+    assert!(next.wait_endings(PATIENCE), "the ending was not confirmed");
+    assert_eq!(
+        *gone.lock().unwrap(),
+        vec![(holder_id, vec!["old".to_string()])]
+    );
+    wait_until("the program was not ended", || !is_running(pid));
+    let registry_dir = dir.join("holders");
+    wait_until("the holder did not exit", || {
+        registry::list(&registry_dir).is_empty()
+    });
+}
+
+/// Only a login session earlier than the daemon's own is over: a later one is not (the daemon was
+/// started from what an ended session left), and either side in none (an SSH session, a service, a
+/// holder of a build that recorded none) says nothing.
+#[test]
+fn a_holder_not_known_to_be_of_an_earlier_login_session_is_adopted() {
+    let cases = [
+        (Some(1), Some(1)),
+        (Some(2), Some(1)),
+        (None, Some(1)),
+        (Some(1), None),
+        (None, None),
+    ];
+    for (holders, daemons) in cases {
+        let dir = ScratchDir::new("range-login-kept");
+        let pid = left_behind(&dir, "0.3.0");
+        let _guard = KillOnDrop(vec![pid]);
+        recorded_in(&dir, holders);
+        let next = next_daemon_in(&dir, daemons);
+        let adoption = next.adopt_existing(unresolved());
+        assert_eq!(adoption.found.len(), 1, "{holders:?} and {daemons:?}");
+        assert!(adoption.ending.is_empty(), "{holders:?} and {daemons:?}");
+        assert!(is_running(pid), "{holders:?} and {daemons:?}");
+    }
+}
+
 /// The versions of the holders linked to come from their welcomes, those still tried again from
 /// their registry entries, and the link being opened does not hold the reading up.
 #[test]
@@ -394,6 +484,7 @@ fn the_versions_of_the_holders_are_those_linked_to_and_those_still_tried() {
         version: "0.2.5".to_string(),
         build_id: "x".to_string(),
         exe: "/x".to_string(),
+        login_session: None,
     };
     locked(&next.shared.pending).insert("pending".to_string(), pending);
 

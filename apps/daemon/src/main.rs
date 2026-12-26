@@ -445,11 +445,9 @@ async fn run_daemon(
             .any(|kept| kept == session)
     });
     state.end_adoption();
-    if quit_targets.is_some() {
-        // Before anything that can start a terminal: the server and the resume of the interrupted
-        // sessions begin below.
-        wait_for_quit_endings().await;
-    }
+    // Before anything that can start a terminal: the server and the resume of the interrupted
+    // sessions begin below.
+    wait_for_endings().await;
     if !adopted.sessions.is_empty() || !adopted.shells.is_empty() || adopted.ended > 0 {
         tracing::info!(
             sessions = adopted.sessions.len(),
@@ -1019,6 +1017,7 @@ fn install_holders(state: &Arc<AppState>, application: Option<u32>) {
                 exe,
                 builds: Some(Arc::new(holder::build::Builds::new(paths::builds_dir()))),
                 range: holder::compat::Range::current(),
+                login_session: platform::login_session::graphical(),
                 launch: holder::client::launch_holder(application, state.service_managed()),
                 relay: Arc::new(server::relay::DaemonRelay::new(state.clone())),
             })
@@ -1042,14 +1041,15 @@ fn install_holders(state: &Arc<AppState>, application: Option<u32>) {
     }
 }
 
-/// Waits for the endings of the holders the application's quit left, begun by the adoption, for up
-/// to `holder::client::ENDINGS_WAIT`, so that no terminal starts beside what they still run. The
-/// wait only bounds this start, which the application gives the startup line only so long: it
-/// does not touch the record. A target leaves it as its ending is confirmed
+/// Waits for the endings of the holders left to end (those the application's quit left, and those
+/// of a login session that is over), begun by the adoption, for up to
+/// `holder::client::ENDINGS_WAIT`, so that no terminal starts beside what they still run. The wait
+/// only bounds this start, which the application gives the startup line only so long: it
+/// does not touch the quit's record. A target leaves it as its ending is confirmed
 /// (`holder::quit_targets::QuitTargets::resolved`), so one still running when the wait ends carries
 /// on in this daemon, and one that cannot be ended stays in the record for a later start. A holder
 /// that could not be linked to is ended by its verified process and waited for as well.
-async fn wait_for_quit_endings() {
+async fn wait_for_endings() {
     let Some(holders) = holder::client::current() else {
         return;
     };
@@ -1059,7 +1059,7 @@ async fn wait_for_quit_endings() {
             .unwrap_or(false);
     if !confirmed {
         tracing::warn!(
-            "a holder the quit left is not confirmed ended; the application's quit record keeps it"
+            "a holder left to end is not confirmed ended; an application's quit record keeps those it names"
         );
     }
 }

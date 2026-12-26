@@ -475,6 +475,17 @@ async fn a_daemon_the_holder_was_taken_from_is_refused_when_it_returns() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_registry_file_names_the_login_session_the_holder_runs_in() {
+    let holder = Running::start().await;
+    assert_eq!(
+        holder.entry().await.login_session,
+        crate::platform::login_session::graphical()
+    );
+    drop(holder.link().await);
+    holder.ended().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_welcome_names_the_holder_and_lists_no_terminals_before_any_is_started() {
     let holder = Running::start().await;
     let daemon = holder.link().await;

@@ -129,6 +129,7 @@ fn holders_placed(dir: &ScratchDir, port: u16, started: String, placement: Place
         exe: PathBuf::from("/x"),
         builds: None,
         range: Range::current(),
+        login_session: None,
         relay: Arc::new(Unavailable),
         launch: Box::new(move |_, holder_id, registry_dir| {
             registry::write(
@@ -142,6 +143,7 @@ fn holders_placed(dir: &ScratchDir, port: u16, started: String, placement: Place
                     version: "test".to_string(),
                     build_id: "test".to_string(),
                     exe: "/x".to_string(),
+                    login_session: None,
                 },
             )
             .map(|()| placement.into())
@@ -165,11 +167,17 @@ fn spec() -> SpawnSpec {
 /// In-process holders of this client's build, so an adopted holder is eligible for new terminals
 /// unless its welcome says it is draining.
 fn holders_of_current_build(registry_dir: PathBuf) -> Holders {
+    holders_of_current_build_in(registry_dir, None)
+}
+
+/// [`holders_of_current_build`], run in the graphical login session `session`.
+fn holders_of_current_build_in(registry_dir: PathBuf, session: Option<u32>) -> Holders {
     Holders::new(ClientConfig {
         registry_dir,
         exe: std::env::current_exe().expect("the test executable"),
         builds: None,
         range: Range::current(),
+        login_session: session,
         relay: Arc::new(Unavailable),
         launch: Box::new(|_, holder_id, registry_dir| {
             let config = crate::holder::server::HolderConfig {
@@ -251,6 +259,95 @@ fn an_adopted_draining_holder_of_this_build_keeps_old_terminals_but_gets_no_new_
     );
     fresh.end();
     drop(next);
+}
+
+/// A holder of this very build, which new terminals would go to, gets none once its login session
+/// is over, not even while it is still being ended.
+#[test]
+fn new_terminals_go_to_a_new_holder_once_the_login_session_of_the_old_one_is_over() {
+    for (daemons, reused) in [(1, true), (2, false)] {
+        let dir = ScratchDir::new("client-login-session");
+        let registry_dir = dir.join("holders");
+        let previous = holders_of_current_build(registry_dir.clone());
+        let mut old_spec = spec();
+        old_spec.command = crate::test_support::programs::sleep(60).term_command();
+        let old = previous.spawn(old_spec).expect("the old terminal starts");
+        let old_pid = old.pid().0 as i32;
+        let _old_guard = crate::test_support::KillOnDrop(vec![old_pid]);
+        let old_holder = old.held_at().holder_id;
+        std::mem::forget(old);
+        previous.part_planned();
+        drop(previous);
+        let mut entry = registry::read(&registry_dir, &old_holder).expect("the registry file");
+        entry.login_session = Some(1);
+        registry::write(&registry_dir, &entry).expect("the registry file");
+
+        let next = holders_of_current_build_in(registry_dir.clone(), Some(daemons));
+        let adoption = next.adopt_existing(unresolved());
+        assert_eq!(adoption.found.len(), usize::from(reused), "{daemons}");
+        let mut new_spec = spec();
+        new_spec.id = "new".to_string();
+        new_spec.command = crate::test_support::programs::sleep(60).term_command();
+        let fresh = next.spawn(new_spec).expect("the new terminal starts");
+        let _fresh_guard = crate::test_support::KillOnDrop(vec![fresh.pid().0 as i32]);
+        assert_eq!(fresh.held_at().holder_id == old_holder, reused, "{daemons}");
+
+        assert!(next.wait_endings(PATIENCE), "{daemons}");
+        if !reused {
+            wait_for("the old holder did not exit", || {
+                registry::read(&registry_dir, &old_holder).is_none()
+            });
+            assert!(fresh.size().is_ok(), "the new holder serves its terminal");
+        }
+        for found in adoption.found {
+            for terminal in found.terminals {
+                terminal.held.end();
+            }
+        }
+        fresh.end();
+        drop(next);
+    }
+}
+
+/// A holder that runs but cannot be linked to is ended by its process when its login session is
+/// over, since it is not to be adopted once it can be; in the daemon's own session it is pending.
+#[cfg(unix)]
+#[test]
+fn an_unreachable_holder_of_an_earlier_login_session_is_ended_by_its_process() {
+    for (daemons, over) in [(1, false), (2, true)] {
+        let dir = ScratchDir::new("client-login-unreachable");
+        let registry_dir = dir.join("holders");
+        let closed = crate::test_support::ClosedPort::new();
+        let stand_in = StandIn::start();
+        let pid = stand_in.pid as i32;
+        let _guard = crate::test_support::KillOnDrop(vec![pid]);
+        let mut entry = stand_in.entry("unreachable", closed.port());
+        entry.login_session = Some(1);
+        registry::write(&registry_dir, &entry).expect("the registry file");
+
+        let next = holders_of_current_build_in(registry_dir.clone(), Some(daemons));
+        let adoption = next.adopt_existing(unresolved());
+        assert!(adoption.found.is_empty(), "{daemons}");
+        if over {
+            assert!(adoption.pending.is_empty(), "it is not tried again");
+            assert_eq!(adoption.ending, vec!["unreachable".to_string()]);
+            assert!(next.wait_endings(PATIENCE), "the ending was not confirmed");
+            assert!(!crate::test_support::is_running(pid));
+            assert!(registry::read(&registry_dir, "unreachable").is_none());
+        } else {
+            assert_eq!(adoption.pending, vec!["unreachable".to_string()]);
+            assert!(adoption.ending.is_empty());
+            assert!(crate::test_support::is_running(pid));
+        }
+        // Parted from as a planned restart does, which leaves a pending holder running.
+        next.part_planned();
+        drop(next);
+        if over {
+            stand_in.reaper.join().ok();
+        } else {
+            stand_in.end();
+        }
+    }
 }
 
 /// Runs the spawn on a thread, as the daemon's launch does, and says whether it has returned.
@@ -394,6 +491,7 @@ impl StandIn {
             version: "test".to_string(),
             build_id: "test".to_string(),
             exe: "/x".to_string(),
+            login_session: None,
         }
     }
 
@@ -546,6 +644,7 @@ async fn a_link_that_drops_to_a_holder_without_a_registry_file_is_lost_and_nothi
         version: "test".to_string(),
         build_id: "test".to_string(),
         exe: "/x".to_string(),
+        login_session: None,
     };
     // The directory comes back out, so that the registry stays until the test ends.
     let (holders, link, dir) = tokio::task::spawn_blocking(move || {
@@ -879,6 +978,7 @@ fn write_unverifiable(registry_dir: &Path, port: u16) {
             version: "test".to_string(),
             build_id: "test".to_string(),
             exe: "/x".to_string(),
+            login_session: None,
         },
     )
     .unwrap();
@@ -1917,6 +2017,7 @@ fn a_holder_started_in_the_daemons_service_counts_while_it_starts_and_not_once_i
             exe: PathBuf::from("/x"),
             builds: None,
             range: Range::current(),
+            login_session: None,
             relay: Arc::new(Unavailable),
             launch: Box::new(|_, _, _| Ok(Placement::InDaemonService.into())),
         })
@@ -1960,6 +2061,7 @@ fn a_holder_started_in_the_daemons_service_counts_while_it_starts_and_not_once_i
             version: "test".to_string(),
             build_id: "test".to_string(),
             exe: "/x".to_string(),
+            login_session: None,
         },
     )
     .expect("the registry file");
@@ -2093,6 +2195,7 @@ fn nothing_is_linked_or_used_in_the_daemons_service_once_a_stop_is_claimed() {
         exe: PathBuf::from("/x"),
         builds: None,
         range: Range::current(),
+        login_session: None,
         relay: Arc::new(Unavailable),
         launch: Box::new(|_, _, _| Ok(Placement::InDaemonService.into())),
     })
@@ -2142,6 +2245,7 @@ fn a_claim_dropped_uncommitted_reopens_the_daemons_service_only_when_no_other_ho
         exe: PathBuf::from("/x"),
         builds: None,
         range: Range::current(),
+        login_session: None,
         relay: Arc::new(Unavailable),
         launch: Box::new(|_, _, _| Ok(Placement::InDaemonService.into())),
     })
@@ -2325,6 +2429,7 @@ fn holders_starting_from(
         exe: dir.join("octoboardd"),
         builds: builds.map(|builds| Arc::new(Builds::new(builds))),
         range: Range::current(),
+        login_session: None,
         relay: Arc::new(Unavailable),
         launch: Box::new(move |_, holder_id, registry_dir| {
             if let Some(entry) = entry(holder_id) {
@@ -2352,6 +2457,7 @@ fn holders_starting_anew(
         exe: dir.join("octoboardd"),
         builds: Some(Arc::new(Builds::new(builds))),
         range: Range::current(),
+        login_session: None,
         relay: Arc::new(Unavailable),
         launch: Box::new(move |_, _, _| {
             let (process, _stdin) = started_as_holder(program());
@@ -2562,6 +2668,7 @@ fn a_started_holder_that_cannot_be_linked_to_is_ended() {
                 version: "test".to_string(),
                 build_id: "test".to_string(),
                 exe: "/x".to_string(),
+                login_session: None,
             })
         })),
         PATIENCE,

@@ -431,6 +431,7 @@ mod tests {
             version: "1.0.0".to_string(),
             build_id: "b".to_string(),
             exe: exe.to_string_lossy().into_owned(),
+            login_session: None,
         }
     }
 

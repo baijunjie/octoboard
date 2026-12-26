@@ -7,11 +7,12 @@
 //! be reached. The holders it finds running at start are adopted when their version is in the
 //! compatible range ([`super::compat`]); a holder outside it is ended. One that runs but cannot be
 //! linked to is not ended: it is tried again in the background until it is linked to, and taken
-//! over then, or known to be gone ([`Resolved`]). The holders a quit of the application left to end
-//! ([`Holders::end_quit_targets`]) are the exception: each is never adopted, and one that runs but
-//! cannot be linked to is ended by its verified process, as the daemon's ordinary stop ends it. The
-//! link runs on a runtime of its own, so that its calls can be made from any thread, a runtime's
-//! workers included, the way the calls on a terminal the daemon owns are.
+//! over then, or known to be gone ([`Resolved`]). The holders left to end ([`LeftToEnd`]: those a
+//! quit of the application left, and those of a login session that is over) are the exception: each
+//! is never adopted, and one that runs but cannot be linked to is ended by its verified process, as
+//! the daemon's ordinary stop ends it. The link runs on a runtime of its own, so that its calls can
+//! be made from any thread, a runtime's workers included, the way the calls on a terminal the
+//! daemon owns are.
 //!
 //! A daemon that stops for another to take over hands its terminals over
 //! ([`Holders::hand_over`]) and parts from its holders leaving every one running
@@ -96,7 +97,7 @@ const ADOPT_DEADLINE: Duration = Duration::from_secs(3);
 const PENDING_PAUSE_MIN: Duration = Duration::from_secs(1);
 const PENDING_PAUSE_MAX: Duration = Duration::from_secs(30);
 
-/// How long a start that ends the holders a quit left ([`Holders::wait_endings`]) waits for those
+/// How long a start that ends the holders left to end ([`Holders::wait_endings`]) waits for those
 /// endings before it goes on: the application waits for the daemon's startup line only so long,
 /// after the adoption's own [`ADOPT_DEADLINE`]. An ending still running when it passes carries on
 /// in the daemon.
@@ -157,6 +158,10 @@ pub struct ClientConfig {
     pub builds: Option<Arc<Builds>>,
     /// The versions of the holders found running that are adopted.
     pub range: Range,
+    /// The graphical login session the daemon runs in
+    /// ([`crate::platform::login_session::graphical`]): a holder found running that was started
+    /// in an earlier one is ended, not adopted.
+    pub login_session: Option<u32>,
     pub launch: Launch,
     /// Handles the requests the holder relays from its helpers.
     pub relay: Arc<dyn RelayHandler>,
@@ -551,6 +556,8 @@ struct Shared {
     /// The daemon's run id, which every link's hello carries.
     run_id: Arc<str>,
     range: Range,
+    /// The graphical login session the daemon runs in ([`ClientConfig::login_session`]).
+    login_session: Option<u32>,
     relay: Arc<dyn RelayHandler>,
     handle: tokio::runtime::Handle,
     /// What a lost link has done: the copies of builds swept.
@@ -574,8 +581,8 @@ struct Shared {
     /// The holders a quit of the application left to end ([`Holders::end_quit_targets`]): none is
     /// adopted, whatever its version, and each is resolved in the record as it is confirmed gone.
     quit: OnceLock<Arc<QuitTargets>>,
-    /// The threads that end the holders not adopted at start that are quit targets
-    /// ([`Self::quit`]), by the holder's id, each telling whether what its holder ran has
+    /// The threads that end the holders not adopted at start that are left to end
+    /// ([`LeftToEnd`]), by the holder's id, each telling whether what its holder ran has
     /// ended ([`Holders::wait_endings`]).
     endings: Mutex<Vec<(String, std::thread::JoinHandle<bool>)>>,
     /// The holders that handed terminals over to the next daemon ([`Holders::hand_over`]), or that
@@ -666,6 +673,16 @@ enum TakenOver {
     Ending(Ending),
 }
 
+/// Why a holder that could be adopted is ended instead, with what it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LeftToEnd {
+    /// A quit of the application left it ([`Holders::end_quit_targets`]).
+    ApplicationQuit,
+    /// The graphical login session it was started in is over, and the system's services are out of
+    /// reach of everything it runs ([`crate::platform::login_session`]).
+    LoginSessionOver,
+}
+
 /// What became of one holder the registry lists, at start.
 enum Taken {
     Adopted(Found, Arc<Link>),
@@ -694,6 +711,7 @@ impl Holders {
             registry_dir: config.registry_dir.clone(),
             run_id: link::new_run_id(),
             range: config.range.clone(),
+            login_session: config.login_session,
             relay: config.relay.clone(),
             handle: runtime.handle().clone(),
             on_lost: sweep_after_loss(config.builds.clone(), config.registry_dir.clone()),
@@ -822,7 +840,7 @@ impl Holders {
                     adoption.ending.push(entry.holder_id.clone());
                     let (on_resolved, shared) = (on_resolved.clone(), self.shared.clone());
                     let holder_id = entry.holder_id.clone();
-                    let waited_for = shared.is_quit_target(&entry);
+                    let waited_for = shared.left_to_end(&entry).is_some();
                     let ended = std::thread::spawn(move || {
                         let Ended { gone, tails } = ending();
                         if gone {
@@ -838,7 +856,7 @@ impl Holders {
                         }
                         gone
                     });
-                    // Waited for only where the holder is a quit target; the others' threads are
+                    // Waited for only where the holder is left to end; the others' threads are
                     // left detached.
                     if waited_for {
                         locked(&self.shared.endings).push((holder_id, ended));
@@ -861,13 +879,13 @@ impl Holders {
         adoption
     }
 
-    /// Waits, for up to `bound` in all, for the endings of the quit targets
-    /// [`Self::adopt_existing`] left running off the start ([`Self::end_quit_targets`]), and tells
+    /// Waits, for up to `bound` in all, for the endings of the holders left to end
+    /// ([`LeftToEnd`]) that [`Self::adopt_existing`] left running off the start, and tells
     /// whether every one finished and confirmed that what its holder ran has ended (its terminals
     /// were, or the holder is gone). A holder that could not be ended is tried again off the
     /// start, and an ending still running once `bound` has passed carries on, both logged; the
-    /// record keeps every target not confirmed ended. The endings are taken from the holders, so a
-    /// second call waits for none of them. **Blocks.**
+    /// quit's record keeps every target of its own not confirmed ended. The endings are taken from
+    /// the holders, so a second call waits for none of them. **Blocks.**
     pub fn wait_endings(&self, bound: Duration) -> bool {
         let endings: Vec<_> = locked(&self.shared.endings).drain(..).collect();
         let deadline = Instant::now() + bound;
@@ -1468,8 +1486,8 @@ impl Shared {
                     tracing::warn!(holder = %entry.holder_id, %err, "a holder whose process cannot be verified could not be reached; it and its registry file are left for a later start");
                     return Taken::Nothing;
                 }
-                if self.is_quit_target(entry) {
-                    tracing::warn!(holder = %entry.holder_id, %err, "a holder the quit left could not be linked to; it is ended by its process");
+                if let Some(why) = self.left_to_end(entry) {
+                    tracing::warn!(holder = %entry.holder_id, ?why, %err, "a holder left to end could not be linked to; it is ended by its process");
                     return Taken::Ending(self.ending_by_process(entry));
                 }
                 tracing::warn!(holder = %entry.holder_id, %err, "a holder that runs could not be linked to; it is tried again in the background, and what it runs stays claimed");
@@ -1478,11 +1496,11 @@ impl Shared {
         };
         match self.take_over(entry, &link) {
             TakenOver::Found(found) => Taken::Adopted(found, link),
-            TakenOver::Unlinked if self.is_quit_target(entry) => {
-                tracing::warn!(holder = %entry.holder_id, "a holder the quit left could not be reached while its terminals were taken; it is ended by its process");
-                Taken::Ending(self.ending_by_process(entry))
-            }
             TakenOver::Unlinked => {
+                if let Some(why) = self.left_to_end(entry) {
+                    tracing::warn!(holder = %entry.holder_id, ?why, "a holder left to end could not be reached while its terminals were taken; it is ended by its process");
+                    return Taken::Ending(self.ending_by_process(entry));
+                }
                 tracing::warn!(holder = %entry.holder_id, "a holder could not be reached while its terminals were taken over; it is tried again in the background, and what it runs stays claimed");
                 Taken::Pending
             }
@@ -1491,13 +1509,12 @@ impl Shared {
     }
 
     /// Takes the terminals of the holder `entry` names, linked to over `link`, when its version is
-    /// in the compatible range and it is no quit target ([`Holders::end_quit_targets`]). One
-    /// outside the range, or a quit target, is refused, its terminals ended; one whose version
-    /// cannot be read, or whose welcome names another holder than its registry file, is ended by
-    /// its process and parted from. Each of those endings is returned to be run, not run, since it
-    /// takes seconds. A link that becomes pending while the terminals are taken is given up with
-    /// the holder keeping them all ([`Link::adopt`]), for the holder to be tried again.
-    /// **Blocks.**
+    /// in the compatible range and it is not left to end ([`LeftToEnd`]). One outside the range, or
+    /// left to end, is refused, its terminals ended; one whose version cannot be read, or whose
+    /// welcome names another holder than its registry file, is ended by its process and parted
+    /// from. Each of those endings is returned to be run, not run, since it takes seconds. A link
+    /// that becomes pending while the terminals are taken is given up with the holder keeping them
+    /// all ([`Link::adopt`]), for the holder to be tried again. **Blocks.**
     fn take_over(&self, entry: &RegistryEntry, link: &Arc<Link>) -> TakenOver {
         let welcome = link.welcome();
         if welcome.holder_id != entry.holder_id {
@@ -1509,14 +1526,15 @@ impl Shared {
             }));
         }
         match self.range.judge(&welcome.version) {
-            Verdict::Adoptable if !self.is_quit_target(entry) => {}
+            Verdict::Adoptable => {
+                if let Some(why) = self.left_to_end(entry) {
+                    tracing::warn!(holder = %welcome.holder_id, ?why, "a holder left to end is not adopted; its terminals are ended");
+                    return self.refusing(entry, link);
+                }
+            }
             Verdict::Unreadable => {
                 tracing::warn!(holder = %welcome.holder_id, version = %welcome.version, "a holder's version cannot be read; it is ended");
                 return TakenOver::Ending(self.ending_by_process(entry));
-            }
-            Verdict::Adoptable => {
-                tracing::warn!(holder = %welcome.holder_id, "a holder the quit left is not adopted; its terminals are ended");
-                return self.refusing(entry, link);
             }
             refused => {
                 tracing::warn!(
@@ -1621,9 +1639,9 @@ impl Shared {
                             // Not ended, it runs on: tried again, what it runs still claimed.
                         }
                         // It dropped again before its terminals were taken: tried again, every
-                        // terminal still its; a quit target is ended by its process instead.
+                        // terminal still its; one left to end is ended by its process instead.
                         TakenOver::Unlinked => {
-                            if self.end_quit_target_by_process(&entry) {
+                            if self.end_left_to_end_by_process(&entry) {
                                 break Err(Vec::new());
                             }
                         }
@@ -1642,7 +1660,7 @@ impl Shared {
                 }
                 Err(err) => {
                     tracing::debug!(holder = %entry.holder_id, %err, "the holder still cannot be linked to; trying again later");
-                    if self.end_quit_target_by_process(&entry) {
+                    if self.end_left_to_end_by_process(&entry) {
                         break Err(Vec::new());
                     }
                     #[cfg(test)]
@@ -1707,6 +1725,20 @@ impl Shared {
             .is_some_and(|quit| quit.is_target(&entry.holder_id, &entry.started))
     }
 
+    /// Why the holder `entry` names is to be ended whatever its version, if it is.
+    fn left_to_end(&self, entry: &RegistryEntry) -> Option<LeftToEnd> {
+        if self.is_quit_target(entry) {
+            return Some(LeftToEnd::ApplicationQuit);
+        }
+        // Told only where both name one: either in none (an SSH session, a build that recorded
+        // none) says nothing of whether the holder's is over. A holder of a later one is not: it is
+        // this daemon that was started from what an ended session left (a shell in tmux).
+        match (entry.login_session, self.login_session) {
+            (Some(holders), Some(own)) if holders < own => Some(LeftToEnd::LoginSessionOver),
+            _ => None,
+        }
+    }
+
     /// Notes the holder `holder_id` as resolved in the record of the quit targets, if it is one.
     fn quit_resolved(&self, holder_id: &str) {
         if let Some(quit) = self.quit.get() {
@@ -1731,14 +1763,17 @@ impl Shared {
         gone
     }
 
-    /// Ends the holder `entry` names by its verified process when it is a quit target that
-    /// cannot be linked to: a target whose process cannot be verified is left, quietly, and stays
-    /// in the record. True when the holder is gone after it. **Blocks** for up to the grace.
-    fn end_quit_target_by_process(&self, entry: &RegistryEntry) -> bool {
-        if !self.is_quit_target(entry) || ProcessIdentity::parse(&entry.started).is_none() {
+    /// Ends the holder `entry` names by its verified process when it is left to end and cannot be
+    /// linked to: one whose process cannot be verified is left, quietly, and a quit target then
+    /// stays in the record. True when the holder is gone after it. **Blocks** for up to the grace.
+    fn end_left_to_end_by_process(&self, entry: &RegistryEntry) -> bool {
+        let Some(why) = self.left_to_end(entry) else {
+            return false;
+        };
+        if ProcessIdentity::parse(&entry.started).is_none() {
             return false;
         }
-        tracing::warn!(holder = %entry.holder_id, "a holder the quit left cannot be linked to; it is ended by its process");
+        tracing::warn!(holder = %entry.holder_id, ?why, "a holder left to end cannot be linked to; it is ended by its process");
         self.end_by_process_resolving(entry)
     }
 

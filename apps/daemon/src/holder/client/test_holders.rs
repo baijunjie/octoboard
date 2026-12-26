@@ -76,12 +76,30 @@ pub(crate) fn in_process_placed(
     range: Range,
     placement: Placement,
 ) -> Result<Holders> {
+    Holders::new(in_process_config(
+        registry_dir,
+        relay,
+        holder_version,
+        range,
+        placement,
+    )?)
+}
+
+/// What [`in_process_placed`] makes its holders from, for a test that changes a part of it.
+pub(crate) fn in_process_config(
+    registry_dir: PathBuf,
+    relay: Arc<dyn RelayHandler>,
+    holder_version: &str,
+    range: Range,
+    placement: Placement,
+) -> Result<ClientConfig> {
     let holder_version = holder_version.to_string();
-    Holders::new(ClientConfig {
+    Ok(ClientConfig {
         registry_dir,
         exe: std::env::current_exe()?,
         builds: None,
         range,
+        login_session: None,
         relay,
         launch: Box::new(move |_, holder_id, registry_dir| {
             let config = crate::holder::server::HolderConfig {

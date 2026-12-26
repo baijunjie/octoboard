@@ -625,6 +625,7 @@ async fn a_holder_gone_from_the_registry_listing_is_removed_and_adopts_nothing()
         version: "v".to_string(),
         build_id: "b".to_string(),
         exe: "/x".to_string(),
+        login_session: None,
     };
     crate::holder::registry::write(&holders, &stale).unwrap();
     let (_next, found) = found_in(&dir);
