@@ -396,6 +396,20 @@ private func keyHost(_ change: CommandResult) -> ScriptedHost {
     #expect(throws: CocoaError.self) { try repository.load() }
   }
 
+  @Test func writesVersionOneAndRejectsUnsupportedDeviceLists() throws {
+    let repository = repository()
+    defer { try? FileManager.default.removeItem(at: repository.file) }
+    try repository.save([installed])
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: repository.file)) as? [String: Any]
+    #expect(object?["version"] as? Int == 1)
+    for version in ["2", "0", "null", #""1""#] {
+      let data = Data(#"{"version":\#(version),"devices":[]}"#.utf8)
+      try data.write(to: repository.file)
+      #expect(throws: DecodingError.self) { try repository.load() }
+      #expect(try Data(contentsOf: repository.file) == data)
+    }
+  }
+
   @Test func aFileAnEarlierBuildWroteHasNoKeyRecord() throws {
     let repository = repository()
     try repository.save([installed])

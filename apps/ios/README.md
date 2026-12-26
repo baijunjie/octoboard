@@ -7,6 +7,8 @@ The native iOS client, a SwiftUI app for iPhone and iPad (iOS 18 and later). Lik
 This is the `@octoboard/ios` package in the repository's pnpm workspace; its scripts generate the Xcode project and
 build and test the app.
 
+See [Shipping Octoboard for iOS](../../docs/ios-testflight.md) for the TestFlight commands and release checklist.
+
 ## Requirements
 
 - macOS with Xcode 26 or later (swift-format ships with it) and an iOS simulator runtime

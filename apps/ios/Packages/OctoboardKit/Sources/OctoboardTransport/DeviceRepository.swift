@@ -1,6 +1,6 @@
 import Foundation
 
-/// The saved devices, kept as one JSON file (`{"devices": [...]}`). Holds no secret: passwords are never stored and
+/// The saved devices, kept as one JSON file (`{"version": 1, "devices": [...]}`). Holds no secret: passwords are never stored and
 /// device keys live in a `DeviceKeyStore`.
 public struct DeviceRepository: Sendable {
   public var file: URL
@@ -17,7 +17,23 @@ public struct DeviceRepository: Sendable {
   }
 
   private struct Stored: Codable {
+    static let currentVersion = 1
+    var version: Int = currentVersion
     var devices: [Device]
+
+    init(devices: [Device]) {
+      self.devices = devices
+    }
+
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      // Earlier unversioned lists use the same fields. Reject future formats before a save can lose their data.
+      if container.contains(.version), try container.decode(Int.self, forKey: .version) != Self.currentVersion {
+        throw DecodingError.dataCorruptedError(
+          forKey: .version, in: container, debugDescription: "Unsupported device list version")
+      }
+      devices = try container.decode([Device].self, forKey: .devices)
+    }
   }
 
   /// The saved devices; none only when the file does not exist yet. A file that cannot be read (the phone is locked,

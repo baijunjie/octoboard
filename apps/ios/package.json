@@ -15,11 +15,13 @@
     "generate:error-cases": "node scripts/error-cases.mjs",
     "generate:queue-cases": "node scripts/queue-cases.mjs",
     "generate:terminal-link-cases": "node scripts/terminal-link-cases.mjs",
+    "testflight": "node ../../scripts/verify/heavy.mjs bash scripts/testflight.sh",
     "build": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs build",
     "test": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs test",
     "test:ui": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs test:ui",
     "test:packages": "node scripts/lucide.mjs && node ../../scripts/verify/heavy.mjs swift test --package-path Packages/OctoboardKit --test-product OctoboardKitPackageTests",
     "lint:swift": "node scripts/swift-format.mjs lint",
+    "test:distribution": "node --test scripts/testflight.test.mjs scripts/info-plist.test.mjs scripts/xcode.test.mjs",
     "test:scripts": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {
