@@ -75,12 +75,24 @@ import Testing
     #expect(key.isValidSignature(try #require(Self.decoded(vector.signature)), for: signed))
   }
 
+  @Test(arguments: [
+    #"{"binding":"other","generation":1,"expires_at":1800003600}"#,
+    #"{"binding":"b","generation":1,"expires_at":9223372036854775807}"#,
+    #"{"binding":"b","generation":0,"expires_at":1800003600}"#,
+  ])
+  func wrongRecipientOrInvalidTermIsNotAnEnrollment(body: String) async throws {
+    let relay = try #require(relay { Self.answer($0, 200, body) })
+    await #expect(throws: RelayFailure.unanswered) {
+      try await relay.enroll(binding: "b", token: PushToken(Data(count: 32)))
+    }
+  }
+
   @Test func aRefreshNamesItsGeneration() async throws {
     let requests = Requests()
     let relay = try #require(
       relay(nonce: 3) { request in
         await requests.add(request)
-        return Self.answer(request, 200, #"{"binding":"b","generation":2,"expires_at":1800003600}"#)
+        return Self.answer(request, 200, #"{"binding":"test-binding-0001","generation":2,"expires_at":1800003600}"#)
       })
     let state = try await relay.refresh(binding: "test-binding-0001", generation: 1, token: PushToken(Data(count: 32)))
     #expect(state == RelayBinding(generation: 2, expiresAt: Date(timeIntervalSince1970: 1_800_003_600)))
@@ -93,6 +105,7 @@ import Testing
   @Test(arguments: [
     "http://push.example.test", "https://push.example.test/", "https://push.example.test/v1", "https://",
     "https://user@push.example.test", "https://push.example.test?x=1", "https://push.example.test#x",
+    "https://push.example.test:443", "https://push.example.test:0", "https://push.example.test:65536",
     "https://Push.example.test", "push.example.test", "",
   ])
   func onlyAPlainOriginIsUsed(origin: String) {
@@ -105,6 +118,7 @@ import Testing
       (410, #"{"error":"revoked"}"#, .revoked), (410, #"{"error":"expired"}"#, .expired),
       (409, #"{"error":"stale_generation"}"#, .staleGeneration),
       (409, #"{"error":"already_enrolled"}"#, .alreadyEnrolled),
+      (400, #"{"error":"private-value"}"#, .refused("unknown")),
       (401, #"{"error":"stale_timestamp"}"#, .refused("stale_timestamp")),
       (429, #"{"error":"rate_limited","retry_after":60}"#, .unavailable(retryAfter: 60)),
       (503, "gateway", .unavailable(retryAfter: nil)), (404, "gateway", .unanswered), (200, "gateway", .unanswered),

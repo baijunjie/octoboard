@@ -150,9 +150,10 @@ no session or task ID, no device name, title or path.
 
 ## Between the app and the daemon, over SSH
 
-The daemon's protocol has no request for any of this yet, and this work does not change it or its generated files. The
-app puts these behind an interface whose default is “unavailable”; the daemon implements them as functions. The
-protocol change is one of its own.
+Generation 9 exposes the optional capability as `snapshot.push_service` and five control requests.
+See [Push bindings](../../../apps/daemon/PROTOCOL.md#push-bindings) for the wire contract. SSH times are in
+milliseconds. The snapshot supplies the service details for a pairing. A first report must match the signed
+service status before the daemon activates the binding. Resolution names the session or task, never a command.
 
 | Operation | Takes | Gives |
 |---|---|---|
@@ -172,10 +173,29 @@ the daemon, which stops at once in either case.
 
 | Answer | Meaning |
 |---|---|
-| `current` with a session or a task and run | The target exists, and a wait is still the same wait |
+| `current` with a session or a task | The target exists, and a wait is still the same wait |
 | `over` with the same target | The target exists, but that wait has ended |
 | `gone` | The session was archived or deleted, or the task deleted |
 | `unknown` | Never known to this binding, or no longer kept |
+
+## Enrollment policy on the phone
+
+The owner's decision on 2026-12-26 replaces per-device consent. Only the Notifications row under General
+requests iOS permission. Connecting never prompts. With permission, a connection automatically enrolls if the
+snapshot matches a build-approved HTTPS origin, topic and environment exactly. A daemon cannot add a service.
+Push grants no SSH or daemon access. There is no per-computer mute or local-only mode on the phone.
+
+The owner chose a single warning in General, below the group containing Language and Notifications. List the
+affected computers together only while delivery is degraded and notification permission allows it. Clear the
+warning on recovery. There is no explanatory text in any other state. The product and operator documentation
+describe what the service and Apple receive.
+
+The app keeps local delivery until a positive active reply. A failed enrollment is quiet, with up to five
+retries after 5, 10, 20, 40 and 80 seconds (proposed). Alternate addresses with the same pinned SSH host
+key and login share a binding. A tap stays tied to the enrolled device. Closing a connection preserves
+enrollment. Forgetting a device, moving it or changing its service revokes that binding. Permission loss
+revokes every binding, including offline ones, with unfinished revocations retried on foreground entry
+or connection. After permission returns, each device can enroll on its next connection.
 
 ## Presentation on the phone
 

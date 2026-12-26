@@ -23,10 +23,11 @@ pub trait Transport: Send + Sync + 'static {
     fn exchange(
         &self,
         request: SignedRequest,
+        allowed: Box<dyn FnOnce() -> bool + Send>,
     ) -> Pin<Box<dyn Future<Output = Option<Reply>> + Send + '_>>;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Environment {
     Sandbox,
@@ -46,6 +47,28 @@ impl Service {
     /// and at most a port.
     pub fn new(origin: &str, topic: &str, environment: Environment) -> Result<Self> {
         let host = origin.strip_prefix("https://").unwrap_or_default();
+        let (domain, port) = host
+            .split_once(':')
+            .map_or((host, None), |(name, port)| (name, Some(port)));
+        ensure!(
+            port.is_none_or(|s| s
+                .parse::<u16>()
+                .is_ok_and(|p| p > 0 && p != 443 && p.to_string() == s))
+                && domain.len() <= 253
+                && domain.split('.').all(|s| !s.is_empty()
+                    && s.len() <= 63
+                    && !s.starts_with('-')
+                    && !s.ends_with('-')),
+            "invalid push host"
+        );
+        ensure!(
+            topic.len() <= 155
+                && topic
+                    .split('.')
+                    .all(|s| !s.is_empty()
+                        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')),
+            "invalid push topic"
+        );
         let is_plain = |byte: u8| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-' | b':')
         };
@@ -98,6 +121,9 @@ pub enum Operation<'a> {
         environment: Environment,
     },
     Send(&'a Alert),
+    Status {
+        binding: &'a str,
+    },
     Revoke {
         binding: &'a str,
     },
@@ -108,6 +134,7 @@ impl Operation<'_> {
         match self {
             Self::Pair { .. } => "/v1/pair",
             Self::Send(_) => "/v1/send",
+            Self::Status { .. } => "/v1/status",
             Self::Revoke { .. } => "/v1/revoke",
         }
     }
@@ -168,6 +195,8 @@ struct Answer {
     generation: Option<u64>,
     binding: Option<String>,
     grant_expires_at: Option<i64>,
+    expires_at: Option<i64>,
+    needs_token: Option<bool>,
 }
 
 impl Answer {
@@ -239,17 +268,34 @@ pub fn revoke_outcome(reply: Option<&Reply>) -> RevokeOutcome {
 }
 
 /// The binding made and when its grant ends, in milliseconds, from the answer to
-/// [`Operation::Pair`]. The error names the service's own code at most.
+/// [`Operation::Pair`]. Never echo a service-controlled value in an error.
 pub fn paired(reply: Option<&Reply>) -> Result<(String, i64)> {
     let (status, answer) = read(reply);
     match (status, answer.binding, answer.grant_expires_at) {
-        (200, Some(binding), Some(expires_at)) => Ok((binding, expires_at.saturating_mul(1000))),
+        (200, Some(binding), Some(expires_at))
+            if (1..=128).contains(&binding.len())
+                && binding
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) =>
+        {
+            Ok((binding, expires_at.saturating_mul(1000)))
+        }
         _ => Err(anyhow!(
-            "the push service made no binding (status {status}, {})",
-            answer
-                .error
-                .filter(|code| code.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'))
-                .unwrap_or_else(|| "no code".to_string())
+            "the push service made no binding (status {status})"
         )),
     }
+}
+
+/// A pending grant alone cannot replace an active binding. Only the service saw the installation
+/// prove possession of its key.
+pub fn enrolled(reply: Option<&Reply>, generation: u64, expires_at: i64) -> bool {
+    let (status, answer) = read(reply);
+    status == 200
+        && answer.state.as_deref() == Some("active")
+        && answer.needs_token == Some(false)
+        && answer.generation == Some(generation)
+        && answer
+            .expires_at
+            .and_then(|seconds| seconds.checked_mul(1000))
+            == Some(expires_at)
 }

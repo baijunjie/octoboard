@@ -2200,6 +2200,11 @@ pub enum RequestBody {
         /// When the binding ends unless it is refreshed.
         expires_at: i64,
     },
+    /// Reads the binding and delivery status without reporting a token or revoking the binding.
+    /// Answered with `push_binding`.
+    GetPushBinding {
+        binding: String,
+    },
     /// Stops sending to a binding at once and has the daemon ask the push service to revoke it, for
     /// as long as it takes. Answered with `push_binding` without waiting for the service: `state` is
     /// `revoking` until it has confirmed, and asking again says where it stands. A connection
@@ -2715,6 +2720,7 @@ impl RequestBody {
             | Self::ConnectionDetails { .. }
             | Self::CreatePushBinding { .. }
             | Self::UpdatePushBinding { .. }
+            | Self::GetPushBinding { .. }
             | Self::RevokePushBinding { .. }
             | Self::GetPushOccurrence { .. }
             | Self::SavePastedImage { .. }

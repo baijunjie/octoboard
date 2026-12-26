@@ -58,7 +58,7 @@ public struct RemoteHostUnavailable: Error, Equatable, Sendable {
 }
 
 /// What the app asks a connected daemon about remote notifications, over the device's own SSH connection
-/// (`DaemonRemoteHost`). The app is not given one yet, and offers nothing.
+/// (`DaemonRemoteHost`).
 @MainActor
 public protocol RemoteNotificationHost: AnyObject {
   /// The push service the client's last snapshot names, nil when it names none. It is asked about only once there is a
@@ -69,12 +69,13 @@ public protocol RemoteNotificationHost: AnyObject {
   /// after its first report.
   func report(_ client: DeviceClient, binding: String, state: RelayBinding) async throws(RemoteHostUnavailable)
     -> RemoteBindingState
+  func status(_ client: DeviceClient, binding: String) async throws(RemoteHostUnavailable) -> RemoteBindingState
   /// Tells the daemon to stop sending, which it does at once.
   func unbind(_ client: DeviceClient, binding: String) async throws(RemoteHostUnavailable)
   func resolve(_ client: DeviceClient, alert: RemoteAlert) async throws(RemoteHostUnavailable) -> RemoteTarget
 }
 
-/// Registers this installation with APNs. It needs the push entitlement, which the app is not signed with.
+/// Registers this installation with APNs. It needs the push entitlement.
 @MainActor
 public protocol PushRegistrar: AnyObject {
   var topic: String { get }

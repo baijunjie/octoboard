@@ -46,6 +46,12 @@ targets:
       base:
         PRODUCT_NAME: $(OCTOBOARD_APP_NAME)
         PRODUCT_BUNDLE_IDENTIFIER: dev.octoboard.ios
+        OCTOBOARD_PUSH_ENABLED: "NO"
+        OCTOBOARD_PUSH_ORIGIN: ""
+        OCTOBOARD_APS_ENVIRONMENT: development
+        OCTOBOARD_ENTITLEMENTS_NO: ""
+        OCTOBOARD_ENTITLEMENTS_YES: Push.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(OCTOBOARD_ENTITLEMENTS_$(OCTOBOARD_PUSH_ENABLED))
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: true
         # Holds the scene manifest, which allows one window. `INFOPLIST_KEY_UIApplicationSceneManifest_Generation` stays

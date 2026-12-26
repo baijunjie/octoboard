@@ -567,7 +567,22 @@ pub fn set_dir_modified(dir: &Path, time: std::time::SystemTime) -> io::Result<(
 /// creates entries owned by the administrators group. An entry whose list cannot be read, or that
 /// has no list (everyone may do everything), is not private.
 pub fn is_private_to_user(path: &Path) -> bool {
-    private_to_user(path).unwrap_or(false)
+    private_to_user(path, WRITE_RIGHTS).unwrap_or(false)
+}
+
+pub fn read_secret(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
+    use std::io::Read;
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    if !file.metadata()?.is_file() || !private_handle(&file, u32::MAX)? {
+        return Ok(None);
+    }
+    let mut content = Vec::new();
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut content)?;
+    Ok((content.len() as u64 <= limit).then_some(content))
 }
 
 /// `ACCESS_ALLOWED_ACE_TYPE` (winnt.h): the kind of list entry that grants rights.
@@ -586,11 +601,15 @@ const WRITE_RIGHTS: u32 = FILE_WRITE_DATA
     | GENERIC_WRITE
     | GENERIC_ALL;
 
-fn private_to_user(path: &Path) -> io::Result<bool> {
+fn private_to_user(path: &Path, rights: u32) -> io::Result<bool> {
     let entry = OpenOptions::new()
         .access_mode(READ_CONTROL)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)?;
+    private_handle(&entry, rights)
+}
+
+fn private_handle(entry: &File, rights: u32) -> io::Result<bool> {
     let mut owner: PSID = std::ptr::null_mut();
     let mut dacl: *mut ACL = std::ptr::null_mut();
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
@@ -642,7 +661,7 @@ fn private_to_user(path: &Path) -> io::Result<bool> {
             // `SidStart`.
             let allowed = unsafe { &*(ace as *const ACCESS_ALLOWED_ACE) };
             let sid = std::ptr::addr_of!(allowed.SidStart) as PSID;
-            if allowed.Mask & WRITE_RIGHTS != 0 && !is_own(sid) {
+            if allowed.Mask & rights != 0 && !is_own(sid) {
                 return Ok(false);
             }
         }

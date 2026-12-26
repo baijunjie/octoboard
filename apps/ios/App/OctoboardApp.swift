@@ -4,10 +4,12 @@ import SwiftUI
 
 @main
 struct OctoboardApp: App {
+  @UIApplicationDelegateAdaptor(PushApplicationDelegate.self) private var pushDelegate
+
   #if DEBUG && targetEnvironment(simulator)
     @State private var model = DemoDevices.simulatorModel(info: AppIdentity.info)
   #else
-    @State private var model = AppModel(info: AppIdentity.info)
+    @State private var model = PushApplicationDelegate.model(info: AppIdentity.info)
   #endif
 
   var body: some Scene {

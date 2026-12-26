@@ -7590,6 +7590,10 @@ export type Request = {
   expires_at: number,
 }
   | {
+  "type": "get_push_binding",
+  binding: string,
+}
+  | {
   "type": "revoke_push_binding",
   binding: string,
 }
@@ -9127,6 +9131,10 @@ export type RequestBody = {
    * When the binding ends unless it is refreshed.
    */
   expires_at: number,
+}
+| {
+  "type": "get_push_binding",
+  binding: string,
 }
 | {
   "type": "revoke_push_binding",

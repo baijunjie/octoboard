@@ -69,6 +69,12 @@ pub(super) async fn update_push_binding(
     push_binding(push, id, binding, known)
 }
 
+pub(super) fn get_push_binding(state: &AppState, id: Option<String>, binding: String) -> Event {
+    let push = state.remote_push.get();
+    let known = push.and_then(|push| push.status(&binding).0);
+    push_binding(push, id, binding, known)
+}
+
 /// `revoke_push_binding`.
 pub(super) async fn revoke_push_binding(
     state: &Arc<AppState>,

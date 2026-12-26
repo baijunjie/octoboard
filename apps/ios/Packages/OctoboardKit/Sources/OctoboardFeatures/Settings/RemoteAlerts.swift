@@ -8,15 +8,10 @@ extension AppModel {
   nonisolated private static let lookupLimit = Duration.seconds(2)
 
   func followRemoteAlerts() {
-    notifications.deliversRemotely = { [weak self] device in self?.remoteSubscriptions.delivers(device) ?? false }
+    notifications.onAccess = { [weak self] allowed in self?.remoteSubscriptions.becameActive(allowed: allowed) }
+    notifications.suppressesLocal = { [weak self] device in self?.remoteSubscriptions.suppressesLocal(device) ?? false }
     notifications.showsRemoteAlert = { [weak self] alert in await self?.shows(alert) ?? false }
     notifications.onOpenAlert = { [weak self] alert in self?.open(alert) }
-  }
-
-  /// Ends the subscriptions of an app no longer allowed to notify. Access that was not read yet says nothing.
-  func checkRemoteAccess() {
-    guard notifications.access != nil else { return }
-    remoteSubscriptions.becameActive(allowed: notifications.isEnabled)
   }
 
   /// Every alert of a subscribed device shows, except a wait of the session on screen.
@@ -25,9 +20,11 @@ extension AppModel {
     limit: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: AppModel.lookupLimit) }
   ) async -> Bool {
     guard let device = remoteSubscriptions.device(of: alert.binding) else { return false }
-    guard alert.kind == .waiting, sessionOnScreen(of: device) != nil, let client = client(of: device),
-      let session = await alertRoute.session(of: alert, on: client, limit: limit)
+    guard alert.kind == .waiting, sessionOnScreen(of: device) != nil, let client = client(of: device)
     else { return true }
+    let session = await alertRoute.session(of: alert, on: client, limit: limit)
+    guard remoteSubscriptions.device(of: alert.binding) == device else { return false }
+    guard let session else { return true }
     return sessionOnScreen(of: device) != session
   }
 

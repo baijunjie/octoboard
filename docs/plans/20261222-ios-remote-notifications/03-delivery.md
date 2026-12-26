@@ -7,13 +7,13 @@
 
 ## Technical design
 
-- [ ] Cover the four events of [README.md](README.md), “What is sent”. Read the daemon setting once, as the event
+- [x] Cover the four events of [README.md](README.md), “What is sent”. Read the daemon setting once, as the event
   happens; an event it leaves out is never sent later, and turning it off afterwards does not withdraw one.
-- [ ] Emit a wait once, when the status the daemon publishes to clients enters waiting for the user, whether or
+- [x] Emit a wait once, when the status the daemon publishes to clients enters waiting for the user, whether or
   not a client is connected. The stored status is not enough: an unanswered question set raises the hand only in
   what clients are shown, which is also what the iOS app's local notifications follow. Use the same status to
   recheck a wait.
-- [ ] Emit a run's event once, as the daemon records the run, by its outcome.
+- [x] Emit a run's event once, as the daemon records the run, by its outcome.
 - [ ] Assign a stable opaque ID to each occurrence: a later wait or another run gets a new one. Snapshot load,
   reconnect, restart, enrollment and permission restoration must never synthesize a fresh event.
 - [ ] Use a visible APNs alert with the matching topic, environment and a short expiry. Carry only the event's
@@ -55,6 +55,25 @@
 - [ ] Replay both event arrival orders, foreground transitions, a disconnect during handoff, a daemon restart,
   duplicate requests, two successive waits, two runs of one task, a setting changed around an event and each
   failure class with a fake clock and provider.
+
+## Local evidence (2026-12-26)
+
+The daemon's paused-clock tests exercise published waits (including unanswered questions), runs by outcome,
+settings changes, stale attempts, replay, expiry, retries, pauses and restart. The iOS tests use a scripted
+control link to exercise tap routing, lock and reconnect, local presentation and foreground suppression.
+The Worker tests use a fake provider. No real notification or delivery receipt is involved.
+
+The owner's 2026-12-26 decision keeps local delivery during automatic enrollment, including silent registration
+failures. After the daemon confirms activation, alternate addresses of the same verified SSH account share
+remote delivery. iOS permission controls all computers together. There is no local-only option.
+
+A single localized warning identifies all affected computers in General. Status reads on that page update
+the warning without renewing a binding. The app tests cover the warning, permission loss and recovery.
+
+The current contract keeps enrolled devices remote-only through degradation, accepting possible loss. An ambiguous
+submission gets no local replacement. A missing reply can be retried with the same occurrence because the service
+deduplicates it. The service's explicit `unknown` ends the attempt. A controlled cutover to local handling,
+persistent cross-path deduplication and an exhaustive ordering trace remain open.
 
 ## Notes for the developer
 

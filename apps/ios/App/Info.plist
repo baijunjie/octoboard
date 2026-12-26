@@ -5,6 +5,12 @@
      one scene. SwiftUI needs `UISceneConfigurations` to be there, even empty. -->
 <plist version="1.0">
 <dict>
+	<key>OctoboardPushEnabled</key>
+	<string>$(OCTOBOARD_PUSH_ENABLED)</string>
+	<key>OctoboardPushOrigin</key>
+	<string>$(OCTOBOARD_PUSH_ORIGIN)</string>
+	<key>OctoboardPushEnvironment</key>
+	<string>$(OCTOBOARD_APS_ENVIRONMENT)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

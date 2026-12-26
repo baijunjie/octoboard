@@ -130,8 +130,12 @@ impl Transport for Link {
     fn exchange(
         &self,
         request: SignedRequest,
+        allowed: Box<dyn FnOnce() -> bool + Send>,
     ) -> Pin<Box<dyn Future<Output = Option<Reply>> + Send + '_>> {
         Box::pin(async move {
+            if !allowed() {
+                return None;
+            }
             let path = request.url["https://push.example.test".len()..].to_string();
             let body: Value = serde_json::from_str(&request.body).unwrap();
             self.service.sent.lock().unwrap().push(Sent {
@@ -157,6 +161,8 @@ impl Transport for Link {
                             "grant_expires_at": (self.clock)() / 1000 + 600,
                         })
                     }
+                    "/v1/status" => json!({"state":"active","generation":1,"needs_token":false,
+                        "expires_at": (START + 30 * DAY) / 1000}),
                     "/v1/revoke" => json!({ "state": "revoked", "at": (self.clock)() / 1000 }),
                     _ => json!({ "result": "accepted" }),
                 };
@@ -538,7 +544,7 @@ async fn unbinding_stops_at_once_and_is_retried_until_confirmed() {
     tasks_idle().await;
     assert_eq!(daemon.push.status(&gone).0, Some(BindingState::Revoking));
     assert_eq!(
-        daemon.push.report(&gone, 9, START + 60 * DAY).await,
+        daemon.push.report(&gone, 9, START + 30 * DAY).await,
         Some(BindingState::Revoking),
         "a late report does not bring it back"
     );
@@ -579,7 +585,7 @@ async fn a_refused_token_counts_for_its_generation_only() {
     let needs_token = Some(BindingState::NeedsToken);
     assert_eq!(daemon.push.status(&binding).0, needs_token);
     assert_eq!(
-        daemon.push.report(&binding, 1, START + 60 * DAY).await,
+        daemon.push.report(&binding, 1, START + 30 * DAY).await,
         needs_token
     );
     daemon.status("s", SessionStatus::Working).await;
@@ -590,7 +596,7 @@ async fn a_refused_token_counts_for_its_generation_only() {
         "nothing is sent meanwhile"
     );
 
-    daemon.push.report(&binding, 3, START + 60 * DAY).await;
+    daemon.push.report(&binding, 3, START + 30 * DAY).await;
     daemon.status("s", SessionStatus::Working).await;
     daemon.waits("s").await;
     assert_eq!(daemon.service.alerts().len(), 4);
@@ -722,12 +728,24 @@ async fn clients_reach_the_running_alerts_by_the_protocol() {
     assert_eq!(paired["grant_expires_at"], START + 600 * 1000);
     let binding = text(&paired["binding"]).to_string();
 
+    let status = json!({ "type": "get_push_binding", "binding": binding });
+    assert_eq!(ask(status.clone()).await.unwrap()["state"], "pending");
+    for (generation, expires_at) in [(0, START + DAY), (1, i64::MAX)] {
+        let invalid = ask(json!({"type":"update_push_binding","binding":binding,"generation":generation,"expires_at":expires_at})).await.unwrap();
+        assert_eq!(invalid["state"], "unknown");
+        assert_eq!(ask(status.clone()).await.unwrap()["state"], "pending");
+    }
     let update = json!({
         "type": "update_push_binding",
         "binding": binding,
         "generation": 1,
         "expires_at": START + 30 * DAY,
     });
+    daemon.service.answers(
+        &binding,
+        [Say::Answer(200, json!({"state":"pending","generation":0}))],
+    );
+    assert_eq!(ask(update.clone()).await.unwrap()["state"], "pending");
     // Reported on every connection, so the same report again changes nothing.
     for _ in 0..2 {
         let updated = ask(update.clone()).await.unwrap();
@@ -737,6 +755,7 @@ async fn clients_reach_the_running_alerts_by_the_protocol() {
     }
 
     daemon.waits("s").await;
+    assert_eq!(ask(status).await.unwrap()["state"], "active");
     let alerted = occurrence(&daemon.service.alerts()[0]);
     let resolve = |occurrence: &str| {
         ask(json!({
@@ -1016,7 +1035,19 @@ fn ledger_with_binding() -> Ledger {
     ledger
 }
 
-/// The queue of a binding is bounded, and so are the attempts at one alert and its life.
+#[test]
+fn an_attempt_waiting_for_io_loses_permission_on_revocation_or_expiry() {
+    let mut ledger = ledger_with_binding();
+    assert!(ledger.occurred(Kind::RunStarted, run_target(1), START));
+    let Attempt::Alert { alert, .. } = ledger.take_due(START).remove(0) else {
+        panic!("expected alert")
+    };
+    assert!(ledger.may_send(&alert, START));
+    assert!(!ledger.may_send(&alert, START + ALERT_LIFE));
+    ledger.unbind(&alert.binding, START);
+    assert!(!ledger.may_send(&alert, START));
+}
+
 #[test]
 fn the_queue_the_attempts_and_the_life_of_an_alert_are_bounded() {
     let mut ledger = ledger_with_binding();
@@ -1057,6 +1088,42 @@ fn settle_due(ledger: &mut Ledger, outcome: SendOutcome, now: i64) -> usize {
         ledger.alert_settled(alert, outcome, now, 0.0);
     }
     due.len()
+}
+
+#[test]
+fn a_pause_during_another_recipients_attempt_preserves_both_alerts() {
+    let mut ledger = ledger_with_binding();
+    ledger.paired("second", "second-phone", START + ledger::GRANT_LIFE, START);
+    ledger.reported("second", 1, START + ledger::BINDING_LIFE, START);
+    let mut now = START;
+    ledger.occurred(Kind::RunFailed, run_target(0), now);
+    let mut original = Vec::new();
+    for round in 0..FAILED_ROUNDS_BEFORE_PAUSE {
+        now = START + i64::from(round) * 2 * ROUND;
+        let attempts = ledger.take_due(now);
+        assert_eq!(attempts.len(), 2);
+        for attempt in attempts {
+            let Attempt::Alert { alert, .. } = attempt else {
+                panic!("expected alert")
+            };
+            assert!(ledger.is_live(&alert, now));
+            if round == 0 {
+                original.push(alert.clone());
+            }
+            ledger.alert_settled(&alert, SendOutcome::Retry { after: None }, now, 0.0);
+        }
+    }
+    for attempt in ledger.take_due(now + PAUSE) {
+        let Attempt::Alert { alert, .. } = attempt else {
+            panic!("expected alert")
+        };
+        let index = original
+            .iter()
+            .position(|a| a == &alert)
+            .expect("original alert");
+        original.remove(index);
+    }
+    assert!(original.is_empty());
 }
 
 /// Rounds that keep failing pause sending. What is queued stays, what happens meanwhile is queued
@@ -1452,4 +1519,54 @@ fn only_a_plain_https_origin_is_taken() {
         );
     }
     assert!(Service::new("https://localhost:8443", "topic", Environment::Production).is_ok());
+}
+
+#[tokio::test]
+async fn startup_requires_private_operator_configuration_before_any_request() {
+    use crate::hostfs::replace::{replace_beside, Permissions};
+
+    let (state, dir) = state_for_opening("push-config");
+    let service = Arc::new(FakeService::default());
+    let transport = Arc::new(Link {
+        service: service.clone(),
+        clock: Arc::new(crate::time::now_millis),
+    });
+    let config = dir.join("push-config.json");
+    let key = dir.join("operator.key");
+    let load = || config::configure(&state, &dir, transport.clone());
+    let pair = || {
+        handle(
+            &state,
+            None,
+            RequestBody::CreatePushBinding {
+                installation: installation(1),
+            },
+        )
+    };
+    assert_eq!(load(), Err("configuration absent"));
+    assert!(pair().await.is_err());
+    assert!(crate::coordinator::push::service(&state).is_none());
+    assert!(!config.exists());
+    let write = |bytes: &[u8]| replace_beside(&config, bytes, Permissions::Private).unwrap();
+    write(b"broken");
+    assert_eq!(load(), Err("invalid configuration"));
+    write(json!({"origin": "https://push.example.test", "topic": "dev.example.octoboard", "environment": "sandbox", "key_file": key}).to_string().as_bytes());
+    assert_eq!(load(), Err("key missing or not private"));
+    assert!(pair().await.is_err());
+    assert!(service.sent.lock().unwrap().is_empty());
+    assert!(!std::fs::read_dir(&*dir).unwrap().flatten().any(|e| {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        name.starts_with("push-") && name != "push-config.json"
+    }));
+    replace_beside(
+        &key,
+        text(&vectors()["keys"]["daemon"]["seed"]).as_bytes(),
+        Permissions::Private,
+    )
+    .unwrap();
+    load().unwrap();
+    assert!(crate::coordinator::push::service(&state).is_some());
+    assert!(pair().await.is_ok());
+    assert_eq!(service.all("/v1/pair").len(), 1);
 }

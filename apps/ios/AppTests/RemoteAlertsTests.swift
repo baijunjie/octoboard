@@ -11,11 +11,37 @@ import UserNotifications
 @Suite(.timeLimit(.minutes(1))) struct RemoteAlertsTests {
   private let alert = RemoteAlert(binding: "binding-1", occurrence: "occurrence-000001", kind: .waiting)
 
+  @Test func registrationWaitsForTheCallbackAndCanRetryAfterFailure() async {
+    var requests = 0
+    var registrar: PushRegistration!
+    registrar = PushRegistration(topic: "example", environment: .sandbox) {
+      requests += 1
+      registrar.finish(requests == 1 ? nil : PushToken(Data(repeating: 3, count: 32)))
+    }
+    #expect(await registrar.register() == nil)
+    #expect(await registrar.register() != nil)
+    #expect(requests == 2)
+  }
+
+  @Test func generalShowsNoWarningWithoutAnAffectedDeviceOrPermission() {
+    let l = Localizer(language: "zh-CN")
+    #expect(notificationWarning(names: [], allowed: true, l: l) == nil)
+    #expect(notificationWarning(names: ["MacBook Pro"], allowed: false, l: l) == nil)
+  }
+
+  @Test func generalShowsOneLocalizedWarningForTheAffectedDevices() {
+    let l = Localizer(language: "zh-CN")
+    let suffix = "：提醒可能延迟或无法送达。"
+    #expect(notificationWarning(names: ["MacBook Pro"], allowed: true, l: l) == l.isolated("MacBook Pro") + suffix)
+    let names = ["MacBook Pro", "Mac mini"]
+    #expect(notificationWarning(names: names, allowed: true, l: l) == l.isolatedList(names) + suffix)
+  }
+
   @Test func theAppAsShippedOffersAndShowsNothing() async {
     let model = AppModel(storage: MemoryStorage())
     #expect(model.remoteSubscriptions.offer(for: "mac") == nil)
-    #expect(model.remoteSubscriptions.status(of: "mac") == .off)
-    #expect(!model.notifications.deliversRemotely("mac"))
+    #expect(!model.remoteSubscriptions.isDegraded("mac"))
+    #expect(!model.notifications.suppressesLocal("mac"))
     #expect(await !model.shows(alert))
     // A tap on an alert of a binding this phone does not hold goes nowhere.
     let tab = model.homeTab
@@ -29,7 +55,7 @@ import UserNotifications
     let notifications = SystemNotifications(center: center)
     await notifications.refresh()
     var remote = true
-    notifications.deliversRemotely = { _ in remote }
+    notifications.suppressesLocal = { _ in remote }
     let waiting = WaitingWatcher(sink: notifications)
     let link = ScriptedLink(deviceID: "mac") {
       $0.deliver(

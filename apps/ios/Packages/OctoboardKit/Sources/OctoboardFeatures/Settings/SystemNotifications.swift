@@ -10,7 +10,7 @@ import UserNotifications
 /// that device's Scheduled tasks page on the task (`onOpenTask`). A notification that cannot be shown is not reported:
 /// the sidebar's marker and the run history carry the same signal.
 ///
-/// A device subscribed to remote notifications (`deliversRemotely`) is announced by its remote alerts alone.
+/// A device subscribed to remote notifications (`suppressesLocal`) is announced by its remote alerts alone.
 @MainActor
 @Observable
 public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNotificationSink {
@@ -33,8 +33,9 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
   @ObservationIgnored public var onOpenTask: (_ device: String, _ task: String) -> Void = { _, _ in }
   /// Whether a session is the one on screen, whose wait the user sees without a banner.
   @ObservationIgnored public var isOnScreen: (_ device: String, _ session: String) -> Bool = { _, _ in false }
-  /// Whether a device's events reach the phone as remote alerts, which then stand in for every local notification.
-  @ObservationIgnored var deliversRemotely: (_ device: String) -> Bool = { _ in false }
+  @ObservationIgnored var onAccess: (Bool) -> Void = { _ in }
+  /// Whether remote delivery or another address of this same computer handles this notification.
+  @ObservationIgnored var suppressesLocal: (_ device: String) -> Bool = { _ in false }
   /// Whether a remote alert that arrives while the app is in front is shown.
   @ObservationIgnored var showsRemoteAlert: (RemoteAlert) async -> Bool = { _ in false }
   /// Called with a remote alert the user tapped.
@@ -59,6 +60,7 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
     guard id == refreshID else { return }
     let wasEnabled = isEnabled
     access = current
+    onAccess(isEnabled)
     if wasEnabled && !isEnabled { stopDelivery() }
     syncBadge()
   }
@@ -79,7 +81,7 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
   }
 
   public func notify(_ notice: WaitingNotice) {
-    guard isEnabled, !deliversRemotely(notice.deviceID) else { return }
+    guard isEnabled, !suppressesLocal(notice.deviceID) else { return }
     let l = localizer()
     let content = UNMutableNotificationContent()
     content.title = l.shared("notification.waiting.title")
@@ -91,7 +93,7 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
   }
 
   public func notify(_ notice: RunNotice) {
-    guard isEnabled, !deliversRemotely(notice.deviceID) else { return }
+    guard isEnabled, !suppressesLocal(notice.deviceID) else { return }
     let l = Localizer(language: localizer().language, host: notice.host, providers: notice.providers)
     let words = Self.words(notice, l)
     let content = UNMutableNotificationContent()

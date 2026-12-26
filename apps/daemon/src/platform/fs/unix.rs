@@ -339,9 +339,13 @@ pub fn keep_private_below(dir: &Path) -> io::Result<()> {
 /// symlink (never followed), something other than a regular file, a file another user owns, or one
 /// anyone else may read or write. Never waits on a FIFO.
 pub fn read_private_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    read_secret(path, u64::MAX)
+}
+
+pub fn read_secret(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
     use std::io::Read;
 
-    let mut file = match OpenOptions::new()
+    let file = match OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)
@@ -357,8 +361,9 @@ pub fn read_private_file(path: &Path) -> io::Result<Option<Vec<u8>>> {
         return Ok(None);
     }
     let mut content = Vec::new();
-    file.read_to_end(&mut content)?;
-    Ok(Some(content))
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut content)?;
+    Ok((content.len() as u64 <= limit).then_some(content))
 }
 
 /// Whether `path` leads to a regular file the system would run.

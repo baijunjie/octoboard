@@ -29,7 +29,7 @@
 //!   and form submission, withdrawing a new worker's pages and the sweep of stray ones at start-up.
 //! - [`memory`]: a workspace's and a place's memory, its entry rules and the requests on it, which
 //!   the sessions' memory tools share.
-//! - [`remote_push`]: alerts for phones no client is connected on, which nothing starts yet.
+//! - [`remote_push`]: alerts for phones no client is connected on.
 //! - [`push`]: the requests on push bindings, handed to `remote_push` where it runs.
 //! - [`validate`]: the checks of the text fields requests carry.
 //! - [`archive_cleanup`], [`resume_on_start`], [`exit_watch`], [`adopt`], [`unlinked`],
@@ -563,6 +563,9 @@ async fn handle_inner(
             Ok(Some(event))
         }
 
+        RequestBody::GetPushBinding { binding } => {
+            Ok(Some(push::get_push_binding(state, request_id, binding)))
+        }
         RequestBody::RevokePushBinding { binding } => Ok(Some(
             push::revoke_push_binding(state, request_id, binding).await,
         )),

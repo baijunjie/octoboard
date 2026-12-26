@@ -7249,7 +7249,7 @@ extension ControlOutput {
     /// The reply to `create_push_binding`: the binding the push service made, which the app enrolls
     /// with it before `grant_expires_at`.
     case pushBindingCreated(PushBindingCreated)
-    /// The reply to `update_push_binding` and `revoke_push_binding`: where the binding stands with
+    /// The reply to `get_push_binding`, `update_push_binding` and `revoke_push_binding`: where the binding stands with
     /// the daemon, and whether the daemon can send at the moment.
     case pushBinding(PushBinding)
     /// The reply to `get_push_occurrence`: what the alert is about now. While `state` is `current`
@@ -12530,7 +12530,7 @@ extension ControlOutput {
       }
     }
 
-    /// The reply to `update_push_binding` and `revoke_push_binding`: where the binding stands with
+    /// The reply to `get_push_binding`, `update_push_binding` and `revoke_push_binding`: where the binding stands with
     /// the daemon, and whether the daemon can send at the moment.
     public struct PushBinding: Codable, Equatable, Sendable {
       public var id: String?

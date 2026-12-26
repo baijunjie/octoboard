@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// The key this installation signs its requests to the relay with. The private half stays in the Keychain of this
-/// phone, so a backup restored on another phone holds none and has to be enrolled again with fresh consent.
+/// phone, so a backup restored on another phone holds none and has to be enrolled again on a new eligible connection.
 public protocol InstallationKeyStore: Sendable {
   /// The private key, nil when none was made yet.
   func load() throws -> Data?
@@ -41,7 +41,7 @@ public struct RelayBinding: Equatable, Sendable {
 /// How a revocation ended, once the relay said so.
 public enum RelayRevocation: Equatable, Sendable { case revoked, expired }
 
-/// The relay as the phone uses it. The app ships with no implementation that reaches a network.
+/// The relay as the phone uses it.
 public protocol RemoteRelay: Sendable {
   func enroll(binding: String, token: PushToken) async throws(RelayFailure) -> RelayBinding
   func refresh(binding: String, generation: Int, token: PushToken) async throws(RelayFailure) -> RelayBinding
@@ -64,14 +64,22 @@ public struct SignedRelay: RemoteRelay {
   private let now: @Sendable () -> Date
   private let nonce: @Sendable () -> Data
 
+  public static func validOrigin(_ origin: String) -> Bool {
+    guard let parts = URLComponents(string: origin), parts.scheme == "https", let host = parts.host, !host.isEmpty,
+      parts.string == origin, origin == origin.lowercased(), parts.user == nil, parts.password == nil,
+      parts.path.isEmpty, parts.query == nil, parts.fragment == nil, parts.port != 443,
+      (parts.port.map { (1...65535).contains($0) } ?? true),
+      origin == "https://" + host + (parts.port.map { ":\($0)" } ?? "")
+    else { return false }
+    return true
+  }
+
   /// Nil unless `origin` is a plain lowercase `https` origin (a scheme, a host and at most a port).
   public init?(
     origin: String, key: Data, send: @escaping RelaySend, now: @escaping @Sendable () -> Date = { .now },
     nonce: @escaping @Sendable () -> Data = { Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }) }
   ) {
-    guard let parts = URLComponents(string: origin), parts.scheme == "https", let host = parts.host, !host.isEmpty,
-      parts.string == origin, origin == origin.lowercased(), parts.user == nil, parts.password == nil,
-      parts.path.isEmpty, parts.query == nil, parts.fragment == nil,
+    guard Self.validOrigin(origin),
       let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: key)
     else { return nil }
     self.origin = origin
@@ -89,11 +97,13 @@ public struct SignedRelay: RemoteRelay {
   }
 
   public func enroll(binding: String, token: PushToken) async throws(RelayFailure) -> RelayBinding {
-    try await bind("/v1/enroll", Enroll(binding: binding, deviceToken: token.hex))
+    try await bind("/v1/enroll", binding: binding, minimum: 1, Enroll(binding: binding, deviceToken: token.hex))
   }
 
   public func refresh(binding: String, generation: Int, token: PushToken) async throws(RelayFailure) -> RelayBinding {
-    try await bind("/v1/refresh", Refresh(binding: binding, generation: generation, deviceToken: token.hex))
+    try await bind(
+      "/v1/refresh", binding: binding, minimum: generation,
+      Refresh(binding: binding, generation: generation, deviceToken: token.hex))
   }
 
   public func generation(of binding: String) async throws(RelayFailure) -> Int {
@@ -114,8 +124,13 @@ public struct SignedRelay: RemoteRelay {
     }
   }
 
-  private func bind(_ path: String, _ body: some Encodable) async throws(RelayFailure) -> RelayBinding {
+  private func bind(_ path: String, binding: String, minimum: Int, _ body: some Encodable) async throws(RelayFailure)
+    -> RelayBinding
+  {
     let answer: Bound = try await post(path, body)
+    guard answer.binding == binding, answer.generation >= max(1, minimum),
+      UInt32(exactly: answer.generation) != nil, (1...253_402_300_799).contains(answer.expiresAt)
+    else { throw .unanswered }
     return RelayBinding(
       generation: answer.generation, expiresAt: Date(timeIntervalSince1970: TimeInterval(answer.expiresAt)))
   }
@@ -163,7 +178,8 @@ public struct SignedRelay: RemoteRelay {
     case "stale_generation": return .staleGeneration
     case "already_enrolled": return .alreadyEnrolled
     case "rate_limited", "disabled", "unavailable": return .unavailable(retryAfter: refusal?.retryAfter)
-    case let code?: return .refused(code)
+    case "stale_timestamp": return .refused("stale_timestamp")
+    case .some: return .refused("unknown")
     case nil: return status == 429 || status >= 500 ? .unavailable(retryAfter: nil) : .unanswered
     }
   }
@@ -184,7 +200,7 @@ public struct SignedRelay: RemoteRelay {
   struct Named: Encodable { var binding: String }
   private struct Enroll: Encodable { var binding: String, deviceToken: String }
   private struct Refresh: Encodable { var binding: String, generation: Int, deviceToken: String }
-  private struct Bound: Decodable { var generation: Int, expiresAt: Int }
+  private struct Bound: Decodable { var binding: String, generation: Int, expiresAt: Int }
   private struct Status: Decodable { var state: String, generation: Int }
   private struct Revoked: Decodable { var state: String }
   private struct Refusal: Decodable { var error: String, retryAfter: Int? }

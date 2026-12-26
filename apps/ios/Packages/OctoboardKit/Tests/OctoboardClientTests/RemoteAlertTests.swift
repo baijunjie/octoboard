@@ -49,6 +49,19 @@ import Testing
     #expect(await route.advance(unlocked: { true }) { _ in phone.client } == .wait)
   }
 
+  @Test func revocationDuringResolutionCancelsNavigation() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    let route = RemoteAlertRoute(host: phone.host) { alert, device in
+      subscriptions.device(of: alert.binding) == device
+    }
+    phone.host.whileResolving = { subscriptions.becameActive(allowed: false) }
+    route.open(remoteAlert(), on: "mac")
+    #expect(await route.advance(unlocked: { true }) { _ in phone.client } == .wait)
+    #expect(route.target == nil)
+  }
+
   @Test func aTapIsFollowedOnce() async {
     await phone.connect()
     let route = RemoteAlertRoute(host: phone.host)

@@ -5464,6 +5464,23 @@
             },
             "type": {
               "type": "string",
+              "const": "get_push_binding"
+            }
+          },
+          "required": [
+            "type",
+            "binding"
+          ],
+          "description": "Reads the binding and delivery status without reporting a token or revoking the binding.\nAnswered with `push_binding`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
               "const": "revoke_push_binding"
             }
           },

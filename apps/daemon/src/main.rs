@@ -519,6 +519,8 @@ async fn run_daemon(
         tracing::warn!(%err, "settling the question sets failed");
     }
 
+    coordinator::remote_push::start(&state, paths::data_dir()).await;
+
     // Installed before the owner record is written: whoever finds the daemon through the record
     // may stop it at once, and a termination signal before the handlers exist would end it
     // without ending its sessions. Likewise the planned-restart request, which `restart` sends

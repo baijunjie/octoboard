@@ -1338,6 +1338,7 @@ fn only_the_remote_access_requests_change_remote_access() {
     assert!(!changes(
         r#"{"type":"create_push_binding","installation":"k"}"#
     ));
+    assert!(!changes(r#"{"type":"get_push_binding","binding":"b"}"#));
     assert!(!changes(r#"{"type":"revoke_push_binding","binding":"b"}"#));
 }
 
@@ -1365,6 +1366,7 @@ fn the_push_binding_requests_read_what_they_name() {
         r#"{"type":"create_push_binding"}"#,
         r#"{"type":"update_push_binding","binding":"b","generation":-1,"expires_at":0}"#,
         r#"{"type":"update_push_binding","binding":"b","generation":1}"#,
+        r#"{"type":"get_push_binding"}"#,
         r#"{"type":"revoke_push_binding"}"#,
         r#"{"type":"get_push_occurrence","binding":"b"}"#,
     ] {

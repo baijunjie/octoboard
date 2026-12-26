@@ -1084,6 +1084,7 @@ mod tests {
         for request in [
             json!({"type": "update_push_binding", "id": "b", "binding": "x", "generation": 1,
                    "expires_at": 1_800_000_000_000_i64}),
+            json!({"type": "get_push_binding", "id": "b", "binding": "x"}),
             json!({"type": "revoke_push_binding", "id": "b", "binding": "x"}),
         ] {
             assert_eq!(

@@ -4042,6 +4042,9 @@ extension ControlInput {
     /// nothing, and no report brings back a binding that is being revoked or was. Answered
     /// with `push_binding`, whose `state` is `unknown` for a binding the daemon does not hold.
     case updatePushBinding(UpdatePushBinding)
+    /// Reads the binding and delivery status without reporting a token or revoking the binding.
+    /// Answered with `push_binding`.
+    case getPushBinding(GetPushBinding)
     /// Stops sending to a binding at once and has the daemon ask the push service to revoke it, for
     /// as long as it takes. Answered with `push_binding` without waiting for the service: `state` is
     /// `revoking` until it has confirmed, and asking again says where it stands. A connection
@@ -4370,6 +4373,7 @@ extension ControlInput {
       case .connectionDetails: "connection_details"
       case .createPushBinding: "create_push_binding"
       case .updatePushBinding: "update_push_binding"
+      case .getPushBinding: "get_push_binding"
       case .revokePushBinding: "revoke_push_binding"
       case .getPushOccurrence: "get_push_occurrence"
       case .refreshGitStatus: "refresh_git_status"
@@ -4551,6 +4555,7 @@ extension ControlInput {
       case "connection_details": self = .connectionDetails(try ConnectionDetails(from: decoder))
       case "create_push_binding": self = .createPushBinding(try CreatePushBinding(from: decoder))
       case "update_push_binding": self = .updatePushBinding(try UpdatePushBinding(from: decoder))
+      case "get_push_binding": self = .getPushBinding(try GetPushBinding(from: decoder))
       case "revoke_push_binding": self = .revokePushBinding(try RevokePushBinding(from: decoder))
       case "get_push_occurrence": self = .getPushOccurrence(try GetPushOccurrence(from: decoder))
       case "refresh_git_status": self = .refreshGitStatus(try RefreshGitStatus(from: decoder))
@@ -4722,6 +4727,7 @@ extension ControlInput {
       case .connectionDetails(let value): try value.encode(to: encoder)
       case .createPushBinding(let value): try value.encode(to: encoder)
       case .updatePushBinding(let value): try value.encode(to: encoder)
+      case .getPushBinding(let value): try value.encode(to: encoder)
       case .revokePushBinding(let value): try value.encode(to: encoder)
       case .getPushOccurrence(let value): try value.encode(to: encoder)
       case .refreshGitStatus(let value): try value.encode(to: encoder)
@@ -10053,6 +10059,30 @@ extension ControlInput {
         try container.encode(binding, forKey: .binding)
         try container.encode(generation, forKey: .generation)
         try container.encode(expiresAt, forKey: .expiresAt)
+      }
+    }
+
+    /// Reads the binding and delivery status without reporting a token or revoking the binding.
+    /// Answered with `push_binding`.
+    public struct GetPushBinding: Codable, Equatable, Sendable {
+      public var binding: String
+
+      public init(binding: String) {
+        self.binding = binding
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case binding
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.binding = try container.decode(String.self, forKey: .binding)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(binding, forKey: .binding)
       }
     }
 

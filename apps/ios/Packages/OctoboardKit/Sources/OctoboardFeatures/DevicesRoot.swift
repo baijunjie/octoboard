@@ -104,10 +104,22 @@ public final class AppModel {
     self.clientSettings = clientSettings
     notifications = SystemNotifications()
     appLock = AppLock(authenticator: authenticator) { clientSettings.settings.appLock }
-    remoteSubscriptions = RemoteSubscriptions(services: remoteNotifications, storage: storage) { id in
+    remoteSubscriptions = RemoteSubscriptions(
+      services: remoteNotifications, storage: storage,
+      sameAccount: { [weak saved] first, second in
+        guard let devices = saved?.devices,
+          let a = devices.first(where: { $0.id.rawValue == first }),
+          let b = devices.first(where: { $0.id.rawValue == second }),
+          let left = a.fingerprint, let right = b.fingerprint
+        else { return false }
+        return a.user == b.user && Fingerprint.same(left, right)
+      }
+    ) { id in
       connected.devices.first { $0.id == id }
     }
-    alertRoute = RemoteAlertRoute(host: remoteNotifications?.host)
+    alertRoute = RemoteAlertRoute(host: remoteNotifications?.host) { [remoteSubscriptions] alert, device in
+      remoteSubscriptions.device(of: alert.binding) == device
+    }
     saved.onCancelOpen = { [weak self] id in
       guard let self else { return }
       alertRoute.abandon(on: id)
@@ -489,10 +501,10 @@ public struct DevicesRoot<Empty: View>: View {
     .onChange(of: scenePhase == .active && !model.appLock.isLocked, initial: true) { _, ready in
       if ready { model.followAlert() }
     }
-    .onChange(of: model.devices.devices.map { [$0.id: $0.snapshotConnection] }) { old, new in
+    .onChange(of: model.devices.devices.map { [$0.id: $0.snapshotConnection] }, initial: true) { old, new in
       for device in model.devices.devices where device.isConnected {
         let entry = [device.id: device.snapshotConnection]
-        if new.contains(entry), !old.contains(entry) { model.remoteSubscriptions.connected(device.id) }
+        if new.contains(entry), old == new || !old.contains(entry) { model.remoteSubscriptions.connected(device.id) }
       }
       model.followAlert()
     }
@@ -521,7 +533,6 @@ public struct DevicesRoot<Empty: View>: View {
       guard scenePhase == .active else { return }
       Task.detached(priority: .utility) { FileCopies.removeLeftovers() }
       await model.notifications.refresh()
-      model.checkRemoteAccess()
     }
     .environment(\.appInfo, model.info)
     .environment(\.localizer, l)

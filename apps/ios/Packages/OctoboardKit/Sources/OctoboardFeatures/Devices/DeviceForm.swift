@@ -238,7 +238,6 @@ struct DeviceEditor<Header: View>: View {
       }
       if let device = savedDevice {
         deviceKeySection(device)
-        RemoteNotificationsSection(device: device)
       }
       Section {
         if draft.fingerprint.isEmpty {

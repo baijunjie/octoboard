@@ -41,6 +41,10 @@ final class FakeRemoteHost: RemoteNotificationHost {
     return answer
   }
 
+  func status(_ client: DeviceClient, binding: String) async throws(RemoteHostUnavailable) -> RemoteBindingState {
+    guard let state else { throw RemoteHostUnavailable() }
+    return state
+  }
   func unbind(_ client: DeviceClient, binding: String) async throws(RemoteHostUnavailable) {
     guard unbinds else { throw RemoteHostUnavailable() }
     unbound.append(binding)
@@ -67,12 +71,15 @@ final class FakeRelay: RemoteRelay {
   private(set) var calls: [Call] = []
   var generation = 1
   var expiresAt = Date(timeIntervalSince1970: 1_800_000_000 + 30 * 86_400)
+  var whileChecking: () -> Void = {}
+  var whileEnrolling: () -> Void = {}
   var enrollFailure: RelayFailure?
   var refreshFailures: [RelayFailure] = []
   var revokeFailure: RelayFailure?
 
   func enroll(binding: String, token: PushToken) async throws(RelayFailure) -> RelayBinding {
     calls.append(.enroll(binding))
+    whileEnrolling()
     if let enrollFailure { throw enrollFailure }
     return RelayBinding(generation: generation, expiresAt: expiresAt)
   }
@@ -85,6 +92,7 @@ final class FakeRelay: RemoteRelay {
 
   func generation(of binding: String) async throws(RelayFailure) -> Int {
     calls.append(.status(binding))
+    whileChecking()
     return generation
   }
 
@@ -174,4 +182,14 @@ func remoteAlert(
   _ kind: RemoteAlertKind = .waiting, binding: String = "binding-1", occurrence: String = "occurrence-000001"
 ) -> RemoteAlert {
   RemoteAlert(binding: binding, occurrence: occurrence, kind: kind)
+}
+
+extension RemoteSubscriptions {
+  /// Drive the same permission and snapshot events as DevicesRoot, waiting for the resulting work.
+  func connectWithPermission(_ device: String) async -> Bool {
+    becameActive(allowed: true)
+    connected(device)
+    await syncing?.value
+    return delivers(device)
+  }
 }

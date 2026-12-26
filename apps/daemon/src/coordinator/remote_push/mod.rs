@@ -3,12 +3,6 @@
 //! of event occurred, under ids that mean nothing outside this daemon; what they stand for is asked
 //! of the daemon itself ([`RemotePush::resolve`]).
 //!
-//! **Not enabled.** Nothing in the daemon calls [`spawn`], and no [`Transport`] exists outside the
-//! tests, so no request can leave the machine. `AppState::remote_push` is therefore empty, and
-//! clients are told of no push service (`super::push`).
-//! TODO(docs/plans/20261222-ios-remote-notifications/01-feasibility.md): give it a transport, a
-//! stored identity and configuration once the feasibility gates have passed.
-//!
 //! - **The events are those clients are sent.** A wait is a session whose published status enters
 //!   waiting for the user, a run is one recorded, each judged by its setting (`notify_*`) as of the
 //!   event: the settings are followed on the same stream, in the same order. What already waits as
@@ -19,7 +13,8 @@
 //!   active and the alert unexpired. A repeat is safe because the service knows the occurrence.
 //! - **A restart announces nothing again and swallows nothing that shows itself as new**
 //!   ([`Ledger::start`]); what it goes on from is a file of its own (`file`).
-#![cfg_attr(not(test), allow(dead_code))]
+mod config;
+pub(crate) use config::start;
 
 mod file;
 mod ledger;
@@ -201,8 +196,19 @@ impl RemotePush {
         };
         let reply = self.ask(&operation).await;
         let (binding, grant_expires_at) = service::paired(reply.as_ref())?;
-        self.ledger()
-            .paired(&binding, installation, grant_expires_at, self.now());
+        {
+            let mut ledger = self.ledger();
+            let now = self.now();
+            ensure!(
+                ledger.has_room(now)
+                    && ledger.binding_state(&binding, now).is_none()
+                    && grant_expires_at > now
+                    && grant_expires_at
+                        <= now.saturating_add(ledger::GRANT_LIFE + ledger::CLOCK_SKEW),
+                "pairing grant unavailable"
+            );
+            ledger.paired(&binding, installation, grant_expires_at, now);
+        }
         self.save().await;
         Ok(Pairing {
             service,
@@ -220,6 +226,21 @@ impl RemotePush {
         generation: u64,
         expires_at: i64,
     ) -> Option<BindingState> {
+        if generation == 0
+            || expires_at <= 0
+            || expires_at
+                > self
+                    .now()
+                    .saturating_add(ledger::BINDING_LIFE + ledger::CLOCK_SKEW)
+        {
+            return None;
+        }
+        if self.status(binding).0 == Some(BindingState::Pending) {
+            let reply = self.ask(&Operation::Status { binding }).await;
+            if !service::enrolled(reply.as_ref(), generation, expires_at) {
+                return self.status(binding).0;
+            }
+        }
         let state = self
             .ledger()
             .reported(binding, generation, expires_at, self.now());
@@ -438,6 +459,10 @@ impl RemotePush {
             return;
         }
         let reply = self.ask(&Operation::Send(alert)).await;
+        if reply.is_none() && !self.ledger().is_live(alert, self.now()) {
+            self.ledger().alert_stale(alert);
+            return;
+        }
         let outcome = service::send_outcome(reply.as_ref());
         if outcome == SendOutcome::Halted {
             tracing::warn!("the push service refuses this daemon, so no more alerts are sent");
@@ -463,7 +488,30 @@ impl RemotePush {
                 return None;
             }
         };
-        tokio::time::timeout(ANSWER_WAIT, self.setup.transport.exchange(request))
+        let until = tokio::time::Instant::now() + ANSWER_WAIT;
+        let sending = match operation {
+            Operation::Send(alert) => Some((
+                self.ledger.clone(),
+                self.setup.clock.clone(),
+                (*alert).clone(),
+            )),
+            _ => None,
+        };
+        let state = self.state.clone();
+        let allowed = Box::new(move || {
+            if tokio::time::Instant::now() >= until
+                || !state.upgrade().is_some_and(|s| !s.is_shutting_down())
+            {
+                return false;
+            }
+            sending.is_none_or(|(ledger, clock, alert)| {
+                ledger
+                    .lock()
+                    .expect("push ledger lock poisoned")
+                    .may_send(&alert, clock())
+            })
+        });
+        tokio::time::timeout_at(until, self.setup.transport.exchange(request, allowed))
             .await
             .ok()
             .flatten()

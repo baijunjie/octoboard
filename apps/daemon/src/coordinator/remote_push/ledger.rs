@@ -13,10 +13,15 @@ use uuid::Uuid;
 
 use crate::protocol::SessionStatus;
 
+// Proposed budgets for local qualification.
 const SECOND: i64 = 1000;
 const MINUTE: i64 = 60 * SECOND;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
+
+pub(super) const GRANT_LIFE: i64 = 10 * MINUTE;
+pub(super) const CLOCK_SKEW: i64 = 5 * MINUTE;
+pub(super) const BINDING_LIFE: i64 = 30 * DAY;
 
 /// How long after its occurrence an alert may still be sent; the service takes no longer one.
 pub(super) const ALERT_LIFE: i64 = HOUR;
@@ -46,7 +51,7 @@ const ENDED_BINDING_KEPT: i64 = DAY;
 /// nothing: the app may have renewed it at the service and not have reached this daemon since. A
 /// revocation is asked for as long past the expiry, or past its request where that is later. A life
 /// of a binding.
-pub(super) const LAPSED_BINDING_KEPT: i64 = 30 * DAY;
+pub(super) const LAPSED_BINDING_KEPT: i64 = BINDING_LIFE;
 /// How long after a restart a wait read off a session's screen is taken for the one it had before
 /// (see [`Ledger::start`]).
 pub(super) const RESTART_GRACE: i64 = 2 * MINUTE;
@@ -420,6 +425,22 @@ impl Ledger {
             },
         );
         true
+    }
+
+    /// A queued attempt may have been withdrawn while its task waited for an I/O thread.
+    pub fn may_send(&self, alert: &Alert, now: i64) -> bool {
+        self.sending == Sending::Ready && self.is_live(alert, now)
+    }
+
+    pub fn is_live(&self, alert: &Alert, now: i64) -> bool {
+        self.binding_state(&alert.binding, now) == Some(BindingState::Active)
+            && self.is_current(&alert.occurrence)
+            && self.deliveries.iter().any(|d| {
+                d.in_flight
+                    && d.binding == alert.binding
+                    && d.occurrence == alert.occurrence
+                    && now < d.expires_at
+            })
     }
 
     /// What is to be sent now, marked as on its way: at most one alert for each binding, so that a

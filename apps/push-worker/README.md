@@ -59,8 +59,10 @@ off. A setting that is missing or malformed is named in the log, without its val
 - **Revoking keeps a share of its own.** It counts against no budget that sends or other requests use, the coarse limit
   per address included, and has a limit of its own.
 - **A refused device token is erased.** The phone's next refresh gets a new generation, even with the same token.
-- **Nothing sensitive is logged.** Paths and errors carry no binding, token or key. The operator, Cloudflare and Apple
-  still see which phone gets an alert and when.
+- **Nothing sensitive is logged.** Paths and errors carry no binding, token or key. The operator's Worker,
+  Cloudflare and Apple can see the event type, timing and destination device identifier. The Worker receives
+  the device token and submits a generic alert to Apple through APNs. Neither the request nor the alert
+  contains device, project, session or task names, prompts, output or other session or task content.
 
 ## Retention
 

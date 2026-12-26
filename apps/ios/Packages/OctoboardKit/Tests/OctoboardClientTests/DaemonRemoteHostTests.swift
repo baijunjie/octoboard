@@ -94,6 +94,12 @@ private typealias F = ProtocolFixtures
       ])
   }
 
+  @Test func statusDoesNotReportOrRevoke() async throws {
+    let (client, link) = await connected(reply: Self.binding("active", sending: "degraded"))
+    #expect(try await host.status(client, binding: "b1") == .active(ready: false))
+    #expect(link.current?.sent.map(\.body) == [.getPushBinding(.init(binding: "b1"))])
+  }
+
   @Test func unbindingAsksTheDaemonToRevoke() async throws {
     let (client, link) = await connected(reply: Self.binding("revoking"))
     try await host.unbind(client, binding: "b1")
@@ -121,5 +127,72 @@ private typealias F = ProtocolFixtures
     await #expect(throws: RemoteHostUnavailable()) {
       try await host.resolve(other, alert: remoteAlert(binding: "b1", occurrence: "o1"))
     }
+  }
+}
+
+extension DaemonRemoteHostTests {
+  @Test func aBindingTravelsFromTheSnapshotToATapAndRevocation() async throws {
+    let link = ScriptedLink(deviceID: "mac") { connection in
+      connection.setOnSend { request, connection in
+        var reply: F.Fields = ["id": request.id ?? "", "binding": "binding-1"]
+        switch request.body {
+        case .createPushBinding:
+          reply["type"] = "push_binding_created"
+          reply["grant_expires_at"] = 1_800_000_600_000
+        case .updatePushBinding, .getPushBinding, .revokePushBinding:
+          reply["type"] = "push_binding"
+          reply["sending"] = "ready"
+          if case .revokePushBinding = request.body { reply["state"] = "revoking" } else { reply["state"] = "active" }
+        case .getPushOccurrence(let query):
+          reply["type"] = "push_occurrence"
+          reply["occurrence"] = query.occurrence
+          reply["state"] = "current"
+          reply["session"] = "s1"
+          reply["task"] = NSNull()
+        default: return
+        }
+        connection.deliver(F.frame(reply))
+      }
+      connection.deliver(
+        F.snapshot(
+          workspaces: [F.workspace(id: "work", name: "Work")],
+          sessions: [F.session(id: "s1", workspace: "work", title: "Session", status: "waiting_user")],
+          pushService: ["origin": approvedService.origin, "topic": approvedService.topic, "environment": "sandbox"]))
+    }
+    let client = DeviceClient(id: "mac", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: .idle)
+    client.start()
+    defer { client.stop() }
+    await eventually { client.isConnected }
+    let services = RemoteNotificationServices(
+      approved: [approvedService], host: host, registrar: FakeRegistrar(), keys: MemoryInstallationKey()
+    ) { origin, key in
+      SignedRelay(origin: origin, key: key) { request in
+        let url = try #require(request.url)
+        let body: String
+        switch url.path {
+        case "/v1/enroll": body = #"{"binding":"binding-1","generation":1,"expires_at":1800003600}"#
+        case "/v1/refresh": body = #"{"binding":"binding-1","generation":2,"expires_at":1800007200}"#
+        case "/v1/revoke": body = #"{"state":"revoked","at":1800000100}"#
+        default: throw RelayFailure.unanswered
+        }
+        return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+      }
+    }
+    let subscriptions = RemoteSubscriptions(
+      services: services, storage: MemoryStorage(), now: { Date(timeIntervalSince1970: 1_800_000_000) }
+    ) { _ in client }
+    #expect(await subscriptions.connectWithPermission("mac"))
+    subscriptions.received(PushToken(Data(repeating: 11, count: 32)))
+    await eventually { subscriptions.records.first?.generation == 2 && subscriptions.records.first?.reported == true }
+    let route = RemoteAlertRoute(host: host)
+    let alert = remoteAlert()
+    let device = try #require(subscriptions.device(of: alert.binding))
+    #expect(route.open(alert, on: device))
+    #expect(await route.advance(unlocked: { false }) { _ in client } == .wait)
+    #expect(await route.advance(unlocked: { true }) { _ in client } == .session(device: "mac", "s1"))
+    subscriptions.becameActive(allowed: false)
+    #expect(subscriptions.device(of: alert.binding) == nil)
+    await eventually { subscriptions.records.isEmpty }
+    #expect(link.current?.sent.last?.body == .revokePushBinding(.init(binding: alert.binding)))
   }
 }

@@ -678,3 +678,30 @@ fn a_private_file_is_read_back_and_a_missing_one_is_not_found() {
         std::io::ErrorKind::NotFound
     );
 }
+
+#[test]
+fn secret_reads_are_bounded_and_refuse_shared_keys() {
+    let dir = ScratchDir::new("private-key");
+    let key = dir.join("key");
+    let mut file = create_private(
+        &key,
+        std::fs::OpenOptions::new().write(true).create_new(true),
+    )
+    .unwrap();
+    std::io::Write::write_all(&mut file, b"seed").unwrap();
+    drop(file);
+    assert_eq!(
+        read_secret(&key, 4).unwrap().as_deref(),
+        Some(b"seed".as_slice())
+    );
+    assert_eq!(read_secret(&key, 3).unwrap(), None);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let alias = dir.join("alias");
+        symlink(&key, &alias).unwrap();
+        assert_eq!(read_secret(&alias, 4).unwrap(), None);
+        std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(read_secret(&key, 4).unwrap(), None);
+    }
+}

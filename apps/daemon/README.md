@@ -108,3 +108,23 @@ See [Upgrading](../../docs/product/installing-the-server-form.md#upgrading).
   [the files it owns](../../docs/product/files-octoboard-owns.md)
 - [The daemon's structure: modules, CLI modes, layering and shared helpers](../../docs/structure/daemon.md)
 - [Architecture](../../docs/architecture.md) and the [documentation index](../../docs/README.md)
+
+## Remote notifications (unreleased)
+
+Off by default. Local qualification uses an injected fake transport. Do not configure a live service until the
+release gates in [the push plan](../../docs/plans/20261222-ios-remote-notifications/README.md) pass.
+
+At startup the daemon looks in its data directory for `push-config.json`, a JSON object with exactly these fields:
+
+- `origin` — the canonical lowercase HTTPS origin, without credentials, a path, a default port or a trailing slash.
+- `topic` — the signed app's bundle identifier.
+- `environment` — `sandbox` or `production`.
+- `key_file` — the absolute path of a separate, owner-only regular file containing a 32-byte Ed25519 seed in
+  unpadded base64url. Keep it outside shared configuration. This is the daemon's signing key, never an APNs key.
+
+Keep both files in a private directory. A missing or invalid configuration, unsafe key or unreadable ledger leaves
+the capability absent. Local diagnostics omit the values. No address is built in. An operator must authorize the
+corresponding public key at the service. The daemon keeps a private ledger scoped to that key, origin, topic and
+environment. Revoke existing subscriptions before changing them. On compromise remove the old public key at the
+service immediately and invalidate its bindings there. Restart with a new key and pair again on the next eligible connection. Changing
+the configuration alone cannot revoke old bindings. Alerts already submitted may still arrive.

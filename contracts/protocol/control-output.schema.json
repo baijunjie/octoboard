@@ -8393,7 +8393,7 @@
             "state",
             "sending"
           ],
-          "description": "The reply to `update_push_binding` and `revoke_push_binding`: where the binding stands with\nthe daemon, and whether the daemon can send at the moment."
+          "description": "The reply to `get_push_binding`, `update_push_binding` and `revoke_push_binding`: where the binding stands with\nthe daemon, and whether the daemon can send at the moment."
         },
         {
           "type": "object",

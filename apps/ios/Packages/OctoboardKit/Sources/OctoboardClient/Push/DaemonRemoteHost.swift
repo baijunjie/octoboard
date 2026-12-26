@@ -27,10 +27,22 @@ public final class DaemonRemoteHost: RemoteNotificationHost {
   public func report(
     _ client: DeviceClient, binding: String, state: RelayBinding
   ) async throws(RemoteHostUnavailable) -> RemoteBindingState {
-    let expiresAt = Int((state.expiresAt.timeIntervalSince1970 * 1000).rounded())
+    guard let expiresAt = Int(exactly: (state.expiresAt.timeIntervalSince1970 * 1000).rounded()),
+      expiresAt > 0, state.generation > 0, UInt32(exactly: state.generation) != nil
+    else { throw RemoteHostUnavailable() }
     let reply = try await standing(
       client, binding,
       .updatePushBinding(.init(binding: binding, generation: state.generation, expiresAt: expiresAt)))
+    return stateOfBinding(reply)
+  }
+
+  public func status(_ client: DeviceClient, binding: String) async throws(RemoteHostUnavailable) -> RemoteBindingState
+  {
+    let reply = try await standing(client, binding, .getPushBinding(.init(binding: binding)))
+    return stateOfBinding(reply)
+  }
+
+  private func stateOfBinding(_ reply: ControlOutput.Event.PushBinding) -> RemoteBindingState {
     switch reply.state {
     case .active: return .active(ready: reply.sending == .ready)
     case .needsToken: return .needsToken
@@ -75,6 +87,7 @@ public final class DaemonRemoteHost: RemoteNotificationHost {
   private func ask(
     _ client: DeviceClient, _ body: ControlInput.RequestBody
   ) async throws(RemoteHostUnavailable) -> ControlOutput.Event {
+    guard capability(of: client) != nil else { throw RemoteHostUnavailable() }
     do {
       return try await client.request(body)
     } catch {

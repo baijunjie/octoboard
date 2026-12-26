@@ -19119,1082 +19119,110 @@
         }
       }
     },
-    "remoteNotifications.label": {
-      "comment": "The switch of a device’s remote notifications in its form.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الإشعارات عن بُعد"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remote-Mitteilungen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remote notifications"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notificaciones remotas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications à distance"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रिमोट सूचनाएँ"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifikasi jarak jauh"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifiche remote"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "リモート通知"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "원격 알림"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notificações remotas"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалённые уведомления"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "การแจ้งเตือนระยะไกล"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uzak bildirimler"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thông báo từ xa"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "远程通知"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "遠端通知"
-          }
-        }
-      }
-    },
-    "remoteNotifications.description": {
-      "comment": "The line below the switch, on or off.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تلقَّ تنبيهات من هذا الجهاز حتى عندما لا يكون التطبيق متصلًا. لا يؤدي قطع الاتصال إلى إيقافها."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erhalte Hinweise von diesem Gerät, auch wenn die App nicht verbunden ist. Beim Trennen der Verbindung bleiben sie eingeschaltet."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Get alerts from this device even when the app is not connected. Disconnecting does not turn them off."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recibe avisos de este dispositivo aunque la app no esté conectada. Desconectarte no los desactiva."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recevez des alertes de cet appareil même lorsque l’app n’est pas connectée. La déconnexion ne les désactive pas."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ऐप कनेक्ट न होने पर भी इस डिवाइस से अलर्ट पाएँ। डिस्कनेक्ट करने से ये बंद नहीं होते।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terima pemberitahuan dari perangkat ini meskipun aplikasi tidak terhubung. Memutuskan koneksi tidak menonaktifkannya."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ricevi avvisi da questo dispositivo anche quando l’app non è connessa. La disconnessione non li disattiva."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アプリが接続されていないときも、このデバイスからの通知を受け取ります。接続を解除してもオフにはなりません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "앱이 연결되어 있지 않아도 이 기기의 알림을 받습니다. 연결을 해제해도 꺼지지 않습니다."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Receba alertas deste dispositivo mesmo quando o app não estiver conectado. Desconectar não os desativa."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Получайте оповещения от этого устройства, даже когда приложение не подключено. Отключение от устройства их не выключает."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "รับการแจ้งเตือนจากอุปกรณ์นี้แม้แอปไม่ได้เชื่อมต่อ การยกเลิกการเชื่อมต่อไม่ได้ปิดการแจ้งเตือนนี้"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uygulama bağlı olmasa bile bu aygıttan uyarı alın. Bağlantıyı kesmek uyarıları kapatmaz."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nhận cảnh báo từ thiết bị này ngay cả khi ứng dụng không kết nối. Ngắt kết nối không tắt các cảnh báo này."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "即使应用未连接，也能收到此设备的提醒。断开连接不会关闭远程通知。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "即使 App 未連線，也能收到此裝置的提醒。中斷連線不會關閉遠端通知。"
-          }
-        }
-      }
-    },
-    "remoteNotifications.turningOn": {
-      "comment": "The line below the switch while the subscription is being set up.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ التفعيل…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wird eingeschaltet …"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turning on…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activando…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activation…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "चालू किया जा रहा है…"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mengaktifkan…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attivazione in corso…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オンにしています…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "켜는 중…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ativando…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Включение…"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "กำลังเปิด…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Açılıyor…"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang bật…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在开启…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在開啟…"
-          }
-        }
-      }
-    },
     "remoteNotifications.degraded": {
-      "comment": "The line below the switch while alerts may not get through.",
+      "comment": "Alerts may not arrive. %1$@ is a localized list of affected device names.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "قد تتأخر التنبيهات أو لا تصل في الوقت الحالي."
+            "value": "%1$@: قد تتأخر التنبيهات أو لا تصل في الوقت الحالي."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hinweise können derzeit verspätet oder gar nicht ankommen."
+            "value": "%1$@: Hinweise können derzeit verspätet oder gar nicht ankommen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alerts may be late or missing right now."
+            "value": "%1$@: Alerts may be delayed or lost."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es posible que ahora los avisos lleguen tarde o no lleguen."
+            "value": "%1$@: Es posible que ahora los avisos lleguen tarde o no lleguen."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les alertes peuvent actuellement arriver en retard ou ne pas arriver."
+            "value": "%1$@: Les alertes peuvent actuellement arriver en retard ou ne pas arriver."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अभी अलर्ट देर से आ सकते हैं या शायद न आएँ।"
+            "value": "%1$@: अभी अलर्ट देर से आ सकते हैं या शायद न आएँ।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pemberitahuan saat ini mungkin terlambat atau tidak sampai."
+            "value": "%1$@: Pemberitahuan saat ini mungkin terlambat atau tidak sampai."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al momento gli avvisi potrebbero arrivare in ritardo o non arrivare."
+            "value": "%1$@: Al momento gli avvisi potrebbero arrivare in ritardo o non arrivare."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "現在、通知が遅れたり届かなかったりする可能性があります。"
+            "value": "%1$@：現在、通知が遅れたり届かなかったりする可能性があります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "지금은 알림이 늦거나 오지 않을 수 있습니다."
+            "value": "%1$@: 지금은 알림이 늦거나 오지 않을 수 있습니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "No momento, os alertas podem atrasar ou não chegar."
+            "value": "%1$@: No momento, os alertas podem atrasar ou não chegar."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сейчас оповещения могут приходить с задержкой или не приходить."
+            "value": "%1$@: Сейчас оповещения могут приходить с задержкой или не приходить."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ขณะนี้การแจ้งเตือนอาจล่าช้าหรือไม่มาถึง"
+            "value": "%1$@: ขณะนี้การแจ้งเตือนอาจล่าช้าหรือไม่มาถึง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uyarılar şu anda gecikebilir veya ulaşmayabilir."
+            "value": "%1$@: Uyarılar şu anda gecikebilir veya ulaşmayabilir."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hiện tại cảnh báo có thể đến muộn hoặc không đến."
+            "value": "%1$@: Hiện tại cảnh báo có thể đến muộn hoặc không đến."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前提醒可能延迟或无法送达。"
+            "value": "%1$@：提醒可能延迟或无法送达。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前提醒可能延遲或無法送達。"
-          }
-        }
-      }
-    },
-    "remoteNotifications.turningOff": {
-      "comment": "The line below the switch, which is off, while the push service has not confirmed it.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بانتظار تأكيد الإيقاف. قد تصل تنبيهات أخرى حتى ذلك الحين."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Ausschalten ist noch nicht bestätigt. Bis dahin können weitere Hinweise ankommen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for confirmation that this is off. Alerts may still arrive until then."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esperando la confirmación de que se ha desactivado. Hasta entonces pueden seguir llegando avisos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En attente de confirmation de la désactivation. Des alertes peuvent encore arriver d’ici là."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बंद होने की पुष्टि का इंतज़ार है। तब तक अलर्ट आ सकते हैं।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunggu konfirmasi bahwa ini sudah nonaktif. Pemberitahuan masih dapat masuk hingga saat itu."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In attesa della conferma della disattivazione. Fino ad allora potrebbero arrivare altri avvisi."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オフになったことの確認を待っています。それまでは通知が届くことがあります。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "꺼졌다는 확인을 기다리는 중입니다. 그때까지 알림이 올 수 있습니다."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aguardando a confirmação da desativação. Até lá, ainda podem chegar alertas."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ожидается подтверждение выключения. До этого оповещения ещё могут приходить."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "กำลังรอการยืนยันว่าปิดแล้ว ระหว่างนี้อาจยังมีการแจ้งเตือนเข้ามา"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kapatıldığının onaylanması bekleniyor. O zamana kadar uyarı gelebilir."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang chờ xác nhận đã tắt. Cho đến lúc đó, cảnh báo vẫn có thể đến."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待确认关闭。在此之前仍可能收到提醒。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待確認關閉。在此之前仍可能收到提醒。"
-          }
-        }
-      }
-    },
-    "remoteNotifications.blocked": {
-      "comment": "The line below the switch while iOS does not let the app notify.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الإشعارات موقوفة لهذا التطبيق في إعدادات iOS. اسمح بها أولًا."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mitteilungen für diese App sind in den iOS-Einstellungen ausgeschaltet. Erlaube sie zuerst."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications are off for this app in iOS Settings. Allow them first."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las notificaciones de esta app están desactivadas en Ajustes de iOS. Permítelas primero."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les notifications de cette app sont désactivées dans les réglages iOS. Autorisez-les d’abord."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOS सेटिंग्स में इस ऐप की सूचनाएँ बंद हैं। पहले उनकी अनुमति दें।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifikasi untuk aplikasi ini nonaktif di Pengaturan iOS. Izinkan terlebih dahulu."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le notifiche di questa app sono disattivate in Impostazioni di iOS. Prima consentile."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOSの設定でこのアプリの通知がオフになっています。先に通知を許可してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOS 설정에서 이 앱의 알림이 꺼져 있습니다. 먼저 알림을 허용하세요."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As notificações deste app estão desativadas nos Ajustes do iOS. Permita-as primeiro."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Уведомления для этого приложения выключены в настройках iOS. Сначала разрешите их."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "การแจ้งเตือนของแอปนี้ปิดอยู่ในการตั้งค่า iOS โปรดอนุญาตก่อน"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu uygulamanın bildirimleri iOS Ayarları’nda kapalı. Önce izin verin."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thông báo của ứng dụng này đang tắt trong Cài đặt iOS. Hãy cho phép trước."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此应用的通知已在 iOS 设置中关闭，请先允许通知。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此 App 的通知已在 iOS 設定中關閉，請先允許通知。"
-          }
-        }
-      }
-    },
-    "remoteNotifications.failed": {
-      "comment": "The line below the switch, which stayed off, after turning it on failed.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تعذّر تفعيل الإشعارات عن بُعد. حاول مرة أخرى."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Remote-Mitteilungen konnten nicht eingeschaltet werden. Versuche es erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not turn on remote notifications. Try again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudieron activar las notificaciones remotas. Inténtalo de nuevo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossible d’activer les notifications à distance. Réessayez."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रिमोट सूचनाएँ चालू नहीं हो सकीं। फिर से कोशिश करें।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tidak dapat mengaktifkan notifikasi jarak jauh. Coba lagi."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossibile attivare le notifiche remote. Riprova."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "リモート通知をオンにできませんでした。もう一度お試しください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "원격 알림을 켤 수 없습니다. 다시 시도하세요."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível ativar as notificações remotas. Tente novamente."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось включить удалённые уведомления. Повторите попытку."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เปิดการแจ้งเตือนระยะไกลไม่ได้ โปรดลองอีกครั้ง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uzak bildirimler açılamadı. Yeniden deneyin."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không thể bật thông báo từ xa. Hãy thử lại."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法开启远程通知，请重试。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法開啟遠端通知，請再試一次。"
-          }
-        }
-      }
-    },
-    "remoteNotifications.consent.title": {
-      "comment": "The title of the question before turning it on.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هل تريد تفعيل الإشعارات عن بُعد؟"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remote-Mitteilungen einschalten?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn on remote notifications?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Activar las notificaciones remotas?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activer les notifications à distance ?"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रिमोट सूचनाएँ चालू करें?"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktifkan notifikasi jarak jauh?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attivare le notifiche remote?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "リモート通知をオンにしますか？"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "원격 알림을 켜시겠습니까?"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ativar as notificações remotas?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Включить удалённые уведомления?"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เปิดการแจ้งเตือนระยะไกลหรือไม่"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uzak bildirimler açılsın mı?"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bật thông báo từ xa?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启远程通知？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟遠端通知？"
-          }
-        }
-      }
-    },
-    "remoteNotifications.consent.message": {
-      "comment": "Who receives what, asked before turning it on. %1$@ is the address of the push service the device uses.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سيرسل هذا الجهاز التنبيهات عبر %1$@ وApple. يتلقى كلاهما نوع الحدث ووقته ومعرّفات هذا الـ iPhone أو iPad، دون أي أسماء أو محتوى. تعرض شاشة القفل رسالة عامة فقط."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieses Gerät sendet Hinweise über %1$@ und Apple. Beide erhalten die Art und den Zeitpunkt des Ereignisses sowie Kennungen dieses iPhone oder iPad, aber keine Namen oder Inhalte. Der Sperrbildschirm zeigt nur eine allgemeine Nachricht."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This device will send alerts through %1$@ and Apple. Both receive the kind and time of each event and identifiers for this iPhone or iPad, but no names or content. The lock screen shows only a general message."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este dispositivo enviará avisos a través de %1$@ y Apple. Ambos reciben el tipo y la hora de cada evento e identificadores de este iPhone o iPad, pero ningún nombre ni contenido. La pantalla de bloqueo solo muestra un mensaje general."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cet appareil enverra des alertes via %1$@ et Apple. Tous deux reçoivent le type et l’heure de chaque événement ainsi que des identifiants de cet iPhone ou iPad, mais aucun nom ni contenu. L’écran verrouillé n’affiche qu’un message général."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "यह डिवाइस %1$@ और Apple के ज़रिए अलर्ट भेजेगा। दोनों को हर घटना का प्रकार और समय तथा इस iPhone या iPad के पहचानकर्ता मिलते हैं, लेकिन कोई नाम या सामग्री नहीं। लॉक स्क्रीन पर केवल एक सामान्य संदेश दिखता है।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Perangkat ini akan mengirim pemberitahuan melalui %1$@ dan Apple. Keduanya menerima jenis dan waktu setiap peristiwa serta pengenal iPhone atau iPad ini, tetapi tidak menerima nama atau konten. Layar terkunci hanya menampilkan pesan umum."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questo dispositivo invierà avvisi tramite %1$@ e Apple. Entrambi ricevono il tipo e l’ora di ogni evento e gli identificatori di questo iPhone o iPad, ma nessun nome o contenuto. La schermata di blocco mostra solo un messaggio generico."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このデバイスは%1$@とAppleを経由して通知を送信します。両者には、イベントの種類と時刻、このiPhoneまたはiPadの識別子が渡りますが、名前や内容は渡りません。ロック画面には一般的なメッセージだけが表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 기기는 %1$@ 및 Apple을 통해 알림을 보냅니다. 양쪽 모두 각 이벤트의 종류와 시간, 이 iPhone 또는 iPad의 식별자를 받지만 이름이나 내용은 받지 않습니다. 잠금 화면에는 일반적인 메시지만 표시됩니다."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este dispositivo enviará alertas por meio de %1$@ e da Apple. Ambos recebem o tipo e o horário de cada evento e identificadores deste iPhone ou iPad, mas nenhum nome ou conteúdo. A Tela Bloqueada mostra apenas uma mensagem genérica."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Это устройство будет отправлять оповещения через %1$@ и Apple. Обе стороны получают тип и время каждого события и идентификаторы этого iPhone или iPad, но не имена и не содержимое. На экране блокировки показывается только общее сообщение."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "อุปกรณ์นี้จะส่งการแจ้งเตือนผ่าน %1$@ และ Apple ทั้งสองฝ่ายจะได้รับประเภทและเวลาของแต่ละเหตุการณ์ รวมถึงตัวระบุของ iPhone หรือ iPad เครื่องนี้ แต่จะไม่ได้รับชื่อหรือเนื้อหา หน้าจอล็อกจะแสดงเพียงข้อความทั่วไป"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu aygıt uyarıları %1$@ ve Apple üzerinden gönderir. Her ikisi de her olayın türünü ve zamanını ve bu iPhone veya iPad’in tanımlayıcılarını alır; hiçbir ad veya içerik almaz. Kilitli ekranda yalnızca genel bir ileti gösterilir."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thiết bị này sẽ gửi cảnh báo qua %1$@ và Apple. Cả hai đều nhận loại và thời điểm của mỗi sự kiện cùng các mã định danh của iPhone hoặc iPad này, nhưng không nhận tên hay nội dung nào. Màn hình khóa chỉ hiển thị một thông báo chung."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此设备将通过 %1$@ 和 Apple 发送提醒。两者会收到每个事件的类型和时间，以及这台 iPhone 或 iPad 的标识符，但不会收到任何名称或内容。锁定屏幕只显示通用消息。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此裝置將透過 %1$@ 和 Apple 傳送提醒。兩者會收到每個事件的類型和時間，以及這台 iPhone 或 iPad 的識別碼，但不會收到任何名稱或內容。鎖定畫面只顯示通用訊息。"
-          }
-        }
-      }
-    },
-    "remoteNotifications.consent.confirm": {
-      "comment": "The button that turns it on.",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تفعيل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einschalten"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn On"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activer"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "चालू करें"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktifkan"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attiva"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オンにする"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "켜기"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ativar"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Включить"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เปิด"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aç"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bật"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟"
+            "value": "%1$@：提醒可能延遲或無法送達。"
           }
         }
       }

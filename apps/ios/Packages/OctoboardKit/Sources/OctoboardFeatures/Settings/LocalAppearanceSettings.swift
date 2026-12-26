@@ -86,9 +86,10 @@ struct LocalSettingsScreen: View {
       switch destination {
       case .general:
         Form {
-          AppLanguagePicker(store: store)
           #if canImport(UIKit)
-            NotificationSettingsLink()
+            GeneralSettingsSection(store: store)
+          #else
+            AppLanguagePicker(store: store)
           #endif
         }
         .scrollEdgeFade()
@@ -272,6 +273,47 @@ extension ClientSettings.Accent {
 }
 
 #if canImport(UIKit)
+  func notificationWarning(names: [String], allowed: Bool, l: Localizer) -> String? {
+    guard allowed, !names.isEmpty else { return nil }
+    return l.app("remoteNotifications.degraded", l.isolatedList(names))
+  }
+
+  private struct GeneralSettingsSection: View {
+    let store: ClientSettingsStore
+    @Environment(\.remoteSubscriptions) private var subscriptions
+    @Environment(\.systemNotifications) private var notifications
+    @Environment(\.savedDevices) private var saved
+    @Environment(\.localizer) private var l
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var affected: [String] {
+      guard let subscriptions, let saved else { return [] }
+      return saved.devices.compactMap { subscriptions.isDegraded($0.id.rawValue) ? $0.displayName : nil }
+    }
+
+    var body: some View {
+      let enabled = notifications?.isEnabled == true
+      let visible = enabled && scenePhase == .active
+      let warning = notificationWarning(names: affected, allowed: enabled, l: l)
+      Section {
+        AppLanguagePicker(store: store)
+        NotificationSettingsLink()
+      } footer: {
+        if let warning { SectionHint(warning) }
+      }
+      .task(id: visible) {
+        if visible { await subscriptions?.checkStatus() }
+      }
+      .task(id: visible && warning != nil) {
+        guard visible, warning != nil, let subscriptions else { return }
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(30)) } catch { return }
+          await subscriptions.checkStatus()
+        }
+      }
+    }
+  }
+
   private struct NotificationSettingsLink: View {
     @Environment(\.systemNotifications) private var notifications
     @Environment(\.localizer) private var l

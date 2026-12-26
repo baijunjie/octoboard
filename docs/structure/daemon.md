@@ -442,7 +442,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   record's `owner-key` and `browser-port=` tokens again and broadcasts `remote_access_updated`, all under one `changing`
   lock that a rotation of the owner key, `rotate_key`, takes too; `connection_for` answers the `connection_details` request, the connection details at a host the client chose, over any connection since they hold no secret; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share); `push.rs` the
   push service the snapshot names and the requests on push bindings, handed to the `AppState::remote_push` that
-  `remote_push/` starts, and answered as by a daemon with no push service while that is empty, which it always is yet.
+  `remote_push/` starts, and answered as by a daemon with no push service while that is empty. `remote_push/config.rs` reads the operator settings after startup reconciliation, checks the private key and supplies the bounded HTTPS transport.
 - `src/session_request/` — a session asking the user to approve something (`request_session`, `request_resume_session`,
   account switch, handoff, a change to a scheduled task, a change to the extension library, a claim on branches no session is responsible for): `mod.rs` the wait, `registry.rs` the requests the daemon
   holds, `request.rs` what a request is, `change.rs` the account switch and handoff variant, which also holds the

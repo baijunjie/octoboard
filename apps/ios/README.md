@@ -182,3 +182,15 @@ set, it signs in to App Store Connect with that API key instead of an Xcode acco
 
 - [iOS UI standards](../../docs/standards/ios-ui.md)
 - [How the app is laid out, where its strings and brand assets come from, and where new code goes](../../docs/structure/ios.md)
+
+## Remote notifications (unreleased)
+
+The default build leaves `CODE_SIGN_ENTITLEMENTS` empty and names no push service. The simulator demo and tests use
+synthetic inputs. No signing changes are needed for the default build.
+
+A future device build needs a signing team, an explicit App ID with Push Notifications enabled and a matching
+profile. The app target's build settings are `OCTOBOARD_PUSH_ENABLED=YES` (selects `Push.entitlements`),
+`OCTOBOARD_PUSH_ORIGIN` (one approved canonical HTTPS origin) and `OCTOBOARD_APS_ENVIRONMENT` (`development` for
+sandbox or `production` for distribution). Verify the signed entitlement against that environment. The daemon
+must name the same origin, bundle ID and environment. Enrollment follows iOS notification permission on connection. Never use live
+credentials for local tests. See [release gates](../../docs/plans/20261222-ios-remote-notifications/README.md).

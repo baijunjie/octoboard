@@ -87,7 +87,6 @@ const otherQuestions = {
   "Devices/DeviceForm.swift": { alert: 3 },
   // One of its alerts only tells where a device's own settings are changed; the file is entered once, here.
   "Devices/DeviceListView.swift": { alert: 5, confirmationDialog: 1 },
-  "Devices/RemoteNotificationsSection.swift": { alert: 1 },
   "Memory/MemoryScreen.swift": { confirmationDialog: 1 },
   "ScheduledTasks/ScheduledTasksScreen.swift": { confirmationDialog: 1 },
   "Sessions/SessionChangeDialogs.swift": { confirmationDialog: 2 },

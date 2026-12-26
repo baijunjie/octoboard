@@ -175,6 +175,7 @@ export const REPLY_TYPES = {
   connection_details: "connection_details",
   create_push_binding: "push_binding_created",
   update_push_binding: "push_binding",
+  get_push_binding: "push_binding",
   revoke_push_binding: "push_binding",
   get_push_occurrence: "push_occurrence",
   get_project_source: "project_source",

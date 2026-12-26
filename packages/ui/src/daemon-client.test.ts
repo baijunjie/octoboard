@@ -382,6 +382,19 @@ it("expects a hello again on every new connection", () => {
   expect(states.at(-1)).toBe("incompatible");
 });
 
+it("returns the daemon's binding and sending status for get_push_binding", async () => {
+  const client = newClient();
+  const socket = FakeSocket.last;
+  socket.receive(hello());
+  const request = { type: "get_push_binding", binding: "binding-1" } as const;
+  const reply = client.request(request);
+  const { id } = JSON.parse(socket.sent[0]) as { id: string };
+  expect(JSON.parse(socket.sent[0])).toEqual({ ...request, id });
+  const binding = { type: "push_binding", id, binding: request.binding, state: "active", sending: "degraded" } satisfies Event;
+  socket.receive(binding);
+  await expect(reply).resolves.toEqual(binding);
+});
+
 it("rejects a reply of another type than its request is answered with as an unexpected reply", async () => {
   const client = newClient();
   FakeSocket.last.receive(hello());

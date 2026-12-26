@@ -1289,7 +1289,7 @@ pub enum Event {
         binding: String,
         grant_expires_at: i64,
     },
-    /// The reply to `update_push_binding` and `revoke_push_binding`: where the binding stands with
+    /// The reply to `get_push_binding`, `update_push_binding` and `revoke_push_binding`: where the binding stands with
     /// the daemon, and whether the daemon can send at the moment.
     PushBinding {
         id: Option<String>,

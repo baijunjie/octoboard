@@ -8,27 +8,168 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct RemoteSubscriptionsTests {
   private let phone = RemotePhone()
 
-  // MARK: - Consent and life of a subscription
+  // MARK: - Permission and life of a subscription
 
-  @Test func nothingIsRegisteredOrSentUntilADeviceIsTurnedOn() async {
+  @Test func noRequestWhileSystemPermissionIsUndecided() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    subscriptions.becameActive(allowed: true)
     subscriptions.connected("mac")
+    subscriptions.becameActive(allowed: false)
     await settle()
     #expect(subscriptions.offer(for: "mac") == approvedService)
-    #expect(subscriptions.status(of: "mac") == .off)
     #expect(!subscriptions.delivers("mac"))
     #expect(phone.isSilent)
     #expect(phone.registrar.registrations == 0)
     #expect(phone.host.paired.isEmpty)
   }
 
-  @Test func turningOnEnrollsAndCountsOnceTheDaemonTookTheReport() async throws {
+  @Test func aSnapshotBeforeTheFirstPermissionReadWaitsForIt() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    #expect(await subscriptions.turnOn("mac"))
-    #expect(subscriptions.status(of: "mac") == .on)
+    subscriptions.connected("mac")
+    await settle()
+    #expect(phone.isSilent && phone.registrar.registrations == 0)
+    subscriptions.becameActive(allowed: true)
+    await eventually { subscriptions.delivers("mac") }
+  }
+
+  @Test func anOlderDaemonNeverTriggersRegistration() async {
+    await phone.connect()
+    phone.host.capability = nil
+    let subscriptions = phone.launch()
+    #expect(await !subscriptions.connectWithPermission("mac"))
+    #expect(phone.isSilent && phone.registrar.registrations == 0 && phone.host.paired.isEmpty)
+  }
+
+  @Test func twoAddressesOfTheSameVerifiedAccountShareOneDeliveryPath() async {
+    await phone.connect()
+    let alias = RemotePhone()
+    await alias.connect()
+    let subscriptions = RemoteSubscriptions(
+      services: phone.services(), storage: phone.storage, now: { self.phone.date }, sameAccount: { _, _ in true }
+    ) { id in id == "mac" ? self.phone.client : alias.client }
+    subscriptions.becameActive(allowed: true)
+    subscriptions.connected("mac")
+    subscriptions.connected("mac-lan")
+    #expect(!subscriptions.suppressesLocal("mac") && subscriptions.suppressesLocal("mac-lan"))
+    await subscriptions.syncing?.value
+    #expect(subscriptions.delivers("mac") && subscriptions.delivers("mac-lan"))
+    #expect(phone.host.paired.count == 1)
+    #expect(phone.relay.calls == [.enroll("binding-1")])
+    phone.client.stop()
+    var observations: [Bool] = []
+    let observer = alias.client.addObserver { event in
+      guard case .snapshot = event else { return }
+      observations.append(subscriptions.delivers("mac-lan"))
+    }
+    defer { alias.client.removeObserver(observer) }
+    alias.link.dropCurrent()
+    await eventually { !observations.isEmpty && alias.client.isConnected }
+    #expect(observations.first == true)
+    subscriptions.connected("mac-lan")
+    phone.relay.generation = 2
+    subscriptions.received(PushToken(Data(repeating: 9, count: 32)))
+    await eventually { self.phone.host.reports.last?.generation == 2 }
+    subscriptions.becameActive(allowed: false)
+    await eventually { self.phone.host.unbound == ["binding-1"] }
+  }
+
+  @Test func aReconnectingAliasDoesNotRepeatTheOnlineAddressLocalAlert() async {
+    await phone.connect()
+    let alias = RemotePhone()
+    await alias.connect()
+    phone.registrar.token = nil
+    let subscriptions = RemoteSubscriptions(
+      services: phone.services(), storage: phone.storage, now: { self.phone.date }, sameAccount: { _, _ in true }
+    ) { id in id == "mac" ? self.phone.client : alias.client }
+    #expect(await !subscriptions.connectWithPermission("mac"))
+    #expect(await !subscriptions.connectWithPermission("mac-lan"))
+    var suppressed: [Bool] = []
+    let observer = phone.client.addObserver { event in
+      guard case .snapshot = event else { return }
+      suppressed.append(subscriptions.suppressesLocal("mac-lan"))
+      suppressed.append(subscriptions.suppressesLocal("mac"))
+    }
+    defer { phone.client.removeObserver(observer) }
+    phone.link.dropCurrent()
+    await eventually { !suppressed.isEmpty && self.phone.client.isConnected }
+    #expect(suppressed == [false, true])
+    subscriptions.connected("mac")
+    #expect(!subscriptions.suppressesLocal("mac-lan") && subscriptions.suppressesLocal("mac"))
+  }
+
+  @Test func aSuccessfulAliasClearsAnEarlierRegistrationWarning() async {
+    await phone.connect()
+    let alias = RemotePhone()
+    await alias.connect()
+    let subscriptions = RemoteSubscriptions(
+      services: phone.services(), storage: phone.storage, now: { self.phone.date }, sameAccount: { _, _ in true }
+    ) { id in id == "mac" ? self.phone.client : alias.client }
+    phone.registrar.token = nil
+    #expect(await !subscriptions.connectWithPermission("mac"))
+    #expect(subscriptions.isDegraded("mac"))
+    phone.registrar.token = PushToken(Data(repeating: 5, count: 32))
+    #expect(await subscriptions.connectWithPermission("mac-lan"))
+    #expect(!subscriptions.isDegraded("mac") && !subscriptions.isDegraded("mac-lan"))
+    #expect(subscriptions.delivers("mac"))
+  }
+
+  @Test func permissionReturningDuringPairingCannotRestartTheOldAttempt() async {
+    await phone.connect()
+    let subscriptions = RemoteSubscriptions(
+      services: phone.services(), storage: phone.storage, now: { self.phone.date }, sleep: { _ in await Task.yield() }
+    ) { _ in self.phone.client }
+    phone.host.whilePairing = {
+      subscriptions.becameActive(allowed: false)
+      subscriptions.becameActive(allowed: true)
+    }
+    #expect(await !subscriptions.connectWithPermission("mac"))
+    await settle()
+    #expect(phone.host.paired.count == 1 && phone.relay.calls.isEmpty)
+  }
+
+  @Test func permissionLossDuringGenerationLookupStopsTheRetry() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    phone.relay.refreshFailures = [.staleGeneration]
+    phone.relay.whileChecking = { subscriptions.becameActive(allowed: false) }
+    subscriptions.received(PushToken(Data(repeating: 9, count: 32)))
+    await eventually { subscriptions.records.isEmpty }
+    #expect(phone.relay.calls.suffix(2) == [.status("binding-1"), .revoke("binding-1")])
+  }
+
+  @Test func replacementDuringEnrollmentIsReportedImmediately() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    phone.relay.whileEnrolling = { subscriptions.received(PushToken(Data(repeating: 9, count: 32))) }
+    #expect(await subscriptions.connectWithPermission("mac"))
+    #expect(phone.relay.calls == [.enroll("binding-1"), .refresh("binding-1", 1)])
+  }
+
+  @Test func registrationFailureKeepsLocalDeliveryAndLimitsRetries() async {
+    await phone.connect()
+    phone.registrar.token = nil
+    let subscriptions = RemoteSubscriptions(
+      services: phone.services(), storage: phone.storage, now: { self.phone.date }, sleep: { _ in await Task.yield() }
+    ) { _ in self.phone.client }
+    subscriptions.becameActive(allowed: true)
+    subscriptions.connected("mac")
+    await eventually { self.phone.registrar.registrations == 6 }
+    await settle()
+    #expect(phone.registrar.registrations == 6 && phone.isSilent)
+    #expect(!subscriptions.delivers("mac") && subscriptions.isDegraded("mac"))
+    phone.registrar.token = PushToken(Data(repeating: 11, count: 32))
+    subscriptions.connected("mac")
+    await eventually { subscriptions.delivers("mac") }
+    #expect(!subscriptions.isDegraded("mac"))
+  }
+
+  @Test func aConnectionEnrollsAndCountsOnceTheDaemonTookTheReport() async throws {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    #expect(subscriptions.delivers("mac"))
     #expect(subscriptions.delivers("mac"))
     #expect(subscriptions.device(of: "binding-1") == "mac")
     #expect(phone.relay.calls == [.enroll("binding-1")])
@@ -37,41 +178,95 @@ import Testing
     #expect(phone.host.paired == [SignedRelay.publicKey(of: key)])
   }
 
+  @Test func aReplacementTokenRefreshesAndStatusReadsDoNotReportItAgain() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    #expect(!subscriptions.isDegraded("mac"))
+    phone.relay.generation = 2
+    subscriptions.received(PushToken(Data(repeating: 8, count: 32)))
+    await eventually { self.phone.host.reports.last?.generation == 2 }
+    await subscriptions.checkStatus()
+    #expect(!subscriptions.isDegraded("mac"))
+    phone.host.state = .active(ready: false)
+    await subscriptions.checkStatus()
+    #expect(subscriptions.isDegraded("mac"))
+    phone.host.state = .active(ready: true)
+    await subscriptions.checkStatus()
+    #expect(!subscriptions.isDegraded("mac"))
+    #expect(phone.host.reports.count == 2)
+    #expect(phone.relay.calls == [.enroll("binding-1"), .refresh("binding-1", 1)])
+  }
+
+  @Test func twoInstallationsAndTwoDaemonsKeepSeparateRecipients() async {
+    let other = RemotePhone()
+    await phone.connect()
+    await other.connect()
+    other.host.grants = ["other-installation"]
+    let second = other.launch()
+    let first = RemoteSubscriptions(services: phone.services(), storage: phone.storage, now: { self.phone.date }) {
+      id in id == "mac" ? self.phone.client : other.client
+    }
+    #expect(await first.connectWithPermission("mac"))
+    #expect(await first.connectWithPermission("server"))
+    #expect(await second.connectWithPermission("mac"))
+    #expect(second.device(of: "binding-1") == nil)
+    #expect(first.device(of: "other-installation") == nil)
+    phone.relay.generation = 2
+    first.received(PushToken(Data(repeating: 12, count: 32)))
+    await eventually { self.phone.host.reports.filter { $0.generation == 2 }.count == 2 }
+    #expect(phone.relay.calls.contains(.refresh("binding-1", 1)))
+    #expect(phone.relay.calls.contains(.refresh("binding-2", 1)))
+    first.forget("mac")
+    await eventually { self.phone.relay.calls.contains(.revoke("binding-1")) }
+    #expect(first.device(of: "binding-2") == "server")
+    #expect(second.device(of: "other-installation") == "mac")
+    #expect(other.relay.calls == [.enroll("other-installation")])
+  }
+
+  @Test func expiryImmediatelyStopsRoutingEvenBeforeForegroundSync() async {
+    await phone.connect()
+    let subscriptions = phone.launch()
+    #expect(await subscriptions.connectWithPermission("mac"))
+    phone.date = phone.relay.expiresAt
+    #expect(subscriptions.device(of: "binding-1") == nil)
+    #expect(!subscriptions.delivers("mac"))
+  }
+
   @Test func disconnectingKeepsTheSubscription() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.client.stop()
     phone.reachable = false
     subscriptions.becameActive(allowed: true)
     await settle()
-    #expect(subscriptions.status(of: "mac") == .on)
+    #expect(subscriptions.delivers("mac"))
     #expect(!phone.relay.calls.contains(.revoke("binding-1")))
   }
 
   @Test func turningOffStopsAtOnceAndIsRetriedUntilConfirmed() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.relay.revokeFailure = .unanswered
-    subscriptions.turnOff("mac")
+    subscriptions.becameActive(allowed: false)
     #expect(!subscriptions.delivers("mac"))
     #expect(subscriptions.device(of: "binding-1") == nil)
-    #expect(subscriptions.status(of: "mac") == .turningOff)
+    #expect(subscriptions.records.first?.phase == .revoking)
     await eventually { self.phone.host.unbound == ["binding-1"] }
-    #expect(subscriptions.status(of: "mac") == .turningOff)
+    #expect(subscriptions.records.first?.phase == .revoking)
 
     phone.relay.revokeFailure = nil
     subscriptions.becameActive(allowed: true)
-    await eventually { subscriptions.status(of: "mac") == .off }
-    #expect(subscriptions.records.isEmpty)
+    await eventually { subscriptions.records.isEmpty }
   }
 
   @Test func anEnrollmentWithoutAnAnswerIsRevokedRatherThanLeftBehind() async {
     await phone.connect()
     phone.relay.enrollFailure = .unanswered
     let subscriptions = phone.launch()
-    #expect(await !subscriptions.turnOn("mac"))
+    #expect(await !subscriptions.connectWithPermission("mac"))
     #expect(!subscriptions.delivers("mac"))
     await eventually { subscriptions.records.isEmpty }
     #expect(phone.relay.calls == [.enroll("binding-1"), .revoke("binding-1")])
@@ -81,7 +276,7 @@ import Testing
     await phone.connect()
     phone.host.state = nil
     let subscriptions = phone.launch()
-    #expect(await !subscriptions.turnOn("mac"))
+    #expect(await !subscriptions.connectWithPermission("mac"))
     #expect(!subscriptions.delivers("mac"))
     await eventually { subscriptions.records.isEmpty }
     #expect(phone.relay.calls == [.enroll("binding-1"), .revoke("binding-1")])
@@ -90,28 +285,31 @@ import Testing
   @Test func turningOffWhilePairingEnrollsNothing() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    phone.host.whilePairing = { subscriptions.turnOff("mac") }
-    #expect(await !subscriptions.turnOn("mac"))
+    phone.host.whilePairing = { subscriptions.becameActive(allowed: false) }
+    #expect(await !subscriptions.connectWithPermission("mac"))
     #expect(phone.relay.calls.isEmpty)
-    #expect(subscriptions.status(of: "mac") == .off)
+    #expect(!subscriptions.delivers("mac"))
   }
 
-  @Test func losingPermissionEndsEverySubscriptionForGood() async {
+  @Test func restoredPermissionWaitsForTheNextConnection() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     subscriptions.becameActive(allowed: false)
     await eventually { subscriptions.records.isEmpty }
     #expect(phone.relay.calls.last == .revoke("binding-1"))
     subscriptions.becameActive(allowed: true)
     await settle()
-    #expect(subscriptions.status(of: "mac") == .off)
+    #expect(!subscriptions.delivers("mac"))
+    subscriptions.connected("mac")
+    await eventually { subscriptions.delivers("mac") }
+    #expect(phone.relay.calls.last == .enroll("binding-2"))
   }
 
   @Test func forgettingADeviceRevokesWithoutWaitingForItsDaemon() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.reachable = false
     subscriptions.forget("mac")
     await eventually { subscriptions.records.isEmpty }
@@ -123,19 +321,19 @@ import Testing
 
   @Test func eachLaunchRegistersAndRefreshesAgain() async {
     await phone.connect()
-    _ = await phone.launch().turnOn("mac")
+    _ = await phone.launch().connectWithPermission("mac")
     phone.relay.generation = 2
     let next = phone.launch()
     next.becameActive(allowed: true)
     await eventually { self.phone.host.reports.map(\.generation) == [1, 2] }
     #expect(phone.relay.calls.last == .refresh("binding-1", 1))
     #expect(phone.registrar.registrations == 2)
-    #expect(next.status(of: "mac") == .on)
+    #expect(next.delivers("mac"))
   }
 
   @Test func aStaleGenerationIsLookedUpOnce() async {
     await phone.connect()
-    _ = await phone.launch().turnOn("mac")
+    _ = await phone.launch().connectWithPermission("mac")
     phone.relay.generation = 5
     phone.relay.refreshFailures = [.staleGeneration]
     let next = phone.launch()
@@ -145,20 +343,20 @@ import Testing
       phone.relay.calls.suffix(3) == [.refresh("binding-1", 1), .status("binding-1"), .refresh("binding-1", 5)])
   }
 
-  @Test func aBindingThatEndedAtTheServiceTakesANewConsent() async {
+  @Test func aBindingThatEndedAtTheServiceIsDropped() async {
     await phone.connect()
-    _ = await phone.launch().turnOn("mac")
+    _ = await phone.launch().connectWithPermission("mac")
     phone.relay.refreshFailures = [.expired]
     let next = phone.launch()
     next.becameActive(allowed: true)
     await eventually { next.records.isEmpty }
-    #expect(next.status(of: "mac") == .off)
+    #expect(!next.delivers("mac"))
   }
 
   @Test func aDaemonThatNeedsATokenIsGivenANewGeneration() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.date += 120
     phone.host.state = .needsToken
     subscriptions.connected("mac")
@@ -166,14 +364,14 @@ import Testing
     await settle()
     // Still not satisfied right after a refresh: it waits for the next occasion instead of asking without end.
     #expect(phone.relay.calls.count == 2)
-    #expect(subscriptions.status(of: "mac") == .degraded)
+    #expect(subscriptions.isDegraded("mac"))
     #expect(subscriptions.delivers("mac"))
   }
 
   @Test func aBindingTheDaemonLostGivesLocalNotificationsBack() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.host.state = .unknown
     subscriptions.connected("mac")
     await eventually { !subscriptions.delivers("mac") }
@@ -184,17 +382,17 @@ import Testing
   @Test func aStateThisBuildDoesNotKnowRevokesNothing() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.host.state = .unrecognized
     subscriptions.connected("mac")
-    await eventually { subscriptions.status(of: "mac") == .degraded }
+    await eventually { subscriptions.isDegraded("mac") }
     #expect(subscriptions.delivers("mac"))
     #expect(!phone.relay.calls.contains(.revoke("binding-1")))
   }
 
   @Test func recordsRestoredOnAnotherPhoneAreDropped() async throws {
     await phone.connect()
-    _ = await phone.launch().turnOn("mac")
+    _ = await phone.launch().connectWithPermission("mac")
     try phone.keys.delete()
     let calls = phone.relay.calls
     let next = phone.launch()
@@ -205,7 +403,7 @@ import Testing
 
   @Test func theTokenIsNeitherStoredNorPrinted() async throws {
     await phone.connect()
-    _ = await phone.launch().turnOn("mac")
+    _ = await phone.launch().connectWithPermission("mac")
     let token = try #require(phone.registrar.token)
     let stored = try #require(phone.storage.data(forKey: "remoteNotifications"))
     let text = String(decoding: stored, as: UTF8.self)
@@ -233,7 +431,7 @@ import Testing
     phone.host.capability = named
     let subscriptions = phone.launch()
     #expect(subscriptions.offer(for: "mac") == nil)
-    #expect(await !subscriptions.turnOn("mac"))
+    #expect(await !subscriptions.connectWithPermission("mac"))
     #expect(phone.isSilent)
     #expect(phone.host.paired.isEmpty)
     #expect(phone.registrar.registrations == 0)
@@ -243,7 +441,7 @@ import Testing
     await phone.connect()
     let subscriptions = phone.launch()
     phone.host.whilePairing = { self.phone.host.capability?.origin = "https://evil.example.test" }
-    #expect(await !subscriptions.turnOn("mac"))
+    #expect(await !subscriptions.connectWithPermission("mac"))
     #expect(phone.relay.calls.isEmpty)
     #expect(!phone.origins.contains("https://evil.example.test"))
   }
@@ -251,15 +449,14 @@ import Testing
   @Test(arguments: [true, false])
   func withNothingConfiguredARecordStaysAndNothingIsAsked(services: Bool) async {
     await phone.connect()
-    _ = await phone.launch().turnOn("mac")
+    _ = await phone.launch().connectWithPermission("mac")
     let (calls, origins) = (phone.relay.calls, phone.origins)
     let (registrations, reports) = (phone.registrar.registrations, phone.host.reports.count)
     let off = services ? phone.launch(approved: []) : phone.subscriptions(nil)
     off.becameActive(allowed: true)
     off.connected("mac")
-    #expect(await !off.turnOn("mac"))
+    #expect(await !off.connectWithPermission("mac"))
     #expect(off.offer(for: "mac") == nil)
-    #expect(off.status(of: "mac") == .off)
     #expect(!off.delivers("mac"))
     #expect(off.device(of: "binding-1") == nil)
     off.forget("mac")
@@ -276,13 +473,13 @@ import Testing
 
   @Test func aRecordOfAServiceNoLongerApprovedIsAskedNothing() async {
     await phone.connect()
-    _ = await phone.launch().turnOn("mac")
+    _ = await phone.launch().connectWithPermission("mac")
     let (calls, origins) = (phone.relay.calls, phone.origins)
     let other = RemoteCapability(
       origin: "https://new.example.test", topic: approvedService.topic, environment: .sandbox)
     let next = phone.launch(approved: [other])
     #expect(!next.delivers("mac"))
-    #expect(next.status(of: "mac") == .off)
+    #expect(!next.delivers("mac"))
     #expect(next.device(of: "binding-1") == nil)
     next.becameActive(allowed: true)
     // Only the daemon is told, over its own connection.
@@ -296,14 +493,13 @@ import Testing
     let other = RemoteCapability(
       origin: "https://new.example.test", topic: approvedService.topic, environment: .sandbox)
     let subscriptions = phone.launch(approved: [approvedService, other])
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.host.capability = other
     subscriptions.connected("mac")
     #expect(!subscriptions.delivers("mac"))
-    await eventually { subscriptions.records.isEmpty }
-    #expect(phone.relay.calls.last == .revoke("binding-1"))
-    // The token never followed the daemon to the new service: that takes a consent of its own.
-    #expect(Set(phone.origins) == [approvedService.origin])
+    await eventually { subscriptions.device(of: "binding-2") == "mac" }
+    #expect(phone.relay.calls.suffix(2) == [.revoke("binding-1"), .enroll("binding-2")])
+    #expect(Set(phone.origins) == [approvedService.origin, other.origin])
     #expect(subscriptions.offer(for: "mac") == other)
   }
 
@@ -311,7 +507,7 @@ import Testing
   @Test func aSnapshotWithoutTheServiceGivesLocalNotificationsBackAtOnce() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     var seen: [Bool] = []
     let observer = phone.client.addObserver { [phone] event in
       guard case .snapshot = event else { return }
@@ -328,7 +524,7 @@ import Testing
   @Test func aDaemonWithoutTheServiceIsNotRefreshedForEver() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     phone.host.capability = nil
     phone.relay.revokeFailure = .unanswered
     for _ in 0..<3 {
@@ -346,7 +542,7 @@ import Testing
   @Test func aDeviceThatIsMerelyNotConnectedStaysSubscribedAndRefreshed() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     // Without a client there is no snapshot, and so nothing said about the service.
     phone.reachable = false
     phone.host.capability = nil
@@ -359,7 +555,7 @@ import Testing
   @Test func aDaemonThatNoLongerSupportsItIsNotAskedForIt() async {
     await phone.connect()
     let subscriptions = phone.launch()
-    _ = await subscriptions.turnOn("mac")
+    _ = await subscriptions.connectWithPermission("mac")
     let reports = phone.host.reports.count
     phone.host.capability = nil
     subscriptions.connected("mac")

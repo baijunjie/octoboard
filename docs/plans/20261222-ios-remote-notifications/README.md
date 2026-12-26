@@ -21,17 +21,21 @@ The first version sends the four events the daemon's own notification settings c
 | A run starts its session | `notify_scheduled_task_started` | off | that task |
 
 The setting is read as the event happens, so a later change applies to later events only. The settings choose what
-an enrolled installation is sent. They enroll nobody: a subscription always takes explicit consent on that phone for
-that daemon.
+an enrolled installation is sent. They cannot authorize enrollment.
+
+**Owner decision, 2026-12-26.** Follow iOS notification permission. A connected daemon must name the exact
+origin, topic and environment approved by the build. The app enrolls automatically when permission allows.
+This removes the choice to mute just one computer on the phone or to keep only local alerts. Push grants no
+access to a computer. The build and deployment gates remain closed.
 
 Without a subscription everything stays as it is: the app announces waiting sessions and failed runs of connected
 devices while it runs, whatever these four settings say (`docs/product/notification-settings.md`, “In the iOS app”).
 
 ## User experience
 
-- Keep the existing local notifications and system permission entry. Explain the external recipients and the
-  limited lock-screen preview before offering remote alerts for a specific saved daemon. Show whether access
-  is denied, setup is pending, delivery is enabled, service is degraded or revocation is pending.
+- Only Settings > General > Notifications can ask for notification permission. Keep Language and Notifications
+  together. Show one short footer naming affected computers only while permission allows and delivery is impaired.
+  Keep the explanation of recipients and data in the product and operator documentation.
 - After pairing, leaving the app must require no background connection. An event displays a generic alert for its
   kind, without revealing which session, task, project or device it is about. A session already visible in the
   foreground stays quiet.
@@ -39,9 +43,8 @@ devices while it runs, whatever these four settings say (`docs/product/notificat
   unreachable, keep the target available for retry. Explain a missing target without opening a different one.
 - After a phone has been offline, promise no more than one alert however many events there were: APNs keeps a
   single undelivered notification per app. The state after reconnecting, not the alerts, says what is waiting.
-- Let the owner stop delivery for one installation without affecting the others. Disconnecting, whether the
-  connection drops or the user ends it, never unsubscribes; only revocation or expiry does. Say so before
-  enrollment. Users who decline keep the current experience.
+- Turning off system notifications revokes every binding on that installation. Retry offline revocations.
+  Permission restoration allows enrollment on each computer's next connection. Disconnecting preserves it.
 
 ## Boundaries
 

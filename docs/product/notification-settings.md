@@ -36,8 +36,8 @@ again whenever the window regains focus, since it can be changed in the browser'
 On first use iOS asks for permission before opening Settings. The app rechecks permission on returning to the
 foreground. Only iOS controls delivery. The app ignores any preference saved by its former switch.
 
-While the app runs with notifications enabled, it announces sessions that start waiting and failed scheduled task runs
-from connected devices. Runs that start a session or do not meet a script condition stay silent. Notifications include the connected device's name. A waiting session
+For devices without active remote delivery, the running app announces new waits and failed scheduled task runs
+while connected and allowed to notify. Runs that start a session or do not meet a script condition stay silent. Notifications include the connected device's name. A waiting session
 already on screen shows its status without a banner. The app icon's badge counts waiting sessions across connected
 devices.
 
@@ -65,14 +65,26 @@ events. Session status and workspace counts remain visible. Desktop and browser 
 
 ### Remote notifications
 
-The app contains the client half of remote notifications, which reach the phone while it is not connected. They are
-off: the shipped app names no push service, is not signed for push, and neither shows the switch nor sends anything.
+The default build names no service and makes no push requests. A configured computer can send alerts
+even while the app is disconnected. Alerts pass through the approved push service and Apple. Both can
+see the event type, timing and the receiving device's identifier. Alerts contain no names or session
+or task content.
 
-- The switch is in a saved device's form, and shows only when the app itself approves the push service the daemon
-  names: its origin, topic and environment all have to match exactly. A daemon cannot introduce an address of its own.
-- Turning it on asks first, naming the push service and Apple as recipients. Closing the connection does not turn it
-  off. Turning it off, removing the device, changing its address, losing the notification permission, or a daemon or app
-  that moves to another push service does, and turning it on again takes a new consent.
+In **Settings > General**, **Language** and **Notifications** stay in one group. When notifications
+are allowed and delivery is impaired, one short warning below **Notifications** names all affected
+computers. The warning disappears when delivery recovers. No explanation appears when notifications
+are off, push is unconfigured or delivery is working normally.
+
+- The owner chose one iOS notification permission for all computers. There is no way in the app to mute just
+  one computer or choose only local notifications. Connecting never requests permission.
+- With permission, a connection automatically enrolls when the daemon's service matches the approved address,
+  topic and environment exactly. A daemon cannot add an address. Push grants no access to a computer.
+- Registration failures retry quietly with increasing delays. Local notifications continue until the daemon
+  confirms activation. Addresses for the same login and pinned SSH host key share remote delivery.
+- Disconnecting preserves enrollment. Removing a device, moving it or changing the service revokes its binding.
+  Turning off notifications in iOS revokes all bindings on this installation. Unconfirmed removals are retried
+  when reachable. Already submitted alerts may still arrive. After permission returns, each device enrolls on
+  its next eligible connection.
 - A subscribed device is announced by remote alerts alone, in front and in the background, under the daemon's own
   notification settings. The app raises no local notification for it. In front, an alert is left out only when it is
   about the session on screen. Other devices keep the local notifications above.

@@ -323,7 +323,7 @@ import Testing
     let launch = try await lockedLaunch()
     defer { launch.end() }
     launch.model.open(launch.alert)
-    launch.model.remoteSubscriptions.turnOff(launch.tapped.id.rawValue)
+    launch.model.remoteSubscriptions.becameActive(allowed: false)
     await launch.model.appLock.unlock(reason: "Test unlock")
     launch.model.restoreLastDevice()
     #expect(launch.model.opening == nil)
@@ -417,6 +417,9 @@ import Testing
     func report(_ client: DeviceClient, binding: String, state: RelayBinding) async throws(RemoteHostUnavailable)
       -> RemoteBindingState
     { throw RemoteHostUnavailable() }
+    func status(_ client: DeviceClient, binding: String) async throws(RemoteHostUnavailable) -> RemoteBindingState {
+      throw RemoteHostUnavailable()
+    }
     func unbind(_ client: DeviceClient, binding: String) async throws(RemoteHostUnavailable) {
       throw RemoteHostUnavailable()
     }

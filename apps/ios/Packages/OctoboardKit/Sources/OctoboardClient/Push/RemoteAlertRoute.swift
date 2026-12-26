@@ -37,7 +37,13 @@ public final class RemoteAlertRoute {
   /// The alerts tapped lately, so that one delivered twice opens once.
   private var tapped: [String] = []
 
-  public init(host: (any RemoteNotificationHost)?) { self.host = host }
+  private let accepts: (RemoteAlert, String) -> Bool
+
+  public init(host: (any RemoteNotificationHost)?, accepts: @escaping (RemoteAlert, String) -> Bool = { _, _ in true })
+  {
+    self.host = host
+    self.accepts = accepts
+  }
 
   /// The tapped notification still on its way, with its device.
   public var target: (Target, device: String)? { pending.map { ($0.target, $0.device) } }
@@ -101,6 +107,10 @@ public final class RemoteAlertRoute {
       resolving = false
       // Given up, or replaced by another notification, while the daemon was asked.
       guard pending?.target == target.target, unlocked() else { continue }
+      guard accepts(alert, target.device) else {
+        pending = nil
+        return .wait
+      }
       guard let answer else {
         // The connection was lost, or was stale after a suspension. The next snapshot asks again.
         guard client.snapshotConnection != connection, client.snapshotConnection != nil else { return .wait }
